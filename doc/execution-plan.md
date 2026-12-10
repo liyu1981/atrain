@@ -140,10 +140,10 @@ no-op.
 
 **Phase 2 exit checklist**
 
-- [ ] Full pi+PiG corpus is sealed into shards, none over the hard cap.
-- [ ] Many sessions batch into one shard; no per-session sharding.
-- [ ] Second scan and second materialization are no-ops.
-- [ ] No secrets from the fixture reach any output.
+- [x] Full pi+PiG corpus is sealed into shards, none over the hard cap.
+- [x] Many sessions batch into one shard; no per-session sharding.
+- [x] Second scan and second materialization are no-ops.
+- [x] No secrets from the fixture reach any output.
 
 ---
 
