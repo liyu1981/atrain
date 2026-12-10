@@ -12,6 +12,7 @@
 //!
 //! This crate must never be depended on by `atrain-core` or `atrain-cli`.
 
+pub mod actions;
 pub mod app;
 pub mod detail;
 pub mod keys;

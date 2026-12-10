@@ -11,6 +11,7 @@ use atrain_core::config::Repo;
 use atrain_core::query::QueryConnection;
 use atrain_core::status::StatusSnapshot;
 
+use crate::actions::ActionsState;
 use crate::detail::DetailState;
 use crate::search::SearchState;
 use crate::sessions::SessionsState;
@@ -73,6 +74,8 @@ pub struct App {
     pub detail: Option<DetailState>,
     /// Search view state (P5-5).
     pub search: SearchState,
+    /// Scan/Seal/Save control surface state (P5-6).
+    pub actions: ActionsState,
     /// Lazily-opened query DB connection (the UI reads only the query
     /// layer; the DB auto-materializes if missing).
     pub query_conn: Option<QueryConnection>,
@@ -87,6 +90,7 @@ pub struct Confirm {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfirmAction {
+    Scan,
     Seal,
     SavePush,
     QueryRebuild,
@@ -108,6 +112,7 @@ impl App {
             sessions: SessionsState::default(),
             detail: None,
             search: SearchState::default(),
+            actions: ActionsState::default(),
             query_conn: None,
         }
     }
@@ -160,6 +165,13 @@ impl App {
                     let action = self.confirm.take().map(|c| c.action);
                     if let Some(a) = action {
                         self.run_confirmed(a);
+                        self.actions.last_result = Some(self.status.clone());
+                        if matches!(
+                            a,
+                            ConfirmAction::Scan | ConfirmAction::Seal | ConfirmAction::SavePush
+                        ) {
+                            self.refresh_quiet();
+                        }
                     }
                 }
                 KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
@@ -216,6 +228,9 @@ impl App {
         if self.view == View::Detail {
             return self.on_detail_key(key);
         }
+        if self.view == View::Actions {
+            return self.on_actions_key(key);
+        }
 
         match key.code {
             KeyCode::Char('q') | KeyCode::Char('c')
@@ -271,11 +286,38 @@ impl App {
         }
     }
 
+    /// Quiet refresh: update the snapshot without touching the status line
+    /// (used after confirmed actions so their result stays visible).
+    pub fn refresh_quiet(&mut self) {
+        if let Some(repo) = &self.repo {
+            let snap = atrain_core::status::snapshot(repo).ok();
+            if let Some(snap) = snap {
+                self.status_snapshot = Some(snap);
+                self.errors.clear();
+            }
+        }
+    }
+
     /// Load the status snapshot if missing (dashboard auto-refresh on entry).
     pub fn ensure_status(&mut self) {
         if self.repo.is_some() && self.status_snapshot.is_none() {
             self.refresh();
         }
+    }
+
+    /// Keys owned by the scan/seal/save view (P5-6).
+    fn on_actions_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        use crossterm::event::KeyCode;
+        match key.code {
+            KeyCode::Down | KeyCode::Char('j') => self.actions.move_sel(1),
+            KeyCode::Up | KeyCode::Char('k') => self.actions.move_sel(-1),
+            KeyCode::Enter => {
+                let (_, action) = self.actions.selected_action();
+                self.request_confirm(action);
+            }
+            _ => {}
+        }
+        !self.quit
     }
 
     /// Run the search query against the query layer.
@@ -502,23 +544,45 @@ impl App {
                 }
                 Err(e) => format!("verify failed: {e}"),
             },
-            ConfirmAction::Seal => {
-                // Seal goes through the CLI command layer's core equivalent.
-                match atrain_core::staging::StagingStore::new(&repo) {
-                    Ok(store) => match store.stats() {
-                        Ok(stats) => format!(
-                            "seal: {} staged session(s) ready; run `atrain seal` or use seal flow",
-                            stats.sessions
-                        ),
-                        Err(e) => format!("seal check failed: {e}"),
-                    },
-                    Err(e) => format!("seal failed: {e}"),
+            ConfirmAction::Scan => match atrain_core::pipeline::run(&repo, None) {
+                Ok(report) => {
+                    self.query_conn = None; // catalog may have changed
+                    format!(
+                        "scan: {} discovered, {} staged new, {} appended, {} skipped",
+                        report.discovered, report.new_sessions, report.appended, report.skipped
+                    )
                 }
-            }
+                Err(e) => format!("scan failed: {e}"),
+            },
+            ConfirmAction::Seal => match atrain_core::seal::seal_staged(&repo, None, false) {
+                Ok(report) => {
+                    self.query_conn = None;
+                    format!(
+                        "sealed {} session(s) into {} shard(s): {} -> {} bytes",
+                        report.sessions_sealed,
+                        report.shards.len(),
+                        report.uncompressed_bytes,
+                        report.compressed_bytes
+                    )
+                }
+                Err(e) => format!("seal failed: {e}"),
+            },
             ConfirmAction::SavePush => {
-                // Explicit, never automatic: the user confirmed. The actual
-                // git push happens in atrain save; here we surface its state.
-                "save/push runs from the CLI (`atrain save`); TUI never pushes".to_string()
+                // Explicit, never automatic: the user confirmed. save()
+                // commits locally; the TUI never pushes (decisions.md).
+                match atrain_core::save::save(&repo, false, false) {
+                    Ok(report) if report.no_op => "save: nothing to commit".to_string(),
+                    Ok(report) => {
+                        self.query_conn = None;
+                        format!(
+                            "save: {} shard(s) committed ({}), lfs objects: {}",
+                            report.shard_paths.len(),
+                            &report.commit[..8.min(report.commit.len())],
+                            report.lfs_objects
+                        )
+                    }
+                    Err(e) => format!("save failed: {e}"),
+                }
             }
         };
     }
@@ -528,8 +592,11 @@ impl App {
         self.confirm = Some(Confirm {
             action,
             prompt: match action {
+                ConfirmAction::Scan => "Scan configured sources into staging?".into(),
                 ConfirmAction::Seal => "Seal staged sessions into a shard?".into(),
-                ConfirmAction::SavePush => "Commit and push the archive to Git/LFS?".into(),
+                ConfirmAction::SavePush => {
+                    "Seal (if staged) and commit the archive to Git (no push)?".into()
+                }
                 ConfirmAction::QueryRebuild => "Rebuild the query DB from all shards?".into(),
                 ConfirmAction::Verify => "Verify every indexed shard?".into(),
             },

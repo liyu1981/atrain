@@ -107,7 +107,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         View::Sessions => sessions_lines(app, area),
         View::Detail => detail_lines(app, area),
         View::Search => search_lines(app, area),
-        View::Actions => vec![placeholder("Scan/Seal/Save lands in P5-6.")],
+        View::Actions => actions_lines(app, area),
         View::Stats => vec![placeholder("Stats lands in P5-7.")],
         View::Maintenance => vec![placeholder("Maintenance lands in P5-8.")],
     };
@@ -127,6 +127,45 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
 fn placeholder(text: &str) -> Line<'static> {
     Line::from(text.to_string())
+}
+
+/// Actions body (P5-6): staged/sealed byte counts, action list, results.
+fn actions_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
+    let w = area.width as usize;
+    let mut out = Vec::new();
+    if let Some(snap) = &app.status_snapshot {
+        out.push(Line::from(format!(
+            " staging: {} session(s), {} bytes ({} records)",
+            snap.staging.sessions, snap.staging.bytes, snap.staging.records
+        )));
+        out.push(Line::from(format!(
+            " sealed:  {} shard(s), {} bytes; catalog: {} session(s)",
+            snap.shards_indexed, snap.shard_dir_bytes, snap.session_catalog_entries
+        )));
+        out.push(Line::from(""));
+    } else {
+        out.push(placeholder("no repo open"));
+        return out;
+    }
+    out.push(Line::from(
+        "operations (Enter runs; every one asks y/N — nothing pushes):",
+    ));
+    for (i, (label, _)) in crate::actions::ACTIONS.iter().enumerate() {
+        let marker = if i == app.actions.selected {
+            "▸ "
+        } else {
+            "  "
+        };
+        out.push(Line::from(crate::util::truncate(
+            &format!("{marker}{i}. {label}"),
+            w,
+        )));
+    }
+    out.push(Line::from(""));
+    if let Some(r) = &app.actions.last_result {
+        out.push(Line::from(format!(" last: {r}")));
+    }
+    out
 }
 
 /// Search body (P5-5): query line, hit list with snippets, page indicator.

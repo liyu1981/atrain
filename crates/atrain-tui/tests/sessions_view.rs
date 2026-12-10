@@ -491,3 +491,71 @@ fn search_view_runs_and_jumps_to_detail_row() {
     let sel = &d.messages[d.selected];
     assert_eq!(sel.id, "s-b-m2", "selected row is the hit's message");
 }
+
+#[test]
+fn actions_view_scan_seal_with_confirmation_and_cancel() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    let tmp = tempfile::tempdir().unwrap();
+    let fixtures =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/pi/sessions");
+    let repo_root = tmp.path().join("repo");
+    std::fs::create_dir_all(&repo_root).unwrap();
+    let manifest = format!(
+        "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
+        serde_json::to_string(&fixtures.display().to_string()).unwrap()
+    );
+    std::fs::write(repo_root.join("atrain.toml"), manifest).unwrap();
+
+    let mut app = atrain_tui::App::new();
+    app.open_repo(repo_root.clone());
+    app.view = atrain_tui::View::Actions;
+
+    // Scan: confirm with y.
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ));
+    assert!(app.confirm.is_some());
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('y'),
+        KeyModifiers::NONE,
+    ));
+    assert!(app.status.contains("scan:"), "{}", app.status);
+    let snap = app.status_snapshot.clone().unwrap();
+    assert!(snap.staging.sessions > 0, "fixtures staged by scan");
+
+    // Cancel path: select Seal, press Enter, answer n — staging unchanged.
+    let before = app.status_snapshot.clone().unwrap().staging.sessions;
+    app.actions.move_sel(1); // Seal
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ));
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('n'),
+        KeyModifiers::NONE,
+    ));
+    app.refresh();
+    let after = app.status_snapshot.clone().unwrap().staging.sessions;
+    assert_eq!(before, after, "cancel leaves staging consistent");
+
+    // Seal for real.
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ));
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('y'),
+        KeyModifiers::NONE,
+    ));
+    assert!(app.status.contains("sealed"), "{}", app.status);
+    app.refresh();
+    let snap = app.status_snapshot.clone().unwrap();
+    assert!(snap.shards_indexed > 0);
+    assert_eq!(snap.staging.sessions, 0, "staging drained by seal");
+
+    // Rendered view shows byte counts (exit checklist: exact counts).
+    let out = render_rows(&app);
+    assert!(out.contains("staging:"), "{out}");
+    assert!(out.contains("sealed:"), "{out}");
+}
