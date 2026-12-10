@@ -1,0 +1,2640 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation — atrain</title>
+  <meta name="description" content="Installation, quick start, user guide, CLI reference, archive format, privacy, and recovery for atrain.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Documentation — atrain">
+  <meta property="og:description" content="Everything you need to install, use, and operate atrain.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('atrain-theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html" aria-label="atrain home">
+        <img src="assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="docs.html#cli-reference">CLI</a>
+        <a href="docs.html#faq">FAQ</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="#installation">Installation</a></li>
+            <li><a href="#quick-start">Quick start</a></li>
+            <li><a href="#core-concepts">Core concepts</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">User guide</p>
+          <ul>
+            <li><a href="#scanning-real-sessions">Scanning real sessions</a></li>
+            <li><a href="#browsing-and-filtering">Browsing and filtering</a></li>
+            <li><a href="#searching">Searching</a></li>
+            <li><a href="#inspecting-a-session">Inspecting a session</a></li>
+            <li><a href="#terminal-ui">Terminal UI</a></li>
+            <li><a href="#tags-notes-and-diffs">Tags, notes, and diffs</a></li>
+            <li><a href="#exporting">Exporting</a></li>
+            <li><a href="#git-automation">Git automation</a></li>
+            <li><a href="#configuration">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="#cli-reference">CLI reference</a></li>
+            <li><a href="#json-output-and-exit-codes">JSON output and exit codes</a></li>
+            <li><a href="#archive-format">Archive format</a></li>
+            <li><a href="#privacy-and-redaction">Privacy and redaction</a></li>
+            <li><a href="#recovery-and-troubleshooting">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="#development">Development</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Documentation</span>
+      </nav>
+
+      <section class="docs-hero">
+        <p class="eyebrow">Documentation</p>
+        <h1>Everything you need to run atrain.</h1>
+        <p>
+          Start with the quick tour, then use the guide and reference as you archive,
+          search, and automate your own history. Use the search box or the sidebar to
+          jump to any section.
+        </p>
+      </section>
+
+      <article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">Getting started</p>
+          <h1>Installation</h1>
+          <p class="page-lede">Build atrain from source, install the binary, and verify the toolchain.</p>
+        </header>
+<p>atrain is a Rust workspace with one binary, <code>atrain</code>, that contains both the CLI and
+the terminal UI.</p>
+<h2 id="installation--prerequisites">Prerequisites</h2>
+<ul>
+<li><strong>Rust stable</strong> (edition 2024, so Rust <strong>1.85+</strong>). Install with
+  <a href="https://rustup.rs/">rustup</a> if you do not have it.</li>
+<li><strong>Git</strong> — the archive itself is a Git repository.</li>
+<li><strong>Git LFS</strong> — required when you push sealed shards to a remote. Local archive
+  creation and browsing work without it.</li>
+<li>A Unix-like shell for the examples on this site. Windows is supported by the code
+  and CI; adjust paths as needed.</li>
+</ul>
+<p>Check your toolchain:</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># optional, but recommended</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">Build from source</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p>Install it onto your <code>PATH</code>:</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code> builds an optimized binary and copies it to
+<code>~/.cargo/bin</code>. If you only want to try the tool, the <code>./target/release/atrain</code> path
+works just as well.</p>
+<h2 id="installation--release-packaging">Release packaging</h2>
+<p>The repository ships a small helper that builds the release binary and writes a
+SHA-256 checksum next to it:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">Cloning an archive repository</h2>
+<p>If the repository you clone already contains sealed shards tracked by Git LFS, a
+normal clone downloads the shard contents. For a code-only checkout where you do not
+need the archive data, skip LFS smudge:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>This keeps the checkout small; LFS pointer files remain in place. Do not commit a
+pointer-only shard back to the archive.</p>
+<h2 id="installation--verify-the-install">Verify the install</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code> lists every command. <code>tui --print-keys</code> prints the terminal keymap without
+needing an interactive terminal.</p>
+<p>Next: <a href="#quick-start">Quick start</a>.</p>
+      </article>
+      <article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">Getting started</p>
+          <h1>Quick start</h1>
+          <p class="page-lede">Create a scratch archive, stage demo sessions, seal, browse, and open the TUI.</p>
+        </header>
+<p>This walkthrough creates a throwaway archive, fills it with deterministic demo data,
+and browses the result. It does not read any of your real agent sessions.</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. Create an archive repository</h2>
+<p>The archive lives in a Git repository. atrain can use an existing repository or a new
+one; <code>init</code> creates the committed manifest, catalogs, <code>.gitignore</code>, and
+<code>.gitattributes</code>, plus local-only state under <code>.atrain/</code>.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>/tmp/atrain-demo
+<span class="nb">cd</span><span class="w"> </span>/tmp/atrain-demo
+git<span class="w"> </span>init
+
+atrain<span class="w"> </span>init
+</code></pre></div>
+
+<p>You should see output like:</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitignore entries
+  created .gitattributes
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p>Open <code>atrain.toml</code> and fill in <code>[author]</code> (and <code>[project].repository</code> if you plan to
+publish). The generated file is a working template; every section has a default.</p>
+<blockquote>
+<p><strong>Tip:</strong> <code>atrain init --git-lfs</code> also runs <code>git lfs install</code> and tracks the shard
+and media pack patterns when <code>git-lfs</code> is available.</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. Stage some demo sessions</h2>
+<p><code>stage-synthetics</code> writes deterministic synthetic sessions into local staging. It is a
+development and demo aid, not the way real histories enter the archive.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>Staging lives in <code>.atrain/staging/</code> and is never committed.</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. Seal staging into shards</h2>
+<p>Sealing packs the staged sessions into immutable, zstd-compressed shards under
+<code>shards/YYYY/MM/</code> and appends lines to the catalogs.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -&gt; 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>Use <code>--dry-run</code> to see the plan without writing anything:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span>--dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. Build the query database</h2>
+<p>The query database is a disposable SQLite projection of the shards. It is created
+automatically the first time a browsing command needs it, but you can rebuild it
+explicitly:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p><code>.atrain/query.db</code> is local and rebuildable. It is safe to delete.</p>
+<h2 id="quick-start--5-browse-the-archive">5. Browse the archive</h2>
+<p>List sessions:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>Show one session's timeline (full ID or any unique prefix):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Search it:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>FTS5 syntax:</strong> bare hyphenated terms are parsed as expressions. Quote phrases that
+contain <code>-</code>, <code>:</code>, or other FTS operators: <code>atrain search '"parse error"'</code>.</p>
+</blockquote>
+<p>Check archive health:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>verify
+</code></pre></div>
+
+<h2 id="quick-start--6-open-the-terminal-ui">6. Open the terminal UI</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
+</code></pre></div>
+
+<p>Use <code>?</code> for the in-app keymap, <code>d</code> for the dashboard, <code>s</code> for sessions, <code>f</code> for search,
+and <code>q</code> to go back or quit. See <a href="#terminal-ui">Terminal UI</a> for the full tour.</p>
+<h2 id="quick-start--7-archive-real-sessions">7. Archive real sessions</h2>
+<p>Once the demo works, point atrain at your real source and run the single-writer save
+loop. By default it scans the pi session root configured in <code>atrain.toml</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save<span class="w">          </span><span class="c1"># scan -&gt; seal -&gt; commit</span>
+atrain<span class="w"> </span>git<span class="w"> </span>sync<span class="w">          </span><span class="c1"># push to the configured remote</span>
+</code></pre></div>
+
+<p>No new sessions means no commit. See <a href="#scanning-real-sessions">Scanning real sessions</a> and
+<a href="#git-automation">Git automation</a> for configuration and cron examples.</p>
+<h2 id="quick-start--clean-up">Clean up</h2>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>Nothing outside that directory was touched.</p>
+<p>Next: <a href="#core-concepts">Core concepts</a> explains what staging, shards, catalogs, and the
+query database actually are.</p>
+      </article>
+      <article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">Getting started</p>
+          <h1>Core concepts</h1>
+          <p class="page-lede">Canonical records, staging, shards, catalogs, query projection, and single-writer sync.</p>
+        </header>
+<p>atrain separates four things that are easy to conflate: <strong>source history</strong>,
+<strong>staging</strong>, the <strong>committed archive</strong>, and the <strong>query projection</strong>. Each layer has a
+different lifetime and a different safety story.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, disposable, never committed
+        │  seal
+        ▼
+shards/*.zst + catalogs      immutable, committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+
+<h2 id="core-concepts--canonical-records">Canonical records</h2>
+<p>Every source is normalized into the same record model:</p>
+<table>
+<thead>
+<tr>
+<th>Record</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>One agent conversation: source, project, cwd, model, timestamps, tokens, cost</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>A turn within a session: role, sequence, parent, timestamp</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>Content attached to a message: text, thinking, tool call, tool result, media reference</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>Source-level events that are not messages (model switches, errors, etc.)</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>A byte-exact chunk of an oversized part, reassembled on read</td>
+</tr>
+</tbody>
+</table>
+<p>IDs are deterministic. The same source session produces the same session ID, which is
+what makes re-scans idempotent and makes <code>atrain show &lt;prefix&gt;</code> stable.</p>
+<p>Records are serialized as canonical JSONL with sorted keys. Cost is stored as a decimal
+string, never a float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>Staging is the mutable workspace under <code>.atrain/staging/</code>. A scan parses a source file
+and writes (or replaces) a session fragment there. Staging is:</p>
+<ul>
+<li><strong>incremental</strong> — a per-file cursor records size, mtime, inode, a prefix hash, and
+  the last complete line offset; unchanged files are skipped;</li>
+<li><strong>local</strong> — nothing under <code>.atrain/</code> is ever committed;</li>
+<li><strong>disposable</strong> — if staging is lost, the next scan can rebuild it from the source.</li>
+</ul>
+<p>A partial final line never advances the cursor, so a half-written session file is
+picked up on a later scan.</p>
+<h2 id="core-concepts--shards-and-catalogs">Shards and catalogs</h2>
+<p><code>atrain seal</code> packs whole staged sessions into immutable shards:</p>
+<div class="highlight"><pre><span></span><code>shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>Each shard is a zstd-compressed canonical record stream:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Sessions are never split across shards. A session larger than the seal trigger gets its
+own shard and is reported as oversized. Shards are tracked by <strong>Git LFS</strong>; the small
+text catalogs are plain Git and line-mergeable:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.index.jsonl</code></td>
+<td>One line per shard: path, file hash, logical hash, sizes, counts</td>
+</tr>
+<tr>
+<td><code>atrain.sessions.jsonl</code></td>
+<td>Session ID → shard mapping</td>
+</tr>
+<tr>
+<td><code>annotations.jsonl</code></td>
+<td>Tags and notes, appended without rewriting shards</td>
+</tr>
+<tr>
+<td><code>media.index.jsonl</code></td>
+<td>Content hash → media pack, offset, length</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>logical hash</strong> identifies the record content; the <strong>file hash</strong> identifies the
+compressed bytes. Recompressing a shard at a different level changes the file hash but
+not the logical hash.</p>
+<h2 id="core-concepts--query-database">Query database</h2>
+<p><code>.atrain/query.db</code> is a SQLite database materialized from the shards. It holds
+<code>sessions</code>, <code>messages</code>, <code>parts</code>, <code>session_events</code>, and an FTS5 table over part text and
+tool names.</p>
+<p>It is a <strong>projection</strong>, not a source of truth:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Rebuilding from the same shards produces the same logical results. <code>ls</code>, <code>search</code>,
+<code>show</code>, and <code>stats</code> use the query database when they can; <code>show</code> can fall back to the
+shard.</p>
+<h2 id="core-concepts--redaction">Redaction</h2>
+<p>Redaction runs <strong>before staging</strong>. Message text, thinking, tool arguments, and tool
+results are scanned for typed secret patterns and replaced with stable markers such as
+<code>«redacted:openai-api-key»</code>. Credential/account tables are never read from source
+databases.</p>
+<h2 id="core-concepts--single-writer">Single writer</h2>
+<p>The archive is designed for <strong>one writer</strong>. Cron or a single machine runs:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save
+atrain<span class="w"> </span>git<span class="w"> </span>sync
+</code></pre></div>
+
+<p><code>save</code> scans, seals, and commits; <code>sync</code> pulls with rebase and pushes. A run with no
+new sessions produces no commit and no LFS upload. Do not run two writers against the
+same remote concurrently.</p>
+<p>Next: <a href="#scanning-real-sessions">Scanning real sessions</a>.</p>
+      </article>
+      <article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Scanning real sessions</h1>
+          <p class="page-lede">Configure sources, scan incrementally, redact secrets, and save sessions.</p>
+        </header>
+<p>Real histories enter the archive through a <strong>scan</strong>, which discovers source files,
+parses them into canonical records, redacts secrets, and writes session fragments to
+staging. Sealing and committing happen separately (or in one step with
+<code>atrain git save</code>).</p>
+<blockquote>
+<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> source root configured under
+<code>[sources.pi]</code>. PiG uses the same JSONL session format and the core has adapters for
+it, but the CLI scan loop does not yet walk <code>[sources.pig]</code>. opencode support exists
+in core but is not yet wired into the CLI scan. This page documents the pipeline as
+it behaves today and marks the parts that are still landing.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
+<p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> is expanded. If <code>root</code> is omitted, atrain uses the default location for that
+source. To archive from a non-standard directory, point <code>root</code> at it. Set
+<code>enabled = false</code> to skip a source.</p>
+<p>Check what atrain sees:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--scan-and-save">Scan and save</h2>
+<p>The single-writer command scans, seals, and commits in one pass:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save
+</code></pre></div>
+
+<p>What happens:</p>
+<ol>
+<li>Discover session files under the configured source root.</li>
+<li>Compare each file with its cursor and skip unchanged files.</li>
+<li>Parse changed files into canonical records.</li>
+<li>Redact secrets from message text, thinking, tool arguments, and tool results.</li>
+<li>Write session fragments to <code>.atrain/staging/</code>.</li>
+<li>Seal staged sessions into shards.</li>
+<li>Commit shards, catalogs, and <code>.gitattributes</code> locally.</li>
+</ol>
+<p>A run with nothing new is a no-op: no seal, no commit, no LFS objects.</p>
+<p>To scan without committing, use the TUI's <strong>Scan</strong> action (<code>a</code> → Scan) or drive the
+core pipeline from your own code. The current CLI does not expose a standalone
+<code>atrain ingest</code> subcommand.</p>
+<blockquote>
+<p><strong>Note:</strong> <code>atrain git save</code> does not push. Run <code>atrain git sync</code> afterwards, or use
+<code>atrain git save --push</code> to commit and push in one step.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--incremental-behavior">Incremental behavior</h2>
+<p>Each source file gets a cursor with <code>(size, mtime_ns, inode, prefix_hash,
+last_offset)</code>. On the next scan:</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No cursor, prefix hash changed, file shrank, or inode changed</td>
+<td>Full reparse</td>
+</tr>
+<tr>
+<td>Same prefix, size, and mtime</td>
+<td>Skip</td>
+</tr>
+<tr>
+<td>Same prefix, larger file</td>
+<td>Append from the last complete line</td>
+</tr>
+</tbody>
+</table>
+<p>A file whose final line is incomplete is re-read on the next scan once the writer
+finishes it. Fragments are replaced wholesale for the affected session, so re-scanning
+is idempotent.</p>
+<p>Cursors live under <code>.atrain/</code> and are only advanced after a fragment is written
+successfully. If a scan crashes mid-run, at most the in-flight file is repeated.</p>
+<h2 id="scanning-real-sessions--redaction">Redaction</h2>
+<p>Redaction is on by default. It covers common credential shapes, including:</p>
+<ul>
+<li>OpenAI/Anthropic keys (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab tokens (<code>glpat-</code>)</li>
+<li>AWS access keys (<code>AKIA...</code>)</li>
+<li>Bearer tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> assignments</li>
+<li>Private key blocks</li>
+</ul>
+<p>Matches become stable typed markers such as <code>«redacted:openai-api-key»</code>. The manifest
+records the policy:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>The current scanner uses Kingfisher's built-in rule catalog; <code>extra_patterns</code> is
+reserved for future custom rules. The CLI scan pipeline always redacts. See
+<a href="#privacy-and-redaction">Privacy and redaction</a> for the full picture.</p>
+<h2 id="scanning-real-sessions--what-gets-stored">What gets stored</h2>
+<p>A session record preserves:</p>
+<ul>
+<li>source kind and source identity</li>
+<li>project, working directory, agent, model provider, and model ID</li>
+<li>start/end timestamps</li>
+<li>token usage and cost (cost as a decimal string)</li>
+<li>messages with roles, sequence, parent links, and timestamps</li>
+<li>parts: text, thinking, tool calls (name, arguments, call ID), tool results
+  (including error flags), and media references</li>
+<li>parent/root session IDs for sub-agent topology</li>
+</ul>
+<p>Binary media is never inlined in records. It is stored once by content hash in
+zstd-compressed packs under <code>media/</code>, with <code>media.index.jsonl</code> mapping hashes to pack,
+offset, and length.</p>
+<h2 id="scanning-real-sessions--verify-the-result">Verify the result</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sealed vs query-db health</span>
+atrain<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash every indexed shard against the catalogs</span>
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># refresh the disposable query database</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>If a scan produced nothing, check that the configured root exists and contains
+<code>.jsonl</code> session files, then run <code>atrain doctor</code>.</p>
+<p>Next: <a href="#browsing-and-filtering">Browsing and filtering</a>.</p>
+      </article>
+      <article class="doc-article prose" id="browsing-and-filtering">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Browsing and filtering</h1>
+          <p class="page-lede">List sessions with SQL filters, sort, paginate, and inspect archive statistics.</p>
+        </header>
+<p><code>atrain ls</code> lists sealed sessions from the query database. Filters compose in SQL, so
+pagination and large archives stay cheap; nothing is loaded into memory just to sort or
+page.</p>
+<h2 id="browsing-and-filtering--basic-listing">Basic listing</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+5671a392-1dd4-5fc2-b731-d9bb25c1e929   2026-10-27T14:03:12.000Z synthetic  synthetic-model        2 Synthetic session 0
+</code></pre></div>
+
+<p>The default sort is <code>started_desc</code> (newest first). Default limit is 50.</p>
+<h2 id="browsing-and-filtering--filters">Filters</h2>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td><code>pi</code>, <code>pig</code>, <code>opencode</code>, <code>synthetic</code></td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>Exact project ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>Exact model ID</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>Case-insensitive substring match on the title</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>Started at or after this timestamp</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>Started at or before this timestamp</td>
+</tr>
+</tbody>
+</table>
+<p>Examples:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Everything from pi</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi
+
+<span class="c1"># One model, newest first</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span>
+
+<span class="c1"># A time window (epoch milliseconds)</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--since<span class="w"> </span><span class="m">1761984000000</span><span class="w"> </span>--until<span class="w"> </span><span class="m">1762070400000</span>
+
+<span class="c1"># Title search</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;parser&quot;</span><span class="w"> </span>--sort<span class="w"> </span>title_asc
+</code></pre></div>
+
+<p>Timestamps are <strong>epoch milliseconds</strong>. To convert from a shell:</p>
+<div class="highlight"><pre><span></span><code>date<span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;2026-11-01T00:00:00Z&#39;</span><span class="w"> </span>+%s%3N
+<span class="c1"># macOS:</span>
+<span class="c1"># date -j -f &#39;%Y-%m-%dT%H:%M:%SZ&#39; &#39;2026-11-01T00:00:00Z&#39; +%s000</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--sorting-and-pagination">Sorting and pagination</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_desc<span class="w">   </span><span class="c1"># default</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_asc<span class="w">    </span><span class="c1"># oldest first</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>title_asc<span class="w">      </span><span class="c1"># title A→Z</span>
+</code></pre></div>
+
+<p>Aliases <code>newest</code> and <code>title</code> are accepted. Paginate with <code>--limit</code> and <code>--offset</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">0</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">20</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--machine-readable-output">Machine-readable output</h2>
+<p>Every command supports <code>--json</code>, which emits a stable envelope on stdout:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109852000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;model_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic-model&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Synthetic session 1&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;message_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>See <a href="#json-output-and-exit-codes">JSON output and exit codes</a> for the full contract.</p>
+<h2 id="browsing-and-filtering--archive-statistics">Archive statistics</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stats
+</code></pre></div>
+
+<p>Human output is pretty-printed JSON. When the query database exists, it includes
+rollups by day, source, project, model, and tool usage, plus token and cost totals.
+Without a query database it still reports shard/session/record counts and storage:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;shards&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;uncompressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3852</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1068</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compression_ratio&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.277</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;media_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;projected_lfs_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;rollups&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> estimates what the currently staged data would add after
+compression.</p>
+<h2 id="browsing-and-filtering--health-and-status">Health and status</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>Reports the repository path, staging bytes/records/sessions, shard and catalog counts,
+query-db row counts, the seal trigger, and warnings. Use it after a scan or before a
+save.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w">        </span><span class="c1"># checks local state, manifest/catalog drift, shard integrity</span>
+atrain<span class="w"> </span>doctor<span class="w"> </span>--fix<span class="w">  </span><span class="c1"># applies safe repairs (creates missing local state)</span>
+atrain<span class="w"> </span>verify<span class="w">        </span><span class="c1"># re-hashes every indexed shard against the catalogs</span>
+</code></pre></div>
+
+<p>Next: <a href="#searching">Searching</a>.</p>
+      </article>
+      <article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Searching</h1>
+          <p class="page-lede">Full-text search with FTS5, filters, snippets, and pagination.</p>
+        </header>
+<p><code>atrain search</code> runs SQLite <strong>FTS5</strong> full-text search over indexed part text and tool
+names, ranked by BM25 and returned with snippet context. The query database is created
+automatically if it is missing.</p>
+<h2 id="searching--basic-search">Basic search</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>Each hit prints the timestamp, source kind, session ID, and a snippet with the match
+bracketed.</p>
+<h2 id="searching--fts5-query-syntax">FTS5 query syntax</h2>
+<p>The query is passed to SQLite FTS5, so the full expression language is available:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
+</code></pre></div>
+
+<p>Quote anything containing FTS operators or punctuation:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<p>Use <code>"*"</code> to match everything (useful with filters):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>Common error:</strong> a bare hyphenated term such as <code>SYNTH-UNIQUE</code> is parsed as an
+expression and fails with <code>no such column: UNIQUE</code>. Quote it: <code>'"SYNTH-UNIQUE"'</code>.</p>
+</blockquote>
+<h2 id="searching--filtering-hits">Filtering hits</h2>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Restrict to <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>Restrict to one session</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>Restrict to message roles such as <code>user</code> or <code>assistant</code></td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>Restrict to part kinds such as <code>text</code>, <code>thinking</code>, <code>tool_call</code>, <code>tool_result</code></td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>Maximum hits (default 20)</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>Skip hits for pagination</td>
+</tr>
+</tbody>
+</table>
+<p>Examples:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Tool calls named bash</span>
+atrain<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
+
+<span class="c1"># What the user asked, across all sources</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+
+<span class="c1"># Search one long session</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
+
+<span class="c1"># Page through everything</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+
+<h2 id="searching--json-output">JSON output</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;search&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;hits&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0f4c...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793610843000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;snippet&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...the parser returned a [parse error] while reading...&quot;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching--tips-for-large-archives">Tips for large archives</h2>
+<ul>
+<li>Filter first (<code>--source</code>, <code>--session</code>, <code>--kind</code>), then paginate.</li>
+<li>Use <code>--limit</code> even when you expect few hits; the query still ranks and snippets.</li>
+<li><code>atrain query rebuild</code> recreates the FTS index from shards if the database is stale
+  or corrupt. The search results are identical after a rebuild.</li>
+</ul>
+<p>Next: <a href="#inspecting-a-session">Inspecting a session</a>.</p>
+      </article>
+      <article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Inspecting a session</h1>
+          <p class="page-lede">Render session timelines as text, JSON, or canonical JSONL.</p>
+        </header>
+<p><code>atrain show</code> renders one session timeline. Pass a full session ID or any unique
+prefix; an ambiguous prefix is rejected with a list count, and a missing ID is an
+integrity error.</p>
+<h2 id="inspecting-a-session--text-timeline">Text timeline</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>The first line is the session header: ID, title, start time, model provider/model.
+Messages are numbered by <code>seq</code>; parts are indented under their message and labelled by
+kind (<code>text</code>, <code>thinking</code>, <code>tool_call</code>, <code>tool_result</code>, ...).</p>
+<p>Tool parts include the tool name and call ID, and failed results are marked
+<code>[ERROR]</code>. Long text is truncated to 100 characters in this view; use <code>--format json</code>
+or <code>--format jsonl</code> for the full content.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON and JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
+atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
+</code></pre></div>
+
+<p><code>jsonl</code> is the canonical line format used inside shards. It is stable, sorted, and
+re-importable via canonical export/import workflows.</p>
+<h2 id="inspecting-a-session--global-json-mode">Global JSON mode</h2>
+<p><code>--json</code> owns stdout and returns the records inside the standard envelope:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">Where the data comes from</h2>
+<p><code>show</code> resolves the session through <code>atrain.sessions.jsonl</code>, finds its shard in
+<code>atrain.index.jsonl</code>, and streams the records directly from the shard. It does not
+require the query database, so it still works after deleting <code>.atrain/query.db</code>. The
+shard remains the source of truth.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">Compare two sessions</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>The diff is structural: it aligns turns and tool sequences, marks aligned turns as
+<code>same</code> or <code>changed</code> (with a text-similarity score), and reports unaligned turns as
+<code>only-A</code> or <code>only-B</code>. It is useful for comparing two runs of the same prompt or for
+checking whether a retry changed tool behavior.</p>
+<p>Next: <a href="#terminal-ui">Terminal UI</a>.</p>
+      </article>
+      <article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Terminal UI</h1>
+          <p class="page-lede">Browse sessions, search, scan, seal, save, and run maintenance from the TUI.</p>
+        </header>
+<p><code>atrain tui</code> is a ratatui browser and control surface over the same core services as
+the CLI. It reads the query layer for browsing and gates every archive write behind an
+explicit <code>y/N</code> confirmation. <strong>The TUI never pushes to Git.</strong></p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
+atrain<span class="w"> </span>tui<span class="w"> </span>--repo<span class="w"> </span>/path/to/archive
+atrain<span class="w"> </span>tui<span class="w"> </span>--no-color<span class="w">       </span><span class="c1"># also honours NO_COLOR</span>
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class="w">     </span><span class="c1"># print the keymap and exit; no TTY needed</span>
+</code></pre></div>
+
+<h2 id="terminal-ui--views">Views</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>View</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>Dashboard</td>
+<td>Staging and query sizes, counts, seal trigger, health warnings</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>Sessions</td>
+<td>SQL-composed filters, fuzzy filter, sort/source cycling, paging</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>3</code></td>
+<td>Search</td>
+<td>FTS5 query with snippets; jump to the matching message</td>
+</tr>
+<tr>
+<td><code>a</code> / <code>4</code></td>
+<td>Scan / Seal / Save</td>
+<td>The three mutating operations, each confirm-gated</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</code></td>
+<td>Stats &amp; budget</td>
+<td>Rollups by source/model/tool, compression, projected LFS growth</td>
+</tr>
+<tr>
+<td><code>m</code> / <code>6</code></td>
+<td>Maintenance</td>
+<td>Doctor, shard verify, query rebuild, cache prune, media/LFS state</td>
+</tr>
+</tbody>
+</table>
+<p><code>Enter</code> from the session list opens the detail view. <code>q</code> goes back or quits from the
+dashboard; <code>Ctrl-C</code> quits from anywhere. <code>r</code> refreshes the current view. <code>?</code> toggles
+the in-app help overlay.</p>
+<h2 id="terminal-ui--keymap">Keymap</h2>
+<p>The complete keymap, also printed by <code>atrain tui --print-keys</code>:</p>
+<div class="highlight"><pre><span></span><code>?            toggle this help overlay
+q / Esc      quit (from dashboard) or go back
+Ctrl-C       quit from anywhere
+1 / d        dashboard view
+2 / s        session list
+3 / f        search
+4 / a        scan / seal / save
+5 / t        stats &amp; budget
+6 / m        maintenance
+r            refresh current view
+(sessions)   / filter · j/k or ↑/↓ move · n/p pages
+(sessions)   o cycle sort · c cycle source · Enter open
+(detail)     j/k move · space expand · c canonical · n/p pages
+(search)     / edit query · Enter run · j/k select · Enter jump
+(actions)    j/k select · Enter ask y/N (never pushes)
+(maint)      j/k select · Enter ask y/N (verify/rebuild/prune/doctor)
+y / n        answer a confirmation prompt
+</code></pre></div>
+
+<h2 id="terminal-ui--sessions-view">Sessions view</h2>
+<ul>
+<li><code>/</code> opens a client-side fuzzy filter over the loaded rows.</li>
+<li><code>j</code>/<code>k</code> or arrows move; <code>n</code>/<code>p</code> page.</li>
+<li><code>o</code> cycles sort order (<code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code>).</li>
+<li><code>c</code> cycles source (<code>all</code>, <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...).</li>
+<li><code>Enter</code> opens the detail view.</li>
+</ul>
+<h2 id="terminal-ui--session-detail">Session detail</h2>
+<p>The timeline is virtualized: one page of messages at a time, with parts loaded lazily
+per message. <code>space</code> expands or collapses the selected message, <code>c</code> opens the canonical
+record inspector, and <code>n</code>/<code>p</code> page through messages.</p>
+<h2 id="terminal-ui--search-view">Search view</h2>
+<p>Type a query and press <code>Enter</code>. Results show snippets; <code>j</code>/<code>k</code> select and <code>Enter</code> jumps
+to the exact message row in the detail view. FTS5 syntax applies, including quoted
+phrases and <code>"*"</code> for everything.</p>
+<h2 id="terminal-ui--scan-seal-save">Scan / Seal / Save</h2>
+<p>The actions view reports staged and sealed byte counts and offers:</p>
+<ul>
+<li><strong>Scan</strong> — discover and stage changed source sessions.</li>
+<li><strong>Seal</strong> — pack staged sessions into shards.</li>
+<li><strong>Save</strong> — seal and commit locally.</li>
+</ul>
+<p>Each operation asks <code>y/N</code> first. Save commits locally; it does not push. Run
+<code>atrain git sync</code> from a shell (or cron) to publish.</p>
+<h2 id="terminal-ui--maintenance">Maintenance</h2>
+<p>Doctor checks, shard verification, query rebuild, cache prune, and media/LFS state are
+available here. Every operation is confirm-gated and reports its result in the view.</p>
+<h2 id="terminal-ui--colors-and-terminals">Colors and terminals</h2>
+<p><code>NO_COLOR=1</code> or <code>--no-color</code> suppresses styling. The TUI restores raw mode and leaves
+the alternate screen on exit, including on errors, so your terminal is not left in a
+broken state.</p>
+<p>Next: <a href="#tags-notes-and-diffs">Tags, notes, and diffs</a>.</p>
+      </article>
+      <article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Tags, notes, and diffs</h1>
+          <p class="page-lede">Annotate sessions without rewriting shards, and compare two sessions structurally.</p>
+        </header>
+<p>Shards are immutable, so atrain keeps human metadata in a separate append-only file.
+Tags and notes live in <code>annotations.jsonl</code> (plain Git, never LFS) and are materialized
+into the query database. No shard is ever rewritten to add a note.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">Add a tag</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">Add a note</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> and <code>--note</code> are mutually exclusive in a single invocation; run the command
+twice to add both. The session argument accepts a full ID or a unique prefix.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">List annotations</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotations
+atrain<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>Filters compose: for example, <code>atrain annotations --kind tag --value review-later</code>
+shows every session tagged for review.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">Why a separate file?</h2>
+<ul>
+<li><strong>Append-only</strong> — adding a tag cannot corrupt or invalidate a shard hash.</li>
+<li><strong>Mergeable</strong> — plain JSONL lines merge far more cleanly than rewritten binary
+  shards.</li>
+<li><strong>Rebuild-safe</strong> — annotations survive <code>atrain query rebuild</code> because they are
+  replayed into the new database from <code>annotations.jsonl</code>.</li>
+<li><strong>Cheap</strong> — no decompression, recompression, or LFS upload for a one-word note.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">Compare sessions</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>The output aligns turns and tool sequences:</p>
+<ul>
+<li><code>same</code> — aligned turn with identical content;</li>
+<li><code>changed</code> — aligned turn with a text-similarity score;</li>
+<li><code>only-A</code> / <code>only-B</code> — turns that exist in one session but not the other.</li>
+</ul>
+<p>This is a structural comparison, not a line diff. It is designed for questions such as
+"did the retry change the tool calls?" or "where did these two runs diverge?".</p>
+<h2 id="tags-notes-and-diffs--export-annotations">Export annotations</h2>
+<p>Annotations are part of the query database and are included where relevant in
+<code>--json</code> output. For a durable copy, <code>annotations.jsonl</code> is already a plain-text file
+in the archive repository; back it up with the rest of the repository.</p>
+<p>Next: <a href="#exporting">Exporting</a>.</p>
+      </article>
+      <article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Exporting</h1>
+          <p class="page-lede">Export sessions as Markdown, JSON, or canonical JSONL.</p>
+        </header>
+<p><code>atrain export</code> writes a session, or a filtered set of sessions, as Markdown, JSON, or
+canonical JSONL. Exports are read-only: they never modify the archive.</p>
+<h2 id="exporting--one-session">One session</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown timeline (default)</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed record array</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># canonical record stream</span>
+</code></pre></div>
+
+<p>Markdown is a readable timeline with a session header, message headings, thinking in
+collapsible blocks, and tool calls/results as quoted blocks. It is a good format for
+sharing or pasting into an issue.</p>
+<h2 id="exporting--write-to-a-file">Write to a file</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>The parent directory must exist. Without <code>--out</code>, the export goes to stdout, so it
+composes with normal shell tools:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">Filtered set</h2>
+<p>Omit the session argument to export a filtered set:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Restrict to a source kind</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>Restrict to a model ID</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>Cap the number of sessions (default 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>Write to a file instead of stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">Canonical exports</h2>
+<p><code>--canonical</code> forces the exact canonical JSONL record stream, regardless of
+<code>--format</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>Canonical lines are stable, sorted-key JSON. Re-importing them produces identical
+logical records, verified by session hash. This is the format to use for long-term
+portability, tooling, or feeding another archive.</p>
+<blockquote>
+<p><code>--format jsonl</code> also emits the canonical stream. <code>--canonical</code> is useful when you
+want to be explicit or when another flag would otherwise select a different format.</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">Export vs. backup</h2>
+<p>Export is for sharing and interchange. For backup, copy the repository (including
+shards and LFS objects) or push it to a remote. Exports do not preserve media packs;
+they reference media by ID.</p>
+<p>Next: <a href="#git-automation">Git automation</a>.</p>
+      </article>
+      <article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Git automation</h1>
+          <p class="page-lede">Save, sync, preflight checks, hooks, cron, and Git LFS.</p>
+        </header>
+<p>The archive is designed for a <strong>single writer</strong> — one machine, one cron job, or one
+person — pushing to a Git remote. Git is the synchronization mechanism; there is no
+sync server and no real-time multi-writer merge.</p>
+<h2 id="git-automation--the-commands">The commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain git save</code></td>
+<td>Scan the configured pi source → seal staged sessions → commit shards/catalogs locally</td>
+</tr>
+<tr>
+<td><code>atrain git save --push</code></td>
+<td>Same, then push to the configured remote</td>
+</tr>
+<tr>
+<td><code>atrain git sync</code></td>
+<td>Fetch + rebase pull, then push committed changes</td>
+</tr>
+<tr>
+<td><code>atrain git commit</code></td>
+<td>Commit pending shards/catalogs without scanning or sealing</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>Preflight: lock, Git state, LFS tracking, shard caps, <code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-install</code></td>
+<td>Install atrain-managed <code>pre-commit</code> and <code>pre-push</code> hooks</td>
+</tr>
+<tr>
+<td><code>atrain git hook-uninstall</code></td>
+<td>Remove only atrain-managed hooks, never user hooks</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>save</code> with nothing new is a no-op: no seal, no commit, no LFS upload.</p>
+<h2 id="git-automation--typical-loop">Typical loop</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># On the writer machine</span>
+atrain<span class="w"> </span>git<span class="w"> </span>save
+atrain<span class="w"> </span>git<span class="w"> </span>sync
+</code></pre></div>
+
+<p>Or in one step:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save<span class="w"> </span>--push
+</code></pre></div>
+
+<p><code>save --push</code> commits and pushes; it does not pull first. If the remote may have
+changed, run <code>atrain git sync</code> (which pulls with rebase before pushing) or use
+<code>save</code> followed by <code>sync</code>.</p>
+<h2 id="git-automation--cron-example">Cron example</h2>
+<p>Run the writer every six hours:</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain git save --quiet &amp;&amp; /home/me/.cargo/bin/atrain git sync --quiet; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>Keep the log outside the archive repository, or add it to <code>.gitignore</code>. The repository
+CI includes a <code>cron-save-sync</code> job that exercises this loop against a scratch repo and
+a <code>file://</code> remote, with no network access.</p>
+<h2 id="git-automation--preflight-checks">Preflight checks</h2>
+<p>Before mutating the archive, atrain checks:</p>
+<ul>
+<li>the single-writer lock is available;</li>
+<li>Git is available and the working tree is in a usable state;</li>
+<li>shard sizes are under the configured caps;</li>
+<li>Git LFS tracks the shard and media patterns;</li>
+<li><code>.gitignore</code> excludes local state.</li>
+</ul>
+<p>Run it explicitly:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<p>A failing check exits non-zero and prints the reason. Fix the reported issue, then
+re-run. <code>atrain git save</code> runs the same checks before committing.</p>
+<h2 id="git-automation--hooks">Hooks</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+</code></pre></div>
+
+<p>Installs:</p>
+<ul>
+<li><strong>pre-commit</strong> — blocks the commit if the atrain preflight fails;</li>
+<li><strong>pre-push</strong> — warns about archive state before a push.</li>
+</ul>
+<p>Hooks are marked with a comment so <code>atrain git hook-uninstall</code> can remove only
+atrain-managed hooks. Existing user hooks are left alone.</p>
+<h2 id="git-automation--git-lfs">Git LFS</h2>
+<p>Sealed shards and media packs are stored in Git LFS. <code>atrain init --git-lfs</code> runs
+<code>git lfs install</code> and tracks:</p>
+<div class="highlight"><pre><span></span><code>/shards/**/*.jsonl.zst
+/media/**/*.pack.zst
+</code></pre></div>
+
+<p>Catalogs and annotations stay in plain Git. The recommended hosting layout is LFS in
+the <strong>same repository</strong> as the code and catalogs.</p>
+<p>Free GitHub LFS quotas are small (storage and monthly bandwidth). Watch growth with:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> estimates what sealing the current staging would add. If the
+archive approaches the quota, prune local caches, use a paid LFS pack, or move the
+archive to a remote with larger LFS limits.</p>
+<blockquote>
+<p>Do not rewrite or force-push archive history. Shards are immutable and other clones
+may already have fetched them.</p>
+</blockquote>
+<h2 id="git-automation--what-is-committed">What is committed</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Tracked by</th>
+<th>Committed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>annotations.jsonl</code></td>
+<td>Git</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>media.index.jsonl</code></td>
+<td>Git</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>shards/**/*.zst</code></td>
+<td>Git LFS</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>Never (gitignored)</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="#configuration">Configuration</a>.</p>
+      </article>
+      <article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Configuration</h1>
+          <p class="page-lede">Every section of atrain.toml, from archive layout to sources and privacy.</p>
+        </header>
+<p>The archive is configured by a single committed file, <code>atrain.toml</code>. <code>atrain init</code>
+creates it from a working template. The loader rejects unknown fields, so a typo
+produces a clear config error instead of being silently ignored.</p>
+<blockquote>
+<p>Local state paths (<code>[query].query_db</code>, <code>staging_dir</code>, <code>cache_dir</code>) must stay under
+<code>.atrain/</code>. Absolute paths and paths outside <code>.atrain/</code> are rejected.</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">Minimal manifest</h2>
+<p>Only <code>manifest_version</code> is strictly required; every other section has defaults.</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>A fresh <code>atrain init</code> writes the full template with all defaults spelled out.</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> and <code>[author]</code></h2>
+<p>Metadata for humans and publishing. Fill these in before sharing the archive.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain&quot;</span>
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Agent Trajectory Index&quot;</span>
+<span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/liyu1981/atrain&quot;</span>
+<span class="n">license</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MIT&quot;</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Your Name&quot;</span>
+<span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;you@example.com&quot;</span>
+<span class="n">github</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;your-handle&quot;</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>Where shards, media, and catalogs live, and how records are encoded.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;shards&quot;</span>
+<span class="n">media_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;media&quot;</span>
+<span class="n">index_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain.index.jsonl&quot;</span>
+<span class="n">sessions_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain.sessions.jsonl&quot;</span>
+<span class="n">annotations_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;annotations.jsonl&quot;</span>
+<span class="n">record_codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span><span class="w">    </span><span class="c1"># &quot;jsonl&quot; | &quot;cbor&quot;</span>
+<span class="n">compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span>
+<span class="n">zstd_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<span class="n">zstd_long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span>
+<span class="c1"># dictionary = &quot;dict/atrain-v1.zdict&quot;</span>
+</code></pre></div>
+
+<p><code>jsonl</code> is the v1 codec. <code>cbor</code> is modeled but not implemented for v1. The dictionary
+is optional; v1 does not use one.</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>When and how staged data becomes shards.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">  </span><span class="c1"># 256 MiB accumulation trigger</span>
+<span class="n">shard_target_compressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span><span class="w">     </span><span class="c1"># 64 MiB soft LFS target</span>
+<span class="n">shard_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">             </span><span class="c1"># 256 MiB hard cap</span>
+<span class="n">commit_absolute_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">536870912</span><span class="w">        </span><span class="c1"># 512 MiB; refuse above this</span>
+<span class="n">seal_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;size&quot;</span><span class="w">                         </span><span class="c1"># &quot;size&quot; | &quot;manual&quot;</span>
+<span class="n">max_record_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8388608</span><span class="w">                   </span><span class="c1"># split larger text into part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4194304</span>
+</code></pre></div>
+
+<p>Sessions are never split across shards. A session larger than the trigger gets its own
+shard and is reported as oversized. The hard cap and absolute refusal are safety rails
+for Git hosting.</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>Binary blobs are stored in separate zstd packs, never inline.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;separate&quot;</span><span class="w">   </span><span class="c1"># &quot;separate&quot; | &quot;none&quot;</span>
+<span class="n">pack_target_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span>
+<span class="n">pack_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span>
+</code></pre></div>
+
+<p><code>none</code> skips image storage. Duplicate blobs are stored once by content hash.</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>Local-only, disposable paths.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/query.db&quot;</span>
+<span class="n">staging_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/staging&quot;</span>
+<span class="n">cache_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/cache&quot;</span>
+<span class="n">fts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;local&quot;</span>
+</code></pre></div>
+
+<p>These paths are relative to the repository root and must stay under <code>.atrain/</code>. The
+query database is rebuildable; deleting it loses no archive data.</p>
+<h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>Where sessions come from.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> is expanded. If <code>root</code> is omitted, the default location for that source is used.
+See <a href="#scanning-real-sessions">Scanning real sessions</a> for the current pipeline status.</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy flag for typed secret redaction. The current CLI scan pipeline
+  always redacts, regardless of this value; keep it <code>true</code> to record the intent.</li>
+<li><code>extra_patterns</code> — reserved for additional regexes. The current Kingfisher-based
+  scanner does not apply them yet.</li>
+<li><code>store_home_paths</code> — when <code>false</code>, the core offers home-path rewriting; the CLI scan
+  pipeline currently preserves paths.</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">auto_push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="n">commit_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain: &quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — expect Git LFS for shards and media packs.</li>
+<li><code>auto_push</code> — reserved for automatic push behavior; the explicit commands are
+  <code>atrain git save --push</code> and <code>atrain git sync</code>.</li>
+<li><code>commit_prefix</code> — the documented commit message prefix (the built-in save message
+  currently uses <code>atrain:</code>).</li>
+</ul>
+<h2 id="configuration--environment-and-flags">Environment and flags</h2>
+<table>
+<thead>
+<tr>
+<th>Variable / flag</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Operate on another archive instead of the current Git worktree</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Stable JSON envelope on stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Suppress non-error human output</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>Disable TUI/CLI styling</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>Clone without downloading LFS shard contents</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="#cli-reference">CLI reference</a>.</p>
+      </article>
+      <article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>CLI reference</h1>
+          <p class="page-lede">Every command and flag, with defaults and usage.</p>
+        </header>
+<p><code>atrain</code> contains both the CLI and the TUI.</p>
+<div class="highlight"><pre><span></span><code>atrain [GLOBAL OPTIONS] &lt;COMMAND&gt;
+</code></pre></div>
+
+<h2 id="cli-reference--global-options">Global options</h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Repository root (default: current Git worktree root)</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Emit the stable JSON envelope on stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Suppress non-error human output</td>
+</tr>
+<tr>
+<td><code>-h</code>, <code>--help</code></td>
+<td>Print help</td>
+</tr>
+<tr>
+<td><code>-V</code>, <code>--version</code></td>
+<td>Print version</td>
+</tr>
+</tbody>
+</table>
+<p>Every command accepts <code>--repo</code>, <code>--json</code>, and <code>--quiet</code>. Exit codes are documented in
+<a href="#json-output-and-exit-codes">JSON output and exit codes</a>.</p>
+<h2 id="cli-reference--commands">Commands</h2>
+<h3 id="cli-reference--init"><code>init</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>--git-lfs<span class="o">]</span>
+</code></pre></div>
+
+<p>Creates <code>atrain.toml</code>, <code>.gitignore</code> entries, <code>.gitattributes</code>, the catalog files, and
+<code>.atrain/</code> local state. <code>--git-lfs</code> runs <code>git lfs install</code> and tracks shard/media
+patterns when <code>git-lfs</code> is available.</p>
+<h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
+</code></pre></div>
+
+<p>Stages <code>N</code> deterministic synthetic sessions (default 3) for demos and tests. This is
+not the real ingest path.</p>
+<h3 id="cli-reference--seal"><code>seal</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>Seals staged sessions into immutable shards and appends catalog lines.
+<code>--max-sessions</code> caps the number of sessions sealed in one run. <code>--dry-run</code> prints the
+plan and writes nothing.</p>
+<h3 id="cli-reference--status"><code>status</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>Reports staging bytes/records/sessions, shard and catalog counts, query-db row counts,
+the seal trigger, and warnings. JSON data is the <code>status::snapshot</code> object.</p>
+<h3 id="cli-reference--doctor"><code>doctor</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
+</code></pre></div>
+
+<p>Checks local state, manifest/catalog drift, and shard integrity. <code>--fix</code> applies safe
+repairs (creating missing local state).</p>
+<h3 id="cli-reference--verify"><code>verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Re-hashes every indexed shard against the catalogs and checks headers/footers. An
+integrity failure exits with code 3.</p>
+<h3 id="cli-reference--query-rebuild"><code>query rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards.</p>
+<h3 id="cli-reference--ls"><code>ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>50</td>
+<td>Maximum rows</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Skip rows for pagination</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Source kind</td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>—</td>
+<td>Exact project ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>Exact model ID</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Started at/after</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Started at/before</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>—</td>
+<td>Case-insensitive title substring</td>
+</tr>
+<tr>
+<td><code>--sort &lt;order&gt;</code></td>
+<td><code>started_desc</code></td>
+<td><code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--search"><code>search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>20</td>
+<td>Maximum hits</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Skip hits</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Source kind</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>—</td>
+<td>One session</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>—</td>
+<td>Message role</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Part kind</td>
+</tr>
+</tbody>
+</table>
+<p>The query is an FTS5 match expression. Use <code>"*"</code> to match everything and quote terms
+containing punctuation.</p>
+<h3 id="cli-reference--show"><code>show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+</code></pre></div>
+
+<p>Renders one session timeline. The default is <code>text</code>; <code>json</code> prints a pretty record
+array; <code>jsonl</code> prints the canonical record stream. <code>--json</code> returns the records inside
+the standard envelope instead.</p>
+<h3 id="cli-reference--stats"><code>stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stats
+</code></pre></div>
+
+<p>Prints shard/session/record/storage counts and, when the query database exists,
+rollups by day/source/project/model and tool usage.</p>
+<h3 id="cli-reference--export"><code>export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--format &lt;fmt&gt;</code></td>
+<td><code>md</code></td>
+<td><code>md</code>, <code>json</code>, <code>jsonl</code></td>
+</tr>
+<tr>
+<td><code>--canonical</code></td>
+<td>off</td>
+<td>Force the canonical JSONL stream</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout</td>
+<td>Write to a file</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Filter for a set export</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>Filter for a set export</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>100</td>
+<td>Cap a set export</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--annotate"><code>annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+</code></pre></div>
+
+<p>Appends to <code>annotations.jsonl</code>. <code>--tag</code> and <code>--note</code> conflict in one invocation.</p>
+<h3 id="cli-reference--annotations"><code>annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+</code></pre></div>
+
+<p>Lists annotations. Filters compose.</p>
+<h3 id="cli-reference--diff"><code>diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Structural comparison of turn/tool sequences.</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save<span class="w"> </span><span class="o">[</span>--push<span class="o">]</span>
+atrain<span class="w"> </span>git<span class="w"> </span>commit
+atrain<span class="w"> </span>git<span class="w"> </span>sync
+atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>See <a href="#git-automation">Git automation</a>.</p>
+<h3 id="cli-reference--repair"><code>repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>repair
+</code></pre></div>
+
+<p>Drops corrupt or missing shards and their catalog lines, then rebuilds the query
+database. Good shards and media packs are untouched. It reports exactly what was
+removed.</p>
+<h3 id="cli-reference--tui"><code>tui</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui<span class="w"> </span><span class="o">[</span>--repo<span class="w"> </span>&lt;path&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-color<span class="o">]</span><span class="w"> </span><span class="o">[</span>--print-keys<span class="o">]</span>
+</code></pre></div>
+
+<p>Starts the terminal UI. <code>--print-keys</code> prints the keymap and exits without needing a
+TTY. See <a href="#terminal-ui">Terminal UI</a>.</p>
+<h2 id="cli-reference--exit-codes">Exit codes</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Success</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Runtime / IO / parse error</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Usage or config error</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Integrity error</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Git / LFS precondition</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Seal aborted</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="#json-output-and-exit-codes">JSON output and exit codes</a>.</p>
+      </article>
+      <article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>JSON output and exit codes</h1>
+          <p class="page-lede">The stable JSON envelope, stdout/stderr contract, and exit codes.</p>
+        </header>
+<p>Every command supports <code>--json</code> for scripting. The contract is deliberately small and
+stable.</p>
+<h2 id="json-output-and-exit-codes--the-envelope">The envelope</h2>
+<p>On success:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>On failure:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verify&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;integrity: shard ... does not match catalog&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>Whether the command succeeded</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>Stable command name (for example <code>query-rebuild</code>)</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>Command-specific payload; <code>null</code> on failure</td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>Non-fatal messages</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>Fatal error strings; empty on success</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> owns <strong>stdout</strong>: progress and human output go to stderr, and the JSON envelope
+is the only thing on stdout. This makes it safe to pipe into <code>jq</code>.</p>
+<h2 id="json-output-and-exit-codes--examples">Examples</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.staging&#39;</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;.data.sessions[].session_id&#39;</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.hits | length&#39;</span>
+atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.records | length&#39;</span>
+</code></pre></div>
+
+<p>Check success in a script:</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>atrain<span class="w"> </span>verify<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;.ok&#39;</span><span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive is healthy&quot;</span>
+<span class="k">else</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive needs attention&quot;</span>
+<span class="k">fi</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">Exit codes</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+<th>Typical cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Success</td>
+<td>Command completed</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Runtime / IO / parse</td>
+<td>Missing file, malformed JSON, time parse</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Usage or config</td>
+<td>Bad flag, missing <code>atrain.toml</code>, invalid manifest</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Integrity</td>
+<td>Corrupt shard, catalog mismatch, unknown session</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Git / LFS precondition</td>
+<td>Preflight failure, LFS not tracked, lock held</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>Seal aborted</td>
+<td>Seal safety rail tripped</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> does not change the exit code. A failed command still exits non-zero even
+though it prints a valid envelope.</p>
+<h2 id="json-output-and-exit-codes--human-output">Human output</h2>
+<p>Without <code>--json</code>, commands print readable text or pretty JSON depending on the
+command. <code>--quiet</code> suppresses non-error output; errors still go to stderr. Progress
+messages are written to stderr, so redirecting stdout never loses them.</p>
+<h2 id="json-output-and-exit-codes--stability">Stability</h2>
+<ul>
+<li>Command names and envelope keys are stable.</li>
+<li><code>data</code> shapes are documented per command where they are public (<code>status</code>, <code>ls</code>,
+  <code>search</code>, <code>show</code>, <code>stats</code>, <code>export</code>, <code>git</code>).</li>
+<li>New fields may be added; consumers should ignore unknown keys.</li>
+<li>Exit codes are part of the contract; scripts may rely on them.</li>
+</ul>
+<p>Next: <a href="#archive-format">Archive format</a>.</p>
+      </article>
+      <article class="doc-article prose" id="archive-format">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>Archive format</h1>
+          <p class="page-lede">Shard structure, hashes, catalogs, media packs, and the query database.</p>
+        </header>
+<p>The committed archive is plain files in a Git repository. Shards hold the records;
+small text catalogs index them.</p>
+<h2 id="archive-format--repository-layout">Repository layout</h2>
+<div class="highlight"><pre><span></span><code>atrain.toml                    # manifest (committed)
+atrain.index.jsonl             # shard catalog (committed)
+atrain.sessions.jsonl          # session -&gt; shard catalog (committed)
+annotations.jsonl              # tags/notes (committed)
+media.index.jsonl              # media blob -&gt; pack index (committed)
+shards/YYYY/MM/&lt;shard&gt;.jsonl.zst   # records (Git LFS)
+media/YYYY/MM/&lt;pack&gt;.pack.zst      # binary media (Git LFS)
+.atrain/                       # local state, never committed
+├── staging/
+├── query.db
+├── cache/
+├── locks/
+├── logs/
+└── instance.toml
+</code></pre></div>
+
+<h2 id="archive-format--shards">Shards</h2>
+<p>A shard is one zstd-compressed canonical JSONL stream:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<ul>
+<li><strong>Header</strong> — <code>v</code>, <code>shard_id</code>, <code>record_codec</code>, <code>compression</code>, optional
+  <code>dict_version</code>, <code>tool_version</code>, <code>created_at</code> (epoch ms), <code>source_kinds</code>, metadata.</li>
+<li><strong>Body</strong> — session records and their messages, parts, events, media refs, and chunks.
+  Sessions are ordered by <code>(started_at, id)</code>; a session's child records follow it.</li>
+<li><strong>Footer</strong> — <code>record_count</code>, <code>session_count</code>, <code>logical_sha256</code>, <code>created_at</code>.</li>
+</ul>
+<p><code>logical_sha256</code> is blake3 over the uncompressed canonical bytes of header + body,
+excluding the footer. <code>file_sha256</code> (in the index) is over the compressed file. This
+separation means repacking at a different zstd level changes the file hash but not the
+logical identity.</p>
+<p>A session is never split across shards. If a single session exceeds the seal trigger,
+it gets a dedicated shard and is reported as oversized. Every committed shard stays
+under the hard cap (default 256 MiB; target 64 MiB compressed).</p>
+<h2 id="archive-format--canonical-records">Canonical records</h2>
+<p>Records are JSON objects with a <code>type</code> tag:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="s2">&quot;session&quot;</span><span class="p">,</span><span class="nt">&quot;v&quot;</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="s2">&quot;pi&quot;</span><span class="p">,</span><span class="err">...</span><span class="p">}</span>
+<span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="s2">&quot;message&quot;</span><span class="p">,</span><span class="nt">&quot;v&quot;</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;seq&quot;</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="s2">&quot;user&quot;</span><span class="p">,</span><span class="err">...</span><span class="p">}</span>
+<span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="s2">&quot;part&quot;</span><span class="p">,</span><span class="nt">&quot;v&quot;</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;message_id&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;seq&quot;</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="s2">&quot;text&quot;</span><span class="p">,</span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="err">...</span><span class="p">}</span>
+</code></pre></div>
+
+<p>Canonicalization means:</p>
+<ul>
+<li>keys are sorted;</li>
+<li>cost is a decimal string, not a float;</li>
+<li>timestamps are epoch milliseconds;</li>
+<li>unknown/future fields are preserved in an <code>extra</code> map and survive round trips;</li>
+<li>IDs are deterministic from source identity and record identity.</li>
+</ul>
+<p>Record types: <code>session</code>, <code>session_event</code>, <code>message</code>, <code>part</code>, <code>part_chunk</code>,
+<code>media_ref</code>, plus <code>shard_header</code> and <code>shard_footer</code>.</p>
+<h3 id="archive-format--oversized-parts">Oversized parts</h3>
+<p>Text larger than <code>[seal].payload_chunk_bytes</code> (default 4 MiB) is split into
+<code>part_chunk</code> records at UTF-8-safe boundaries. Readers reassemble the bytes exactly;
+the chunking is an internal storage detail.</p>
+<h2 id="archive-format--catalogs">Catalogs</h2>
+<h3 id="archive-format--atrainindexjsonl"><code>atrain.index.jsonl</code></h3>
+<p>One line per shard:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;shard_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2026-12-10T20-29-13Z-0a1614c9-0001&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;path&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;shards/2026/12/2026-12-10T20-29-13Z-0a1614c9-0001.jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;record_codec&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compression&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;tool_version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0.0.0&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;created_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109792000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;source_kinds&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;pi&quot;</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;logical_sha256&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;file_sha256&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1068</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;uncompressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3852</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;record_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;session_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;session_first_started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109792000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;session_last_started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109852000</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="archive-format--atrainsessionsjsonl"><code>atrain.sessions.jsonl</code></h3>
+<p>One line per session:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;shard_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;project_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109792000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;ended_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109822000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;model_provider&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;anthropic&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;model_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;record_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;message_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;session_hash&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>This catalog lets <code>ls</code>/<code>show</code> work without the query database and makes session
+lookup cheap.</p>
+<h3 id="archive-format--annotations">Annotations</h3>
+<p><code>annotations.jsonl</code> is append-only. Adding a tag or note never rewrites a shard.</p>
+<h3 id="archive-format--media-index">Media index</h3>
+<p><code>media.index.jsonl</code> maps <code>blake3(content)</code> to a pack path, offset, and length. Binary
+blobs are stored once and never base64-inlined into records.</p>
+<h2 id="archive-format--media-packs">Media packs</h2>
+<p>Media packs are length-prefixed, zstd-compressed binary files. The index is plain JSONL
+so it merges cleanly. Missing or corrupt packs are reported as integrity errors.</p>
+<h2 id="archive-format--query-database">Query database</h2>
+<p><code>.atrain/query.db</code> is SQLite (WAL) with <code>sessions</code>, <code>messages</code>, <code>parts</code>,
+<code>session_events</code>, and an FTS5 table over part text and tool names. It is derived:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>The rebuild is deterministic from the shards. The database is never committed and may
+be deleted at any time.</p>
+<h2 id="archive-format--integrity-model">Integrity model</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>What it catches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain verify</code></td>
+<td>Shard bytes vs. <code>file_sha256</code>, header/footer, logical hash</td>
+</tr>
+<tr>
+<td><code>atrain doctor</code></td>
+<td>Missing catalogs, local state drift, manifest issues</td>
+</tr>
+<tr>
+<td><code>atrain status</code></td>
+<td>Staging/seal/query-db health and warnings</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>LFS tracking, shard caps, lock, <code>.gitignore</code></td>
+</tr>
+</tbody>
+</table>
+<p>If a shard fails verification, <code>atrain repair</code> removes that shard and its catalog lines
+and rebuilds the query database. Data in the bad shard is lost unless you have a
+backup; good shards are never rewritten.</p>
+<p>Next: <a href="#privacy-and-redaction">Privacy and redaction</a>.</p>
+      </article>
+      <article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>Privacy and redaction</h1>
+          <p class="page-lede">What is redacted, what is never read, and what the archive does not protect.</p>
+        </header>
+<p>Agent sessions are unusually sensitive: they can contain source code, internal
+hostnames, customer data, credentials, and half-finished thoughts. atrain is designed
+to reduce accidental exposure, but it is not a guarantee. Treat an archive as sensitive
+data.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">What atrain does</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">Redaction before storage</h3>
+<p>Redaction runs during scan, before records reach staging. It covers message text,
+thinking, tool arguments, and tool results. Matches are replaced with stable typed
+markers derived from the scanner's rule ID:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>Built-in patterns include:</p>
+<ul>
+<li>OpenAI/Anthropic keys (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab tokens (<code>glpat-</code>)</li>
+<li>AWS access keys (<code>AKIA...</code>)</li>
+<li>Bearer tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> assignments</li>
+<li>Private key blocks</li>
+</ul>
+<p>The current scanner uses Kingfisher's built-in rule catalog. The manifest carries
+<code>[privacy].extra_patterns</code> for future custom rules, but the CLI scan pipeline does not
+apply them yet; treat the built-in catalog as the current coverage.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">Credential stores are never read</h3>
+<p>Source adapters read only session/message/part data. For opencode, only allowlisted
+tables are touched; <code>account</code>, <code>credential</code>, and other auth tables are never read.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">Local state stays local</h3>
+<p><code>.atrain/</code> is gitignored and never committed. It contains staging, the query database,
+caches, locks, logs, and a per-checkout instance ID. It is not part of archive identity.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">Binary media is separate</h3>
+<p>Images and attachments are stored as content-addressed blobs in separate packs, never
+inline or base64 in records. Duplicate blobs are stored once.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">Cost is not a float</h3>
+<p>Cost is stored as a decimal string. Float casts are used only for display rollups, so
+sums do not silently drift.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">What atrain does not do</h2>
+<ul>
+<li><strong>It is not a secret scanner guarantee.</strong> Redaction is pattern-based. Novel token
+  formats, unusual encodings, secrets split across messages, or secrets in binary media
+  may not be caught.</li>
+<li><strong>It does not encrypt the archive.</strong> Shards are compressed, not encrypted. Anyone
+  with repository access can read them.</li>
+<li><strong>It does not scrub media.</strong> Image and attachment bytes are stored as-is (after
+  content hashing and packing).</li>
+<li><strong>It does not prevent you from committing <code>.atrain/</code>.</strong> The generated <code>.gitignore</code>
+  covers it; do not remove those lines.</li>
+<li><strong>It does not rewrite history.</strong> If a secret is committed, rotate it and treat the
+  archive as exposed; rewriting immutable shard history is out of scope.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">Recommendations</h2>
+<ol>
+<li>Keep <code>redact = true</code>.</li>
+<li>Review a sample of sealed sessions before pushing to a shared remote.</li>
+<li>Use a <strong>private</strong> repository for personal archives.</li>
+<li>Review redaction output for your organization's token formats; the built-in rules
+   are not exhaustive.</li>
+<li>Do not store the archive in a public repository unless you have reviewed the
+   content and accept the exposure.</li>
+<li>Rotate any credential that may have been captured, even if redaction appears to have
+   caught it.</li>
+<li>Back up <code>.atrain/</code> only if you need local staging or the query database; it is
+   rebuildable, but it may contain unredacted source data from a failed scan.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">Disabling redaction</h2>
+<p>The current CLI scan pipeline always redacts; there is no supported <code>atrain</code> flag that
+turns it off. The core opencode mapper exposes <code>with_redaction(false)</code> as an audit
+escape hatch for library callers. If you use it, do so in an isolated repository,
+review the output, and re-enable redaction afterwards.</p>
+<p>Next: <a href="#recovery-and-troubleshooting">Recovery and troubleshooting</a>.</p>
+      </article>
+      <article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>Recovery and troubleshooting</h1>
+          <p class="page-lede">Diagnose local state, query database, shard, and Git/LFS problems.</p>
+        </header>
+<p>The archive is append-only and operations are idempotent. Most failures fall into a few
+categories: local state, the disposable query database, a damaged shard, or Git/LFS
+preconditions.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Quick diagnosis</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Is staging/sealing healthy? Is the query DB stale?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>Is local state present and consistent with the manifest/catalogs?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>Do shard bytes match the catalogs?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>Are LFS, shard caps, lock, and <code>.gitignore</code> okay?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">Common problems</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>You are in a directory that is not an initialized archive. Run <code>atrain init</code> in the
+repository root, or pass <code>--repo /path/to/archive</code>.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>The default repo root is the current Git worktree root. Either run from inside the
+repository or pass <code>--repo</code>. <code>atrain init --repo &lt;path&gt;</code> can initialize a directory
+that is not yet a Git repository, but Git operations still need one.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">Ambiguous or unknown session prefix</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>Pass a longer prefix. For an unknown ID, check <code>atrain ls</code> and the session catalog.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">Search fails with <code>no such column: ...</code></h3>
+<p>FTS5 parsed part of your query as an expression. Quote punctuation:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">Query database is corrupt or stale</h3>
+<p>The query database is derived. Delete and rebuild:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>No archive data is lost. If the rebuild fails, run <code>atrain verify</code> to check the shards.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">Shard fails verification</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>verify
+</code></pre></div>
+
+<p>If a shard is truncated, corrupt, or missing:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> drops the bad shard and its catalog lines, then rebuilds the query database.
+It reports exactly what was removed. Good shards and media packs are untouched. <strong>Data
+in the removed shard is lost unless you have a backup</strong> (for example, another clone or
+a Git LFS copy).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">Preflight fails</h3>
+<p><code>atrain git check</code> reports the specific failure. Typical fixes:</p>
+<ul>
+<li><strong>LFS not tracking shards</strong> — run <code>atrain init --git-lfs</code>, or add the patterns to
+  <code>.gitattributes</code>.</li>
+<li><strong>Shard over the hard cap</strong> — inspect <code>atrain stats</code>; the seal logic should prevent
+  this, but a manually added file can trip it. Remove the offending object.</li>
+<li><strong>Lock held</strong> — another atrain process is writing. Wait for it to finish; stale locks
+  are under <code>.atrain/locks/</code>.</li>
+<li><strong><code>.gitignore</code> missing <code>/.atrain/</code></strong> — re-add it (or run <code>atrain init</code>, which appends
+  the entries).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> is not installed</h3>
+<p>Local init, staging, sealing, and browsing work without LFS. Pushing shards does not.
+Install Git LFS and run:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">Clone has LFS pointer files instead of shards</h3>
+<p>If the clone was made with <code>GIT_LFS_SKIP_SMUDGE=1</code>, shards are pointers. Fetch them:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">A scan finds nothing</h3>
+<ul>
+<li>Confirm the source root exists and contains <code>.jsonl</code> session files.</li>
+<li>Check <code>[sources.pi].enabled</code> and <code>root</code> in <code>atrain.toml</code>.</li>
+<li>Run <code>atrain doctor</code> and <code>atrain status</code>.</li>
+<li>Remember that unchanged files are skipped by design; a fully scanned source is a
+  no-op.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Seal aborted (exit code 5)</h3>
+<p>A safety rail tripped: a shard would exceed the hard cap or the commit would exceed the
+absolute maximum. Inspect <code>atrain seal --dry-run</code> and <code>atrain stats</code>, then reduce the
+batch (<code>atrain seal --max-sessions N</code>) or adjust <code>[seal]</code> limits deliberately.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">Rebuilding local state</h2>
+<p>Local state is disposable except for staging, which can be regenerated from sources:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>git<span class="w"> </span>save<span class="w">     </span><span class="c1"># re-scan and re-stage</span>
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>This does not touch committed shards or catalogs. Annotations are in
+<code>annotations.jsonl</code>, so they survive.</p>
+<h2 id="recovery-and-troubleshooting--backups">Backups</h2>
+<ul>
+<li><strong>Committed archive</strong> — clone/push the repository, including LFS objects.</li>
+<li><strong>Catalogs and annotations</strong> — plain Git files.</li>
+<li><strong>Local staging/query DB</strong> — optional and rebuildable. If you back them up, treat
+  them as sensitive; they may contain unredacted data from a failed scan.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">Getting help</h2>
+<p>Include the following in a bug report:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>Redact any paths or session content you do not want to share.</p>
+<p>Next: <a href="#development">Development</a>.</p>
+      </article>
+      <article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">Project</p>
+          <h1>Development</h1>
+          <p class="page-lede">Build, test, lint, preview the site, and contribute.</p>
+        </header>
+<p>atrain is a Rust workspace. The archive and query logic live in <code>atrain-core</code>; the
+<code>atrain</code> binary (CLI + TUI) lives in <code>atrain-cli</code>.</p>
+<h2 id="development--layout">Layout</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
+crates/atrain-cli/    # `atrain` binary: clap commands and the ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymized/synthetic test inputs
+doc/                  # design and execution plans
+website/              # static documentation site (HTML/CSS/JS)
+scripts/              # release helper
+.atrain/              # local-only state (gitignored)
+</code></pre></div>
+
+<h2 id="development--build-and-test">Build and test</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build
+cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--all
+cargo<span class="w"> </span>fmt<span class="w"> </span>--all<span class="w"> </span>--<span class="w"> </span>--check
+cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
+</code></pre></div>
+
+<p>CI runs the format, clippy, and test checks on Linux, macOS, and Windows, with LFS
+smudge disabled so code builds stay small.</p>
+<h2 id="development--try-a-local-archive">Try a local archive</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>query<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+</code></pre></div>
+
+<p>Use <code>--json</code> to assert on command output in tests and scripts.</p>
+<h2 id="development--documentation-site">Documentation site</h2>
+<p>The site is plain static HTML, CSS, and JavaScript in <code>website/</code>. There is no build
+step and no framework:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          landing page
+├── docs.html           all documentation in one page
+├── 404.html            not-found page
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>Preview locally:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span>-d<span class="w"> </span>website<span class="w"> </span><span class="m">8000</span>
+<span class="c1"># open http://localhost:8000/</span>
+</code></pre></div>
+
+<p>The GitHub Actions workflow <code>.github/workflows/pages.yml</code> uploads <code>website/</code> directly to
+GitHub Pages on every push to <code>master</code>/<code>main</code>. Enable <strong>Settings → Pages → Build and
+deployment → Source: GitHub Actions</strong> once in the repository settings.</p>
+<h3 id="development--writing-docs">Writing docs</h3>
+<ul>
+<li>Add an <code>&lt;article class="doc-article" id="..."&gt;</code> to <code>website/docs.html</code> and a matching
+  link in the sidebar.</li>
+<li>Keep commands copy-pasteable and consistent with <code>atrain --help</code>.</li>
+<li>Test code examples in a scratch archive before committing them.</li>
+<li>Search, the table of contents, theme switching, and code copy buttons are handled by
+  <code>website/assets/app.js</code>; no generated index is needed.</li>
+</ul>
+<h2 id="development--design-documents">Design documents</h2>
+<p>The repository keeps its design and execution plans in <code>doc/</code>:</p>
+<ul>
+<li><code>doc/plan.md</code> — architecture, data model, storage decisions.</li>
+<li><code>doc/execution-plan.md</code> — phases, tasks, gates.</li>
+<li><code>doc/decisions.md</code> — locked v1 decisions and deferred items.</li>
+<li><code>doc/research-notes.md</code> — observed source formats and measurements.</li>
+</ul>
+<p>Read those before changing archive format, hashing, or storage behavior.</p>
+<h2 id="development--contributing">Contributing</h2>
+<ul>
+<li>Keep the archive append-only; never rewrite a committed shard.</li>
+<li>Add tests for behavior changes, especially around hashing, sealing, redaction, and
+  query rebuilds.</li>
+<li>Run the full check set before opening a pull request:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>Do not commit anything under <code>.atrain/</code>.</li>
+<li>Do not create commits on someone else's behalf without being asked.</li>
+</ul>
+      </article>
+      <article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Project</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">Common questions about sources, storage, privacy, Git, and archive size.</p>
+        </header>
+<h3 id="faq--what-is-atrain">What is atrain?</h3>
+<p>A durable, queryable archive of local agent session histories. It normalizes sessions
+from agent tools into canonical records, seals them into immutable compressed shards,
+stores them in Git + Git LFS, and projects them into a disposable SQLite database for
+listing, search, and browsing.</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">Does atrain replace pi / PiG / opencode?</h3>
+<p>No. It reads their session data; it does not run agents or replay sessions. The agents
+keep their own histories, and atrain archives a normalized copy.</p>
+<h3 id="faq--where-is-my-data-stored">Where is my data stored?</h3>
+<ul>
+<li><strong>Archive</strong> — in the Git repository you initialize: <code>shards/</code>, <code>media/</code>, and the
+  JSONL catalogs.</li>
+<li><strong>Local state</strong> — under <code>.atrain/</code> in the same repository: staging, query database,
+  cache, locks, logs. Never committed.</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">Does atrain upload my sessions anywhere?</h3>
+<p>Only when you run a Git push (<code>atrain git sync</code> or <code>atrain git save --push</code>) to the
+remote you configured. There is no atrain server and no telemetry.</p>
+<h3 id="faq--can-i-use-atrain-without-git">Can I use atrain without Git?</h3>
+<p>You can initialize with <code>--repo</code>, stage synthetics, seal, and browse locally. Git is
+required for the sync/commit workflow and for cloning an existing archive. The archive
+format itself is plain files, so you can back it up without Git if you prefer.</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">Can two machines write to the same archive?</h3>
+<p>No. The design is <strong>single writer</strong>. One machine or cron job pushes; other machines can
+clone and read. Concurrent writers can conflict, and shards are immutable, so recovery
+is awkward. If you need multi-writer sync, this is not the tool for that.</p>
+<h3 id="faq--which-sources-are-supported">Which sources are supported?</h3>
+<p>The scan pipeline currently reads the <strong>pi</strong> source root (<code>[sources.pi]</code>). PiG uses the
+same JSONL format and adapters exist in core, but the CLI scan loop does not yet walk
+<code>[sources.pig]</code>. opencode support exists in core but is not yet wired into the CLI scan.
+See <a href="#scanning-real-sessions">Scanning real sessions</a> for the current status.</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">Why is there no <code>atrain ingest</code> command?</h3>
+<p>Scanning is currently part of <code>atrain git save</code> and the TUI's <strong>Scan</strong> action. The core
+pipeline is available as a library function; a dedicated CLI subcommand may land as the
+source adapters are wired up.</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">Does redaction guarantee no secrets are stored?</h3>
+<p>No. Redaction is pattern-based and best-effort. It catches common token formats but not
+everything, and it does not scrub binary media. Use a private repository and review
+before publishing. See <a href="#privacy-and-redaction">Privacy and redaction</a>.</p>
+<h3 id="faq--can-i-delete-atrain">Can I delete <code>.atrain/</code>?</h3>
+<p>Yes, with caveats. <code>.atrain/query.db</code> is always disposable and rebuildable. Staging is
+disposable but requires a re-scan to regenerate. Locks, logs, and caches are
+disposable. Do not delete <code>.atrain/</code> while a scan or seal is running.</p>
+<h3 id="faq--how-big-will-the-archive-get">How big will the archive get?</h3>
+<p>It depends on how much you talk to agents. Shards are zstd-compressed; <code>atrain stats</code>
+reports the compression ratio and <code>projected_lfs_bytes</code> for current staging. Watch Git
+LFS storage and bandwidth quotas. A 256 MiB uncompressed shard target and 64 MiB
+compressed soft target keep individual objects manageable.</p>
+<h3 id="faq--why-is-the-query-database-not-committed">Why is the query database not committed?</h3>
+<p>It is a derived projection. Committing SQLite would create binary merge conflicts,
+duplicate data, and a second source of truth. Shards are the source of truth; the query
+database is rebuilt on demand.</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">Can I browse the archive in a web browser?</h3>
+<p>Not today. atrain is a CLI and TUI. A hosted web UI is explicitly out of scope for v1;
+this site documents the tool, it does not serve archive data.</p>
+<h3 id="faq--how-do-i-start-over">How do I start over?</h3>
+<p>For a scratch archive:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>For a real archive, do <strong>not</strong> delete committed shards casually. To reset only local
+state:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>git<span class="w"> </span>save
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">What is the license?</h3>
+<p>MIT. See the <code>LICENSE</code> file in the repository.</p>
+<h3 id="faq--where-do-i-report-bugs">Where do I report bugs?</h3>
+<p>Open an issue at <a href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a>. Include the output of
+<code>atrain --version</code>, <code>atrain status --json</code>, and <code>atrain doctor --json</code>, with paths and
+content redacted as needed.</p>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html">
+          <img src="assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="#installation">Installation</a>
+        <a href="#quick-start">Quick start</a>
+        <a href="#scanning-real-sessions">Scanning sessions</a>
+        <a href="#terminal-ui">Terminal UI</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="#cli-reference">CLI</a>
+        <a href="#archive-format">Archive format</a>
+        <a href="#privacy-and-redaction">Privacy</a>
+        <a href="#recovery-and-troubleshooting">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="#development">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+      <span>Built as static HTML. No tracking.</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="assets/app.js" defer></script>
+</body>
+</html>

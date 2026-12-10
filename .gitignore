@@ -14,5 +14,3 @@
 *.swp
 .DS_Store
 
-# mdBook build output
-/website/book/
