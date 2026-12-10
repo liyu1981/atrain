@@ -306,3 +306,111 @@ Git LFS in the same GitHub repo (single repository). Free tier: 1 GB storage
 approaches ~10 GB or the bandwidth limit. LFS scope is limited to
 `shards/**/*.jsonl.zst`, `shards/**/*.cbor.zst`, and `media/**/*.pack.zst`;
 plain-text catalogs stay in plain Git.
+
+## Archive format spec
+
+### Shards
+A shard is one zstd-compressed file under `shards/YYYY/MM/<shard-id>.jsonl.zst`,
+tracked by Git LFS. Its canonical record stream (JSONL, sorted keys) is:
+
+```
+shard_header
+<session records in (started_at, id) order>
+shard_footer
+```
+
+- `shard_header`: `shard_id`, `record_codec` (`jsonl`), `compression` (`zstd`),
+  `tool_version`, `created_at`, `source_kinds`. No dictionary in v1.
+- `shard_footer`: `record_count`, `session_count`, `logical_sha256`
+  (blake3 over header+body, excluding the footer), `created_at`.
+- `logical_sha256` identifies the logical content; `file_sha256` (in the
+  catalog index) identifies the compressed bytes. Repacking at a different
+  zstd level changes `file_sha256` but not `logical_sha256`.
+
+Sessions are never split across shards; a session larger than the seal
+trigger gets a dedicated shard (reported as oversized). Every committed
+shard is under the hard cap (256 MiB; target 64 MiB).
+
+### Catalogs (plain Git, never LFS)
+- `atrain.index.jsonl` — one line per shard: `shard_id`, `path`,
+  `file_sha256`, `logical_sha256`, `bytes`, `uncompressed_bytes`, counts.
+- `atrain.sessions.jsonl` — one line per session → shard mapping.
+- `annotations.jsonl` — tags/notes, never shard-rewritten on rebuild.
+- `media.index.jsonl` — `blake3(content)` → pack, offset, length.
+
+### Query DB (disposable, derived)
+`.atrain/query.db` (SQLite, WAL) is materialized from shards on
+`atrain query rebuild`. It holds `sessions`, `messages`, `parts`, and an
+FTS5 `parts_fts` table. It can always be deleted and rebuilt with
+identical results; v1 DBs are refused (run `atrain query rebuild`).
+
+## Recovery / runbook
+
+All operations are idempotent and the archive is append-only; here is what
+to do for each failure mode:
+
+| Problem | Detection | Recovery |
+|---------|-----------|----------|
+| Truncated / corrupt shard | `atrain verify` fails with integrity error | `atrain repair` drops the bad shard + its catalog lines and rebuilds the query DB; data in that shard is lost unless you have a backup |
+| Shard missing from disk | `atrain verify` / `atrain check` | Same as above (treat as corrupt) |
+| Corrupt query DB | `atrain query rebuild` fails to open `.atrain/query.db` | `rm .atrain/query.db*` then `atrain query rebuild` (query DB is derived; nothing is lost) |
+| Query DB stale vs index | `atrain status` / `atrain check` warns | `atrain query rebuild` |
+| Preflight fails (oversized shard, LFS not tracked) | `atrain git check` / `atrain git save` fails | Fix `.gitattributes` / remove the oversized object, then re-run |
+
+`atrain repair` never rewrites a good shard and never touches media packs.
+It reports exactly which shards and sessions were removed.
+
+## Privacy notes
+
+- Redaction is **on by default** for all adapters: message text, thinking,
+  tool arguments, and tool output pass through typed redaction
+  (`«redacted:kind»`) before storage. `with_redaction(false)` is an explicit
+  audit escape hatch.
+- Credential/account tables are never read from opencode (only allowlisted
+  tables: sessions, messages, parts).
+- Cost is stored as a decimal string, never a float (`CAST(... AS REAL)` only
+  for display rollups).
+- `.atrain/` (staging, query DB, locks, logs, cache) is gitignored and never
+  committed; it never leaves the local machine.
+- Media blobs live in separate zstd packs (never inline/base64 in records);
+  duplicate blobs are stored once by `blake3(content)` hash.
+- The TUI never pushes to Git; every mutating operation (seal/save/verify/
+  rebuild/prune) requires explicit `y` confirmation.
+
+## CLI reference
+
+Every command accepts `--repo <path>`, `--json` (stable envelope on stdout),
+and `--quiet`. Exit codes: 0 success, 1 runtime/IO, 2 usage/config,
+3 integrity, 4 git/LFS, 5 seal aborted.
+
+```
+init [--git-lfs]              create manifest, catalogs, .gitignore, .gitattributes
+stage-synthetics --n N        stage N deterministic synthetic sessions (dev aid)
+seal [--max-sessions N] [--dry-run]
+                              seal staged sessions into shards + catalogs
+status                        staging/seal/query-db health (JSON: status::snapshot)
+doctor [--fix]                check and repair repo-local state (JSON: doctor::run)
+verify                        re-hash every indexed shard against the catalogs
+query rebuild                 rebuild .atrain/query.db from all shards
+ls [--source|--project|--model|--since|--until|--title|--sort|--limit|--offset]
+                              list sealed sessions (SQL filters, nothing in memory)
+search <query> [--limit|--offset|--source|--session|--role|--kind]
+                              FTS5 search over part text + tool names
+show <session-id> [--format text|json]
+                              render one session timeline
+stats                         shard/session/record/storage + rollups (JSON: stats::snapshot)
+export <session-prefix> [--format md|json|jsonl] [--canonical] [--out file]
+                              export a session or filtered set
+annotate <session> [--tag T|--note N]     append a tag/note (annotations.jsonl)
+annotations [--session|--kind|--value]     list annotations
+diff <a> <b>                  structural turn/tool comparison of two sessions
+git save [--push]             scan → seal → commit (no-op ⇒ no commit)
+git commit                    commit pending shards/catalogs/.gitattributes
+git sync                      single-writer fetch+rebase pull, then push
+git check                     preflight: lock, git, LFS, shard caps, gitignore
+git hook-install              pre-commit (blocks on failed check) + pre-push (warns)
+git hook-uninstall            remove atrain-managed hooks (never user hooks)
+repair                        drop corrupt/missing shards, rebuild query DB
+```
+
+TUI: `cargo run -p atrain-tui -- --repo <path>` — `?` shows the full keymap.

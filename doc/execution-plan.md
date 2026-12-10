@@ -271,10 +271,10 @@ and a release artifact builds on three OSes.
 
 **Phase 7 exit checklist**
 
-- [ ] Performance and size budgets met.
-- [ ] Corruption/recovery paths tested.
-- [ ] 3-OS CI and release artifact.
-- [ ] Docs cover install, daily use, Git/LFS, and recovery.
+- [x] Performance and size budgets met.
+- [x] Corruption/recovery paths tested.
+- [x] 3-OS CI and release artifact.
+- [x] Docs cover install, daily use, Git/LFS, and recovery.
 
 ---
 
