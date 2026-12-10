@@ -108,7 +108,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         View::Detail => detail_lines(app, area),
         View::Search => search_lines(app, area),
         View::Actions => actions_lines(app, area),
-        View::Stats => vec![placeholder("Stats lands in P5-7.")],
+        View::Stats => stats_lines(app, area),
         View::Maintenance => vec![placeholder("Maintenance lands in P5-8.")],
     };
     let style = if no_color {
@@ -127,6 +127,89 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
 fn placeholder(text: &str) -> Line<'static> {
     Line::from(text.to_string())
+}
+
+/// Stats & budget body (P5-7): rollups, compression ratio, projected LFS
+/// growth — same numbers as `atrain stats --json`.
+fn stats_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
+    let w = area.width as usize;
+    let mut out = Vec::new();
+    let Some(snap) = &app.stats_snapshot else {
+        out.push(placeholder("no stats — open a repo first"));
+        return out;
+    };
+    out.push(Line::from(format!(
+        " {} shard(s), {} session(s), {} record(s)",
+        snap.shards, snap.sessions, snap.records
+    )));
+    out.push(Line::from(format!(
+        " storage: {} uncompressed / {} compressed ({:.1}%) / {} media",
+        crate::util::human_bytes(snap.uncompressed_bytes),
+        crate::util::human_bytes(snap.compressed_bytes),
+        snap.compression_ratio * 100.0,
+        crate::util::human_bytes(snap.media_bytes),
+    )));
+    out.push(Line::from(format!(
+        " projected LFS growth if staging sealed now: {}",
+        crate::util::human_bytes(snap.projected_lfs_bytes)
+    )));
+    let Some(rollups) = &snap.rollups else {
+        out.push(Line::from(""));
+        out.push(Line::from(
+            " query db not materialized — rollups unavailable",
+        ));
+        return out;
+    };
+    out.push(Line::from(""));
+    out.push(Line::from(" by source:"));
+    if let Some(obj) = rollups["by_source"].as_object() {
+        for (k, v) in obj {
+            out.push(Line::from(format!(
+                "   {k}: {} session(s), {} message(s)",
+                v["sessions"].as_u64().unwrap_or(0),
+                v["messages"].as_u64().unwrap_or(0),
+            )));
+        }
+    }
+    out.push(Line::from(" by model:"));
+    if let Some(arr) = rollups["by_model"].as_array() {
+        for row in arr.iter().take(5) {
+            out.push(Line::from(crate::util::truncate(
+                &format!(
+                    "   {}: {} session(s), {} message(s), ${:.2}",
+                    row["key"].as_str().unwrap_or("?"),
+                    row["sessions"].as_u64().unwrap_or(0),
+                    row["messages"].as_u64().unwrap_or(0),
+                    row["cost_usd"].as_f64().unwrap_or(0.0),
+                ),
+                w,
+            )));
+        }
+    }
+    out.push(Line::from(" tool usage:"));
+    if let Some(arr) = rollups["tool_usage"].as_array() {
+        for t in arr.iter().take(5) {
+            out.push(Line::from(format!(
+                "   {}: {} call(s), {} error(s)",
+                t["tool"].as_str().unwrap_or("?"),
+                t["calls"].as_u64().unwrap_or(0),
+                t["errors"].as_u64().unwrap_or(0),
+            )));
+        }
+    }
+    out.push(Line::from(""));
+    out.push(Line::from(" sessions by day (latest 5):"));
+    if let Some(arr) = rollups["sessions_by_day"].as_array() {
+        for row in arr.iter().rev().take(5) {
+            out.push(Line::from(format!(
+                "   {}: {} session(s), {} message(s)",
+                row["key"].as_str().unwrap_or("?"),
+                row["sessions"].as_u64().unwrap_or(0),
+                row["messages"].as_u64().unwrap_or(0),
+            )));
+        }
+    }
+    out
 }
 
 /// Actions body (P5-6): staged/sealed byte counts, action list, results.

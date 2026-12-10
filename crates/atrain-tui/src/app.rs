@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use atrain_core::config::Repo;
 use atrain_core::query::QueryConnection;
-use atrain_core::status::StatusSnapshot;
+use atrain_core::status::{StatsSnapshot, StatusSnapshot};
 
 use crate::actions::ActionsState;
 use crate::detail::DetailState;
@@ -76,6 +76,8 @@ pub struct App {
     pub search: SearchState,
     /// Scan/Seal/Save control surface state (P5-6).
     pub actions: ActionsState,
+    /// Stats/budget snapshot (P5-7), same source as `atrain stats --json`.
+    pub stats_snapshot: Option<StatsSnapshot>,
     /// Lazily-opened query DB connection (the UI reads only the query
     /// layer; the DB auto-materializes if missing).
     pub query_conn: Option<QueryConnection>,
@@ -113,6 +115,7 @@ impl App {
             detail: None,
             search: SearchState::default(),
             actions: ActionsState::default(),
+            stats_snapshot: None,
             query_conn: None,
         }
     }
@@ -260,9 +263,17 @@ impl App {
                 }
             }
             KeyCode::Char('a') | KeyCode::F(4) => self.view = View::Actions,
-            KeyCode::Char('t') | KeyCode::F(5) => self.view = View::Stats,
+            KeyCode::Char('t') | KeyCode::F(5) => {
+                self.view = View::Stats;
+                self.refresh_quiet();
+            }
             KeyCode::Char('m') | KeyCode::F(6) => self.view = View::Maintenance,
-            KeyCode::Char('r') => self.refresh(),
+            KeyCode::Char('r') => {
+                self.refresh();
+                if self.view == View::Stats {
+                    self.refresh_quiet();
+                }
+            }
             _ => {}
         }
         !self.quit
@@ -290,11 +301,20 @@ impl App {
     /// (used after confirmed actions so their result stays visible).
     pub fn refresh_quiet(&mut self) {
         if let Some(repo) = &self.repo {
-            let snap = atrain_core::status::snapshot(repo).ok();
-            if let Some(snap) = snap {
+            if let Ok(snap) = atrain_core::status::snapshot(repo) {
                 self.status_snapshot = Some(snap);
                 self.errors.clear();
             }
+            if let Ok(snap) = atrain_core::status::stats_snapshot(repo) {
+                self.stats_snapshot = Some(snap);
+            }
+        }
+    }
+
+    /// Load the stats snapshot if missing (stats view auto-loads).
+    pub fn ensure_stats(&mut self) {
+        if self.repo.is_some() && self.stats_snapshot.is_none() {
+            self.refresh_quiet();
         }
     }
 

@@ -140,3 +140,87 @@ mod tests {
         assert_eq!(snap.shard_dir_bytes, 1234);
     }
 }
+
+/// Everything `atrain stats` reports, as one plain-data snapshot shared by
+/// the CLI and the TUI stats view (P5-7), so numbers can never drift.
+#[derive(Debug, Clone, Serialize)]
+pub struct StatsSnapshot {
+    pub shards: usize,
+    pub sessions: usize,
+    pub records: u64,
+    pub uncompressed_bytes: u64,
+    pub compressed_bytes: u64,
+    pub media_bytes: u64,
+    /// compressed / uncompressed (0.0 when nothing sealed yet).
+    pub compression_ratio: f64,
+    /// Estimated LFS growth if all staging were sealed now:
+    /// staging bytes x current compression ratio.
+    pub projected_lfs_bytes: u64,
+    /// Query-DB rollups when materialized; `None` otherwise.
+    pub rollups: Option<serde_json::Value>,
+}
+
+/// Collect the stats snapshot. Rollups come from the query DB when it is
+/// materialized; a missing DB omits them rather than failing.
+pub fn stats_snapshot(repo: &crate::config::Repo) -> Result<StatsSnapshot> {
+    use crate::catalog::{SessionCatalogEntry, ShardIndexEntry, read_entries};
+
+    let index = read_entries::<ShardIndexEntry>(&repo.index_path())?;
+    let sessions = read_entries::<SessionCatalogEntry>(&repo.sessions_path())?;
+    let total_uncompressed: u64 = index.iter().map(|s| s.uncompressed_bytes).sum();
+    let total_compressed: u64 = index.iter().map(|s| s.bytes).sum();
+    let total_records: u64 = index.iter().map(|s| s.record_count).sum();
+    let media_bytes = dir_size(&repo.root.join(&repo.manifest.archive.media_dir)).unwrap_or(0);
+    let compression_ratio = if total_uncompressed > 0 {
+        total_compressed as f64 / total_uncompressed as f64
+    } else {
+        0.0
+    };
+
+    let staging_bytes = crate::staging::StagingStore::new(repo)?.stats()?.bytes;
+    let projected_lfs_bytes = (staging_bytes as f64 * compression_ratio).round() as u64;
+
+    let rollups = if repo.query_db_path().exists() {
+        let conn = QueryDb::connect(repo)?;
+        Some(serde_json::json!({
+            "sessions_by_day": crate::rollup::sessions_by_day(&conn)?,
+            "messages_by_day": crate::rollup::messages_by_day(&conn)?,
+            "by_source": crate::rollup::by_source(&conn)?,
+            "by_project": crate::rollup::by_project(&conn)?,
+            "by_model": crate::rollup::by_model(&conn)?,
+            "tool_usage": crate::rollup::tool_usage(&conn)?,
+        }))
+    } else {
+        None
+    };
+
+    Ok(StatsSnapshot {
+        shards: index.len(),
+        sessions: sessions.len(),
+        records: total_records,
+        uncompressed_bytes: total_uncompressed,
+        compressed_bytes: total_compressed,
+        media_bytes,
+        compression_ratio,
+        projected_lfs_bytes,
+        rollups,
+    })
+}
+
+#[cfg(test)]
+mod stats_tests {
+    use super::*;
+
+    #[test]
+    fn stats_snapshot_empty_repo() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let repo = crate::config::Repo::open(dir.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+        let snap = stats_snapshot(&repo).unwrap();
+        assert_eq!(snap.shards, 0);
+        assert_eq!(snap.compression_ratio, 0.0);
+        assert_eq!(snap.projected_lfs_bytes, 0);
+        assert!(snap.rollups.is_none());
+    }
+}

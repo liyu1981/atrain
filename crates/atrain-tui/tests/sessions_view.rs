@@ -559,3 +559,36 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
     assert!(out.contains("staging:"), "{out}");
     assert!(out.contains("sealed:"), "{out}");
 }
+
+#[test]
+fn stats_view_matches_cli_stats_json() {
+    // P5-7 done-when: numbers match the CLI JSON output. The CLI now prints
+    // `status::stats_snapshot` directly, so both sides read the same struct;
+    // verify the TUI renders its fields and the JSON shape is stable.
+    let dir = tempfile::tempdir().unwrap();
+    seed(dir.path(), 12);
+    let mut app = atrain_tui::App::new();
+    app.open_repo(dir.path().to_path_buf());
+    app.view = atrain_tui::View::Stats;
+    app.refresh_quiet();
+
+    let snap = app.stats_snapshot.clone().expect("stats snapshot");
+    let json = serde_json::to_value(&snap).unwrap();
+    assert_eq!(json["shards"].as_u64(), Some(1));
+    assert_eq!(json["sessions"].as_u64(), Some(12));
+    assert!(json["uncompressed_bytes"].as_u64().unwrap() > 0);
+    assert!(json["compressed_bytes"].as_u64().unwrap() > 0);
+    assert!(json["compression_ratio"].as_f64().unwrap() > 0.0);
+    assert!(json.get("projected_lfs_bytes").is_some());
+    let rollups = json["rollups"].as_object().expect("rollups materialized");
+    assert!(rollups.contains_key("sessions_by_day"));
+    assert!(rollups.contains_key("by_source"));
+    assert!(rollups.contains_key("by_model"));
+    assert!(rollups.contains_key("tool_usage"));
+
+    let out = render_rows(&app);
+    assert!(out.contains("storage:"), "{out}");
+    assert!(out.contains("projected LFS growth"), "{out}");
+    assert!(out.contains("by source:"), "{out}");
+    assert!(out.contains("tool usage:"), "{out}");
+}

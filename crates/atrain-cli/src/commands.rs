@@ -785,25 +785,6 @@ pub fn show(repo: &Repo, session: &str, format: &str, json_mode: bool) -> Result
     Ok(Value::Null)
 }
 
-fn dir_size(dir: &Path) -> Result<u64> {
-    if !dir.is_dir() {
-        return Ok(0);
-    }
-    let mut total = 0u64;
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        for entry in std::fs::read_dir(&d)? {
-            let path = entry?.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if let Ok(meta) = std::fs::metadata(&path) {
-                total += meta.len();
-            }
-        }
-    }
-    Ok(total)
-}
-
 fn count_zst(dir: &Path) -> Result<u64> {
     let mut n = 0;
     let mut stack = vec![dir.to_path_buf()];
@@ -821,80 +802,14 @@ fn count_zst(dir: &Path) -> Result<u64> {
 }
 
 pub fn stats(repo: &Repo, json_mode: bool) -> Result<Value> {
-    let index = catalog::read_entries::<ShardIndexEntry>(&repo.index_path())?;
-    let sessions = catalog::read_entries::<SessionCatalogEntry>(&repo.sessions_path())?;
-    let total_uncompressed: u64 = index.iter().map(|s| s.uncompressed_bytes).sum();
-    let total_compressed: u64 = index.iter().map(|s| s.bytes).sum();
-    let total_records: u64 = index.iter().map(|s| s.record_count).sum();
-    let media_bytes = dir_size(&repo.root.join(&repo.manifest.archive.media_dir)).unwrap_or(0);
-
-    // Rollups come from the query DB when materialized (P4-3); they are
-    // derived, so a missing DB simply omits them rather than failing.
-    let rollups = if repo.query_db_path().exists() {
-        let conn = QueryDb::connect(repo)?;
-        use atrain_core::rollup;
-        Some(json!({
-            "sessions_by_day": rollup::sessions_by_day(&conn)?,
-            "messages_by_day": rollup::messages_by_day(&conn)?,
-            "by_source": rollup::by_source(&conn)?,
-            "by_project": rollup::by_project(&conn)?,
-            "by_model": rollup::by_model(&conn)?,
-            "tool_usage": rollup::tool_usage(&conn)?,
-        }))
-    } else {
-        None
-    };
-
-    let data = json!({
-        "shards": index.len(),
-        "sessions": sessions.len(),
-        "records": total_records,
-        "uncompressed_bytes": total_uncompressed,
-        "compressed_bytes": total_compressed,
-        "media_bytes": media_bytes,
-        "compression_ratio": if total_uncompressed > 0 {
-            total_compressed as f64 / total_uncompressed as f64
-        } else {
-            0.0
-        },
-        "rollups": rollups,
-    });
-
+    let snap = atrain_core::status::stats_snapshot(repo)?;
+    let data = serde_json::to_value(&snap)?;
     if !json_mode {
-        println!("archive stats:");
-        println!("  shards: {}", index.len());
-        println!("  sessions: {}", sessions.len());
-        println!("  records: {total_records}");
-        println!(
-            "  storage: {} uncompressed / {} compressed ({:.1}%) / {} media",
-            human_bytes(total_uncompressed),
-            human_bytes(total_compressed),
-            human_bytes(media_bytes),
-            if total_uncompressed > 0 {
-                total_compressed as f64 / total_uncompressed as f64 * 100.0
-            } else {
-                0.0
-            }
-        );
-        if let Some(r) = &rollups
-            && let Some(tools) = r["tool_usage"].as_array()
-            && !tools.is_empty()
-        {
-            println!("  tool usage:");
-            for t in tools {
-                println!(
-                    "    {}: {} call(s), {} error(s)",
-                    t["tool"].as_str().unwrap_or("?"),
-                    t["calls"].as_u64().unwrap_or(0),
-                    t["errors"].as_u64().unwrap_or(0)
-                );
-            }
-        }
+        println!("{}", serde_json::to_string_pretty(&data)?);
     }
     Ok(data)
 }
 
-/// P4-4 export args for `atrain export`.
 pub struct ExportArgs {
     pub session: Option<String>,
     pub format: String,
@@ -1068,17 +983,3 @@ pub fn annotations_list(
     Ok(json!({ "annotations": items, "shown": items.len() }))
 }
 
-fn human_bytes(n: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
-    let mut val = n as f64;
-    let mut unit = 0;
-    while val >= 1024.0 && unit < UNITS.len() - 1 {
-        val /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{n} {}", UNITS[0])
-    } else {
-        format!("{val:.1} {}", UNITS[unit])
-    }
-}
