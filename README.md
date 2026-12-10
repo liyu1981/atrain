@@ -113,3 +113,48 @@ atrain stats
 ```
 
 Reports shard count, session count, record count, and storage usage.
+
+## Phase 3: opencode + media + oversized payloads
+
+Phase 3 adds opencode ingest alongside pi/PiG.
+
+### opencode sources
+
+atrain reads opencode's SQLite database through a consistent snapshot
+(rusqlite backup API, with a raw-copy fallback including `-wal`/`-shm`
+sidecars). The source DB is opened read-only and never written to, so a
+live, locked opencode instance is safe to scan.
+
+Both schema families are supported and auto-detected:
+
+- **Legacy**: `session` / `message` / `part`
+- **v2**: `session_v2` / `session_message` / `session_part`
+
+When both families exist (migration-era databases), rows reconcile by
+session/message id — v2 wins on conflict — so every session materializes
+exactly once with no duplicated messages or parts. Tool parts derive
+`tool_call` + `tool_result` records with the original call id preserved.
+Only allowlisted tables are read: `account`, `credential`, and any other
+auth tables are never touched.
+
+### Oversized payloads
+
+Part text larger than `[seal].payload_chunk_bytes` (default 4 MiB) is
+split into `part_chunk` records at UTF-8-safe boundaries and reassembled
+byte-exactly. Verified end-to-end with 79 MB payloads (the size observed
+in real opencode `summary.diffs` rows).
+
+### Media packs
+
+Binary blobs (images and attachments) never live in record streams. They
+are written to zstd-compressed packs under `media/` (Git LFS tracked) with
+a plain-JSONL index mapping `blake3(content)` to pack, offset, and length.
+Duplicate blobs are stored once. `[media].store_images` accepts `separate`
+(default) or `none`. Missing or corrupt packs are reported as integrity
+errors.
+
+### Redaction audit
+
+Redaction (on by default) covers opencode tool output and structured
+metadata: every string inside tool arguments, results, and message text is
+scanned with the typed `«redacted:kind»` patterns before storage.

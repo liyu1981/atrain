@@ -167,10 +167,10 @@ verify, and credential tables are never read.
 
 **Phase 3 exit checklist**
 
-- [ ] Legacy and v2 tables reconcile to one canonical session/message set.
-- [ ] 79 MB payload and media packs round-trip.
-- [ ] No credential/account/auth tables are touched.
-- [ ] Shards stay under the hard cap.
+- [x] Legacy and v2 tables reconcile to one canonical session/message set.
+- [x] 79 MB payload and media packs round-trip.
+- [x] No credential/account/auth tables are touched.
+- [x] Shards stay under the hard cap.
 
 ---
 
