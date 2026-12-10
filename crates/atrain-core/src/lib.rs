@@ -23,6 +23,7 @@ pub mod query;
 pub mod redact;
 pub mod save;
 pub mod seal;
+pub mod search;
 pub mod staging;
 pub mod util;
 

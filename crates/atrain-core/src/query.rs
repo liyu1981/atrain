@@ -20,8 +20,9 @@ use crate::model::Record;
 use crate::util::now_epoch_ms;
 
 /// Query schema version. Bump on breaking query-schema changes; older DBs
-/// are rebuilt rather than migrated in v1.
-pub const QUERY_SCHEMA_VERSION: i64 = 1;
+/// are rebuilt rather than migrated in v1. v2 (P4-1): parts_fts carries
+/// tool names; search API lives in `crate::search`.
+pub const QUERY_SCHEMA_VERSION: i64 = 2;
 
 pub struct QueryDb {
     conn: Connection,
@@ -207,6 +208,14 @@ fn migrate(conn: &Connection) -> Result<()> {
             QUERY_SCHEMA_VERSION
         )));
     }
+    if version == 1 {
+        // v1 DBs predate the P4 FTS schema. The query DB is derived and
+        // disposable: require a clean rebuild rather than silently losing
+        // search rows.
+        return Err(Error::Config(
+            "query db is schema v1; run `atrain query rebuild` to upgrade".into(),
+        ));
+    }
     if version == 0 {
         conn.execute_batch(
             "
@@ -305,10 +314,10 @@ fn migrate(conn: &Connection) -> Result<()> {
             );
             CREATE INDEX idx_parts_message ON parts(message_id, seq);
             CREATE INDEX idx_parts_session ON parts(session_id);
-            -- FTS placeholder (P1): search features (P4) build on this.
             CREATE VIRTUAL TABLE parts_fts USING fts5(
                 part_id UNINDEXED,
                 session_id UNINDEXED,
+                tool_name,
                 text
             );
             ",
@@ -476,10 +485,15 @@ fn insert_records(
                     ],
                 )
                 .map_err(rusqlite_err)?;
-                if let Some(text) = &p.text {
+                // Index searchable text and tool name (P4-1). Tool calls with
+                // no text still become findable via their tool name.
+                let text = p.text.as_deref().unwrap_or("");
+                let tool_name = p.tool_name.as_deref().unwrap_or("");
+                if !text.is_empty() || !tool_name.is_empty() {
                     tx.execute(
-                        "INSERT INTO parts_fts (part_id, session_id, text) VALUES (?1, ?2, ?3)",
-                        params![p.id, p.session_id, text],
+                        "INSERT INTO parts_fts (part_id, session_id, tool_name, text)
+                         VALUES (?1, ?2, ?3, ?4)",
+                        params![p.id, p.session_id, tool_name, text],
                     )
                     .map_err(rusqlite_err)?;
                 }
@@ -495,7 +509,7 @@ fn insert_records(
     Ok(())
 }
 
-fn rusqlite_err(e: rusqlite::Error) -> Error {
+pub(crate) fn rusqlite_err(e: rusqlite::Error) -> Error {
     Error::Config(format!("query db: {e}"))
 }
 
