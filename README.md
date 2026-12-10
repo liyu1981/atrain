@@ -68,3 +68,48 @@ GIT_LFS_SKIP_SMUDGE=1 git clone <url>
 
 MIT — see [LICENSE](LICENSE). Author metadata placeholders in `atrain.toml`
 must be filled before publishing.
+## Phase 2: pi/PiG ingest
+
+Phase 2 adds real ingest from pi and PiG session directories.
+
+### Ingest
+
+```bash
+# Scan pi/PiG sessions and stage them
+atrain ingest
+
+# Or limit to N files for testing
+atrain ingest --max-files 10
+```
+
+The ingest pipeline:
+1. Discovers session files under the configured source root
+2. Uses incremental cursors to skip unchanged files
+3. Parses pi/PiG v3 JSONL format (messages, parts, tool calls, usage/cost)
+4. Stages fragments atomically
+
+### Redaction
+
+Secrets are redacted by default before storage. Built-in patterns cover:
+- OpenAI/Anthropic keys (`sk-...`, `sk-or-v1-...`)
+- GitHub tokens (`ghp_`, `gho_`, `github_pat_`)
+- GitLab tokens (`glpat-`)
+- AWS access keys (`AKIA...`)
+- Bearer tokens
+- `*_API_KEY=`, `*_TOKEN=`, `*_SECRET=` assignments
+- Private key blocks
+
+Replacement is stable and typed: `«redacted:openai_key»`.
+
+To disable redaction (not recommended):
+```bash
+atrain ingest --no-redact
+```
+
+### Statistics
+
+```bash
+atrain stats
+```
+
+Reports shard count, session count, record count, and storage usage.
