@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod config;
 pub mod error;
 pub mod ids;
+pub mod ingest;
 pub mod model;
 pub mod pi;
 pub mod query;
