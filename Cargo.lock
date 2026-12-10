@@ -101,6 +101,7 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "blake3",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",
