@@ -399,7 +399,7 @@ fn insert_records(
             Record::SessionEvent(e) => {
                 tx.execute(
                     "INSERT OR REPLACE INTO session_events (id, session_id, seq, type, timestamp, data_json)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6))",
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
                         e.id,
                         e.session_id,
