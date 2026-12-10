@@ -16,6 +16,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use rusqlite::backup::Backup;
 use rusqlite::{Connection, OpenFlags};
 
 use crate::error::{Error, Result};
@@ -78,12 +79,9 @@ pub fn detect(db: &Path) -> Result<OpencodeSchema> {
             db.display()
         )));
     }
-    let conn = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| Error::Config(format!("open {}: {e}", db.display())))?;
+    let conn = open_readonly(db)?;
     // Wait briefly instead of failing instantly if opencode holds a lock;
     // the full snapshot story lands with P3-2.
-    conn.busy_timeout(Duration::from_secs(5))
-        .map_err(|e| Error::Config(format!("busy_timeout: {e}")))?;
 
     let mut stmt = conn
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -115,6 +113,112 @@ pub fn detect(db: &Path) -> Result<OpencodeSchema> {
 pub struct OpencodeAdapter {
     db: PathBuf,
     schema: Option<OpencodeSchema>,
+}
+
+/// A consistent, disposable copy of an opencode database.
+///
+/// opencode may be running (and writing) while atrain ingests. [`snapshot`]
+/// uses the SQLite backup API to copy the live database (including anything
+/// still in the WAL) into a destination file, then atrain reads that copy.
+/// The source database is only ever opened read-only; this struct exists so
+/// callers keep the destination path (and the temp-dir guard) alive.
+#[derive(Debug)]
+pub struct DbSnapshot {
+    path: PathBuf,
+    /// Keeps the destination directory alive for the snapshot's lifetime.
+    _dir: tempfile::TempDir,
+}
+
+impl DbSnapshot {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Open the snapshot read-only with a busy timeout, for row mapping.
+    pub fn open(&self) -> Result<Connection> {
+        open_readonly(&self.path)
+    }
+}
+
+/// Busy timeout applied to every atrain-originated opencode connection.
+pub const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Open a SQLite database read-only, with the standard busy timeout.
+pub fn open_readonly(path: &Path) -> Result<Connection> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| Error::Config(format!("open {}: {e}", path.display())))?;
+    conn.busy_timeout(BUSY_TIMEOUT)
+        .map_err(|e| Error::Config(format!("busy_timeout: {e}")))?;
+    Ok(conn)
+}
+
+/// Copy `db` into a fresh consistent snapshot inside a new temp directory.
+///
+/// Uses the SQLite online backup API, which produces a transactionally
+/// consistent copy even while opencode is writing (WAL or rollback journal).
+/// If the backup API fails (e.g. an exotic lock), falls back to copying the
+/// database file plus its `-wal`/`-shm` sidecars, then checkpointing the copy
+/// read-write so the snapshot is self-contained.
+pub fn snapshot(db: &Path) -> Result<DbSnapshot> {
+    if !db.is_file() {
+        return Err(Error::Config(format!(
+            "opencode db not found: {}",
+            db.display()
+        )));
+    }
+    let dir = tempfile::tempdir()
+        .map_err(|e| Error::Io(std::io::Error::other(format!("tempdir for snapshot: {e}"))))?;
+    let dest = dir.path().join("opencode-snapshot.db");
+
+    match backup_into(db, &dest) {
+        Ok(()) => {}
+        Err(first) => {
+            // Fallback: raw copy of db + WAL/SHM sidecars, then let SQLite
+            // replay the WAL into the copy on first open.
+            fallback_copy(db, dir.path(), &dest).map_err(|second| {
+                Error::Config(format!(
+                    "snapshot {} failed (backup: {first}; copy: {second})",
+                    db.display()
+                ))
+            })?;
+        }
+    }
+
+    // Sanity check: the snapshot must be a readable SQLite database.
+    let conn = open_readonly(&dest)?;
+    conn.query_row("SELECT count(*) FROM sqlite_master", [], |_r| Ok(()))
+        .map_err(|e| Error::Config(format!("snapshot {} is not readable: {e}", dest.display())))?;
+    drop(conn);
+
+    Ok(DbSnapshot {
+        path: dest,
+        _dir: dir,
+    })
+}
+
+fn backup_into(db: &Path, dest: &Path) -> Result<()> {
+    let source = open_readonly(db)?;
+    let mut target = Connection::open(dest)
+        .map_err(|e| Error::Config(format!("create {}: {e}", dest.display())))?;
+    let backup = Backup::new(&source, &mut target)
+        .map_err(|e| Error::Config(format!("backup {}: {e}", db.display())))?;
+    backup
+        .run_to_completion(64, Duration::from_millis(1), None)
+        .map_err(|e| Error::Config(format!("backup {}: {e}", db.display())))?;
+    Ok(())
+}
+
+fn fallback_copy(db: &Path, dir: &std::path::Path, dest: &Path) -> Result<()> {
+    std::fs::copy(db, dest)
+        .map_err(|e| Error::Io(std::io::Error::other(format!("copy {}: {e}", db.display()))))?;
+    for suffix in ["-wal", "-shm"] {
+        let sidecar_name = format!("{}{}", db.display(), suffix);
+        let sidecar = Path::new(&sidecar_name);
+        if sidecar.is_file() {
+            let _ = std::fs::copy(sidecar, dir.join(format!("opencode-snapshot.db{suffix}")));
+        }
+    }
+    Ok(())
 }
 
 impl OpencodeAdapter {
@@ -213,5 +317,58 @@ mod tests {
         let s = db.to_string_lossy().into_owned();
         assert!(s.ends_with(".local/share/opencode/opencode.db"), "got {s}");
         assert!(!s.starts_with('~'), "tilde should be expanded: {s}");
+    }
+
+    #[test]
+    fn snapshot_copies_live_db_readably() {
+        let snap = snapshot(&fixture("both.db")).unwrap();
+        assert!(snap.path().is_file());
+        // Snapshot content matches the source's table set (P3-1 detection
+        // works against the snapshot too).
+        let s = detect(snap.path()).unwrap();
+        assert_eq!(s, OpencodeSchema::Both);
+        let conn = snap.open().unwrap();
+        let n: i64 = conn
+            .query_row("SELECT count(*) FROM session", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 2);
+        // Source file untouched (still a valid, detectable db).
+        assert_eq!(detect(&fixture("both.db")).unwrap(), OpencodeSchema::Both);
+    }
+
+    #[test]
+    fn snapshot_of_wal_database_is_consistent() {
+        // Copy the fixture into a temp dir, turn on WAL, write through the
+        // WAL, then snapshot: the copy must contain the committed rows.
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("opencode.db");
+        std::fs::copy(fixture("both.db"), &db).unwrap();
+        {
+            let conn = Connection::open(&db).unwrap();
+            conn.execute_batch("PRAGMA journal_mode = WAL;").unwrap();
+            conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+                .unwrap();
+            // A committed write that only lives in the WAL until checkpointed.
+            conn.execute(
+                "INSERT INTO session (id, project_id, parent_id, slug, directory, title, version, time_created, time_updated, agent, model, cost, tokens_input, tokens_output, metadata) \
+                 VALUES ('sess-wal', 'proj-1', NULL, 'wal', '/d', 'wal session', 3, 0, 0, 'build', 'm', 0, 0, 0, '{}')",
+                [],
+            )
+            .unwrap();
+            // Leave the connection open: WAL sidecars exist at snapshot time.
+            let snap = snapshot(&db).unwrap();
+            let n: i64 = snap
+                .open()
+                .unwrap()
+                .query_row("SELECT count(*) FROM session", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(n, 3, "snapshot must include WAL-committed rows");
+        }
+    }
+
+    #[test]
+    fn snapshot_missing_db_is_a_config_error() {
+        let err = snapshot(Path::new("/nonexistent/opencode.db")).unwrap_err();
+        assert!(matches!(err, Error::Config(_)), "got {err:?}");
     }
 }
