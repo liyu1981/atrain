@@ -13,6 +13,7 @@ pub mod error;
 pub mod ids;
 pub mod ingest;
 pub mod model;
+pub mod opencode;
 pub mod pi;
 pub mod pipeline;
 pub mod query;
