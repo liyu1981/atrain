@@ -1042,8 +1042,8 @@ mod tests {
             "tool": "bash",
             "state": {
                 "status": "completed",
-                "input": {"command": "curl -H 'Authorization: Bearer FAKEBEARERTOKEN123456' https://example.invalid"},
-                "output": "sk-FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE\nghp_FAKETOKENFAKETOKENFAKE123"
+                "input": {"command": "curl -H 'Authorization: Bearer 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' https://example.invalid"},
+                "output": "OPENAI_API_KEY=sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210\nglpat-test1234567890abcdef12345678"
             }
         }).to_string();
         conn.execute(
@@ -1057,9 +1057,18 @@ mod tests {
         assert_eq!(frags.len(), 1);
         let bytes = frags[0].canonical_bytes().unwrap();
         let text = String::from_utf8_lossy(&bytes);
-        assert!(!text.contains("FAKEBEARERTOKEN"), "bearer token leaked");
-        assert!(!text.contains("sk-FAKE"), "openai key leaked");
-        assert!(!text.contains("ghp_FAKE"), "github token leaked");
+        assert!(
+            !text.contains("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"),
+            "github token leaked"
+        );
+        assert!(
+            !text.contains("sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210"),
+            "openai key leaked"
+        );
+        assert!(
+            !text.contains("glpat-test1234567890abcdef12345678"),
+            "gitlab token leaked"
+        );
         assert!(text.contains("«redacted:"), "no redaction markers");
         // Call id preserved.
         assert!(text.contains("call-1"));

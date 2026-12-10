@@ -134,21 +134,27 @@ fn no_fixture_secrets_reach_output() {
         }
     }
 
-    // The fixture contains these fake secrets.
+    // The fixture contains these synthetic secrets.
     assert!(
-        all_text.contains("sk-FAKE"),
-        "fixture should contain fake OpenAI key"
+        all_text.contains("sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210"),
+        "fixture should contain synthetic OpenAI key"
     );
     assert!(
-        all_text.contains("ghp_FAK"),
-        "fixture should contain fake GitHub token"
+        all_text.contains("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"),
+        "fixture should contain synthetic GitHub token"
     );
 
     // The redactor must catch them.
     let (redacted, n) = atrain_core::redact::redact_text(&all_text);
     assert!(n >= 2, "expected at least 2 redactions, got {n}");
-    assert!(!redacted.contains("sk-FAKE"), "OpenAI key not redacted");
-    assert!(!redacted.contains("ghp_FAK"), "GitHub token not redacted");
+    assert!(
+        !redacted.contains("sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210"),
+        "OpenAI key not redacted"
+    );
+    assert!(
+        !redacted.contains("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"),
+        "GitHub token not redacted"
+    );
     assert!(redacted.contains("«redacted:"), "expected placeholders");
 }
 
