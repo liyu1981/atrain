@@ -240,6 +240,76 @@ impl App {
             }
             return !self.quit;
         }
+        // Global view-switching keys work from any view. Function keys always
+        // navigate; letter keys are suppressed while the search input owns
+        // the keyboard.
+        match key.code {
+            KeyCode::Char('d') | KeyCode::F(1)
+                if self.view != View::Dashboard
+                    && !(self.view == View::Search
+                        && self.search.inputting
+                        && key.code == KeyCode::Char('d')) =>
+            {
+                self.view = View::Dashboard;
+                return !self.quit;
+            }
+            KeyCode::Char('s') | KeyCode::F(2)
+                if self.view != View::Sessions
+                    && !(self.view == View::Search
+                        && self.search.inputting
+                        && key.code == KeyCode::Char('s')) =>
+            {
+                self.view = View::Sessions;
+                self.reload_sessions();
+                return !self.quit;
+            }
+            KeyCode::Char('f') | KeyCode::F(3)
+                if self.view != View::Search
+                    && !(self.view == View::Search
+                        && self.search.inputting
+                        && key.code == KeyCode::Char('f')) =>
+            {
+                self.view = View::Search;
+                self.search.inputting = self.search.hits.is_empty();
+                if !self.search.inputting {
+                    self.run_search();
+                }
+                return !self.quit;
+            }
+            KeyCode::Char('a') | KeyCode::F(4)
+                if self.view != View::Actions
+                    && !(self.view == View::Search
+                        && self.search.inputting
+                        && key.code == KeyCode::Char('a')) =>
+            {
+                self.view = View::Actions;
+                return !self.quit;
+            }
+            KeyCode::Char('t') | KeyCode::F(5)
+                if self.view != View::Stats
+                    && !(self.view == View::Search
+                        && self.search.inputting
+                        && key.code == KeyCode::Char('t')) =>
+            {
+                self.view = View::Stats;
+                self.refresh_quiet();
+                return !self.quit;
+            }
+            KeyCode::Char('m') | KeyCode::F(6)
+                if self.view != View::Maintenance
+                    && !(self.view == View::Search
+                        && self.search.inputting
+                        && key.code == KeyCode::Char('m')) =>
+            {
+                self.view = View::Maintenance;
+                if let Some(repo) = self.repo.clone() {
+                    self.maintenance.refresh(&repo);
+                }
+                return !self.quit;
+            }
+            _ => {}
+        }
+
         if self.view == View::Search {
             return self.on_search_key(key);
         }

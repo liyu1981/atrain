@@ -19,6 +19,15 @@ pub const KEY_HELP: &[(&str, &str)] = &[
         "(detail)",
         "j/k move · space expand · c canonical · n/p pages",
     ),
+    (
+        "(search)",
+        "/ edit query · Enter run · j/k select · Enter jump",
+    ),
+    ("(actions)", "j/k select · Enter ask y/N (never pushes)"),
+    (
+        "(maint)",
+        "j/k select · Enter ask y/N (verify/rebuild/prune/doctor)",
+    ),
     ("y / n", "answer a confirmation prompt"),
 ];
 
