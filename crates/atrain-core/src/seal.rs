@@ -1,0 +1,269 @@
+//! Seal policy: shard accumulation planning (doc/plan.md section 8.6).
+//!
+//! Staging accumulates complete sessions across scans. Sealing groups whole
+//! sessions into shards:
+//!
+//! - sessions are ordered by `(started_at, session_id)`;
+//! - a shard accumulates sessions until the next session would exceed the
+//!   uncompressed trigger (default 256 MiB) — then the current shard is
+//!   sealed and a new one starts;
+//! - a session is **never split** across shards; a session larger than the
+//!   trigger alone gets a dedicated shard (reported as oversized);
+//! - the compressed-size hard caps are enforced by the shard writer (P1-5),
+//!   which splits and retries or refuses with `Error::SealAborted`.
+
+use crate::config::SealSection;
+use crate::staging::SessionFragment;
+
+/// One planned shard: the whole-session fragments it will contain, in order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlannedShard {
+    pub fragments: Vec<SessionFragment>,
+    /// Total uncompressed canonical bytes.
+    pub uncompressed_bytes: u64,
+    /// True when a single session exceeded the trigger on its own.
+    pub contains_oversized_session: bool,
+}
+
+/// Plan how staged fragments batch into shards.
+///
+/// `max_sessions` optionally caps how many sessions are sealed in this run
+/// (the remainder stay staged); `None` seals everything.
+pub fn plan_shards(
+    fragments: &[SessionFragment],
+    policy: &SealSection,
+    max_sessions: Option<usize>,
+) -> Vec<PlannedShard> {
+    let trigger = policy.shard_target_uncompressed_bytes;
+
+    // Deterministic order regardless of input order.
+    let mut ordered: Vec<&SessionFragment> = fragments.iter().collect();
+    ordered.sort_by(|a, b| {
+        let ka = started_at(a);
+        let kb = started_at(b);
+        ka.cmp(&kb).then_with(|| a.session_id.cmp(&b.session_id))
+    });
+
+    let mut shards: Vec<PlannedShard> = Vec::new();
+    let mut current: Vec<SessionFragment> = Vec::new();
+    let mut current_bytes = 0u64;
+
+    let selected: Vec<&SessionFragment> = match max_sessions {
+        Some(max) => ordered.into_iter().take(max).collect(),
+        None => ordered,
+    };
+
+    for frag in selected {
+        let size = fragment_bytes(frag);
+        let oversized = size > trigger;
+
+        if !current.is_empty() && current_bytes.saturating_add(size) > trigger {
+            // Boundary: seal the current shard, start a new one.
+            shards.push(PlannedShard {
+                fragments: std::mem::take(&mut current),
+                uncompressed_bytes: current_bytes,
+                contains_oversized_session: false,
+            });
+            current_bytes = 0;
+        }
+
+        let oversized_in_shard = oversized && current.is_empty();
+        current.push(frag.clone());
+        current_bytes = current_bytes.saturating_add(size);
+
+        if oversized_in_shard {
+            // Dedicated shard for the oversized session; it cannot grow.
+            shards.push(PlannedShard {
+                fragments: std::mem::take(&mut current),
+                uncompressed_bytes: current_bytes,
+                contains_oversized_session: true,
+            });
+            current_bytes = 0;
+        }
+    }
+
+    if !current.is_empty() {
+        shards.push(PlannedShard {
+            fragments: current,
+            uncompressed_bytes: current_bytes,
+            contains_oversized_session: false,
+        });
+    }
+    shards
+}
+
+fn started_at(f: &SessionFragment) -> i64 {
+    f.records
+        .first()
+        .and_then(|r| match r {
+            crate::model::Record::Session(s) => Some(s.started_at),
+            _ => None,
+        })
+        .unwrap_or(0)
+}
+
+fn fragment_bytes(f: &SessionFragment) -> u64 {
+    f.canonical_bytes().map(|b| b.len() as u64).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{RECORD_VERSION, Record, SessionRecord};
+    use serde_json::Map;
+
+    fn fragment(id: &str, started: i64, payload_bytes: usize) -> SessionFragment {
+        let mut records = vec![Record::Session(SessionRecord {
+            v: RECORD_VERSION,
+            id: id.into(),
+            source_id: "src".into(),
+            source_kind: "pi".into(),
+            project_id: None,
+            external_id: None,
+            parent_session_id: None,
+            root_session_id: None,
+            title: None,
+            cwd: None,
+            agent: None,
+            model_provider: None,
+            model_id: None,
+            started_at: started,
+            ended_at: None,
+            tokens: None,
+            cost: None,
+            raw_path: None,
+            raw_hash: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        })];
+        if payload_bytes > 0 {
+            // Pad with a message whose text is ~payload_bytes.
+            records.push(Record::Message(crate::model::MessageRecord {
+                v: RECORD_VERSION,
+                id: format!("{id}-m"),
+                session_id: id.into(),
+                external_id: None,
+                seq: 0,
+                parent_id: None,
+                role: "user".into(),
+                timestamp: started,
+                model_provider: None,
+                model_id: None,
+                stop_reason: None,
+                duration_ms: None,
+                tokens: None,
+                cost: None,
+                response_id: None,
+                metadata: Map::new(),
+                extra: {
+                    let mut m = Map::new();
+                    m.insert(
+                        "pad".into(),
+                        serde_json::Value::String("x".repeat(payload_bytes)),
+                    );
+                    m
+                },
+            }));
+        }
+        SessionFragment {
+            session_id: id.into(),
+            records,
+        }
+    }
+
+    fn tiny_policy(trigger: u64) -> SealSection {
+        SealSection {
+            shard_target_uncompressed_bytes: trigger,
+            ..SealSection::default()
+        }
+    }
+
+    #[test]
+    fn many_small_sessions_batch_into_one_shard() {
+        let frags: Vec<SessionFragment> = (0..10)
+            .map(|i| fragment(&format!("s{i:02}"), i, 10))
+            .collect();
+        let shards = plan_shards(&frags, &tiny_policy(1_000_000), None);
+        assert_eq!(
+            shards.len(),
+            1,
+            "small sessions must batch, not one-shard-per-session"
+        );
+        assert_eq!(shards[0].fragments.len(), 10);
+        assert!(!shards[0].contains_oversized_session);
+    }
+
+    #[test]
+    fn boundary_starts_a_new_shard_and_never_splits() {
+        // Trigger 1000 bytes; each fragment ~1 KB.
+        let frags = vec![
+            fragment("a", 1, 900),
+            fragment("b", 2, 900),
+            fragment("c", 3, 900),
+        ];
+        let shards = plan_shards(&frags, &tiny_policy(1000), None);
+        assert!(shards.len() >= 2);
+        // No session split: every fragment appears exactly once, whole.
+        let mut seen = Vec::new();
+        for s in &shards {
+            for f in &s.fragments {
+                seen.push(f.session_id.clone());
+            }
+        }
+        seen.sort();
+        assert_eq!(seen, vec!["a", "b", "c"]);
+        // Each shard's byte sum is at or above trigger except the last, or
+        // contains a single oversized session.
+        for (i, s) in shards.iter().enumerate() {
+            if s.contains_oversized_session {
+                assert_eq!(s.fragments.len(), 1);
+            } else if i + 1 < shards.len() {
+                assert!(s.uncompressed_bytes > 1000);
+            }
+        }
+    }
+
+    #[test]
+    fn oversized_session_gets_dedicated_shard() {
+        let frags = vec![
+            fragment("small1", 1, 10),
+            fragment("huge", 2, 5000),
+            fragment("small2", 3, 10),
+        ];
+        let shards = plan_shards(&frags, &tiny_policy(1000), None);
+        let huge_shard = shards
+            .iter()
+            .find(|s| s.fragments.iter().any(|f| f.session_id == "huge"))
+            .unwrap();
+        assert_eq!(huge_shard.fragments.len(), 1);
+        assert!(huge_shard.contains_oversized_session);
+        // The small sessions still batch together (before and after).
+        let small_shards: Vec<&PlannedShard> = shards
+            .iter()
+            .filter(|s| !s.contains_oversized_session)
+            .collect();
+        assert!(small_shards.iter().all(|s| s.fragments.len() <= 2));
+    }
+
+    #[test]
+    fn max_sessions_caps_the_run() {
+        let frags: Vec<SessionFragment> =
+            (0..5).map(|i| fragment(&format!("s{i}"), i, 10)).collect();
+        let shards = plan_shards(&frags, &tiny_policy(1_000_000), Some(2));
+        let total: usize = shards.iter().map(|s| s.fragments.len()).sum();
+        assert_eq!(total, 2);
+    }
+
+    #[test]
+    fn order_is_deterministic_regardless_of_input_order() {
+        let frags = vec![
+            fragment("c", 3, 10),
+            fragment("a", 1, 10),
+            fragment("b", 2, 10),
+        ];
+        let p1 = plan_shards(&frags, &tiny_policy(1_000_000), None);
+        let reversed: Vec<SessionFragment> = frags.into_iter().rev().collect();
+        let p2 = plan_shards(&reversed, &tiny_policy(1_000_000), None);
+        assert_eq!(p1, p2);
+    }
+}

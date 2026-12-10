@@ -9,6 +9,7 @@ pub mod config;
 pub mod error;
 pub mod ids;
 pub mod model;
+pub mod seal;
 pub mod staging;
 pub mod util;
 

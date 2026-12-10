@@ -23,7 +23,7 @@ use crate::error::{Error, Result};
 use crate::model::Record;
 
 /// One staged session: the `session` record plus ordered child records.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SessionFragment {
     pub session_id: String,
     /// `session` record first, then events/messages/parts in order.
