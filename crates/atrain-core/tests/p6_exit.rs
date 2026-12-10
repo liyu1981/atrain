@@ -6,6 +6,7 @@ use std::process::Command;
 use atrain_core::config::Repo;
 use atrain_core::git::{LockGuard, git_check, git_commit_cmd, git_save, git_sync};
 use atrain_core::save::preflight;
+use atrain_core::{archive, catalog, query::QueryDb};
 
 fn init_git_repo(dir: &std::path::Path) -> Repo {
     // git worktree required by `git save/commit/sync`.
@@ -367,16 +368,20 @@ enabled = false
 
 #[test]
 fn merge_by_key_dedupe_and_sorts() {
-    let existing = vec![
-        ("b".to_string(), 2u64),
-        ("a".to_string(), 1u64),
-    ];
+    let existing = vec![("b".to_string(), 2u64), ("a".to_string(), 1u64)];
     let incoming = vec![
         ("a".to_string(), 99u64), // incoming wins on conflict
         ("c".to_string(), 3u64),
     ];
     let merged = atrain_core::catalog::merge_by_key(existing, incoming, |e| e.0.clone());
-    assert_eq!(merged, vec![("a".to_string(), 99), ("b".to_string(), 2), ("c".to_string(), 3)]);
+    assert_eq!(
+        merged,
+        vec![
+            ("a".to_string(), 99),
+            ("b".to_string(), 2),
+            ("c".to_string(), 3)
+        ]
+    );
 }
 
 #[test]
@@ -401,10 +406,14 @@ fn merge_files_repairs_conflicting_catalogs() {
     )
     .unwrap();
     atrain_core::catalog::merge_files::<atrain_core::catalog::ShardIndexEntry, _>(
-        &a, &b, &out, |e| e.shard_id.clone(),
+        &a,
+        &b,
+        &out,
+        |e| e.shard_id.clone(),
     )
     .unwrap();
-    let merged = atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
+    let merged =
+        atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
     // Deduplicated: a, b, c (3 entries), sorted by shard_id, incoming wins for "a" (path "z").
     assert_eq!(merged.len(), 3);
     assert_eq!(merged[0].shard_id, "a");
@@ -412,11 +421,144 @@ fn merge_files_repairs_conflicting_catalogs() {
     assert_eq!(merged[1].shard_id, "b");
     assert_eq!(merged[2].shard_id, "c");
     // Byte-stable: re-merging produces identical output.
-    let merged2 = atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
+    let merged2 =
+        atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
     let raw = std::fs::read_to_string(&out).unwrap();
     atrain_core::catalog::merge_files::<atrain_core::catalog::ShardIndexEntry, _>(
-        &out, &out, &out, |e| e.shard_id.clone(),
-    ).unwrap();
+        &out,
+        &out,
+        &out,
+        |e| e.shard_id.clone(),
+    )
+    .unwrap();
     assert_eq!(std::fs::read_to_string(&out).unwrap(), raw);
 }
 
+#[test]
+fn rebuild_reports_duplicate_sessions_across_shards() {
+    let dir = tempfile::tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.email")
+        .arg("t@t.t")
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.name")
+        .arg("t")
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+[sources.pi]
+enabled = false
+[sources.pig]
+enabled = false
+[sources.opencode]
+enabled = false
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitignore"),
+        "/.atrain/
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitattributes"),
+        "/shards/**/*.jsonl.zst filter=lfs
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+
+    let base = 1_793_109_792_000i64;
+    let session = |started: i64| {
+        atrain_core::model::Record::Session(atrain_core::model::SessionRecord {
+            v: atrain_core::model::RECORD_VERSION,
+            id: "dup-s".into(),
+            source_id: "src".into(),
+            source_kind: "synthetic".into(),
+            project_id: None,
+            external_id: None,
+            parent_session_id: None,
+            root_session_id: None,
+            title: Some("duplicate session".into()),
+            cwd: None,
+            agent: None,
+            model_provider: None,
+            model_id: None,
+            started_at: started,
+            ended_at: None,
+            tokens: None,
+            cost: None,
+            raw_path: None,
+            raw_hash: None,
+            metadata: serde_json::Map::new(),
+            extra: serde_json::Map::new(),
+        })
+    };
+    let msg = |sid: &str, ts: i64| {
+        atrain_core::model::Record::Message(atrain_core::model::MessageRecord {
+            v: atrain_core::model::RECORD_VERSION,
+            id: format!("{sid}-m0"),
+            session_id: sid.into(),
+            external_id: None,
+            seq: 0,
+            parent_id: None,
+            role: "user".into(),
+            timestamp: ts,
+            model_provider: None,
+            model_id: None,
+            stop_reason: None,
+            duration_ms: None,
+            tokens: None,
+            cost: None,
+            response_id: None,
+            metadata: serde_json::Map::new(),
+            extra: serde_json::Map::new(),
+        })
+    };
+
+    // Two shards, each containing the same session id "dup-s".
+    let frag1 = atrain_core::staging::SessionFragment {
+        session_id: "dup-s".into(),
+        records: vec![session(base), msg("dup-s", base)],
+    };
+    let written1 = archive::write_shard(&repo, &[frag1]).unwrap();
+    let frag2 = atrain_core::staging::SessionFragment {
+        session_id: "dup-s".into(),
+        records: vec![session(base + 1), msg("dup-s", base + 1)],
+    };
+    let written2 = archive::write_shard(&repo, &[frag2]).unwrap();
+
+    catalog::append_entries(
+        &repo.index_path(),
+        &[
+            catalog::ShardIndexEntry::from_written(&written1[0]),
+            catalog::ShardIndexEntry::from_written(&written2[0]),
+        ],
+    )
+    .unwrap();
+
+    let stats = QueryDb::rebuild(&repo).unwrap();
+    // The duplicate session is reported, not silently dropped.
+    assert!(
+        stats.duplicate_sessions.contains(&"dup-s".to_string()),
+        "expected dup-s in duplicates, got {:?}",
+        stats.duplicate_sessions
+    );
+}

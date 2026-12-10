@@ -41,12 +41,25 @@ pub enum ApplyOutcome {
     AlreadyApplied,
 }
 
+/// Outcome of applying a single shard, including duplicate-session
+/// conflicts detected across shards (P6-4). The materializer reports
+/// duplicates instead of silently dropping them.
+#[derive(Debug, Clone)]
+pub struct ShardApplyReport {
+    pub outcome: ApplyOutcome,
+    /// Session ids that already existed in the query DB from a different
+    /// shard (last shard in sort order wins via INSERT OR REPLACE).
+    pub duplicate_sessions: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RebuildStats {
     pub shards_applied: u64,
     pub sessions: u64,
     pub messages: u64,
     pub parts: u64,
+    /// Sessions detected in more than one shard during this rebuild.
+    pub duplicate_sessions: Vec<String>,
 }
 
 impl QueryDb {
@@ -83,8 +96,11 @@ impl QueryDb {
         let mut stats = RebuildStats::default();
         for entry in &index {
             let shard_path = repo.root.join(&entry.path);
-            let outcome = db.apply_shard(repo, &shard_path, Some(&entry.file_sha256))?;
-            if outcome == ApplyOutcome::Applied {
+            let report = db.apply_shard(repo, &shard_path, Some(&entry.file_sha256))?;
+            stats
+                .duplicate_sessions
+                .extend(report.duplicate_sessions.clone());
+            if report.outcome == ApplyOutcome::Applied {
                 stats.shards_applied += 1;
                 stats.sessions += entry.session_count;
             }
@@ -111,7 +127,7 @@ impl QueryDb {
         repo: &Repo,
         shard_path: &Path,
         expected_file_hash: Option<&str>,
-    ) -> Result<ApplyOutcome> {
+    ) -> Result<ShardApplyReport> {
         let (records, info) = archive::read_shard(repo, shard_path)?;
         if let Some(h) = expected_file_hash
             && info.file_sha256 != h
@@ -142,7 +158,10 @@ impl QueryDb {
                     info.shard_id
                 )));
             }
-            return Ok(ApplyOutcome::AlreadyApplied);
+            return Ok(ShardApplyReport {
+                outcome: ApplyOutcome::AlreadyApplied,
+                duplicate_sessions: Vec::new(),
+            });
         }
 
         let now = now_epoch_ms();
@@ -169,13 +188,19 @@ impl QueryDb {
         )
         .map_err(rusqlite_err)?;
 
-        if let Err(e) = insert_records(&tx, &records, &info.shard_id) {
-            // Roll back explicitly so the shard row is not left behind.
-            let _ = tx.rollback();
-            return Err(e);
-        }
+        let duplicate_sessions = match insert_records(&tx, &records, &info.shard_id) {
+            Ok(dups) => dups,
+            Err(e) => {
+                // Roll back explicitly so the shard row is not left behind.
+                let _ = tx.rollback();
+                return Err(e);
+            }
+        };
         tx.commit().map_err(rusqlite_err)?;
-        Ok(ApplyOutcome::Applied)
+        Ok(ShardApplyReport {
+            outcome: ApplyOutcome::Applied,
+            duplicate_sessions,
+        })
     }
 
     /// Open a plain read/write connection to the repo's query DB,
@@ -360,8 +385,9 @@ fn insert_records(
     tx: &rusqlite::Transaction<'_>,
     records: &[Record],
     shard_id: &str,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     let now = now_epoch_ms();
+    let mut duplicates = Vec::new();
 
     // Per-session rollups: record count, message count, session hash. The
     // hash matches the staged fragment hash because shard streams preserve
@@ -388,6 +414,21 @@ fn insert_records(
     for record in records {
         match record {
             Record::Session(s) => {
+                // P6-4: report a session that already lives in another shard
+                // instead of silently replacing it.
+                let prev_shard: Option<String> = tx
+                    .query_row(
+                        "SELECT shard_id FROM sessions WHERE id = ?1",
+                        params![s.id],
+                        |r| r.get(0),
+                    )
+                    .optional()
+                    .map_err(rusqlite_err)?;
+                if let Some(prev) = prev_shard
+                    && prev != shard_id
+                {
+                    duplicates.push(s.id.clone());
+                }
                 let (record_count, message_count, session_hash) =
                     stats.get(&s.id).cloned().unwrap_or((0, 0, String::new()));
                 tx.execute(
@@ -527,7 +568,7 @@ fn insert_records(
             | Record::ShardFooter(_) => {}
         }
     }
-    Ok(())
+    Ok(duplicates)
 }
 
 pub(crate) fn rusqlite_err(e: rusqlite::Error) -> Error {
@@ -633,13 +674,15 @@ mod tests {
         let path = repo.root.join(&written[0].path);
         assert_eq!(
             db.apply_shard(&repo, &path, Some(&written[0].file_sha256))
-                .unwrap(),
+                .unwrap()
+                .outcome,
             ApplyOutcome::Applied
         );
         // Applying twice is a no-op.
         assert_eq!(
             db.apply_shard(&repo, &path, Some(&written[0].file_sha256))
-                .unwrap(),
+                .unwrap()
+                .outcome,
             ApplyOutcome::AlreadyApplied
         );
         let counts = db.counts().unwrap();
