@@ -228,3 +228,39 @@ atrain diff <session-a> <session-b>
 
 Structural comparison of turn/tool sequences: aligned turns show `same` or
 `changed` (with text similarity), unaligned turns show `only-A`/`only-B`.
+
+## Phase 5: TUI
+
+`atrain-tui` is a ratatui browser and control surface on top of the core.
+It never depends on the CLI, never pushes to Git automatically, and reads
+only the query layer — every archive write goes through `atrain-core`
+service functions behind an explicit `y/N` confirmation.
+
+```bash
+cargo run -p atrain-tui -- --repo /path/to/archive
+cargo run -p atrain-tui -- --print-keys   # document the keymap, no TTY needed
+```
+
+Views (keys in parentheses; `?` opens the in-app help overlay):
+
+- **Dashboard** (`d`) — staging/query sizes, counts, seal trigger state,
+  health warnings. Numbers are the same `status::snapshot` the CLI prints.
+- **Sessions** (`s`) — SQL-composed filters, client-side fuzzy filter (`/`),
+  sort cycling (`o`), source cycling (`c`), pagination (`n`/`p`). A 10k
+  session list pages in well under the target.
+- **Session detail** (`Enter` from the list) — virtualized timeline: one
+  page of messages at a time, parts loaded lazily per message, collapsible
+  (`space`), and a canonical inspector (`c`) for the selected message.
+- **Search** (`f`) — FTS5 query with snippets; `Enter` on a hit jumps to
+  the exact message row in the detail view.
+- **Scan / Seal / Save** (`a`) — staged/sealed byte counts and the three
+  mutating operations, each confirm-gated. Save commits locally; the TUI
+  never pushes.
+- **Stats & budget** (`t`) — rollups by source/model/tool, compression
+  ratio, and projected LFS growth if staging were sealed now. Same
+  `stats::snapshot` as `atrain stats --json`.
+- **Maintenance** (`m`) — doctor checks, shard verify, query rebuild, cache
+  prune, media/LFS state. Every operation asks `y/N` and reports results.
+
+`NO_COLOR` (or `--no-color`) suppresses styling. Exit is always clean: raw
+mode off and the alternate screen left, even on errors.

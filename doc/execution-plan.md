@@ -220,9 +220,9 @@ the 10k-session list stays responsive; the TUI never auto-pushes.
 
 **Phase 5 exit checklist**
 
-- [ ] Browse/search/inspect work without a terminal glitch at 80x24.
-- [ ] Scan/Seal/Save show exact byte counts and never push automatically.
-- [ ] UI reads only the query layer; archive writes go through the core service.
+- [x] Browse/search/inspect work without a terminal glitch at 80x24.
+- [x] Scan/Seal/Save show exact byte counts and never push automatically.
+- [x] UI reads only the query layer; archive writes go through the core service.
 
 ---
 
