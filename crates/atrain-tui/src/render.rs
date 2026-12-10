@@ -104,7 +104,7 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
 fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let mut lines = match app.view {
         View::Dashboard => dashboard_lines(app, area),
-        View::Sessions => vec![placeholder("Session list lands in P5-3.")],
+        View::Sessions => sessions_lines(app, area),
         View::Detail => vec![placeholder("Session detail lands in P5-4.")],
         View::Search => vec![placeholder("Search lands in P5-5.")],
         View::Actions => vec![placeholder("Scan/Seal/Save lands in P5-6.")],
@@ -127,6 +127,57 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
 fn placeholder(text: &str) -> Line<'static> {
     Line::from(text.to_string())
+}
+
+/// Sessions list body (P5-3): filter line, header, rows, page indicator.
+fn sessions_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
+    let st = &app.sessions;
+    let w = area.width as usize;
+    let mut out = Vec::new();
+    if let Some(err) = &st.error {
+        out.push(Line::from(format!(" query error: {err}")));
+        return out;
+    }
+    let src = match st.source_cycle {
+        0 => "all".to_string(),
+        i => vec!["pi", "pig", "opencode"][(i - 1) % 3].to_string(),
+    };
+    let input_mark = if st.inputting { " (editing)" } else { "" };
+    out.push(Line::from(format!(
+        " source: {src} [c]  sort: {:?} [o]  filter: {:?}{input_mark} [/]  page {} of {} [n/p]",
+        st.sort,
+        st.input,
+        st.offset / crate::sessions::PAGE_SIZE as u64 + 1,
+        (st.total as usize)
+            .div_ceil(crate::sessions::PAGE_SIZE)
+            .max(1),
+    )));
+    out.push(Line::from(crate::util::truncate(
+        &format!(
+            " {:<14} {:<6} {:<38} {:>5} {:>10}  started",
+            "session", "src", "title", "msgs", "cost"
+        ),
+        w,
+    )));
+    let visible = st.visible();
+    if visible.is_empty() {
+        out.push(Line::from("   (no sessions match)"));
+        return out;
+    }
+    for (i, row) in visible.iter().enumerate() {
+        let marker = if i == st.selected { "▸ " } else { "  " };
+        let line = format!(
+            "{marker}{:<14} {:<6} {:<38} {:>5} {:>10}  {}",
+            crate::util::truncate(&row.session_id, 14),
+            row.source_kind,
+            crate::util::truncate(row.title.as_deref().unwrap_or("-"), 38),
+            row.message_count,
+            row.cost_usd.as_deref().unwrap_or("-"),
+            crate::util::fmt_ts(row.started_at),
+        );
+        out.push(Line::from(crate::util::truncate(&line, w)));
+    }
+    out
 }
 
 /// Dashboard body (P5-2): staging/query sizes, counts, seal trigger,

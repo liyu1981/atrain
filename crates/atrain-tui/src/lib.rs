@@ -15,6 +15,7 @@
 pub mod app;
 pub mod keys;
 pub mod render;
+pub mod sessions;
 pub mod util;
 
 pub use app::{App, ConfirmAction, View};

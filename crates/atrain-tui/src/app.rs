@@ -8,7 +8,10 @@
 use std::path::PathBuf;
 
 use atrain_core::config::Repo;
+use atrain_core::query::QueryConnection;
 use atrain_core::status::StatusSnapshot;
+
+use crate::sessions::SessionsState;
 
 /// Top-level views. The help overlay is orthogonal (a bool on `App`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -62,6 +65,11 @@ pub struct App {
     pub status_snapshot: Option<StatusSnapshot>,
     /// Errors from the last refresh (source health, P5-2).
     pub errors: Vec<String>,
+    /// Sessions list view state (P5-3).
+    pub sessions: SessionsState,
+    /// Lazily-opened query DB connection (the UI reads only the query
+    /// layer; the DB auto-materializes if missing).
+    pub query_conn: Option<QueryConnection>,
 }
 
 /// A destructive/expensive operation awaiting explicit confirmation.
@@ -91,6 +99,28 @@ impl App {
             confirm: None,
             status_snapshot: None,
             errors: Vec::new(),
+            sessions: SessionsState::default(),
+            query_conn: None,
+        }
+    }
+
+    /// Re-run the sessions listing (SQL filter/sort/page), connecting the
+    /// query DB on first use.
+    pub fn reload_sessions(&mut self) {
+        if self.query_conn.is_none() {
+            let Some(repo) = self.repo.clone() else {
+                return;
+            };
+            match atrain_core::query::QueryDb::connect(&repo) {
+                Ok(conn) => self.query_conn = Some(conn),
+                Err(e) => {
+                    self.sessions.error = Some(e.to_string());
+                    return;
+                }
+            }
+        }
+        if let Some(conn) = self.query_conn.as_ref() {
+            self.sessions.reload(conn);
         }
     }
 
@@ -150,6 +180,29 @@ impl App {
             return !self.quit;
         }
 
+        // Sessions view owns printable keys while its filter input is active.
+        if self.view == View::Sessions && self.sessions.inputting {
+            match key.code {
+                KeyCode::Esc | KeyCode::Enter => {
+                    self.sessions.inputting = false;
+                    self.reload_sessions();
+                }
+                KeyCode::Backspace => {
+                    self.sessions.input.pop();
+                    self.reload_sessions();
+                }
+                KeyCode::Char(c) => {
+                    self.sessions.input.push(c);
+                    self.reload_sessions();
+                }
+                _ => {}
+            }
+            return !self.quit;
+        }
+        if self.view == View::Sessions {
+            return self.on_sessions_key(key);
+        }
+
         match key.code {
             KeyCode::Char('q') | KeyCode::Char('c')
                 if key.modifiers.contains(KeyModifiers::CONTROL) =>
@@ -166,7 +219,10 @@ impl App {
             }
             KeyCode::Char('?') | KeyCode::Char('h') => self.help_open = true,
             KeyCode::Char('d') | KeyCode::F(1) => self.view = View::Dashboard,
-            KeyCode::Char('s') | KeyCode::F(2) => self.view = View::Sessions,
+            KeyCode::Char('s') | KeyCode::F(2) => {
+                self.view = View::Sessions;
+                self.reload_sessions();
+            }
             KeyCode::Char('f') | KeyCode::F(3) => self.view = View::Search,
             KeyCode::Char('a') | KeyCode::F(4) => self.view = View::Actions,
             KeyCode::Char('t') | KeyCode::F(5) => self.view = View::Stats,
@@ -200,6 +256,42 @@ impl App {
         if self.repo.is_some() && self.status_snapshot.is_none() {
             self.refresh();
         }
+    }
+
+    /// Keys owned by the sessions list view (P5-3).
+    fn on_sessions_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        use crossterm::event::{KeyCode, KeyModifiers};
+        match key.code {
+            KeyCode::Esc => self.view = View::Dashboard,
+            KeyCode::Char('/') => {
+                self.sessions.inputting = true;
+            }
+            KeyCode::Down | KeyCode::Char('j') => self.sessions.move_sel(1),
+            KeyCode::Up | KeyCode::Char('k') => self.sessions.move_sel(-1),
+            KeyCode::PageDown | KeyCode::Char('n') => {
+                self.sessions.next_page();
+                self.reload_sessions();
+            }
+            KeyCode::PageUp | KeyCode::Char('p') => {
+                self.sessions.prev_page();
+                self.reload_sessions();
+            }
+            KeyCode::Char('o') => {
+                self.sessions.cycle_sort();
+                self.reload_sessions();
+            }
+            KeyCode::Char('c') if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.sessions.cycle_source();
+                self.reload_sessions();
+            }
+            KeyCode::Enter => {
+                if let Some(row) = self.sessions.selected_session() {
+                    self.status = format!("opening {} (detail view: P5-4)", row.session_id);
+                }
+            }
+            _ => {}
+        }
+        !self.quit
     }
 
     /// Execute a confirmed action through the core service layer.

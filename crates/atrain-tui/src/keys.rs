@@ -13,6 +13,8 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("5 / t", "stats & budget"),
     ("6 / m", "maintenance"),
     ("r", "refresh current view"),
+    ("(sessions)", "/ filter · j/k or ↑/↓ move · n/p pages"),
+    ("(sessions)", "o cycle sort · c cycle source · Enter open"),
     ("y / n", "answer a confirmation prompt"),
 ];
 
