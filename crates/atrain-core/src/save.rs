@@ -110,6 +110,7 @@ pub fn preflight(repo: &Repo) -> Result<()> {
                 entry.path
             )));
         }
+        reject_sqlite_or_temp(&path)?;
         let meta = std::fs::metadata(&path)?;
         if meta.len() > cap {
             return Err(Error::SealAborted(format!(
@@ -120,6 +121,46 @@ pub fn preflight(repo: &Repo) -> Result<()> {
         }
         // Readback verification (hash + framing) is done by archive::read_shard;
         // for preflight we only check existence + size to keep it fast.
+    }
+    // No SQLite or temp files may live where they could be staged/committed.
+    for kind in ["shards", "media"] {
+        let dir = match kind {
+            "shards" => repo.shard_dir(),
+            _ => repo.root.join(&repo.manifest.archive.media_dir),
+        };
+        if dir.is_dir() {
+            for entry in std::fs::read_dir(&dir)? {
+                let path = entry?.path();
+                if path.is_file() {
+                    reject_sqlite_or_temp(&path)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Reject SQLite databases and temp files from being staged/committed (P6-2).
+/// These are disposable/local state and must never enter Git or LFS.
+fn reject_sqlite_or_temp(path: &std::path::Path) -> Result<()> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let is_sqlite = name.ends_with(".db")
+        || name.ends_with(".db-wal")
+        || name.ends_with(".db-shm")
+        || name.ends_with(".sqlite")
+        || name.ends_with(".sqlite3");
+    let is_temp = name.ends_with(".tmp")
+        || name.ends_with(".temp")
+        || name.ends_with(".part")
+        || name.contains(".tmp.");
+    if is_sqlite || is_temp {
+        return Err(Error::Integrity(format!(
+            "refusing to stage SQLite/temp file: {}",
+            path.display()
+        )));
     }
     Ok(())
 }

@@ -5,6 +5,7 @@ use std::process::Command;
 
 use atrain_core::config::Repo;
 use atrain_core::git::{LockGuard, git_check, git_commit_cmd, git_save, git_sync};
+use atrain_core::save::preflight;
 
 fn init_git_repo(dir: &std::path::Path) -> Repo {
     // git worktree required by `git save/commit/sync`.
@@ -235,4 +236,131 @@ fn git_lock_serializes_concurrent_save() {
     // After releasing the lock, save succeeds.
     let result = git_save(&repo, false);
     assert!(result.is_ok(), "save should succeed after lock released");
+}
+
+#[test]
+fn preflight_refuses_oversized_shard() {
+    // Tiny hard cap so we can simulate an oversized shard without writing
+    // hundreds of megabytes.
+    let dir = tempfile::tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.email")
+        .arg("t@t.t")
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.name")
+        .arg("t")
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+[seal]
+shard_hard_max_bytes = 100
+commit_absolute_max_bytes = 100
+[sources.pi]
+enabled = false
+[sources.pig]
+enabled = false
+[sources.opencode]
+enabled = false
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitignore"),
+        "/.atrain/
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitattributes"),
+        "/shards/**/*.jsonl.zst filter=lfs
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+    std::fs::create_dir_all(repo.shard_dir()).unwrap();
+    // Oversized shard file (200 bytes > 100-byte cap).
+    let shard = repo.shard_dir().join("big.jsonl.zst");
+    std::fs::write(&shard, vec![0u8; 200]).unwrap();
+    // Index entry referencing it.
+    std::fs::write(
+        repo.index_path(),
+        r#"{"shard_id":"big","path":"shards/big.jsonl.zst","record_codec":"jsonl","compression":"zstd","tool_version":"0.0.0","created_at":1,"source_kinds":["synthetic"],"logical_sha256":"aaa","file_sha256":"bbb","bytes":200,"uncompressed_bytes":200,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+"#,
+    )
+    .unwrap();
+    let err = preflight(&repo).unwrap_err();
+    assert!(err.to_string().contains("exceeds hard cap"), "{err}");
+}
+
+#[test]
+fn preflight_refuses_sqlite_and_temp_files() {
+    let dir = tempfile::tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.email")
+        .arg("t@t.t")
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.name")
+        .arg("t")
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+[sources.pi]
+enabled = false
+[sources.pig]
+enabled = false
+[sources.opencode]
+enabled = false
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitignore"),
+        "/.atrain/
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitattributes"),
+        "/shards/**/*.jsonl.zst filter=lfs
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+    std::fs::create_dir_all(repo.shard_dir()).unwrap();
+    // A temp file in the shard dir must be refused.
+    std::fs::write(repo.shard_dir().join("staging.tmp"), b"junk").unwrap();
+    let err = preflight(&repo).unwrap_err();
+    assert!(err.to_string().contains("SQLite/temp"), "{err}");
 }
