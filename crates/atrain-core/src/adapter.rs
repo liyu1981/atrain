@@ -13,6 +13,8 @@ use walkdir::WalkDir;
 
 use crate::config::Repo;
 use crate::error::{Error, Result};
+use crate::ids;
+use crate::staging::SessionFragment;
 use crate::util::expand_tilde;
 
 /// Source families atrain knows how to read.
@@ -73,6 +75,9 @@ pub trait SourceAdapter {
     /// Enumerate session files. A missing root yields an empty list, not an
     /// error (the source may simply not exist on this machine).
     fn discover(&self) -> Result<Vec<DiscoveredSession>>;
+    /// Parse one discovered session into canonical records. Adapters never
+    /// write shards, query tables, or Git objects.
+    fn read_session(&self, d: &DiscoveredSession) -> Result<SessionFragment>;
 }
 
 /// Adapter for the pi/PiG v3 JSONL format. Both sources share one parser;
@@ -168,6 +173,24 @@ impl SourceAdapter for PiAdapter {
         // Deterministic order: by path.
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
+    }
+
+    fn read_session(&self, d: &DiscoveredSession) -> Result<SessionFragment> {
+        let parser = crate::pi::PiParser::new(self.source_id(), self.kind);
+        parser.parse_file(&d.path)
+    }
+}
+
+impl PiAdapter {
+    /// Stable source identity for this adapter's root (doc/plan.md §6).
+    pub fn source_id(&self) -> uuid::Uuid {
+        let canonical = self
+            .root
+            .canonicalize()
+            .unwrap_or_else(|_| self.root.clone())
+            .display()
+            .to_string();
+        ids::source_id(self.kind.as_str(), &canonical)
     }
 }
 
