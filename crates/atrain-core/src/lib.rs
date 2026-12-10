@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod chunks;
 pub mod config;
 pub mod error;
+pub mod export;
 pub mod ids;
 pub mod ingest;
 pub mod listing;

@@ -937,6 +937,92 @@ pub fn stats(repo: &Repo, json_mode: bool) -> Result<Value> {
     Ok(data)
 }
 
+/// P4-4 export args for `atrain export`.
+pub struct ExportArgs {
+    pub session: Option<String>,
+    pub format: String,
+    pub canonical: bool,
+    pub out: Option<PathBuf>,
+    pub source: Option<String>,
+    pub model: Option<String>,
+    pub max_sessions: u64,
+}
+
+pub fn export(repo: &Repo, args: ExportArgs, quiet: bool, json_mode: bool) -> Result<Value> {
+    use atrain_core::export::{
+        ExportFormat, render, resolve_session, session_records, write_export,
+    };
+
+    let format = ExportFormat::parse(&args.format)?;
+
+    // Resolve the session set: one by prefix, or a filtered listing.
+    let session_ids: Vec<String> = match &args.session {
+        Some(prefix) => vec![resolve_session(repo, prefix)?.session_id],
+        None => {
+            use atrain_core::listing::{self, ListRequest, SessionFilter};
+            let conn = query_conn(repo)?;
+            let rows = listing::list_sessions(
+                &conn,
+                &ListRequest {
+                    filter: SessionFilter {
+                        source_kind: args.source.clone(),
+                        model_id: args.model.clone(),
+                        ..Default::default()
+                    },
+                    sort: atrain_core::listing::SortOrder::StartedDesc,
+                    limit: args.max_sessions,
+                    offset: 0,
+                },
+            )?;
+            rows.into_iter().map(|r| r.session_id).collect()
+        }
+    };
+    if session_ids.is_empty() {
+        return Err(Error::Config("no sessions match the export filters".into()));
+    }
+
+    let mut chunks: Vec<String> = Vec::new();
+    for id in &session_ids {
+        let records = session_records(repo, id)?;
+        chunks.push(render(&records, format, args.canonical)?);
+    }
+    let content = chunks.join(if args.canonical || format == ExportFormat::Jsonl {
+        ""
+    } else {
+        "
+"
+    });
+
+    match &args.out {
+        Some(path) => {
+            write_export(path, &content)?;
+            if !quiet && !json_mode {
+                println!(
+                    "exported {} session(s) to {}",
+                    session_ids.len(),
+                    path.display()
+                );
+            }
+        }
+        None => {
+            if json_mode {
+                // `--json` owns stdout: return content in the envelope.
+                return Ok(json!({
+                    "sessions": session_ids.len(),
+                    "format": if args.canonical { "canonical" } else { format.extension() },
+                    "content": content,
+                }));
+            }
+            print!("{content}");
+        }
+    }
+    Ok(json!({
+        "sessions": session_ids.len(),
+        "format": if args.canonical { "canonical" } else { format.extension() },
+        "bytes": content.len(),
+    }))
+}
+
 fn human_bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
     let mut val = n as f64;

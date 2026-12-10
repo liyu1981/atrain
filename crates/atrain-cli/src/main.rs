@@ -131,6 +131,29 @@ enum Command {
     },
     /// Show archive statistics (shards, sessions, messages, parts, storage).
     Stats,
+    /// Export sessions as md/json/jsonl (canonical stream with --canonical).
+    Export {
+        /// Session ID (full or unique prefix). Omit to export a filtered set.
+        session: Option<String>,
+        /// Output format: md, json, jsonl.
+        #[arg(long, default_value = "md")]
+        format: String,
+        /// Emit the canonical JSONL record stream (re-importable).
+        #[arg(long)]
+        canonical: bool,
+        /// Write to this file instead of stdout.
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+        /// Filter: source kind (for filtered-set exports).
+        #[arg(long)]
+        source: Option<String>,
+        /// Filter: model id.
+        #[arg(long)]
+        model: Option<String>,
+        /// Filter: max sessions in a filtered-set export.
+        #[arg(long, default_value_t = 100)]
+        max_sessions: u64,
+    },
 }
 
 #[derive(Subcommand)]
@@ -180,6 +203,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Search { .. } => "search",
         Command::Show { .. } => "show",
         Command::Stats => "stats",
+        Command::Export { .. } => "export",
     }
 }
 
@@ -299,6 +323,33 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::stats(&repo, cli.json)?;
             emit(cli, "stats", data, vec![]);
+            Ok(())
+        }
+        Command::Export {
+            session,
+            format,
+            canonical,
+            out,
+            source,
+            model,
+            max_sessions,
+        } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::export(
+                &repo,
+                commands::ExportArgs {
+                    session: session.clone(),
+                    format: format.clone(),
+                    canonical: *canonical,
+                    out: out.clone(),
+                    source: source.clone(),
+                    model: model.clone(),
+                    max_sessions: *max_sessions,
+                },
+                cli.quiet,
+                cli.json,
+            )?;
+            emit(cli, "export", data, vec![]);
             Ok(())
         }
     }
