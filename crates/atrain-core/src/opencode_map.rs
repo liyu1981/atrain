@@ -44,6 +44,8 @@ pub struct OpencodeMapper {
     chunk_bytes: u64,
     /// Redact secrets from text/arguments before storing (default: on).
     redact: bool,
+    /// Optional cap on how many sessions to map (tests/real DBs).
+    max_sessions: Option<usize>,
 }
 
 impl OpencodeMapper {
@@ -52,7 +54,15 @@ impl OpencodeMapper {
             source_id,
             chunk_bytes: crate::chunks::DEFAULT_CHUNK_BYTES,
             redact: true,
+            max_sessions: None,
         }
+    }
+
+    /// Limit mapping to at most `n` sessions (deterministic: by session id).
+    #[must_use]
+    pub fn with_max_sessions(mut self, n: usize) -> Self {
+        self.max_sessions = Some(n);
+        self
     }
 
     /// Toggle secret redaction (on by default; decisions.md keeps it on).
@@ -83,7 +93,14 @@ impl OpencodeMapper {
         conn: &Connection,
         schema: OpencodeSchema,
     ) -> Result<Vec<SessionFragment>> {
-        let sessions = read_sessions(conn, schema)?;
+        let mut sessions = read_sessions(conn, schema)?;
+        if let Some(n) = self.max_sessions {
+            let mut keys: Vec<String> = sessions.keys().cloned().collect();
+            keys.sort();
+            for key in keys.into_iter().skip(n) {
+                sessions.remove(&key);
+            }
+        }
         let messages = read_messages(conn, schema)?;
         let parts = read_parts(conn, schema)?;
 
