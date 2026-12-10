@@ -1,0 +1,3 @@
+# rustfmt configuration. Defaults are intentional for v1; revisit if style
+# churn appears.
+edition = "2024"

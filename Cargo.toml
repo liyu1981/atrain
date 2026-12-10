@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/atrain-core", "crates/atrain-cli", "crates/atrain-tui"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/<owner>/atrain"
+
+# Workspace-level shared dependencies are added in Phase 1 with the code that uses them.
+
+[profile.release]
+lto = "thin"

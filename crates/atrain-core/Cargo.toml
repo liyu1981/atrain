@@ -1,0 +1,9 @@
+[package]
+name = "atrain-core"
+description = "atrain archive, staging, query, adapters, ingest, redaction, and git layers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

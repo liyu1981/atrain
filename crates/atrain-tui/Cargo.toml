@@ -1,0 +1,10 @@
+[package]
+name = "atrain-tui"
+description = "ratatui application for atrain (library + entry point)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Dependencies are added with the views that use them (Phase 5 onward).
+[dependencies]
