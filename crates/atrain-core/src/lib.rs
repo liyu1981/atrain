@@ -5,9 +5,11 @@
 //! TUI crates.
 
 pub mod canonical;
+pub mod config;
 pub mod error;
 pub mod ids;
 pub mod model;
+pub mod staging;
 pub mod util;
 
 pub use error::{Error, Result};
