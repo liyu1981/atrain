@@ -10,6 +10,9 @@ below before contributing.
 
 ## Documentation
 
+- [Documentation site](https://liyu1981.github.io/atrain/) — user guide, CLI reference,
+  and walkthroughs (built from [`website/`](website/) with mdBook; published to GitHub
+  Pages on every push).
 - [`doc/plan.md`](doc/plan.md) — architecture, data model, storage decisions.
 - [`doc/execution-plan.md`](doc/execution-plan.md) — phases, tasks, gates.
 - [`doc/decisions.md`](doc/decisions.md) — locked v1 decisions and deferred items.
