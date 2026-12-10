@@ -82,10 +82,10 @@ builds, CI is green, and fixtures exist.
 
 **Phase 0 exit checklist**
 
-- [ ] All §17 decisions are recorded; deferred items are listed.
-- [ ] Empty workspace builds on 3 OSes.
-- [ ] `.atrain/` is repo-local and ignored.
-- [ ] Fixtures cover pi, PiG, opencode, large text, media, and secrets.
+- [x] All §17 decisions are recorded; deferred items are listed.
+- [ ] Empty workspace builds on 3 OSes. *(CI matrix covers ubuntu/macos/windows and all gates pass locally, but no git remote exists yet, so GitHub Actions has never run.)*
+- [x] `.atrain/` is repo-local and ignored.
+- [x] Fixtures cover pi, PiG, opencode, large text, media, and secrets.
 
 ---
 
@@ -112,10 +112,10 @@ is written outside `<repo_root>/.atrain/`.
 
 **Phase 1 exit checklist**
 
-- [ ] Synthetic shard is reproducible and verifiable.
-- [ ] Session boundary rules are enforced.
-- [ ] Query DB is disposable and rebuildable.
-- [ ] All local state is under `<repo_root>/.atrain/`.
+- [x] Synthetic shard is reproducible and verifiable.
+- [x] Session boundary rules are enforced.
+- [x] Query DB is disposable and rebuildable.
+- [x] All local state is under `<repo_root>/.atrain/`.
 
 ---
 
