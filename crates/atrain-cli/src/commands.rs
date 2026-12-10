@@ -1023,6 +1023,65 @@ pub fn export(repo: &Repo, args: ExportArgs, quiet: bool, json_mode: bool) -> Re
     }))
 }
 
+/// P4-5: append a tag or note to a session.
+pub fn annotate(
+    repo: &Repo,
+    session: &str,
+    tag: Option<&str>,
+    note: Option<&str>,
+    quiet: bool,
+    json_mode: bool,
+) -> Result<Value> {
+    let entry = atrain_core::export::resolve_session(repo, session)?;
+    let annotation = match (tag, note) {
+        (Some(t), None) => atrain_core::annotations::tag(repo, &entry.session_id, t)?,
+        (None, Some(n)) => atrain_core::annotations::note(repo, &entry.session_id, n)?,
+        _ => return Err(Error::Config("provide --tag or --note".into())),
+    };
+    // Materialize into the query DB when it exists.
+    if repo.query_db_path().exists() {
+        let conn = QueryDb::connect(repo)?;
+        atrain_core::annotations::sync(repo, &conn)?;
+    }
+    if !quiet && !json_mode {
+        println!(
+            "added {} {} to {}",
+            annotation.kind, annotation.value, entry.session_id
+        );
+    }
+    Ok(json!(annotation))
+}
+
+/// P4-5: list annotations with optional filters.
+pub fn annotations_list(
+    repo: &Repo,
+    session: Option<&str>,
+    kind: Option<&str>,
+    value: Option<&str>,
+    json_mode: bool,
+) -> Result<Value> {
+    // Read the catalog directly so listings work without a query DB.
+    let mut items = atrain_core::annotations::load(repo)?;
+    if let Some(sid) = session {
+        items.retain(|a| a.session_id == sid);
+    }
+    if let Some(k) = kind {
+        items.retain(|a| a.kind == k);
+    }
+    if let Some(v) = value {
+        items.retain(|a| a.value == v);
+    }
+    if !json_mode {
+        if items.is_empty() {
+            println!("no annotations");
+        }
+        for a in &items {
+            println!("[{}] {} — {}", a.kind, a.session_id, a.value);
+        }
+    }
+    Ok(json!({ "annotations": items, "shown": items.len() }))
+}
+
 fn human_bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
     let mut val = n as f64;

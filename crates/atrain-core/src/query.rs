@@ -89,6 +89,9 @@ impl QueryDb {
                 stats.sessions += entry.session_count;
             }
         }
+        // Re-apply annotations from the catalog (they are not in shards).
+        crate::annotations::sync(repo, &db.conn)?;
+
         // Count rows for reporting.
         stats.messages = db
             .conn

@@ -5,6 +5,7 @@
 //! TUI crates.
 
 pub mod adapter;
+pub mod annotations;
 pub mod archive;
 pub mod canonical;
 pub mod catalog;

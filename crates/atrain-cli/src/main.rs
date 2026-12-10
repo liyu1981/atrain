@@ -154,6 +154,29 @@ enum Command {
         #[arg(long, default_value_t = 100)]
         max_sessions: u64,
     },
+    /// Add a tag or note to a session (annotations.jsonl; no shard rewrite).
+    Annotate {
+        /// Session ID (full or unique prefix).
+        session: String,
+        /// Tag value.
+        #[arg(long, conflicts_with = "note")]
+        tag: Option<String>,
+        /// Note text.
+        #[arg(long, conflicts_with = "tag")]
+        note: Option<String>,
+    },
+    /// List annotations (tags/notes).
+    Annotations {
+        /// Filter by session id.
+        #[arg(long)]
+        session: Option<String>,
+        /// Filter by kind (tag or note).
+        #[arg(long)]
+        kind: Option<String>,
+        /// Filter by exact value.
+        #[arg(long)]
+        value: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -204,6 +227,8 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Show { .. } => "show",
         Command::Stats => "stats",
         Command::Export { .. } => "export",
+        Command::Annotate { .. } => "annotate",
+        Command::Annotations { .. } => "annotations",
     }
 }
 
@@ -350,6 +375,35 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 cli.json,
             )?;
             emit(cli, "export", data, vec![]);
+            Ok(())
+        }
+        Command::Annotate { session, tag, note } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::annotate(
+                &repo,
+                session,
+                tag.as_deref(),
+                note.as_deref(),
+                cli.quiet,
+                cli.json,
+            )?;
+            emit(cli, "annotate", data, vec![]);
+            Ok(())
+        }
+        Command::Annotations {
+            session,
+            kind,
+            value,
+        } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::annotations_list(
+                &repo,
+                session.as_deref(),
+                kind.as_deref(),
+                value.as_deref(),
+                cli.json,
+            )?;
+            emit(cli, "annotations", data, vec![]);
             Ok(())
         }
     }
