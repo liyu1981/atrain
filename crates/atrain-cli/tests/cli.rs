@@ -126,7 +126,7 @@ fn synthetic_end_to_end() {
 
     // ls lists the 3 sessions (newest first).
     let env = run_json(&["--repo", root, "--json", "ls"]);
-    let rows = env["data"].as_array().unwrap();
+    let rows = env["data"]["sessions"].as_array().unwrap().clone();
     assert_eq!(rows.len(), 3);
     let first_id = rows[0]["session_id"].as_str().unwrap().to_string();
     assert!(rows[0]["started_at"].as_i64().unwrap() >= rows[2]["started_at"].as_i64().unwrap());

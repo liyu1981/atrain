@@ -97,7 +97,7 @@ fn vertical_slice_is_clean_and_reproducible() {
     assert_eq!(rebuild["data"]["parts"], serde_json::json!(9));
 
     let env = atrain(&home, &root_a, &["--json", "ls"]);
-    let rows = env["data"].as_array().unwrap();
+    let rows = env["data"]["sessions"].as_array().unwrap().clone();
     assert_eq!(rows.len(), 3);
 
     let session_id = rows[0]["session_id"].as_str().unwrap().to_string();

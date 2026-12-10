@@ -12,6 +12,10 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+/// Re-exported so downstream crates can type connections without depending
+/// on rusqlite directly.
+pub use rusqlite::Connection as QueryConnection;
+
 use crate::archive;
 use crate::catalog;
 use crate::config::Repo;
@@ -169,6 +173,20 @@ impl QueryDb {
         }
         tx.commit().map_err(rusqlite_err)?;
         Ok(ApplyOutcome::Applied)
+    }
+
+    /// Open a plain read/write connection to the repo's query DB,
+    /// auto-materializing it when missing (decisions.md: the query DB is
+    /// derived and disposable). Used by the CLI listing/search commands.
+    pub fn connect(repo: &Repo) -> Result<Connection> {
+        if !repo.query_db_path().exists() {
+            QueryDb::rebuild(repo)?;
+        }
+        let conn = Connection::open(repo.query_db_path())
+            .map_err(|e| Error::Config(format!("cannot open query db: {e}")))?;
+        conn.busy_timeout(std::time::Duration::from_secs(30))
+            .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?;
+        Ok(conn)
     }
 
     /// Row counts for `atrain status`.

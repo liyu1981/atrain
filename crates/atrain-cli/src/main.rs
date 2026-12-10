@@ -68,11 +68,58 @@ enum Command {
         #[command(subcommand)]
         action: QueryAction,
     },
-    /// List sessions from the session catalog.
+    /// List sessions from the query DB (filters compose in SQL).
     Ls {
         /// Maximum rows to show.
         #[arg(long, default_value_t = 50)]
         limit: u64,
+        /// Skip this many rows (pagination).
+        #[arg(long, default_value_t = 0)]
+        offset: u64,
+        /// Restrict to one source kind (pi, pig, opencode).
+        #[arg(long)]
+        source: Option<String>,
+        /// Restrict to one project id.
+        #[arg(long)]
+        project: Option<String>,
+        /// Restrict to one model id.
+        #[arg(long)]
+        model: Option<String>,
+        /// Only sessions started at/after this epoch ms.
+        #[arg(long)]
+        since: Option<i64>,
+        /// Only sessions started at/before this epoch ms.
+        #[arg(long)]
+        until: Option<i64>,
+        /// Substring match on title (case-insensitive).
+        #[arg(long)]
+        title: Option<String>,
+        /// Sort order: started_desc, started_asc, title_asc.
+        #[arg(long, default_value = "started_desc")]
+        sort: String,
+    },
+    /// Full-text search over indexed part text and tool names.
+    Search {
+        /// FTS5 match expression (or "*" for everything).
+        query: String,
+        /// Maximum hits to show.
+        #[arg(long, default_value_t = 20)]
+        limit: u64,
+        /// Skip this many hits (pagination).
+        #[arg(long, default_value_t = 0)]
+        offset: u64,
+        /// Restrict to one source kind.
+        #[arg(long)]
+        source: Option<String>,
+        /// Restrict to one session id.
+        #[arg(long)]
+        session: Option<String>,
+        /// Restrict to message roles.
+        #[arg(long)]
+        role: Option<String>,
+        /// Restrict to part kinds.
+        #[arg(long)]
+        kind: Option<String>,
     },
     /// Show one session's timeline (query DB preferred, shard fallback).
     Show {
@@ -130,6 +177,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Verify => "verify",
         Command::Query { .. } => "query",
         Command::Ls { .. } => "ls",
+        Command::Search { .. } => "search",
         Command::Show { .. } => "show",
         Command::Stats => "stats",
     }
@@ -185,10 +233,60 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             }
             Ok(())
         }
-        Command::Ls { limit } => {
+        Command::Ls {
+            limit,
+            offset,
+            source,
+            project,
+            model,
+            since,
+            until,
+            title,
+            sort,
+        } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::ls(&repo, *limit, cli.json)?;
+            let data = commands::ls(
+                &repo,
+                commands::LsArgs {
+                    limit: *limit,
+                    offset: *offset,
+                    source: source.clone(),
+                    project: project.clone(),
+                    model: model.clone(),
+                    since: *since,
+                    until: *until,
+                    title: title.clone(),
+                    sort: sort.clone(),
+                },
+                cli.json,
+            )?;
             emit(cli, "ls", data, vec![]);
+            Ok(())
+        }
+        Command::Search {
+            query,
+            limit,
+            offset,
+            source,
+            session,
+            role,
+            kind,
+        } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::search(
+                &repo,
+                commands::SearchArgs {
+                    query: query.clone(),
+                    limit: *limit,
+                    offset: *offset,
+                    source: source.clone(),
+                    session: session.clone(),
+                    role: role.clone(),
+                    kind: kind.clone(),
+                },
+                cli.json,
+            )?;
+            emit(cli, "search", data, vec![]);
             Ok(())
         }
         Command::Show { session, format } => {

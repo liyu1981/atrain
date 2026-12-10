@@ -14,7 +14,7 @@ use crate::error::{Error, Result};
 use crate::query::{QUERY_SCHEMA_VERSION, rusqlite_err};
 
 /// One search result row.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct SearchHit {
     pub part_id: String,
     pub session_id: String,

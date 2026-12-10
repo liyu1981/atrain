@@ -13,6 +13,7 @@ pub mod config;
 pub mod error;
 pub mod ids;
 pub mod ingest;
+pub mod listing;
 pub mod media;
 pub mod model;
 pub mod opencode;

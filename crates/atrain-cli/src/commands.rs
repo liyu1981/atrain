@@ -616,34 +616,123 @@ pub fn query_rebuild(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value>
     }))
 }
 
-pub fn ls(repo: &Repo, limit: u64, json_mode: bool) -> Result<Value> {
-    let mut sessions = catalog::read_entries::<SessionCatalogEntry>(&repo.sessions_path())?;
-    sessions.sort_by_key(|s| std::cmp::Reverse(s.started_at));
-    let total = sessions.len();
-    sessions.truncate(limit as usize);
+/// P4-2 filter/sort/pagination args for `atrain ls`.
+pub struct LsArgs {
+    pub limit: u64,
+    pub offset: u64,
+    pub source: Option<String>,
+    pub project: Option<String>,
+    pub model: Option<String>,
+    pub since: Option<i64>,
+    pub until: Option<i64>,
+    pub title: Option<String>,
+    pub sort: String,
+}
+
+/// Ensure the query DB exists and is materialized; returns a connection.
+fn query_conn(repo: &Repo) -> Result<atrain_core::query::QueryConnection> {
+    QueryDb::connect(repo)
+}
+
+pub fn ls(repo: &Repo, args: LsArgs, json_mode: bool) -> Result<Value> {
+    use atrain_core::listing::{self, ListRequest, SessionFilter, SortOrder};
+
+    let sort = SortOrder::parse(&args.sort)?;
+    let filter = SessionFilter {
+        source_kind: args.source,
+        project_id: args.project,
+        model_id: args.model,
+        model_provider: None,
+        since: args.since,
+        until: args.until,
+        title_contains: args.title,
+        has_messages: None,
+    };
+    let conn = query_conn(repo)?;
+    let rows = listing::list_sessions(
+        &conn,
+        &ListRequest {
+            filter,
+            sort,
+            limit: args.limit,
+            offset: args.offset,
+        },
+    )?;
 
     if json_mode {
-        return Ok(json!(sessions));
+        return Ok(json!({ "sessions": rows, "shown": rows.len() }));
+    }
+    if rows.is_empty() {
+        println!("no sessions match the given filters");
+        return Ok(json!({ "shown": 0 }));
     }
     println!(
-        "{total} session(s) in catalog (showing {}):",
-        sessions.len()
+        "{:<38} {:<20} {:<10} {:<18} {:>5} TITLE",
+        "SESSION", "STARTED", "SOURCE", "MODEL", "MSGS"
     );
-    println!(
-        "{:<38} {:<20} {:<10} {:<18} TITLE",
-        "SESSION", "STARTED", "SOURCE", "MODEL"
-    );
-    for s in &sessions {
+    for r in &rows {
         println!(
-            "{:<38} {:<20} {:<10} {:<18} {}",
-            s.session_id,
-            epoch_ms_to_rfc3339(s.started_at).unwrap_or_else(|_| "?".into()),
-            s.source_kind,
-            s.model_id.as_deref().unwrap_or("-"),
-            s.title.as_deref().unwrap_or("-"),
+            "{:<38} {:<20} {:<10} {:<18} {:>5} {}",
+            r.session_id,
+            epoch_ms_to_rfc3339(r.started_at).unwrap_or_else(|_| "?".into()),
+            r.source_kind,
+            r.model_id.as_deref().unwrap_or("-"),
+            r.message_count,
+            r.title.as_deref().unwrap_or("-"),
         );
     }
-    Ok(json!({"total": total, "shown": sessions.len()}))
+    Ok(json!({ "shown": rows.len() }))
+}
+
+/// P4-2/P4-1 search args for `atrain search`.
+pub struct SearchArgs {
+    pub query: String,
+    pub limit: u64,
+    pub offset: u64,
+    pub source: Option<String>,
+    pub session: Option<String>,
+    pub role: Option<String>,
+    pub kind: Option<String>,
+}
+
+pub fn search(repo: &Repo, args: SearchArgs, json_mode: bool) -> Result<Value> {
+    use atrain_core::search::{SearchRequest, search as run_search};
+
+    let conn = query_conn(repo)?;
+    let req = SearchRequest {
+        query: args.query,
+        source_kind: args.source,
+        session_id: args.session,
+        role: args.role,
+        kind: args.kind,
+        since: None,
+        until: None,
+        limit: Some(args.limit),
+        offset: Some(args.offset),
+    };
+    let hits = run_search(&conn, &req)?;
+
+    if json_mode {
+        return Ok(json!({ "hits": hits, "shown": hits.len() }));
+    }
+    if hits.is_empty() {
+        println!("no hits");
+        return Ok(json!({ "shown": 0 }));
+    }
+    for h in &hits {
+        let ts = h
+            .timestamp
+            .and_then(|t| epoch_ms_to_rfc3339(t).ok())
+            .unwrap_or_else(|| "?".into());
+        println!(
+            "{}  [{}] {}  {}",
+            ts,
+            h.source_kind.as_deref().unwrap_or("-"),
+            h.session_id,
+            h.snippet.replace('\n', " ")
+        );
+    }
+    Ok(json!({ "shown": hits.len() }))
 }
 
 pub fn show(repo: &Repo, session: &str, format: &str, json_mode: bool) -> Result<Value> {
