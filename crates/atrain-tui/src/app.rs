@@ -11,6 +11,7 @@ use atrain_core::config::Repo;
 use atrain_core::query::QueryConnection;
 use atrain_core::status::StatusSnapshot;
 
+use crate::detail::DetailState;
 use crate::sessions::SessionsState;
 
 /// Top-level views. The help overlay is orthogonal (a bool on `App`).
@@ -67,6 +68,8 @@ pub struct App {
     pub errors: Vec<String>,
     /// Sessions list view state (P5-3).
     pub sessions: SessionsState,
+    /// Session detail view state (P5-4).
+    pub detail: Option<DetailState>,
     /// Lazily-opened query DB connection (the UI reads only the query
     /// layer; the DB auto-materializes if missing).
     pub query_conn: Option<QueryConnection>,
@@ -100,6 +103,7 @@ impl App {
             status_snapshot: None,
             errors: Vec::new(),
             sessions: SessionsState::default(),
+            detail: None,
             query_conn: None,
         }
     }
@@ -202,6 +206,9 @@ impl App {
         if self.view == View::Sessions {
             return self.on_sessions_key(key);
         }
+        if self.view == View::Detail {
+            return self.on_detail_key(key);
+        }
 
         match key.code {
             KeyCode::Char('q') | KeyCode::Char('c')
@@ -258,6 +265,80 @@ impl App {
         }
     }
 
+    /// Open the detail view for a session (P5-4).
+    pub fn open_detail(&mut self, session_id: &str, title: Option<String>) {
+        self.view = View::Detail;
+        if self.query_conn.is_none() {
+            self.reload_sessions(); // ensures the connection exists
+        }
+        match self.query_conn.as_ref() {
+            Some(conn) => self.detail = Some(DetailState::open(conn, session_id, title)),
+            None => self.status = "query db unavailable; cannot open detail".into(),
+        }
+    }
+
+    /// Keys owned by the detail view (P5-4).
+    fn on_detail_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        use crossterm::event::{KeyCode, KeyModifiers};
+        if key.code == KeyCode::Esc {
+            self.detail = None;
+            self.view = View::Sessions;
+            return !self.quit;
+        }
+        let conn = match self.query_conn.as_ref() {
+            Some(c) => c,
+            None => return !self.quit,
+        };
+        match key.code {
+            KeyCode::Down | KeyCode::Char('j') => self.detail_as_mut().move_sel(1),
+            KeyCode::Up | KeyCode::Char('k') => self.detail_as_mut().move_sel(-1),
+            KeyCode::Char(' ') | KeyCode::Enter => {
+                if let Some(i) = self.detail.as_ref().map(|d| d.selected) {
+                    // Ensure parts loaded before toggling expansion.
+                    if let Some(d) = self.detail.as_mut() {
+                        d.parts_for(conn, i);
+                    }
+                    self.detail_as_mut().toggle_expand(i);
+                }
+            }
+            KeyCode::Char('c') if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                if let Some(i) = self.detail.as_ref().map(|d| d.selected) {
+                    self.detail_as_mut().toggle_canonical(i);
+                }
+            }
+            KeyCode::PageDown | KeyCode::Char('n') => {
+                self.detail_as_mut().next_page();
+                if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
+                    d.reload_page(conn);
+                }
+            }
+            KeyCode::PageUp | KeyCode::Char('p') => {
+                self.detail_as_mut().prev_page();
+                if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
+                    d.reload_page(conn);
+                }
+            }
+            _ => {}
+        }
+        !self.quit
+    }
+
+    fn detail_as_mut(&mut self) -> &mut DetailState {
+        // detail is always Some once the view is Detail.
+        self.detail.get_or_insert_with(|| DetailState {
+            session_id: String::new(),
+            title: None,
+            total: 0,
+            offset: 0,
+            messages: Vec::new(),
+            parts: std::collections::HashMap::new(),
+            selected: 0,
+            expanded: std::collections::HashSet::new(),
+            canonical: None,
+            error: Some("no session open".into()),
+        })
+    }
+
     /// Keys owned by the sessions list view (P5-3).
     fn on_sessions_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
         use crossterm::event::{KeyCode, KeyModifiers};
@@ -285,8 +366,8 @@ impl App {
                 self.reload_sessions();
             }
             KeyCode::Enter => {
-                if let Some(row) = self.sessions.selected_session() {
-                    self.status = format!("opening {} (detail view: P5-4)", row.session_id);
+                if let Some(row) = self.sessions.selected_session().cloned() {
+                    self.open_detail(&row.session_id, row.title.clone());
                 }
             }
             _ => {}

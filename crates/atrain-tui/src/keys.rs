@@ -15,6 +15,10 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("r", "refresh current view"),
     ("(sessions)", "/ filter · j/k or ↑/↓ move · n/p pages"),
     ("(sessions)", "o cycle sort · c cycle source · Enter open"),
+    (
+        "(detail)",
+        "j/k move · space expand · c canonical · n/p pages",
+    ),
     ("y / n", "answer a confirmation prompt"),
 ];
 

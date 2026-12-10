@@ -13,6 +13,7 @@
 //! This crate must never be depended on by `atrain-core` or `atrain-cli`.
 
 pub mod app;
+pub mod detail;
 pub mod keys;
 pub mod render;
 pub mod sessions;

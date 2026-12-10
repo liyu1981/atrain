@@ -105,7 +105,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let mut lines = match app.view {
         View::Dashboard => dashboard_lines(app, area),
         View::Sessions => sessions_lines(app, area),
-        View::Detail => vec![placeholder("Session detail lands in P5-4.")],
+        View::Detail => detail_lines(app, area),
         View::Search => vec![placeholder("Search lands in P5-5.")],
         View::Actions => vec![placeholder("Scan/Seal/Save lands in P5-6.")],
         View::Stats => vec![placeholder("Stats lands in P5-7.")],
@@ -127,6 +127,94 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
 fn placeholder(text: &str) -> Line<'static> {
     Line::from(text.to_string())
+}
+
+/// Session detail body (P5-4): virtualized message timeline with
+/// collapsible parts and a canonical inspector pane.
+fn detail_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
+    let w = area.width as usize;
+    let mut out = Vec::new();
+    let Some(d) = &app.detail else {
+        out.push(placeholder("no session open"));
+        return out;
+    };
+    if let Some(err) = &d.error {
+        out.push(Line::from(format!(" error: {err}")));
+        return out;
+    }
+    out.push(Line::from(crate::util::truncate(
+        &format!(
+            " {}  [{}]  messages {}/{}  page {} [n/p]  space expand · c canonical · Esc back",
+            d.title.as_deref().unwrap_or(&d.session_id),
+            d.session_id,
+            d.offset + 1,
+            d.total,
+            (d.offset / crate::detail::PAGE) + 1,
+        ),
+        w,
+    )));
+    if let Some(c) = &d.canonical {
+        out.push(Line::from(" ── canonical inspector ──"));
+        for line in c.lines().take(area.height.saturating_sub(3) as usize) {
+            out.push(Line::from(crate::util::truncate(line, w)));
+        }
+        return out;
+    }
+    for (i, m) in d.messages.iter().enumerate() {
+        let marker = if i == d.selected { "▸ " } else { "  " };
+        let expanded = d.expanded.contains(&m.id);
+        let tok = match (m.input_tokens, m.output_tokens) {
+            (Some(a), Some(b)) => format!(" [{a}→{b}]"),
+            (Some(a), None) => format!(" [{a}]"),
+            _ => String::new(),
+        };
+        out.push(Line::from(crate::util::truncate(
+            &format!(
+                "{marker}#{} {}{} {}",
+                m.seq,
+                m.role,
+                tok,
+                crate::util::fmt_ts(m.timestamp)
+            ),
+            w,
+        )));
+        if expanded {
+            if let Some(parts) = d.cached_parts(i) {
+                for p in parts {
+                    let head = match p.kind.as_str() {
+                        "tool_call" => format!(
+                            "    ⚙ {}({})",
+                            p.tool_name.as_deref().unwrap_or("?"),
+                            p.tool_args_json.as_deref().unwrap_or("")
+                        ),
+                        "tool_result" => "    ⮐ result".to_string(),
+                        _ => "    ✎".to_string(),
+                    };
+                    out.push(Line::from(crate::util::truncate(&head, w)));
+                    if let Some(t) = &p.text {
+                        for (n, chunk) in t.lines().enumerate() {
+                            if n >= 4 {
+                                out.push(Line::from("      … more".to_string()));
+                                break;
+                            }
+                            out.push(Line::from(crate::util::truncate(
+                                &format!("      {chunk}"),
+                                w,
+                            )));
+                        }
+                    }
+                    if p.chunked {
+                        out.push(Line::from(
+                            "      (payload chunked; use export to see the full text)",
+                        ));
+                    }
+                }
+            } else {
+                out.push(Line::from("    (loading parts…)"));
+            }
+        }
+    }
+    out
 }
 
 /// Sessions list body (P5-3): filter line, header, rows, page indicator.

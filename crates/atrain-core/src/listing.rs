@@ -438,4 +438,230 @@ mod tests {
         }
         assert_eq!(seen, vec!["s-new", "s-mid", "s-old"]);
     }
+    #[test]
+    fn timeline_pages_messages_and_truncates_parts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let sid = "big-s";
+        let base = 1_761_984_000_000i64;
+        let mut records = vec![Record::Session(session(sid, base, "pi", "model-a", "big"))];
+        for m in 0..25 {
+            records.push(Record::Message(MessageRecord {
+                id: format!("{sid}-m{m:02}"),
+                session_id: sid.into(),
+                seq: m,
+                timestamp: base + m as i64,
+                ..message(sid, m, base)
+            }));
+        }
+        let written = archive::write_shard(
+            &repo,
+            &[SessionFragment {
+                session_id: sid.into(),
+                records,
+            }],
+        )
+        .unwrap();
+        catalog::append_entries(
+            &repo.index_path(),
+            &[catalog::ShardIndexEntry::from_written(&written[0])],
+        )
+        .unwrap();
+        QueryDb::rebuild(&repo).unwrap();
+        let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
+
+        assert_eq!(session_message_count(&conn, sid).unwrap(), 25);
+        let page1 = session_messages(&conn, sid, 0, 10).unwrap();
+        assert_eq!(page1.len(), 10);
+        assert_eq!(page1[0].seq, 0);
+        let page3 = session_messages(&conn, sid, 20, 10).unwrap();
+        assert_eq!(page3.len(), 5);
+        assert_eq!(page3[0].seq, 20);
+
+        let parts = message_parts(&conn, &page1[0].id, 100).unwrap();
+        assert!(parts.is_empty(), "messages without parts have no parts");
+    }
+
+    #[test]
+    fn message_parts_truncate_long_text() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let sid = "parts-s";
+        let base = 1_761_984_000_000i64;
+        use crate::model::{PartKind, PartRecord};
+        let records = vec![
+            Record::Session(session(sid, base, "pi", "model-a", "parts")),
+            Record::Message(message(sid, 0, base)),
+            Record::Part(PartRecord {
+                v: RECORD_VERSION,
+                id: format!("{sid}-m0-p0"),
+                message_id: format!("{sid}-m0"),
+                session_id: sid.into(),
+                seq: 0,
+                kind: PartKind::Text,
+                text: Some("y".repeat(500)),
+                media_id: None,
+                tool_call_id: None,
+                tool_name: None,
+                arguments: None,
+                is_error: None,
+                duration_ms: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            }),
+        ];
+        let written = archive::write_shard(
+            &repo,
+            &[SessionFragment {
+                session_id: sid.into(),
+                records,
+            }],
+        )
+        .unwrap();
+        catalog::append_entries(
+            &repo.index_path(),
+            &[catalog::ShardIndexEntry::from_written(&written[0])],
+        )
+        .unwrap();
+        QueryDb::rebuild(&repo).unwrap();
+        let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
+        let parts = message_parts(&conn, &format!("{sid}-m0"), 100).unwrap();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].text.as_ref().unwrap().chars().count(), 101); // 100 + ellipsis
+        assert!(!parts[0].chunked);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Session timeline (P5-4): paged message/part views for the TUI detail.
+// The UI never loads a whole session at once.
+// ---------------------------------------------------------------------------
+
+/// One message row for the timeline view.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct MessageRow {
+    pub id: String,
+    pub session_id: String,
+    pub seq: i64,
+    pub role: String,
+    pub timestamp: i64,
+    pub model_id: Option<String>,
+    pub input_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    pub cost_usd: Option<String>,
+    pub metadata_json: Option<String>,
+}
+
+/// One part row for the timeline view (text truncated server-side).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct PartRow {
+    pub id: String,
+    pub message_id: String,
+    pub seq: i64,
+    pub kind: String,
+    /// `None` when the part's text was chunked out (see `chunked`).
+    pub text: Option<String>,
+    pub tool_name: Option<String>,
+    pub tool_args_json: Option<String>,
+    pub is_error: Option<bool>,
+    pub chunked: bool,
+}
+
+/// Messages of one session, oldest first, paged with LIMIT/OFFSET.
+pub fn session_messages(
+    conn: &Connection,
+    session_id: &str,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<MessageRow>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, session_id, seq, role, timestamp, model_id,
+                    input_tokens, output_tokens, cost_usd, metadata_json
+             FROM messages WHERE session_id = ?
+             ORDER BY seq LIMIT ? OFFSET ?",
+        )
+        .map_err(rusqlite_err)?;
+    let rows = stmt
+        .query_map(rusqlite::params![session_id, limit, offset], |r| {
+            Ok(MessageRow {
+                id: r.get(0)?,
+                session_id: r.get(1)?,
+                seq: r.get(2)?,
+                role: r.get(3)?,
+                timestamp: r.get(4)?,
+                model_id: r.get(5)?,
+                input_tokens: r.get(6)?,
+                output_tokens: r.get(7)?,
+                cost_usd: r.get(8)?,
+                metadata_json: r.get(9)?,
+            })
+        })
+        .map_err(rusqlite_err)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(rusqlite_err)?);
+    }
+    Ok(out)
+}
+
+/// Parts of one message, in part order. Text is truncated to `max_text`
+/// characters (None when the whole payload is chunked out of the part).
+pub fn message_parts(conn: &Connection, message_id: &str, max_text: usize) -> Result<Vec<PartRow>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, message_id, seq, kind, text, tool_name,
+                    tool_args_json, is_error, metadata_json
+             FROM parts WHERE message_id = ? ORDER BY seq",
+        )
+        .map_err(rusqlite_err)?;
+    let rows = stmt
+        .query_map(rusqlite::params![message_id], |r| {
+            let text: Option<String> = r.get(4)?;
+            let metadata_json: Option<String> = r.get(8)?;
+            let chunked = metadata_json
+                .as_deref()
+                .and_then(|m| serde_json::from_str::<serde_json::Value>(m).ok())
+                .and_then(|m| m.get("chunked").and_then(|c| c.as_bool()))
+                .unwrap_or(false);
+            let truncated = text.map(|t| {
+                if t.chars().count() > max_text {
+                    let cut: String = t.chars().take(max_text).collect();
+                    format!("{cut}…")
+                } else {
+                    t
+                }
+            });
+            Ok(PartRow {
+                id: r.get(0)?,
+                message_id: r.get(1)?,
+                seq: r.get(2)?,
+                kind: r.get(3)?,
+                text: truncated,
+                tool_name: r.get(5)?,
+                tool_args_json: r.get(6)?,
+                is_error: r.get::<_, Option<i64>>(7)?.map(|b| b != 0),
+                chunked,
+            })
+        })
+        .map_err(rusqlite_err)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(rusqlite_err)?);
+    }
+    Ok(out)
+}
+
+/// Message count of one session (for pagination bounds).
+pub fn session_message_count(conn: &Connection, session_id: &str) -> Result<u64> {
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM messages WHERE session_id = ?",
+            rusqlite::params![session_id],
+            |r| r.get(0),
+        )
+        .map_err(rusqlite_err)?;
+    Ok(n as u64)
 }

@@ -222,3 +222,141 @@ fn ten_k_session_list_and_filter_stay_within_target() {
         "filtered took {filtered:?}"
     );
 }
+
+#[test]
+fn detail_view_pages_and_expands_without_loading_all_rows() {
+    use atrain_core::model::{PartKind, PartRecord};
+    let dir = tempfile::tempdir().unwrap();
+    // Seed a session with 60 messages, each with one part.
+    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+    let base = 1_761_984_000_000i64;
+    let sid = "detail-s";
+    let mut records = vec![atrain_core::model::Record::Session(
+        atrain_core::model::SessionRecord {
+            v: atrain_core::model::RECORD_VERSION,
+            id: sid.into(),
+            source_id: "src".into(),
+            source_kind: "pi".into(),
+            project_id: None,
+            external_id: None,
+            parent_session_id: None,
+            root_session_id: None,
+            title: Some("detail session".into()),
+            cwd: None,
+            agent: None,
+            model_provider: None,
+            model_id: None,
+            started_at: base,
+            ended_at: None,
+            tokens: None,
+            cost: None,
+            raw_path: None,
+            raw_hash: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        },
+    )];
+    for m in 0..60 {
+        records.push(atrain_core::model::Record::Message(
+            atrain_core::model::MessageRecord {
+                v: atrain_core::model::RECORD_VERSION,
+                id: format!("{sid}-m{m:02}"),
+                session_id: sid.into(),
+                external_id: None,
+                seq: m,
+                parent_id: None,
+                role: "user".into(),
+                timestamp: base + m as i64,
+                model_provider: None,
+                model_id: None,
+                stop_reason: None,
+                duration_ms: None,
+                tokens: None,
+                cost: None,
+                response_id: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            },
+        ));
+        records.push(atrain_core::model::Record::Part(PartRecord {
+            v: atrain_core::model::RECORD_VERSION,
+            id: format!("{sid}-m{m:02}-p0"),
+            message_id: format!("{sid}-m{m:02}"),
+            session_id: sid.into(),
+            seq: 0,
+            kind: PartKind::Text,
+            text: Some(format!("payload of message {m}")),
+            media_id: None,
+            tool_call_id: None,
+            tool_name: None,
+            arguments: None,
+            is_error: None,
+            duration_ms: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        }));
+    }
+    let written = atrain_core::archive::write_shard(
+        &repo,
+        &[atrain_core::staging::SessionFragment {
+            session_id: sid.into(),
+            records,
+        }],
+    )
+    .unwrap();
+    atrain_core::catalog::append_entries(
+        &repo.index_path(),
+        &[atrain_core::catalog::ShardIndexEntry::from_written(
+            &written[0],
+        )],
+    )
+    .unwrap();
+    atrain_core::query::QueryDb::rebuild(&repo).unwrap();
+
+    let mut app = atrain_tui::App::new();
+    app.open_repo(dir.path().to_path_buf());
+    app.open_detail(sid, Some("detail session".into()));
+    assert_eq!(app.view, atrain_tui::View::Detail);
+    let d = app.detail.as_ref().unwrap();
+    assert_eq!(d.total, 60);
+    assert_eq!(d.messages.len(), 25); // one page, not all 60
+    assert!(d.parts.is_empty(), "parts load lazily, not eagerly");
+
+    // Expand message 0: parts load for it only.
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Char(' '),
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    let d = app.detail.as_ref().unwrap();
+    assert_eq!(d.parts.len(), 1, "only the expanded message's parts loaded");
+    assert_eq!(d.expanded.len(), 1);
+
+    // Canonical inspector.
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Char('c'),
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert!(app.detail.as_ref().unwrap().canonical.is_some());
+    let out = render_rows(&app);
+    assert!(out.contains("canonical inspector"), "{out}");
+    // Close inspector, page down.
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Char('c'),
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::PageDown,
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert_eq!(app.detail.as_ref().unwrap().offset, 25);
+
+    // Esc returns to the sessions list.
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Esc,
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert_eq!(app.view, atrain_tui::View::Sessions);
+    assert!(app.detail.is_none());
+}
