@@ -285,7 +285,7 @@ pub struct SourcesSection {
     pub opencode: OpencodeSource,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceToggle {
     #[serde(default = "default_true")]
@@ -294,11 +294,22 @@ pub struct SourceToggle {
     pub root: Option<String>,
 }
 
+// A missing `[sources.<kind>]` section means "use the well-known default
+// location, enabled" (doc/plan.md section 7), not "disabled".
+impl Default for SourceToggle {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            root: None,
+        }
+    }
+}
+
 fn default_true() -> bool {
     true
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OpencodeSource {
     #[serde(default = "default_true")]
@@ -307,6 +318,16 @@ pub struct OpencodeSource {
     pub db: Option<String>,
     #[serde(default = "default_snapshot")]
     pub snapshot: String,
+}
+
+impl Default for OpencodeSource {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            db: None,
+            snapshot: default_snapshot(),
+        }
+    }
 }
 
 fn default_snapshot() -> String {

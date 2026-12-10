@@ -4,6 +4,7 @@
 //! catalogs, query, redaction, git. This crate never depends on the CLI or
 //! TUI crates.
 
+pub mod adapter;
 pub mod archive;
 pub mod canonical;
 pub mod catalog;

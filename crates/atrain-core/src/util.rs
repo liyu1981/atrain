@@ -2,6 +2,21 @@
 
 use time::OffsetDateTime;
 
+/// Expand a leading `~/` (or bare `~`) to the user's home directory.
+/// `~other/...` and plain paths are returned unchanged.
+pub fn expand_tilde(s: &str) -> std::path::PathBuf {
+    if s == "~" {
+        if let Ok(home) = std::env::var("HOME") {
+            return std::path::PathBuf::from(home);
+        }
+        return std::path::PathBuf::from(s);
+    }
+    if let (Some(rest), Ok(home)) = (s.strip_prefix("~/"), std::env::var("HOME")) {
+        return std::path::PathBuf::from(home).join(rest);
+    }
+    std::path::PathBuf::from(s)
+}
+
 /// Current time as UTC epoch milliseconds.
 pub fn now_epoch_ms() -> i64 {
     std::time::SystemTime::now()
@@ -86,6 +101,29 @@ mod tests {
             assert_eq!(rfc3339_to_epoch_ms(&s).unwrap(), ms, "for {s}");
         }
         assert_eq!(epoch_ms_to_rfc3339(0).unwrap(), "1970-01-01T00:00:00.000Z");
+    }
+
+    #[test]
+    fn expand_tilde_handles_home_and_plain_paths() {
+        let home = std::env::var("HOME").unwrap_or_else(|_| "/home/test".into());
+        assert_eq!(
+            expand_tilde("~/.pi/agent/sessions"),
+            std::path::PathBuf::from(format!("{home}/.pi/agent/sessions"))
+        );
+        assert_eq!(expand_tilde("~"), std::path::PathBuf::from(home));
+        assert_eq!(
+            expand_tilde("/abs/path"),
+            std::path::PathBuf::from("/abs/path")
+        );
+        assert_eq!(
+            expand_tilde("relative/path"),
+            std::path::PathBuf::from("relative/path")
+        );
+        // Tilde followed by a username is left alone (no home lookup).
+        assert_eq!(
+            expand_tilde("~other/x"),
+            std::path::PathBuf::from("~other/x")
+        );
     }
 
     #[test]

@@ -16,6 +16,7 @@ time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
 uuid = { version = "1", features = ["v4", "v5"] }
 zstd = "0.13"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
+walkdir = "2"
 
 [dev-dependencies]
 tempfile = "3"
