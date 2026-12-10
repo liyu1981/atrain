@@ -5,6 +5,7 @@
 //! Progress goes to stderr; JSON goes to stdout.
 
 mod commands;
+pub mod tui;
 
 use clap::{Parser, Subcommand};
 use serde_json::{Value, json};
@@ -191,6 +192,18 @@ enum Command {
     },
     /// Repair the archive: drop corrupt/missing shards and rebuild the query DB.
     Repair,
+    /// Start the interactive terminal user interface.
+    Tui {
+        /// Repository root (default: current git worktree root).
+        #[arg(long)]
+        repo: Option<std::path::PathBuf>,
+        /// Disable color styling (also honoured via NO_COLOR).
+        #[arg(long)]
+        no_color: bool,
+        /// Print the keybinding reference and exit (no terminal needed).
+        #[arg(long)]
+        print_keys: bool,
+    },
 }
 
 /// Git automation subcommands (P6-1).
@@ -267,6 +280,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Annotations { .. } => "annotations",
         Command::Git { .. } => "git",
         Command::Repair => "repair",
+        Command::Tui { .. } => "tui",
     }
 }
 
@@ -489,6 +503,19 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::repair(&repo, cli.json)?;
             emit(cli, "repair", data, vec![]);
+            Ok(())
+        }
+        Command::Tui {
+            repo,
+            no_color,
+            print_keys,
+        } => {
+            if *print_keys {
+                print!("{}", tui::keys::print_keys());
+                return Ok(());
+            }
+            let repo = atrain_core::config::Repo::resolve(repo.as_deref())?;
+            tui::run_tui(repo, *no_color)?;
             Ok(())
         }
     }

@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! TUI application state (Phase 5).
 //!
 //! `App` owns the view stack, key handling, and data snapshots. It never
@@ -11,11 +12,11 @@ use atrain_core::config::Repo;
 use atrain_core::query::QueryConnection;
 use atrain_core::status::{StatsSnapshot, StatusSnapshot};
 
-use crate::actions::ActionsState;
-use crate::detail::DetailState;
-use crate::maintenance::MaintenanceState;
-use crate::search::SearchState;
-use crate::sessions::SessionsState;
+use crate::tui::actions::ActionsState;
+use crate::tui::detail::DetailState;
+use crate::tui::maintenance::MaintenanceState;
+use crate::tui::search::SearchState;
+use crate::tui::sessions::SessionsState;
 
 /// Top-level views. The help overlay is orthogonal (a bool on `App`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -383,7 +384,7 @@ impl App {
                 Ok(snap) => {
                     self.status_snapshot = Some(snap);
                     self.errors.clear();
-                    self.status = format!("refreshed at {}", crate::util::now_hhmm());
+                    self.status = format!("refreshed at {}", crate::tui::util::now_hhmm());
                 }
                 Err(e) => {
                     self.errors = vec![e.to_string()];
@@ -423,7 +424,7 @@ impl App {
 
     /// Keys owned by the maintenance view (P5-8).
     fn on_maintenance_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
-        use crate::maintenance::OPS;
+        use crate::tui::maintenance::OPS;
         use crossterm::event::KeyCode;
         match key.code {
             KeyCode::Down | KeyCode::Char('j') => {
@@ -511,9 +512,11 @@ impl App {
                     self.open_detail(&hit.session_id, title);
                     if let (Some(d), Some(conn)) = (self.detail.as_mut(), self.query_conn.as_ref())
                     {
-                        d.offset = (seq / crate::detail::PAGE).max(0) * crate::detail::PAGE;
+                        d.offset =
+                            (seq / crate::tui::detail::PAGE).max(0) * crate::tui::detail::PAGE;
                         d.reload_page(conn);
-                        if let Some(i) = crate::search::locate_message_in_page(&d.messages, &msg_id)
+                        if let Some(i) =
+                            crate::tui::search::locate_message_in_page(&d.messages, &msg_id)
                         {
                             d.selected = i;
                         }

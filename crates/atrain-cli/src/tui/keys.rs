@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Keymap documentation (P5-1). `atrain-tui --print-keys` prints this list;
 //! the help overlay renders the same table (P5-9 asserts full coverage).
 

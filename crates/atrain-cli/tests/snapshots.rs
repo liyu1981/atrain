@@ -4,8 +4,8 @@
 use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend};
 
-use atrain_tui::app::{App, View};
-use atrain_tui::render::draw;
+use atrain_cli::tui::app::{App, View};
+use atrain_cli::tui::render::draw;
 
 fn press(app: &mut App, code: KeyCode) {
     app.on_key(crossterm::event::KeyEvent::new(code, KeyModifiers::NONE));
@@ -107,7 +107,7 @@ fn snapshot_help_overlay() {
     let s = snap(&app);
     assert!(s.contains("Keys"));
     // The overlay lists every documented key group.
-    for (keys, _) in atrain_tui::keys::KEY_HELP {
+    for (keys, _) in atrain_cli::tui::keys::KEY_HELP {
         let first = keys.split(' ').next().unwrap();
         assert!(s.contains(first), "help missing {keys}");
     }
@@ -116,7 +116,7 @@ fn snapshot_help_overlay() {
 #[test]
 fn snapshot_confirmation_prompt() {
     let mut app = seeded_app();
-    app.request_confirm(atrain_tui::app::ConfirmAction::Seal);
+    app.request_confirm(atrain_cli::tui::app::ConfirmAction::Seal);
     let s = snap(&app);
     assert!(s.contains("[y/N]"));
     assert!(s.contains("Seal staged sessions into a shard?"));
@@ -134,7 +134,10 @@ fn detail_view_snapshot_placeholder_without_session() {
 #[test]
 fn every_documented_key_is_bound() {
     // Keys that must exist in KEY_HELP (P5-9: all keys documented).
-    let documented: Vec<&str> = atrain_tui::keys::KEY_HELP.iter().map(|(k, _)| *k).collect();
+    let documented: Vec<&str> = atrain_cli::tui::keys::KEY_HELP
+        .iter()
+        .map(|(k, _)| *k)
+        .collect();
     for required in [
         "?", "q / Esc", "Ctrl-C", "1 / d", "2 / s", "3 / f", "4 / a", "5 / t", "6 / m", "r",
         "y / n",

@@ -22,8 +22,6 @@ pub mod search;
 pub mod sessions;
 pub mod util;
 
-pub use app::{App, ConfirmAction, View};
-
 use std::io;
 use std::path::PathBuf;
 
@@ -34,6 +32,8 @@ use crossterm::{execute, terminal};
 /// Run the TUI event loop against the current terminal.
 ///
 /// `no_color` disables color styling (also honoured via `NO_COLOR`).
+pub use app::{App, View};
+
 pub fn run(mut app: App, repo_arg: Option<PathBuf>, no_color: bool) -> io::Result<()> {
     if let Some(root) = repo_arg {
         app.open_repo(root);
@@ -87,7 +87,15 @@ fn disable_raw_mode() {
     let _ = terminal::disable_raw_mode();
 }
 
-/// Event-loop step usable from tests with a synthetic key.
+/// Entry point for `atrain tui`. Creates an app, resolves the repo, and
+/// runs the event loop. Returns an exit-code-friendly result.
+pub fn run_tui(repo: atrain_core::config::Repo, no_color: bool) -> std::io::Result<()> {
+    let mut app = App::new();
+    app.repo = Some(repo);
+    app.refresh();
+    run(app, None, no_color)
+}
+
 #[cfg(test)]
 pub fn test_press(app: &mut App, code: KeyCode) -> bool {
     use crossterm::event::KeyEvent;

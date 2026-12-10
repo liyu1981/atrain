@@ -115,11 +115,11 @@ fn seed(dir: &std::path::Path, n: usize) {
     atrain_core::query::QueryDb::rebuild(&repo).unwrap();
 }
 
-fn render_rows(app: &atrain_tui::App) -> String {
+fn render_rows(app: &atrain_cli::tui::App) -> String {
     let backend = ratatui::backend::TestBackend::new(80, 24);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal
-        .draw(|f| atrain_tui::render::draw(f, app, false))
+        .draw(|f| atrain_cli::tui::render::draw(f, app, false))
         .unwrap();
     let buf = terminal.backend().buffer().clone();
     let mut out = String::new();
@@ -136,13 +136,13 @@ fn render_rows(app: &atrain_tui::App) -> String {
 fn sessions_view_lists_rows_and_paginates() {
     let dir = tempfile::tempdir().unwrap();
     seed(dir.path(), 55);
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Char('s'),
         crossterm::event::KeyModifiers::NONE,
     ));
-    assert_eq!(app.view, atrain_tui::View::Sessions);
+    assert_eq!(app.view, atrain_cli::tui::View::Sessions);
     assert_eq!(app.sessions.total, 55);
     assert_eq!(app.sessions.rows.len(), 20); // first page
 
@@ -169,7 +169,7 @@ fn sessions_view_lists_rows_and_paginates() {
 fn fuzzy_filter_narrows_current_page() {
     let dir = tempfile::tempdir().unwrap();
     seed(dir.path(), 30);
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Char('s'),
@@ -198,7 +198,7 @@ fn ten_k_session_list_and_filter_stay_within_target() {
     // under the P5-3 target. Rendering a 20-row page is trivial.
     let dir = tempfile::tempdir().unwrap();
     seed(dir.path(), 10_000);
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
 
     let t0 = Instant::now();
@@ -315,10 +315,10 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     .unwrap();
     atrain_core::query::QueryDb::rebuild(&repo).unwrap();
 
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
     app.open_detail(sid, Some("detail session".into()));
-    assert_eq!(app.view, atrain_tui::View::Detail);
+    assert_eq!(app.view, atrain_cli::tui::View::Detail);
     let d = app.detail.as_ref().unwrap();
     assert_eq!(d.total, 60);
     assert_eq!(d.messages.len(), 25); // one page, not all 60
@@ -357,7 +357,7 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
         crossterm::event::KeyCode::Esc,
         crossterm::event::KeyModifiers::NONE,
     ));
-    assert_eq!(app.view, atrain_tui::View::Sessions);
+    assert_eq!(app.view, atrain_cli::tui::View::Sessions);
     assert!(app.detail.is_none());
 }
 
@@ -454,14 +454,14 @@ fn search_view_runs_and_jumps_to_detail_row() {
     atrain_core::catalog::append_entries(&repo.index_path(), &entries).unwrap();
     atrain_core::query::QueryDb::rebuild(&repo).unwrap();
 
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
     // Enter search view, type query, run.
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Char('f'),
         crossterm::event::KeyModifiers::NONE,
     ));
-    assert_eq!(app.view, atrain_tui::View::Search);
+    assert_eq!(app.view, atrain_cli::tui::View::Search);
     assert!(app.search.inputting);
     for c in "zebrafish".chars() {
         app.on_key(crossterm::event::KeyEvent::new(
@@ -485,7 +485,7 @@ fn search_view_runs_and_jumps_to_detail_row() {
         crossterm::event::KeyCode::Enter,
         crossterm::event::KeyModifiers::NONE,
     ));
-    assert_eq!(app.view, atrain_tui::View::Detail);
+    assert_eq!(app.view, atrain_cli::tui::View::Detail);
     let d = app.detail.as_ref().unwrap();
     assert_eq!(d.session_id, "s-b");
     let sel = &d.messages[d.selected];
@@ -506,9 +506,9 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
     );
     std::fs::write(repo_root.join("atrain.toml"), manifest).unwrap();
 
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(repo_root.clone());
-    app.view = atrain_tui::View::Actions;
+    app.view = atrain_cli::tui::View::Actions;
 
     // Scan: confirm with y.
     app.on_key(crossterm::event::KeyEvent::new(
@@ -567,9 +567,9 @@ fn stats_view_matches_cli_stats_json() {
     // verify the TUI renders its fields and the JSON shape is stable.
     let dir = tempfile::tempdir().unwrap();
     seed(dir.path(), 12);
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
-    app.view = atrain_tui::View::Stats;
+    app.view = atrain_cli::tui::View::Stats;
     app.refresh_quiet();
 
     let snap = app.stats_snapshot.clone().expect("stats snapshot");
@@ -602,9 +602,9 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
     std::fs::create_dir_all(&repo_root).unwrap();
     std::fs::write(repo_root.join("atrain.toml"), "manifest_version = 1\n").unwrap();
 
-    let mut app = atrain_tui::App::new();
+    let mut app = atrain_cli::tui::App::new();
     app.open_repo(repo_root);
-    app.view = atrain_tui::View::Maintenance;
+    app.view = atrain_cli::tui::View::Maintenance;
     if let Some(repo) = app.repo.clone() {
         app.maintenance.refresh(&repo);
     }

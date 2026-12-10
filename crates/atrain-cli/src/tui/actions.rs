@@ -6,18 +6,18 @@
 //! core service call after confirmation.
 
 /// The operations offered in this view, in display order.
-pub const ACTIONS: [(&str, crate::app::ConfirmAction); 3] = [
+pub const ACTIONS: [(&str, crate::tui::app::ConfirmAction); 3] = [
     (
         "Scan configured sources into staging",
-        crate::app::ConfirmAction::Scan,
+        crate::tui::app::ConfirmAction::Scan,
     ),
     (
         "Seal staged sessions into shards",
-        crate::app::ConfirmAction::Seal,
+        crate::tui::app::ConfirmAction::Seal,
     ),
     (
         "Seal + commit to Git (never push)",
-        crate::app::ConfirmAction::SavePush,
+        crate::tui::app::ConfirmAction::SavePush,
     ),
 ];
 
@@ -34,7 +34,7 @@ impl ActionsState {
         self.selected = cur.clamp(0, ACTIONS.len() as isize - 1) as usize;
     }
 
-    pub fn selected_action(&self) -> (&'static str, crate::app::ConfirmAction) {
+    pub fn selected_action(&self) -> (&'static str, crate::tui::app::ConfirmAction) {
         ACTIONS[self.selected]
     }
 }
@@ -50,7 +50,7 @@ mod tests {
         assert_eq!(st.selected, 2);
         st.move_sel(-9);
         assert_eq!(st.selected, 0);
-        assert_eq!(st.selected_action().1, crate::app::ConfirmAction::Scan);
+        assert_eq!(st.selected_action().1, crate::tui::app::ConfirmAction::Scan);
     }
 
     #[test]
@@ -59,7 +59,7 @@ mod tests {
         // only to say it never does.
         for (label, action) in ACTIONS {
             let lower = label.to_lowercase();
-            let allowed = matches!(action, crate::app::ConfirmAction::SavePush);
+            let allowed = matches!(action, crate::tui::app::ConfirmAction::SavePush);
             assert_eq!(lower.contains("push"), allowed, "{label}");
         }
         let save_label = ACTIONS[2].0;

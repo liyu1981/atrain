@@ -1,10 +1,11 @@
+#![allow(dead_code)]
 //! Maintenance/doctor view (P5-8).
 //!
 //! Every operation goes through the App confirm prompt (`y`/`n`) and then
 //! the core service layer; results are reported in the status line and the
 //! last-result line. Nothing here pushes to Git.
 
-use crate::app::ConfirmAction;
+use crate::tui::app::ConfirmAction;
 
 /// Maintenance operations, in display order: (label, confirm action).
 pub const OPS: [(&str, ConfirmAction); 5] = [

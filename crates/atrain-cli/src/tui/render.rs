@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Rendering (Phase 5, P5-1 shell).
 //!
 //! Frame layout (80x24 minimum):
@@ -18,9 +19,9 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph},
 };
 
-use crate::app::{App, View};
-use crate::keys::KEY_HELP;
-use crate::util::{now_hhmm, truncate};
+use crate::tui::app::{App, View};
+use crate::tui::keys::KEY_HELP;
+use crate::tui::util::{now_hhmm, truncate};
 
 /// True when colors should be suppressed (`NO_COLOR` env, no-color flag).
 pub fn colors_disabled(no_color: bool) -> bool {
@@ -144,7 +145,7 @@ fn maintenance_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
             }
         )));
         for c in report.checks.iter().take(8) {
-            out.push(Line::from(crate::util::truncate(
+            out.push(Line::from(crate::tui::util::truncate(
                 &format!(
                     "  [{}] {}: {}",
                     if c.ok { "ok" } else { "FAIL" },
@@ -155,13 +156,16 @@ fn maintenance_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
             )));
         }
         for warn in report.warnings.iter().take(3) {
-            out.push(Line::from(crate::util::truncate(&format!("  ! {warn}"), w)));
+            out.push(Line::from(crate::tui::util::truncate(
+                &format!("  ! {warn}"),
+                w,
+            )));
         }
     }
     if let Some(m) = &st.media {
         out.push(Line::from(format!(
             " media: {} on disk, {} index entries; git-lfs: {} (tracking: {})",
-            crate::util::human_bytes(m.media_dir_bytes),
+            crate::tui::util::human_bytes(m.media_dir_bytes),
             m.media_index_entries,
             if m.lfs_installed {
                 "installed"
@@ -177,16 +181,19 @@ fn maintenance_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
     }
     out.push(Line::from(""));
     out.push(Line::from("operations (Enter asks y/N — nothing pushes):"));
-    for (i, (label, _)) in crate::maintenance::OPS.iter().enumerate() {
+    for (i, (label, _)) in crate::tui::maintenance::OPS.iter().enumerate() {
         let marker = if i == st.selected { "▸ " } else { "  " };
-        out.push(Line::from(crate::util::truncate(
+        out.push(Line::from(crate::tui::util::truncate(
             &format!("{marker}{i}. {label}"),
             w,
         )));
     }
     if let Some(r) = &st.last_result {
         out.push(Line::from(""));
-        out.push(Line::from(crate::util::truncate(&format!(" last: {r}"), w)));
+        out.push(Line::from(crate::tui::util::truncate(
+            &format!(" last: {r}"),
+            w,
+        )));
     }
     out
 }
@@ -206,14 +213,14 @@ fn stats_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
     )));
     out.push(Line::from(format!(
         " storage: {} uncompressed / {} compressed ({:.1}%) / {} media",
-        crate::util::human_bytes(snap.uncompressed_bytes),
-        crate::util::human_bytes(snap.compressed_bytes),
+        crate::tui::util::human_bytes(snap.uncompressed_bytes),
+        crate::tui::util::human_bytes(snap.compressed_bytes),
         snap.compression_ratio * 100.0,
-        crate::util::human_bytes(snap.media_bytes),
+        crate::tui::util::human_bytes(snap.media_bytes),
     )));
     out.push(Line::from(format!(
         " projected LFS growth if staging sealed now: {}",
-        crate::util::human_bytes(snap.projected_lfs_bytes)
+        crate::tui::util::human_bytes(snap.projected_lfs_bytes)
     )));
     let Some(rollups) = &snap.rollups else {
         out.push(Line::from(""));
@@ -236,7 +243,7 @@ fn stats_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
     out.push(Line::from(" by model:"));
     if let Some(arr) = rollups["by_model"].as_array() {
         for row in arr.iter().take(5) {
-            out.push(Line::from(crate::util::truncate(
+            out.push(Line::from(crate::tui::util::truncate(
                 &format!(
                     "   {}: {} session(s), {} message(s), ${:.2}",
                     row["key"].as_str().unwrap_or("?"),
@@ -295,13 +302,13 @@ fn actions_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
     out.push(Line::from(
         "operations (Enter runs; every one asks y/N — nothing pushes):",
     ));
-    for (i, (label, _)) in crate::actions::ACTIONS.iter().enumerate() {
+    for (i, (label, _)) in crate::tui::actions::ACTIONS.iter().enumerate() {
         let marker = if i == app.actions.selected {
             "▸ "
         } else {
             "  "
         };
-        out.push(Line::from(crate::util::truncate(
+        out.push(Line::from(crate::tui::util::truncate(
             &format!("{marker}{i}. {label}"),
             w,
         )));
@@ -330,7 +337,7 @@ fn search_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
     out.push(Line::from(format!(
         " {} hit(s), page {} [n/p]",
         st.total,
-        st.offset / crate::search::PAGE + 1
+        st.offset / crate::tui::search::PAGE + 1
     )));
     if st.hits.is_empty() {
         out.push(Line::from(""));
@@ -351,9 +358,12 @@ fn search_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
                 .map(|t| format!(":{t}"))
                 .unwrap_or_default()
         );
-        out.push(Line::from(crate::util::truncate(&head, w)));
+        out.push(Line::from(crate::tui::util::truncate(&head, w)));
         for seg in hit.snippet.lines().take(2) {
-            out.push(Line::from(crate::util::truncate(&format!("    {seg}"), w)));
+            out.push(Line::from(crate::tui::util::truncate(
+                &format!("    {seg}"),
+                w,
+            )));
         }
     }
     out
@@ -372,21 +382,21 @@ fn detail_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
         out.push(Line::from(format!(" error: {err}")));
         return out;
     }
-    out.push(Line::from(crate::util::truncate(
+    out.push(Line::from(crate::tui::util::truncate(
         &format!(
             " {}  [{}]  messages {}/{}  page {} [n/p]  space expand · c canonical · Esc back",
             d.title.as_deref().unwrap_or(&d.session_id),
             d.session_id,
             d.offset + 1,
             d.total,
-            (d.offset / crate::detail::PAGE) + 1,
+            (d.offset / crate::tui::detail::PAGE) + 1,
         ),
         w,
     )));
     if let Some(c) = &d.canonical {
         out.push(Line::from(" ── canonical inspector ──"));
         for line in c.lines().take(area.height.saturating_sub(3) as usize) {
-            out.push(Line::from(crate::util::truncate(line, w)));
+            out.push(Line::from(crate::tui::util::truncate(line, w)));
         }
         return out;
     }
@@ -398,13 +408,13 @@ fn detail_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
             (Some(a), None) => format!(" [{a}]"),
             _ => String::new(),
         };
-        out.push(Line::from(crate::util::truncate(
+        out.push(Line::from(crate::tui::util::truncate(
             &format!(
                 "{marker}#{} {}{} {}",
                 m.seq,
                 m.role,
                 tok,
-                crate::util::fmt_ts(m.timestamp)
+                crate::tui::util::fmt_ts(m.timestamp)
             ),
             w,
         )));
@@ -420,14 +430,14 @@ fn detail_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
                         "tool_result" => "    ⮐ result".to_string(),
                         _ => "    ✎".to_string(),
                     };
-                    out.push(Line::from(crate::util::truncate(&head, w)));
+                    out.push(Line::from(crate::tui::util::truncate(&head, w)));
                     if let Some(t) = &p.text {
                         for (n, chunk) in t.lines().enumerate() {
                             if n >= 4 {
                                 out.push(Line::from("      … more".to_string()));
                                 break;
                             }
-                            out.push(Line::from(crate::util::truncate(
+                            out.push(Line::from(crate::tui::util::truncate(
                                 &format!("      {chunk}"),
                                 w,
                             )));
@@ -465,12 +475,12 @@ fn sessions_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
         " source: {src} [c]  sort: {:?} [o]  filter: {:?}{input_mark} [/]  page {} of {} [n/p]",
         st.sort,
         st.input,
-        st.offset / crate::sessions::PAGE_SIZE as u64 + 1,
+        st.offset / crate::tui::sessions::PAGE_SIZE as u64 + 1,
         (st.total as usize)
-            .div_ceil(crate::sessions::PAGE_SIZE)
+            .div_ceil(crate::tui::sessions::PAGE_SIZE)
             .max(1),
     )));
-    out.push(Line::from(crate::util::truncate(
+    out.push(Line::from(crate::tui::util::truncate(
         &format!(
             " {:<14} {:<6} {:<38} {:>5} {:>10}  started",
             "session", "src", "title", "msgs", "cost"
@@ -486,14 +496,14 @@ fn sessions_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
         let marker = if i == st.selected { "▸ " } else { "  " };
         let line = format!(
             "{marker}{:<14} {:<6} {:<38} {:>5} {:>10}  {}",
-            crate::util::truncate(&row.session_id, 14),
+            crate::tui::util::truncate(&row.session_id, 14),
             row.source_kind,
-            crate::util::truncate(row.title.as_deref().unwrap_or("-"), 38),
+            crate::tui::util::truncate(row.title.as_deref().unwrap_or("-"), 38),
             row.message_count,
             row.cost_usd.as_deref().unwrap_or("-"),
-            crate::util::fmt_ts(row.started_at),
+            crate::tui::util::fmt_ts(row.started_at),
         );
-        out.push(Line::from(crate::util::truncate(&line, w)));
+        out.push(Line::from(crate::tui::util::truncate(&line, w)));
     }
     out
 }
@@ -511,7 +521,7 @@ fn dashboard_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
     };
     out.push(Line::from(format!(
         " repo: {}",
-        crate::util::truncate(&snap.repo, w.saturating_sub(1))
+        crate::tui::util::truncate(&snap.repo, w.saturating_sub(1))
     )));
     out.push(Line::from(""));
     out.push(Line::from(format!(
@@ -684,7 +694,7 @@ mod tests {
     #[test]
     fn status_line_shows_confirmation_prompt() {
         let mut app = App::new();
-        app.request_confirm(crate::app::ConfirmAction::Seal);
+        app.request_confirm(crate::tui::app::ConfirmAction::Seal);
         let buf = render_app(&app, false);
         let status: String = (0..80)
             .map(|x| buf.cell((x, 22)).map(|c| c.symbol()).unwrap_or(" "))

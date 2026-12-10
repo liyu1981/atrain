@@ -101,7 +101,9 @@ dependencies = [
  "assert_cmd",
  "atrain-core",
  "clap",
+ "crossterm",
  "predicates",
+ "ratatui",
  "serde",
  "serde_json",
  "tempfile",
@@ -126,17 +128,6 @@ dependencies = [
  "uuid",
  "walkdir",
  "zstd",
-]
-
-[[package]]
-name = "atrain-tui"
-version = "0.0.0"
-dependencies = [
- "atrain-core",
- "crossterm",
- "ratatui",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]

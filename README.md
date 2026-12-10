@@ -19,8 +19,7 @@ below before contributing.
 
 ```
 crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
-crates/atrain-cli/    # `atrain` binary
-crates/atrain-tui/    # ratatui application
+crates/atrain-cli/    # `atrain` binary (CLI + TUI in one binary)
 atrain.toml           # committed archive manifest (template)
 fixtures/             # anonymized/synthetic test inputs
 .atrain/              # local-only state (gitignored): staging, query DB, locks, logs
@@ -231,14 +230,14 @@ Structural comparison of turn/tool sequences: aligned turns show `same` or
 
 ## Phase 5: TUI
 
-`atrain-tui` is a ratatui browser and control surface on top of the core.
+`atrain tui` is a ratatui browser and control surface on top of the core.
 It never depends on the CLI, never pushes to Git automatically, and reads
 only the query layer — every archive write goes through `atrain-core`
 service functions behind an explicit `y/N` confirmation.
 
 ```bash
-cargo run -p atrain-tui -- --repo /path/to/archive
-cargo run -p atrain-tui -- --print-keys   # document the keymap, no TTY needed
+atrain tui --repo /path/to/archive
+atrain tui --print-keys   # document the keymap, no TTY needed
 ```
 
 Views (keys in parentheses; `?` opens the in-app help overlay):
@@ -413,4 +412,4 @@ git hook-uninstall            remove atrain-managed hooks (never user hooks)
 repair                        drop corrupt/missing shards, rebuild query DB
 ```
 
-TUI: `cargo run -p atrain-tui -- --repo <path>` — `?` shows the full keymap.
+TUI: `atrain tui --repo <path>` — `?` shows the full keymap.
