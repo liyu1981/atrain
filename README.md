@@ -26,6 +26,28 @@ fixtures/             # anonymized/synthetic test inputs
 .atrain/              # local-only state (gitignored): staging, query DB, locks, logs
 ```
 
+## Usage (Phase 1)
+
+```sh
+atrain init                 # create atrain.toml, catalogs, and .atrain/ local state
+atrain stage-synthetics -n 3 # stage deterministic synthetic sessions (dev aid)
+atrain seal                 # seal staged sessions into shards/ + catalogs
+atrain verify               # re-hash every indexed shard against the catalogs
+atrain query rebuild        # rebuild the disposable .atrain/query.db from shards
+atrain ls                   # list sealed sessions (newest first)
+atrain show <session-id>    # render one session timeline from its shard
+atrain status               # staging/seal/query-db health
+atrain doctor --fix         # check and repair repo-local state
+```
+
+Every command accepts `--json` for a stable `{ok, command, data, warnings,
+errors}` envelope on stdout and `--repo <path>` to target another archive.
+Exit codes: 0 success, 1 runtime/IO, 2 usage/config, 3 integrity, 4 git/LFS,
+5 seal aborted.
+
+Real session ingest (pi/PiG/opencode adapters) lands in Phase 2; until then
+`stage-synthetics` is the only way to put data into staging.
+
 ## Building
 
 ```sh
