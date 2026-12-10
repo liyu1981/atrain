@@ -12,8 +12,12 @@
 //! - the compressed-size hard caps are enforced by the shard writer (P1-5),
 //!   which splits and retries or refuses with `Error::SealAborted`.
 
-use crate::config::SealSection;
-use crate::staging::SessionFragment;
+use serde::Serialize;
+
+use crate::archive;
+use crate::catalog::{self, SessionCatalogEntry, ShardIndexEntry};
+use crate::config::{Repo, SealSection};
+use crate::staging::{SessionFragment, StagingStore};
 
 /// One planned shard: the whole-session fragments it will contain, in order.
 #[derive(Debug, Clone, PartialEq)]
@@ -104,6 +108,94 @@ fn started_at(f: &SessionFragment) -> i64 {
 
 fn fragment_bytes(f: &SessionFragment) -> u64 {
     f.canonical_bytes().map(|b| b.len() as u64).unwrap_or(0)
+}
+
+/// Outcome of a `seal` run: shards written, catalog lines appended, staging
+/// fragments removed. On any failure nothing is appended and temp shards are
+/// discarded (the shard writer handles that).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SealReport {
+    pub shards: Vec<archive::WrittenShard>,
+    pub sessions_sealed: u64,
+    pub uncompressed_bytes: u64,
+    pub compressed_bytes: u64,
+    pub dry_run: bool,
+}
+
+/// Seal staged sessions into shards, append catalog lines, and remove the
+/// sealed fragments. `max_sessions` caps how many sessions this run seals.
+/// `dry_run` plans only and writes nothing.
+pub fn seal_staged(
+    repo: &Repo,
+    max_sessions: Option<usize>,
+    dry_run: bool,
+) -> crate::Result<SealReport> {
+    let store = StagingStore::new(repo)?;
+    let fragments = store.list_fragments()?;
+    if fragments.is_empty() {
+        return Ok(SealReport::default());
+    }
+    let planned = plan_shards(&fragments, &repo.manifest.seal, max_sessions);
+    if dry_run {
+        let mut report = SealReport {
+            dry_run: true,
+            ..SealReport::default()
+        };
+        for shard in &planned {
+            report.sessions_sealed += shard.fragments.len() as u64;
+            report.uncompressed_bytes += shard.uncompressed_bytes;
+        }
+        report.shards = planned
+            .iter()
+            .enumerate()
+            .map(|(i, s)| archive::WrittenShard {
+                shard_id: format!("<planned-{:04}>", i + 1),
+                path: String::new(),
+                record_codec: repo.manifest.archive.record_codec.clone(),
+                compression: repo.manifest.archive.compression.clone(),
+                dict_version: None,
+                tool_version: env!("CARGO_PKG_VERSION").to_string(),
+                created_at: 0,
+                source_kinds: Vec::new(),
+                logical_sha256: String::new(),
+                file_sha256: String::new(),
+                bytes: 0,
+                uncompressed_bytes: s.uncompressed_bytes,
+                record_count: s.fragments.iter().map(|f| f.record_count() as u64).sum(),
+                session_count: s.fragments.len() as u64,
+                session_ids: s.fragments.iter().map(|f| f.session_id.clone()).collect(),
+                session_first_started_at: 0,
+                session_last_started_at: 0,
+            })
+            .collect();
+        return Ok(report);
+    }
+
+    let mut report = SealReport::default();
+    for shard in &planned {
+        // write_shard may split further on the compressed hard cap.
+        let written = archive::write_shard(repo, &shard.fragments)?;
+        for w in &written {
+            // Session catalog lines for the sessions in this written shard.
+            let frag_subset: Vec<SessionFragment> = shard
+                .fragments
+                .iter()
+                .filter(|f| w.session_ids.contains(&f.session_id))
+                .cloned()
+                .collect();
+            let session_entries = SessionCatalogEntry::from_shard(w, &frag_subset, &[])?;
+            catalog::append_entries(&repo.index_path(), &[ShardIndexEntry::from_written(w)])?;
+            catalog::append_entries(&repo.sessions_path(), &session_entries)?;
+            for f in &frag_subset {
+                store.remove_fragment(&f.session_id)?;
+            }
+            report.sessions_sealed += w.session_count;
+            report.uncompressed_bytes += w.uncompressed_bytes;
+            report.compressed_bytes += w.bytes;
+            report.shards.push(w.clone());
+        }
+    }
+    Ok(report)
 }
 
 #[cfg(test)]
@@ -252,6 +344,56 @@ mod tests {
         let shards = plan_shards(&frags, &tiny_policy(1_000_000), Some(2));
         let total: usize = shards.iter().map(|s| s.fragments.len()).sum();
         assert_eq!(total, 2);
+    }
+
+    fn init_repo(dir: &std::path::Path) -> crate::config::Repo {
+        std::fs::write(dir.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        crate::config::Repo::open(dir).unwrap()
+    }
+
+    #[test]
+    fn seal_staged_end_to_end_writes_catalogs_and_clears_staging() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let store = crate::staging::StagingStore::new(&repo).unwrap();
+        store.write_fragment(&fragment("s1", 100, 32)).unwrap();
+        store.write_fragment(&fragment("s2", 200, 32)).unwrap();
+
+        let report = seal_staged(&repo, None, false).unwrap();
+        assert_eq!(report.shards.len(), 1);
+        assert_eq!(report.sessions_sealed, 2);
+        assert!(report.compressed_bytes > 0);
+
+        // Catalogs exist and resolve sessions to the shard.
+        let index = catalog::read_entries::<catalog::ShardIndexEntry>(&repo.index_path()).unwrap();
+        let sessions = catalog::read_entries::<SessionCatalogEntry>(&repo.sessions_path()).unwrap();
+        assert_eq!(index.len(), 1);
+        assert_eq!(sessions.len(), 2);
+        let shard = catalog::find_session_shard(&sessions, &index, "s1").unwrap();
+        assert_eq!(shard.shard_id, report.shards[0].shard_id);
+
+        // Staging is cleared; sealing again is a no-op.
+        assert_eq!(store.stats().unwrap().sessions, 0);
+        let again = seal_staged(&repo, None, false).unwrap();
+        assert!(again.shards.is_empty());
+    }
+
+    #[test]
+    fn seal_dry_run_writes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let store = crate::staging::StagingStore::new(&repo).unwrap();
+        store.write_fragment(&fragment("s1", 100, 32)).unwrap();
+
+        let report = seal_staged(&repo, None, true).unwrap();
+        assert!(report.dry_run);
+        assert_eq!(report.sessions_sealed, 1);
+        assert!(!repo.index_path().exists());
+        assert!(!repo.sessions_path().exists());
+        assert!(!repo.shard_dir().exists());
+        assert_eq!(store.stats().unwrap().sessions, 1);
     }
 
     #[test]

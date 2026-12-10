@@ -1,0 +1,219 @@
+//! CLI integration tests (P1-8): init, seal, status, doctor, verify,
+//! query rebuild, ls, show — plus the JSON envelope and exit codes.
+
+use assert_cmd::Command;
+use serde_json::Value;
+
+fn atrain(args: &[&str]) -> Command {
+    let mut c = Command::cargo_bin("atrain").unwrap();
+    c.args(args);
+    c
+}
+
+/// Run a `--json` command, assert success, and parse the envelope.
+fn run_json(args: &[&str]) -> Value {
+    let out = atrain(args).assert().success().get_output().stdout.clone();
+    let text = String::from_utf8_lossy(&out).to_string();
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        panic!("stdout is not a JSON envelope for {args:?}: {e}\nstdout was: {text:?}")
+    })
+}
+
+#[test]
+fn init_creates_manifest_dirs_and_catalogs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+
+    assert!(root.join("atrain.toml").is_file());
+    assert!(root.join(".gitattributes").is_file());
+    assert!(root.join(".gitignore").is_file());
+    let ignore = std::fs::read_to_string(root.join(".gitignore")).unwrap();
+    assert!(ignore.contains("/.atrain/"));
+    for name in [
+        "atrain.index.jsonl",
+        "atrain.sessions.jsonl",
+        "annotations.jsonl",
+        "media.index.jsonl",
+    ] {
+        assert!(root.join(name).is_file(), "{name} should exist");
+    }
+    assert!(root.join(".atrain/staging").is_dir());
+    assert!(root.join(".atrain/instance.toml").is_file());
+}
+
+#[test]
+fn init_is_idempotent() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().to_str().unwrap();
+    atrain(&["--repo", root, "init"]).assert().success();
+    atrain(&["--repo", root, "init"]).assert().success();
+    // Second run must not duplicate .gitignore entries.
+    let ignore = std::fs::read_to_string(tmp.path().join(".gitignore")).unwrap();
+    assert_eq!(ignore.matches("/.atrain/").count(), 1);
+}
+
+#[test]
+fn commands_before_init_fail_with_exit_code_2() {
+    let tmp = tempfile::tempdir().unwrap();
+    atrain(&["--repo", tmp.path().to_str().unwrap(), "status"])
+        .assert()
+        .code(2);
+    let out = atrain(&["--repo", tmp.path().to_str().unwrap(), "--json", "status"])
+        .assert()
+        .code(2)
+        .get_output()
+        .stdout
+        .clone();
+    let v: Value = serde_json::from_str(&String::from_utf8_lossy(&out)).unwrap();
+    assert_eq!(v["ok"], Value::Bool(false));
+    assert!(v["errors"][0].as_str().unwrap().contains("atrain init"));
+}
+
+/// P1 gate: stage synthetics -> seal -> verify -> query rebuild -> ls -> show.
+#[test]
+fn synthetic_end_to_end() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().to_str().unwrap();
+    atrain(&["--repo", root, "init"]).assert().success();
+
+    // Stage 3 synthetic sessions.
+    let env = run_json(&[
+        "--repo",
+        root,
+        "--json",
+        "stage-synthetics",
+        "--sessions",
+        "3",
+    ]);
+    assert_eq!(env["ok"], Value::Bool(true));
+    assert_eq!(env["data"]["staged"].as_array().unwrap().len(), 3);
+
+    // Seal (dry run first: nothing written).
+    let env = run_json(&["--repo", root, "--json", "seal", "--dry-run"]);
+    assert_eq!(env["data"]["sessions"], serde_json::json!(3));
+    assert_eq!(env["data"]["dry_run"], Value::Bool(true));
+    assert_eq!(env["data"]["sealed"], serde_json::json!(0));
+    assert!(!tmp.path().join("shards").exists());
+
+    // Real seal.
+    let env = run_json(&["--repo", root, "--json", "seal"]);
+    assert_eq!(env["data"]["sealed"], serde_json::json!(1));
+    assert_eq!(env["data"]["sessions"], serde_json::json!(3));
+    let shard_path = tmp
+        .path()
+        .join(env["data"]["shards"][0]["path"].as_str().unwrap());
+    assert!(shard_path.is_file());
+
+    // Verify passes.
+    let env = run_json(&["--repo", root, "--json", "verify"]);
+    assert_eq!(env["data"]["shards_verified"], serde_json::json!(1));
+    assert_eq!(env["data"]["session_lines"], serde_json::json!(3));
+
+    // Query rebuild.
+    let env = run_json(&["--repo", root, "--json", "query", "rebuild"]);
+    assert_eq!(env["data"]["sessions"], serde_json::json!(3));
+    assert_eq!(env["data"]["messages"], serde_json::json!(6));
+    assert_eq!(env["data"]["parts"], serde_json::json!(9));
+
+    // Status reports everything.
+    let env = run_json(&["--repo", root, "--json", "status"]);
+    assert_eq!(env["data"]["shards_indexed"], serde_json::json!(1));
+    assert_eq!(env["data"]["staging"]["sessions"], serde_json::json!(0));
+    assert_eq!(env["data"]["query_db"]["sessions"], serde_json::json!(3));
+
+    // ls lists the 3 sessions (newest first).
+    let env = run_json(&["--repo", root, "--json", "ls"]);
+    let rows = env["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    let first_id = rows[0]["session_id"].as_str().unwrap().to_string();
+    assert!(rows[0]["started_at"].as_i64().unwrap() >= rows[2]["started_at"].as_i64().unwrap());
+
+    // show by prefix, text format.
+    let prefix: String = first_id.chars().take(8).collect();
+    let out = atrain(&["--repo", root, "show", &prefix])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8_lossy(&out);
+    assert!(text.contains("session "), "{text}");
+    assert!(text.contains("SYNTH-UNIQUE"), "{text}");
+
+    // show --format jsonl emits canonical lines.
+    let out = atrain(&["--repo", root, "show", &first_id, "--format", "jsonl"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8_lossy(&out);
+    let lines: Vec<&str> = text.trim().lines().collect();
+    assert_eq!(lines.len(), 6); // 1 session + 2 messages + 3 parts
+    for line in &lines {
+        let v: Value = serde_json::from_str(line).expect("canonical JSONL");
+        assert!(v["type"].is_string());
+        assert!(line.ends_with('}'), "compact canonical line: {line}");
+    }
+
+    // doctor passes.
+    atrain(&["--repo", root, "doctor"]).assert().success();
+}
+
+#[test]
+fn doctor_fix_creates_missing_state() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    // Hand-made manifest only; no .atrain/, no .gitignore entry.
+    std::fs::write(root.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+
+    atrain(&["--repo", root.to_str().unwrap(), "doctor", "--fix"])
+        .assert()
+        .success();
+
+    assert!(root.join(".atrain/staging").is_dir());
+    assert!(root.join(".atrain/instance.toml").is_file());
+    let ignore = std::fs::read_to_string(root.join(".gitignore")).unwrap();
+    assert!(ignore.contains("/.atrain/"));
+
+    // Second doctor run passes without --fix.
+    atrain(&["--repo", root.to_str().unwrap(), "doctor"])
+        .assert()
+        .success();
+}
+
+#[test]
+fn verify_detects_tampered_shard() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().to_str().unwrap();
+    atrain(&["--repo", root, "init"]).assert().success();
+    atrain(&["--repo", root, "stage-synthetics", "--sessions", "1"])
+        .assert()
+        .success();
+    atrain(&["--repo", root, "seal"]).assert().success();
+
+    // Corrupt one byte in the middle of the compressed shard.
+    let shard = atrain_shard_path(tmp.path());
+    let mut bytes = std::fs::read(&shard).unwrap();
+    let mid = bytes.len() / 2;
+    bytes[mid] ^= 0xff;
+    std::fs::write(&shard, bytes).unwrap();
+
+    // verify must fail with exit code 3 (integrity).
+    atrain(&["--repo", root, "verify"]).assert().code(3);
+}
+
+fn atrain_shard_path(root: &std::path::Path) -> std::path::PathBuf {
+    let index = std::fs::read_to_string(root.join("atrain.index.jsonl")).unwrap();
+    let line = index.lines().next().unwrap();
+    let v: Value = serde_json::from_str(line).unwrap();
+    root.join(v["path"].as_str().unwrap())
+}
+
+#[test]
+fn unknown_command_exits_2() {
+    atrain(&["definitely-not-a-command"]).assert().code(2);
+}
