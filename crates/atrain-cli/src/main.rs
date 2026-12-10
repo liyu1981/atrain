@@ -165,6 +165,13 @@ enum Command {
         #[arg(long, conflicts_with = "tag")]
         note: Option<String>,
     },
+    /// Compare two sessions by turn/tool structure.
+    Diff {
+        /// First session ID (full or unique prefix).
+        a: String,
+        /// Second session ID (full or unique prefix).
+        b: String,
+    },
     /// List annotations (tags/notes).
     Annotations {
         /// Filter by session id.
@@ -228,6 +235,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Stats => "stats",
         Command::Export { .. } => "export",
         Command::Annotate { .. } => "annotate",
+        Command::Diff { .. } => "diff",
         Command::Annotations { .. } => "annotations",
     }
 }
@@ -388,6 +396,12 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 cli.json,
             )?;
             emit(cli, "annotate", data, vec![]);
+            Ok(())
+        }
+        Command::Diff { a, b } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::diff(&repo, a, b, cli.json)?;
+            emit(cli, "diff", data, vec![]);
             Ok(())
         }
         Command::Annotations {

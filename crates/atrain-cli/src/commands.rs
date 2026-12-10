@@ -1023,6 +1023,35 @@ pub fn export(repo: &Repo, args: ExportArgs, quiet: bool, json_mode: bool) -> Re
     }))
 }
 
+/// P4-6: structural diff between two sessions.
+pub fn diff(repo: &Repo, a: &str, b: &str, json_mode: bool) -> Result<Value> {
+    use atrain_core::diff::{diff_json, diff_sessions, diff_text};
+    use atrain_core::export::{resolve_session, session_records};
+
+    let ea = resolve_session(repo, a)?;
+    let eb = resolve_session(repo, b)?;
+    if ea.session_id == eb.session_id {
+        return Err(Error::Config("cannot diff a session with itself".into()));
+    }
+    let ra = session_records(repo, &ea.session_id)?;
+    let rb = session_records(repo, &eb.session_id)?;
+    let diffs = diff_sessions(&ra, &rb)?;
+
+    if json_mode {
+        let mut out = diff_json(&diffs);
+        out["a"] = json!(ea.session_id);
+        out["b"] = json!(eb.session_id);
+        return Ok(out);
+    }
+    println!("diff {} -> {}", ea.session_id, eb.session_id);
+    print!("{}", diff_text(&diffs));
+    Ok(json!({
+        "a": ea.session_id,
+        "b": eb.session_id,
+        "turns": diffs.len(),
+    }))
+}
+
 /// P4-5: append a tag or note to a session.
 pub fn annotate(
     repo: &Repo,

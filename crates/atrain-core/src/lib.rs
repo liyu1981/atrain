@@ -11,6 +11,7 @@ pub mod canonical;
 pub mod catalog;
 pub mod chunks;
 pub mod config;
+pub mod diff;
 pub mod error;
 pub mod export;
 pub mod ids;
