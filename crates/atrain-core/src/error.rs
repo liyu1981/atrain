@@ -13,6 +13,9 @@ pub enum Error {
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
 
+    #[error("time: {0}")]
+    Time(#[from] time::Error),
+
     #[error("config: {0}")]
     Config(String),
 
@@ -36,7 +39,7 @@ impl Error {
     /// CLI exit code for this error class.
     pub fn exit_code(&self) -> i32 {
         match self {
-            Error::Io(_) | Error::Json(_) => 1,
+            Error::Io(_) | Error::Json(_) | Error::Time(_) => 1,
             Error::Config(_) | Error::NotInitialized(_) => 2,
             Error::InvalidRecord(_) | Error::Integrity(_) => 3,
             Error::Git(_) => 4,
