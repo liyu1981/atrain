@@ -505,6 +505,12 @@ fn verify_stream(repo: &Repo, records: &[Record], compressed: &[u8]) -> Result<W
                 current_session = Some(s.id.clone());
             }
             other => {
+                // media_ref records are content-addressed and carry no session
+                // id; like the shard header/footer they may legitimately appear
+                // anywhere in the stream, outside any session run.
+                if matches!(other, Record::MediaRef(_)) {
+                    continue;
+                }
                 let sid = other.session_id().ok_or_else(|| {
                     Error::Integrity(format!(
                         "shard {}: {} record outside a session",
@@ -634,7 +640,7 @@ fn pathdiff(path: &Path, root: &Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{MessageRecord, SessionRecord};
+    use crate::model::{MediaRefRecord, MessageRecord, SessionRecord};
     use crate::staging::StagingStore;
     use serde_json::{Map, Value};
 
@@ -728,6 +734,35 @@ mod tests {
         verify_shard_file(&repo, &path, Some(&w.file_sha256), Some(&w.logical_sha256)).unwrap();
         // Wrong pinned hash is rejected.
         assert!(verify_shard_file(&repo, &path, Some("deadbeef"), None).is_err());
+    }
+
+    #[test]
+    fn media_refs_outside_session_runs_pass_verification() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        let mut frags = vec![fragment("s1", 100, 16), fragment("s2", 200, 16)];
+        // media_ref records carry no session id; the staging store may place
+        // them between or after session runs, and verification must accept
+        // them (regression: "media_ref record outside a session").
+        let media = Record::MediaRef(MediaRefRecord {
+            v: RECORD_VERSION,
+            id: "blob-1".into(),
+            media_type: "image/png".into(),
+            raw_size: 1234,
+            metadata: Map::new(),
+            extra: Map::new(),
+        });
+        frags[0].records.push(media.clone()); // between sessions
+        frags[1].records.push(media); // after the last session
+        let written = write_shard(&repo, &frags).unwrap();
+        let path = repo.root.join(&written[0].path);
+        verify_shard_file(
+            &repo,
+            &path,
+            Some(&written[0].file_sha256),
+            Some(&written[0].logical_sha256),
+        )
+        .unwrap();
     }
 
     #[test]
