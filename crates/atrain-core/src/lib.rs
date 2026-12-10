@@ -14,6 +14,7 @@ pub mod ids;
 pub mod ingest;
 pub mod model;
 pub mod opencode;
+pub mod opencode_map;
 pub mod pi;
 pub mod pipeline;
 pub mod query;
