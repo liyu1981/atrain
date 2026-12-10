@@ -108,6 +108,46 @@ pub fn redact_home_paths(text: &str, store_home_paths: bool) -> (String, bool) {
     (out, changed)
 }
 
+/// Recursively redact every string inside a JSON value (keys included).
+/// Returns the redacted value and the number of redactions performed.
+///
+/// Used for opencode tool arguments, metadata blobs, and any other
+/// structured payload that may carry secrets (Phase 3, P3-6 audit).
+pub fn redact_value(value: &serde_json::Value) -> (serde_json::Value, usize) {
+    use serde_json::Value;
+    match value {
+        Value::String(s) => {
+            let (out, n) = redact_text(s);
+            (Value::String(out), n)
+        }
+        Value::Array(items) => {
+            let mut count = 0;
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let (v, n) = redact_value(item);
+                count += n;
+                out.push(v);
+            }
+            (Value::Array(out), count)
+        }
+        Value::Object(map) => {
+            let mut count = 0;
+            let mut out = serde_json::Map::with_capacity(map.len());
+            for (k, v) in map {
+                let (rk, kn) = redact_value(&Value::String(k.clone()));
+                let (rv, vn) = redact_value(v);
+                count += kn + vn;
+                if let serde_json::Value::String(key) = rk {
+                    out.insert(key, rv);
+                }
+            }
+            (Value::Object(out), count)
+        }
+        // Numbers, booleans, null: nothing to redact.
+        other => (other.clone(), 0),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +235,30 @@ mod tests {
         let (out, changed) = redact_home_paths("/Users/dev/project/file.rs", false);
         assert_eq!(out, "~/project/file.rs");
         assert!(changed);
+    }
+
+    #[test]
+    fn redacts_strings_inside_json_values() {
+        let input = serde_json::json!({
+            "command": "curl -H \'Authorization: Bearer FAKEBEARERTOKEN123456\' x",
+            "nested": ["clean", "key=sk-FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"],
+            "count": 3,
+        });
+        let (out, n) = redact_value(&input);
+        assert!(n >= 2, "expected >= 2 redactions, got {n}");
+        let text = out.to_string();
+        assert!(!text.contains("FAKEBEARERTOKEN"));
+        assert!(!text.contains("sk-FAKE"));
+        assert!(text.contains("«redacted:"));
+        // Non-strings untouched.
+        assert_eq!(out["count"], serde_json::json!(3));
+    }
+
+    #[test]
+    fn redact_value_leaves_clean_structures_alone() {
+        let input = serde_json::json!({"a": [1, 2, {"b": true}]});
+        let (out, n) = redact_value(&input);
+        assert_eq!(n, 0);
+        assert_eq!(out, input);
     }
 }

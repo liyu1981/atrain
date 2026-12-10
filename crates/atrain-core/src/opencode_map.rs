@@ -42,6 +42,8 @@ pub struct OpencodeMapper {
     source_id: Uuid,
     /// Part text longer than this is split into `part_chunk` records.
     chunk_bytes: u64,
+    /// Redact secrets from text/arguments before storing (default: on).
+    redact: bool,
 }
 
 impl OpencodeMapper {
@@ -49,7 +51,15 @@ impl OpencodeMapper {
         Self {
             source_id,
             chunk_bytes: crate::chunks::DEFAULT_CHUNK_BYTES,
+            redact: true,
         }
+    }
+
+    /// Toggle secret redaction (on by default; decisions.md keeps it on).
+    #[must_use]
+    pub fn with_redaction(mut self, redact: bool) -> Self {
+        self.redact = redact;
+        self
     }
 
     /// Override the payload chunk threshold (bytes of text per chunk).
@@ -210,6 +220,7 @@ impl OpencodeMapper {
                     part_seq,
                     part,
                     self.chunk_bytes,
+                    self.redact,
                     &mut records,
                 )?;
             }
@@ -585,6 +596,7 @@ fn make_part(
 
 /// Emit one text-bearing part, chunking its text when it exceeds
 /// `chunk_bytes` (oversized payloads become `part_chunk` records).
+#[allow(clippy::too_many_arguments)]
 fn emit_text_part(
     msg_uuid: &Uuid,
     session_id: &str,
@@ -592,10 +604,18 @@ fn emit_text_part(
     kind: PartKind,
     text: Option<&str>,
     chunk_bytes: u64,
+    redact: bool,
     records: &mut Vec<Record>,
 ) {
+    let cleaned: Option<String> = text.map(|t| {
+        if redact {
+            crate::redact::redact_text(t).0
+        } else {
+            t.to_string()
+        }
+    });
     let mut part = make_part(msg_uuid, session_id, part_seq, kind, |p| {
-        p.text = text.map(str::to_string)
+        p.text = cleaned;
     });
     if let Some(t) = part.text.take()
         && crate::chunks::needs_chunking(t.len() as u64, chunk_bytes)
@@ -612,12 +632,14 @@ fn emit_text_part(
 
 /// Map one opencode part row into canonical part record(s).
 /// Returns the next free part seq.
+#[allow(clippy::too_many_arguments)]
 fn build_part_records(
     msg_uuid: &Uuid,
     session_id: &str,
     part_seq: u64,
     part: &OcPart,
     chunk_bytes: u64,
+    redact: bool,
     records: &mut Vec<Record>,
 ) -> Result<u64> {
     let data = &part.data;
@@ -630,6 +652,7 @@ fn build_part_records(
                 PartKind::Text,
                 data.get("text").and_then(Value::as_str),
                 chunk_bytes,
+                redact,
                 records,
             );
             Ok(part_seq + 1)
@@ -642,6 +665,7 @@ fn build_part_records(
                 PartKind::Thinking,
                 data.get("text").and_then(Value::as_str),
                 chunk_bytes,
+                redact,
                 records,
             );
             Ok(part_seq + 1)
@@ -668,7 +692,14 @@ fn build_part_records(
                     p.arguments = state
                         .and_then(|s| s.get("input"))
                         .filter(|v| !v.is_null())
-                        .cloned();
+                        .cloned()
+                        .map(|v| {
+                            if redact {
+                                crate::redact::redact_value(&v).0
+                            } else {
+                                v
+                            }
+                        });
                     p.metadata
                         .insert("status".into(), Value::String(status.to_string()));
                 },
@@ -676,10 +707,18 @@ fn build_part_records(
             // Tool result part when the state carries output.
             let output = state.and_then(|s| s.get("output")).filter(|v| !v.is_null());
             if output.is_some() {
-                let text = output.map(|o| match o {
-                    Value::String(s) => s.clone(),
-                    other => other.to_string(),
-                });
+                let text = output
+                    .map(|o| match o {
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    })
+                    .map(|t| {
+                        if redact {
+                            crate::redact::redact_text(&t).0
+                        } else {
+                            t
+                        }
+                    });
                 let mut result = make_part(
                     msg_uuid,
                     session_id,
@@ -957,6 +996,67 @@ mod tests {
                 assert!(p.text.is_none());
             }
         }
+    }
+
+    #[test]
+    fn tool_output_secrets_are_redacted_by_default() {
+        // Build a throwaway legacy DB with a fake secret in tool output and
+        // arguments (P3-6 redaction audit).
+        let tmp = tempfile::NamedTempFile::with_suffix(".db").unwrap();
+        let conn = rusqlite::Connection::open(tmp.path()).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, slug TEXT,
+             directory TEXT, title TEXT, version INTEGER, time_created INTEGER, time_updated INTEGER,
+             agent TEXT, model TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER, metadata TEXT);
+             CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);",
+        ).unwrap();
+        let t = 1_761_984_000_000i64;
+        conn.execute("INSERT INTO session VALUES ('s1','p1',NULL,'slug','/home/dev/x','t',1,?1,?1,'build','opencode/m',0,0,0,NULL)", [t]).unwrap();
+        let user_data = serde_json::json!({"role":"user"}).to_string();
+        conn.execute(
+            "INSERT INTO message VALUES ('m-u','s1',?1,?1,?2)",
+            rusqlite::params![t, user_data],
+        )
+        .unwrap();
+        let tool_data = serde_json::json!({
+            "type": "tool",
+            "callID": "call-1",
+            "tool": "bash",
+            "state": {
+                "status": "completed",
+                "input": {"command": "curl -H 'Authorization: Bearer FAKEBEARERTOKEN123456' https://example.invalid"},
+                "output": "sk-FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE\nghp_FAKETOKENFAKETOKENFAKE123"
+            }
+        }).to_string();
+        conn.execute(
+            "INSERT INTO part VALUES ('p1','m-u','s1',?1,?1,?2)",
+            rusqlite::params![t, tool_data],
+        )
+        .unwrap();
+        drop(conn);
+
+        let frags = mapper().map_db(tmp.path()).unwrap();
+        assert_eq!(frags.len(), 1);
+        let bytes = frags[0].canonical_bytes().unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(!text.contains("FAKEBEARERTOKEN"), "bearer token leaked");
+        assert!(!text.contains("sk-FAKE"), "openai key leaked");
+        assert!(!text.contains("ghp_FAKE"), "github token leaked");
+        assert!(text.contains("«redacted:"), "no redaction markers");
+        // Call id preserved.
+        assert!(text.contains("call-1"));
+    }
+
+    #[test]
+    fn redaction_can_be_disabled_for_audits() {
+        // Sanity: with_redaction(false) keeps raw text (fixtures have no
+        // secrets in message rows, so just assert the pipeline still maps).
+        let frags = mapper()
+            .with_redaction(false)
+            .map_db(&fixture("legacy.db"))
+            .unwrap();
+        assert_eq!(frags.len(), 1);
     }
 
     #[test]
