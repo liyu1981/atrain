@@ -336,160 +336,30 @@ pub fn doctor(
     quiet: bool,
     json_mode: bool,
 ) -> Result<(Value, Vec<String>)> {
-    let mut checks: Vec<(String, bool, String)> = Vec::new(); // (name, ok, detail)
-    let mut warnings = Vec::new();
-
-    // Manifest parsed (we got here, so yes).
-    checks.push((
-        "manifest".into(),
-        true,
-        repo.root.join("atrain.toml").display().to_string(),
-    ));
-
-    // Local state dirs.
-    let atrain_dir = repo.atrain_dir();
-    if atrain_dir.is_dir() {
-        checks.push((".atrain/".into(), true, atrain_dir.display().to_string()));
-    } else if fix {
-        repo.ensure_local_dirs()?;
-        checks.push((".atrain/".into(), true, "created".into()));
-    } else {
-        checks.push((
-            ".atrain/".into(),
-            false,
-            "missing (run `atrain doctor --fix`)".into(),
-        ));
-    }
-
-    // .gitignore covers /.atrain/.
-    let gitignore = repo.root.join(".gitignore");
-    let covered = std::fs::read_to_string(&gitignore)
-        .map(|t| t.lines().any(|l| l.trim() == "/.atrain/"))
-        .unwrap_or(false);
-    if covered {
-        checks.push((".gitignore".into(), true, "/.atrain/ ignored".into()));
-    } else if fix {
-        use std::io::Write;
-        let mut f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&gitignore)?;
-        writeln!(f, "\n# atrain local state\n/.atrain/\n*.db-wal\n*.db-shm\n")?;
-        checks.push((".gitignore".into(), true, "appended /.atrain/".into()));
-    } else {
-        checks.push((".gitignore".into(), false, "/.atrain/ not ignored".into()));
-    }
-
-    // Instance ID.
-    match repo.instance_id() {
-        Ok(_) => checks.push(("instance.toml".into(), true, "present".into())),
-        Err(e) => checks.push(("instance.toml".into(), false, e.to_string())),
-    }
-
-    // Catalogs parse.
-    let index = match catalog::read_entries::<ShardIndexEntry>(&repo.index_path()) {
-        Ok(v) => {
-            checks.push((
-                "atrain.index.jsonl".into(),
-                true,
-                format!("{} entries", v.len()),
-            ));
-            Some(v)
-        }
-        Err(e) => {
-            checks.push(("atrain.index.jsonl".into(), false, e.to_string()));
-            None
-        }
-    };
-    match catalog::read_entries::<SessionCatalogEntry>(&repo.sessions_path()) {
-        Ok(v) => checks.push((
-            "atrain.sessions.jsonl".into(),
-            true,
-            format!("{} entries", v.len()),
-        )),
-        Err(e) => checks.push(("atrain.sessions.jsonl".into(), false, e.to_string())),
-    };
-
-    // Indexed shards exist on disk.
-    if let Some(index) = &index {
-        let mut missing = 0;
-        for e in index {
-            if !repo.root.join(&e.path).is_file() {
-                missing += 1;
-            }
-        }
-        if missing == 0 {
-            checks.push((
-                "shard files".into(),
-                true,
-                format!("{} present", index.len()),
-            ));
-        } else {
-            checks.push(("shard files".into(), false, format!("{missing} missing")));
-            warnings.push("run `atrain sync` or `atrain verify` for details".into());
-        }
-    }
-
-    // Query DB staleness.
-    if repo.query_db_path().exists() {
-        let db = QueryDb::open(&repo.query_db_path())?;
-        let c = db.counts()?;
-        let indexed = index.map(|v| v.len() as u64).unwrap_or(0);
-        if c.shards < indexed {
-            warnings.push(format!(
-                "query db stale: {} of {indexed} shards applied",
-                c.shards
-            ));
-        }
-        checks.push((
-            "query.db".into(),
-            true,
-            format!("{} shards applied", c.shards),
-        ));
-    } else {
-        checks.push((
-            "query.db".into(),
-            false,
-            "missing (run `atrain query rebuild`)".into(),
-        ));
-    }
-
-    // Stale locks.
-    let locks_dir = atrain_dir.join("locks");
-    if locks_dir.is_dir() {
-        let locks: Vec<String> = std::fs::read_dir(&locks_dir)?
-            .filter_map(|e| e.ok())
-            .filter_map(|e| e.file_name().into_string().ok())
-            .collect();
-        if locks.is_empty() {
-            checks.push(("locks".into(), true, "none held".into()));
-        } else {
-            warnings.push(format!("lock files present (possibly stale): {locks:?}"));
-        }
-    }
-
-    let failed = checks.iter().filter(|(_, ok, _)| !ok).count();
+    let report = atrain_core::doctor::run(repo, fix)?;
+    let warnings = report.warnings.clone();
+    let data = serde_json::to_value(&report)?;
     if !quiet && !json_mode {
-        for (name, ok, detail) in &checks {
-            println!("[{}] {name}: {detail}", if *ok { "ok" } else { "FAIL" });
+        for c in &report.checks {
+            println!(
+                "[{}] {}: {}",
+                if c.ok { "ok" } else { "FAIL" },
+                c.name,
+                c.detail
+            );
         }
-        for w in &warnings {
+        for w in &report.warnings {
             eprintln!("warning: {w}");
         }
         println!(
             "{}",
-            if failed == 0 {
+            if report.ok {
                 "doctor: all checks passed"
             } else {
                 "doctor: checks failed"
             }
         );
     }
-    let data = json!({
-        "ok": failed == 0,
-        "checks": checks.into_iter().map(|(name, ok, detail)| json!({"name": name, "ok": ok, "detail": detail})).collect::<Vec<_>>(),
-        "warnings": warnings,
-    });
     Ok((data, warnings))
 }
 
@@ -982,4 +852,3 @@ pub fn annotations_list(
     }
     Ok(json!({ "annotations": items, "shown": items.len() }))
 }
-

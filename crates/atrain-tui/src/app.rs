@@ -13,6 +13,7 @@ use atrain_core::status::{StatsSnapshot, StatusSnapshot};
 
 use crate::actions::ActionsState;
 use crate::detail::DetailState;
+use crate::maintenance::MaintenanceState;
 use crate::search::SearchState;
 use crate::sessions::SessionsState;
 
@@ -78,6 +79,8 @@ pub struct App {
     pub actions: ActionsState,
     /// Stats/budget snapshot (P5-7), same source as `atrain stats --json`.
     pub stats_snapshot: Option<StatsSnapshot>,
+    /// Maintenance view state (P5-8).
+    pub maintenance: MaintenanceState,
     /// Lazily-opened query DB connection (the UI reads only the query
     /// layer; the DB auto-materializes if missing).
     pub query_conn: Option<QueryConnection>,
@@ -97,6 +100,8 @@ pub enum ConfirmAction {
     SavePush,
     QueryRebuild,
     Verify,
+    DoctorFix,
+    PruneCache,
 }
 
 impl App {
@@ -116,6 +121,7 @@ impl App {
             search: SearchState::default(),
             actions: ActionsState::default(),
             stats_snapshot: None,
+            maintenance: MaintenanceState::default(),
             query_conn: None,
         }
     }
@@ -174,6 +180,18 @@ impl App {
                             ConfirmAction::Scan | ConfirmAction::Seal | ConfirmAction::SavePush
                         ) {
                             self.refresh_quiet();
+                        }
+                        if matches!(
+                            a,
+                            ConfirmAction::DoctorFix
+                                | ConfirmAction::Verify
+                                | ConfirmAction::QueryRebuild
+                                | ConfirmAction::PruneCache
+                        ) {
+                            self.maintenance.last_result = Some(self.status.clone());
+                            if let Some(repo) = self.repo.clone() {
+                                self.maintenance.refresh(&repo);
+                            }
                         }
                     }
                 }
@@ -234,6 +252,9 @@ impl App {
         if self.view == View::Actions {
             return self.on_actions_key(key);
         }
+        if self.view == View::Maintenance {
+            return self.on_maintenance_key(key);
+        }
 
         match key.code {
             KeyCode::Char('q') | KeyCode::Char('c')
@@ -267,7 +288,12 @@ impl App {
                 self.view = View::Stats;
                 self.refresh_quiet();
             }
-            KeyCode::Char('m') | KeyCode::F(6) => self.view = View::Maintenance,
+            KeyCode::Char('m') | KeyCode::F(6) => {
+                self.view = View::Maintenance;
+                if let Some(repo) = self.repo.clone() {
+                    self.maintenance.refresh(&repo);
+                }
+            }
             KeyCode::Char('r') => {
                 self.refresh();
                 if self.view == View::Stats {
@@ -323,6 +349,28 @@ impl App {
         if self.repo.is_some() && self.status_snapshot.is_none() {
             self.refresh();
         }
+    }
+
+    /// Keys owned by the maintenance view (P5-8).
+    fn on_maintenance_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        use crate::maintenance::OPS;
+        use crossterm::event::KeyCode;
+        match key.code {
+            KeyCode::Down | KeyCode::Char('j') => {
+                let cur = self.maintenance.selected as isize + 1;
+                self.maintenance.selected = cur.clamp(0, OPS.len() as isize - 1) as usize;
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                let cur = self.maintenance.selected as isize - 1;
+                self.maintenance.selected = cur.clamp(0, OPS.len() as isize - 1) as usize;
+            }
+            KeyCode::Enter => {
+                let (_, action) = OPS[self.maintenance.selected];
+                self.request_confirm(action);
+            }
+            _ => {}
+        }
+        !self.quit
     }
 
     /// Keys owned by the scan/seal/save view (P5-6).
@@ -587,6 +635,21 @@ impl App {
                 }
                 Err(e) => format!("seal failed: {e}"),
             },
+            ConfirmAction::DoctorFix => match atrain_core::doctor::run(&repo, true) {
+                Ok(report) => {
+                    let failed = report.checks.iter().filter(|c| !c.ok).count();
+                    format!(
+                        "doctor: {} check(s), {failed} failed, {} warning(s)",
+                        report.checks.len(),
+                        report.warnings.len()
+                    )
+                }
+                Err(e) => format!("doctor failed: {e}"),
+            },
+            ConfirmAction::PruneCache => match atrain_core::doctor::prune_cache(&repo) {
+                Ok((files, bytes)) => format!("pruned cache: {files} file(s), {bytes} bytes"),
+                Err(e) => format!("prune failed: {e}"),
+            },
             ConfirmAction::SavePush => {
                 // Explicit, never automatic: the user confirmed. save()
                 // commits locally; the TUI never pushes (decisions.md).
@@ -619,6 +682,10 @@ impl App {
                 }
                 ConfirmAction::QueryRebuild => "Rebuild the query DB from all shards?".into(),
                 ConfirmAction::Verify => "Verify every indexed shard?".into(),
+                ConfirmAction::DoctorFix => "Run doctor checks and apply safe repairs?".into(),
+                ConfirmAction::PruneCache => {
+                    "Prune the disposable local cache (.atrain/cache)?".into()
+                }
             },
         });
     }

@@ -592,3 +592,69 @@ fn stats_view_matches_cli_stats_json() {
     assert!(out.contains("by source:"), "{out}");
     assert!(out.contains("tool usage:"), "{out}");
 }
+
+#[test]
+fn maintenance_view_doctor_and_confirm_gated_ops() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    let repo_root = dir.path().join("repo");
+    std::fs::create_dir_all(&repo_root).unwrap();
+    std::fs::write(repo_root.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+
+    let mut app = atrain_tui::App::new();
+    app.open_repo(repo_root);
+    app.view = atrain_tui::View::Maintenance;
+    if let Some(repo) = app.repo.clone() {
+        app.maintenance.refresh(&repo);
+    }
+
+    // Doctor report rendered.
+    let out = render_rows(&app);
+    assert!(out.contains("doctor:"), "{out}");
+    assert!(out.contains("operations"), "{out}");
+    assert!(app.maintenance.doctor.is_some());
+
+    // Op selection is clamped and confirm-gated.
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('j'),
+        KeyModifiers::NONE,
+    ));
+    assert_eq!(app.maintenance.selected, 1);
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ));
+    assert!(app.confirm.is_some());
+    // Cancel.
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('n'),
+        KeyModifiers::NONE,
+    ));
+    assert!(app.confirm.is_none());
+
+    // Confirm verify (empty repo: nothing to verify, succeeds).
+    app.maintenance.selected = 1;
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ));
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('y'),
+        KeyModifiers::NONE,
+    ));
+    assert!(app.status.contains("verified"), "{}", app.status);
+    assert!(app.maintenance.last_result.is_some());
+
+    // Doctor-fix op runs and repairs .atrain dirs.
+    app.maintenance.selected = 0;
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ));
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('y'),
+        KeyModifiers::NONE,
+    ));
+    assert!(app.status.contains("doctor:"), "{}", app.status);
+}

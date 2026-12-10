@@ -109,7 +109,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         View::Search => search_lines(app, area),
         View::Actions => actions_lines(app, area),
         View::Stats => stats_lines(app, area),
-        View::Maintenance => vec![placeholder("Maintenance lands in P5-8.")],
+        View::Maintenance => maintenance_lines(app, area),
     };
     let style = if no_color {
         Style::default()
@@ -127,6 +127,68 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
 fn placeholder(text: &str) -> Line<'static> {
     Line::from(text.to_string())
+}
+
+/// Maintenance body (P5-8): doctor checks, media/LFS state, op list.
+fn maintenance_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
+    let w = area.width as usize;
+    let mut out = Vec::new();
+    let st = &app.maintenance;
+    if let Some(report) = &st.doctor {
+        out.push(Line::from(format!(
+            "doctor: {}",
+            if report.ok {
+                "all checks passed"
+            } else {
+                "CHECKS FAILED"
+            }
+        )));
+        for c in report.checks.iter().take(8) {
+            out.push(Line::from(crate::util::truncate(
+                &format!(
+                    "  [{}] {}: {}",
+                    if c.ok { "ok" } else { "FAIL" },
+                    c.name,
+                    c.detail
+                ),
+                w,
+            )));
+        }
+        for warn in report.warnings.iter().take(3) {
+            out.push(Line::from(crate::util::truncate(&format!("  ! {warn}"), w)));
+        }
+    }
+    if let Some(m) = &st.media {
+        out.push(Line::from(format!(
+            " media: {} on disk, {} index entries; git-lfs: {} (tracking: {})",
+            crate::util::human_bytes(m.media_dir_bytes),
+            m.media_index_entries,
+            if m.lfs_installed {
+                "installed"
+            } else {
+                "MISSING"
+            },
+            if m.lfs_tracking_ok {
+                "ok"
+            } else {
+                "not configured"
+            },
+        )));
+    }
+    out.push(Line::from(""));
+    out.push(Line::from("operations (Enter asks y/N — nothing pushes):"));
+    for (i, (label, _)) in crate::maintenance::OPS.iter().enumerate() {
+        let marker = if i == st.selected { "▸ " } else { "  " };
+        out.push(Line::from(crate::util::truncate(
+            &format!("{marker}{i}. {label}"),
+            w,
+        )));
+    }
+    if let Some(r) = &st.last_result {
+        out.push(Line::from(""));
+        out.push(Line::from(crate::util::truncate(&format!(" last: {r}"), w)));
+    }
+    out
 }
 
 /// Stats & budget body (P5-7): rollups, compression ratio, projected LFS

@@ -16,6 +16,7 @@ pub mod actions;
 pub mod app;
 pub mod detail;
 pub mod keys;
+pub mod maintenance;
 pub mod render;
 pub mod search;
 pub mod sessions;

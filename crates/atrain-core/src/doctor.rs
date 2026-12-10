@@ -1,0 +1,285 @@
+//! Doctor checks shared by `atrain doctor` (CLI) and the TUI maintenance
+//! view (P5-8), so both report identical results.
+
+use serde::Serialize;
+
+use crate::catalog::{SessionCatalogEntry, ShardIndexEntry, read_entries};
+use crate::error::Result;
+use crate::query::QueryDb;
+
+/// One named check result.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct Check {
+    pub name: String,
+    pub ok: bool,
+    pub detail: String,
+}
+
+/// Full doctor report.
+#[derive(Debug, Clone, Serialize)]
+pub struct DoctorReport {
+    pub ok: bool,
+    pub checks: Vec<Check>,
+    pub warnings: Vec<String>,
+}
+
+/// Run the doctor checks. `fix = true` applies safe repairs (create missing
+/// local state, append `.gitignore` entries).
+pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
+    let mut checks: Vec<Check> = Vec::new();
+    let mut warnings = Vec::new();
+    let mut push = |name: &str, ok: bool, detail: String| {
+        checks.push(Check {
+            name: name.into(),
+            ok,
+            detail,
+        });
+    };
+
+    // Manifest parsed (we got here, so yes).
+    push(
+        "manifest",
+        true,
+        repo.root.join("atrain.toml").display().to_string(),
+    );
+
+    // Local state dirs.
+    let atrain_dir = repo.atrain_dir();
+    if atrain_dir.is_dir() {
+        push(".atrain/", true, atrain_dir.display().to_string());
+    } else if fix {
+        repo.ensure_local_dirs()?;
+        push(".atrain/", true, "created".into());
+    } else {
+        push(
+            ".atrain/",
+            false,
+            "missing (run `atrain doctor --fix`)".into(),
+        );
+    }
+
+    // .gitignore covers /.atrain/.
+    let gitignore = repo.root.join(".gitignore");
+    let covered = std::fs::read_to_string(&gitignore)
+        .map(|t| t.lines().any(|l| l.trim() == "/.atrain/"))
+        .unwrap_or(false);
+    if covered {
+        push(".gitignore", true, "/.atrain/ ignored".into());
+    } else if fix {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&gitignore)?;
+        writeln!(f, "\n# atrain local state\n/.atrain/\n*.db-wal\n*.db-shm\n")?;
+        push(".gitignore", true, "appended /.atrain/".into());
+    } else {
+        push(".gitignore", false, "/.atrain/ not ignored".into());
+    }
+
+    // Instance ID.
+    match repo.instance_id() {
+        Ok(_) => push("instance.toml", true, "present".into()),
+        Err(e) => push("instance.toml", false, e.to_string()),
+    }
+
+    // Catalogs parse.
+    let index = match read_entries::<ShardIndexEntry>(&repo.index_path()) {
+        Ok(v) => {
+            push("atrain.index.jsonl", true, format!("{} entries", v.len()));
+            Some(v)
+        }
+        Err(e) => {
+            push("atrain.index.jsonl", false, e.to_string());
+            None
+        }
+    };
+    match read_entries::<SessionCatalogEntry>(&repo.sessions_path()) {
+        Ok(v) => push(
+            "atrain.sessions.jsonl",
+            true,
+            format!("{} entries", v.len()),
+        ),
+        Err(e) => push("atrain.sessions.jsonl", false, e.to_string()),
+    };
+
+    // Indexed shards exist on disk.
+    if let Some(index) = &index {
+        let mut missing = 0;
+        for e in index {
+            if !repo.root.join(&e.path).is_file() {
+                missing += 1;
+            }
+        }
+        if missing == 0 {
+            push("shard files", true, format!("{} present", index.len()));
+        } else {
+            push("shard files", false, format!("{missing} missing"));
+            warnings.push("run `atrain sync` or `atrain verify` for details".into());
+        }
+    }
+
+    // Query DB staleness.
+    if repo.query_db_path().exists() {
+        let db = QueryDb::open(&repo.query_db_path())?;
+        let c = db.counts()?;
+        let indexed = index.map(|v| v.len() as u64).unwrap_or(0);
+        if c.shards < indexed {
+            warnings.push(format!(
+                "query db stale: {} of {indexed} shards applied",
+                c.shards
+            ));
+        }
+        push("query.db", true, format!("{} shards applied", c.shards));
+    } else {
+        push(
+            "query.db",
+            false,
+            "missing (run `atrain query rebuild`)".into(),
+        );
+    }
+
+    // Stale locks.
+    let locks_dir = atrain_dir.join("locks");
+    if locks_dir.is_dir() {
+        let locks: Vec<String> = std::fs::read_dir(&locks_dir)?
+            .filter_map(|e| e.ok())
+            .filter_map(|e| e.file_name().into_string().ok())
+            .collect();
+        if locks.is_empty() {
+            push("locks", true, "none held".into());
+        } else {
+            warnings.push(format!("lock files present (possibly stale): {locks:?}"));
+        }
+    }
+
+    let failed = checks.iter().filter(|c| !c.ok).count();
+    Ok(DoctorReport {
+        ok: failed == 0,
+        checks,
+        warnings,
+    })
+}
+
+/// Prune the disposable local cache (`.atrain/cache`): removes every file,
+/// never touches shards, catalogs, staging, or the query DB. Returns the
+/// number of files removed and bytes freed.
+pub fn prune_cache(repo: &crate::config::Repo) -> Result<(usize, u64)> {
+    let cache = repo.atrain_dir().join("cache");
+    if !cache.is_dir() {
+        return Ok((0, 0));
+    }
+    let mut files = 0;
+    let mut bytes = 0;
+    for entry in std::fs::read_dir(&cache)? {
+        let path = entry?.path();
+        if path.is_file() {
+            bytes += std::fs::metadata(&path)?.len();
+            std::fs::remove_file(&path)?;
+            files += 1;
+        }
+    }
+    Ok((files, bytes))
+}
+
+/// Media/LFS state summary for the maintenance view.
+#[derive(Debug, Clone, Serialize)]
+pub struct MediaLfsState {
+    pub media_dir_bytes: u64,
+    pub media_index_entries: usize,
+    pub lfs_installed: bool,
+    pub lfs_tracking_ok: bool,
+}
+
+/// Report media pack sizes, media index size, and git-lfs state.
+pub fn media_lfs_state(repo: &crate::config::Repo) -> Result<MediaLfsState> {
+    let media_dir = repo.root.join(&repo.manifest.archive.media_dir);
+    let mut media_dir_bytes = 0;
+    if media_dir.is_dir() {
+        let mut stack = vec![media_dir.clone()];
+        while let Some(d) = stack.pop() {
+            for entry in std::fs::read_dir(&d)? {
+                let path = entry?.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if let Ok(m) = std::fs::metadata(&path) {
+                    media_dir_bytes += m.len();
+                }
+            }
+        }
+    }
+    let index_path = media_dir.join("media.index.jsonl");
+    let media_index_entries = std::fs::read_to_string(&index_path)
+        .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count())
+        .unwrap_or(0);
+
+    // git-lfs installed?
+    let lfs_installed = std::process::Command::new("git")
+        .arg("lfs")
+        .arg("version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+
+    // .gitattributes tracks shard/media patterns?
+    let attrs = std::fs::read_to_string(repo.root.join(".gitattributes")).unwrap_or_default();
+    let lfs_tracking_ok = attrs.contains("filter=lfs");
+
+    Ok(MediaLfsState {
+        media_dir_bytes,
+        media_index_entries,
+        lfs_installed,
+        lfs_tracking_ok,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doctor_flags_missing_dirs_and_fixes() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let repo = crate::config::Repo::open(dir.path()).unwrap();
+        // No ensure_local_dirs, no .gitignore.
+        let report = run(&repo, false).unwrap();
+        assert!(!report.ok);
+        assert!(report.checks.iter().any(|c| c.name == ".atrain/" && !c.ok));
+        let report = run(&repo, true).unwrap();
+        assert!(repo.atrain_dir().is_dir());
+        assert!(report.checks.iter().all(|c| c.name != ".atrain/" || c.ok));
+    }
+
+    #[test]
+    fn prune_cache_only_touches_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let repo = crate::config::Repo::open(dir.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+        let cache = repo.atrain_dir().join("cache");
+        std::fs::write(cache.join("a.bin"), [0u8; 100]).unwrap();
+        std::fs::write(cache.join("b.bin"), [0u8; 50]).unwrap();
+        std::fs::create_dir_all(repo.shard_dir()).unwrap();
+        std::fs::write(repo.shard_dir().join("keep.bin"), [1u8; 10]).unwrap();
+        let (files, bytes) = prune_cache(&repo).unwrap();
+        assert_eq!(files, 2);
+        assert_eq!(bytes, 150);
+        assert!(!cache.join("a.bin").exists());
+        assert!(repo.shard_dir().join("keep.bin").exists());
+        // Idempotent.
+        let (files, bytes) = prune_cache(&repo).unwrap();
+        assert_eq!((files, bytes), (0, 0));
+    }
+
+    #[test]
+    fn media_lfs_state_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let repo = crate::config::Repo::open(dir.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+        let state = media_lfs_state(&repo).unwrap();
+        assert_eq!(state.media_dir_bytes, 0);
+        assert_eq!(state.media_index_entries, 0);
+    }
+}
