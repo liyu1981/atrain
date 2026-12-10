@@ -6,6 +6,7 @@
 
 pub mod archive;
 pub mod canonical;
+pub mod catalog;
 pub mod config;
 pub mod error;
 pub mod ids;

@@ -46,6 +46,9 @@ pub struct WrittenShard {
     pub session_count: u64,
     /// Session IDs in shard order.
     pub session_ids: Vec<String>,
+    /// `(started_at, session_id)` range of the sessions in this shard.
+    pub session_first_started_at: i64,
+    pub session_last_started_at: i64,
 }
 
 /// Time-ordered, machine-scoped shard ID: `<utc>-<machine8>-<seq>`.
@@ -147,6 +150,7 @@ fn build_and_compress(
 
     let mut source_kinds: Vec<String> = Vec::new();
     let mut session_ids: Vec<String> = Vec::new();
+    let mut session_started: Vec<i64> = Vec::new();
     let mut body: Vec<Record> = Vec::new();
     for frag in fragments {
         for (i, record) in frag.records.iter().enumerate() {
@@ -157,6 +161,7 @@ fn build_and_compress(
                             source_kinds.push(s.source_kind.clone());
                         }
                         session_ids.push(s.id.clone());
+                        session_started.push(s.started_at);
                     }
                     _ => {
                         return Err(Error::Integrity(format!(
@@ -279,6 +284,8 @@ fn build_and_compress(
         record_count: stream.len() as u64,
         session_count: session_ids.len() as u64,
         session_ids,
+        session_first_started_at: session_started.iter().copied().min().unwrap_or(created_at),
+        session_last_started_at: session_started.iter().copied().max().unwrap_or(created_at),
     })
 }
 
@@ -440,6 +447,14 @@ fn verify_stream(repo: &Repo, records: &[Record], compressed: &[u8]) -> Result<W
         )));
     }
 
+    // Session time range for the catalog entry.
+    let mut starts: Vec<i64> = Vec::new();
+    for r in records {
+        if let Record::Session(s) = r {
+            starts.push(s.started_at);
+        }
+    }
+
     // Logical hash excludes the footer.
     let logical = shard_logical_hash(records)?;
     if logical != footer.logical_sha256 {
@@ -465,6 +480,8 @@ fn verify_stream(repo: &Repo, records: &[Record], compressed: &[u8]) -> Result<W
         record_count: records.len() as u64,
         session_count,
         session_ids,
+        session_first_started_at: starts.iter().copied().min().unwrap_or(0),
+        session_last_started_at: starts.iter().copied().max().unwrap_or(0),
     })
 }
 
