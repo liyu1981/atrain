@@ -16,6 +16,7 @@ pub mod model;
 pub mod pi;
 pub mod pipeline;
 pub mod query;
+pub mod save;
 pub mod seal;
 pub mod staging;
 pub mod util;
