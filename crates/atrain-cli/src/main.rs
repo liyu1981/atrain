@@ -189,6 +189,8 @@ enum Command {
         #[command(subcommand)]
         action: GitAction,
     },
+    /// Repair the archive: drop corrupt/missing shards and rebuild the query DB.
+    Repair,
 }
 
 /// Git automation subcommands (P6-1).
@@ -264,6 +266,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Diff { .. } => "diff",
         Command::Annotations { .. } => "annotations",
         Command::Git { .. } => "git",
+        Command::Repair => "repair",
     }
 }
 
@@ -481,6 +484,12 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                     Ok(())
                 }
             }
+        }
+        Command::Repair => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::repair(&repo, cli.json)?;
+            emit(cli, "repair", data, vec![]);
+            Ok(())
         }
     }
 }

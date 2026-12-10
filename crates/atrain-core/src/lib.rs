@@ -27,6 +27,7 @@ pub mod pi;
 pub mod pipeline;
 pub mod query;
 pub mod redact;
+pub mod repair;
 pub mod rollup;
 pub mod save;
 pub mod seal;

@@ -727,6 +727,15 @@ pub fn git_hook_install(repo: &Repo, json_mode: bool) -> Result<Value> {
     Ok(data)
 }
 
+pub fn repair(repo: &Repo, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::repair::repair(repo)?;
+    let data = serde_json::to_value(&report)?;
+    if !json_mode {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(data)
+}
+
 pub fn git_hook_uninstall(repo: &Repo, json_mode: bool) -> Result<Value> {
     let report = atrain_core::git::uninstall_hooks(repo)?;
     let data = serde_json::to_value(&report)?;
