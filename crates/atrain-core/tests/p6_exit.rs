@@ -840,3 +840,93 @@ enabled = false
     let out = String::from_utf8_lossy(&blocked.stderr);
     assert!(out.contains("pre-commit check failed"), "{}", out);
 }
+
+#[test]
+fn preflight_refuses_oversized_shard_and_blocks_commit() {
+    let dir = tempfile::tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.email")
+        .arg("t@t.t")
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.name")
+        .arg("t")
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+[seal]
+shard_hard_max_bytes = 100
+commit_absolute_max_bytes = 100
+[sources.pi]
+enabled = false
+[sources.pig]
+enabled = false
+[sources.opencode]
+enabled = false
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitignore"),
+        "/.atrain/
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitattributes"),
+        "/shards/**/*.jsonl.zst filter=lfs
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+    std::fs::create_dir_all(repo.shard_dir()).unwrap();
+    let shard = repo.shard_dir().join("big.jsonl.zst");
+    std::fs::write(&shard, vec![0u8; 200]).unwrap();
+    std::fs::write(
+        repo.index_path(),
+        r#"{"shard_id":"big","path":"shards/big.jsonl.zst","record_codec":"jsonl","compression":"zstd","tool_version":"0","created_at":1,"source_kinds":[],"logical_sha256":"aaa","file_sha256":"bbb","bytes":200,"uncompressed_bytes":200,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+"#,
+    )
+    .unwrap();
+
+    // git check reports the over-cap shard.
+    let report = git_check(&repo).unwrap();
+    assert!(
+        !report.ok,
+        "check should report over-cap shard: {:?}",
+        report
+    );
+    assert!(report.checks.iter().any(|c| c.name == "shards" && !c.ok));
+
+    // git commit is blocked by preflight (rollback: no commit created).
+    let err = git_commit_cmd(&repo).unwrap_err();
+    assert!(err.to_string().contains("exceeds hard cap"), "{err}");
+
+    // No commit exists in the repo.
+    let log = Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("log")
+        .arg("--oneline")
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&log.stdout).trim().is_empty(),
+        "no commit should exist after a refused commit"
+    );
+}
