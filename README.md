@@ -158,3 +158,73 @@ errors.
 Redaction (on by default) covers opencode tool output and structured
 metadata: every string inside tool arguments, results, and message text is
 scanned with the typed `«redacted:kind»` patterns before storage.
+
+## Phase 4: query, search, and export
+
+Phase 4 makes the archive useful for investigation, independent of source work.
+
+### Search
+
+`atrain search` runs FTS5 full-text search over indexed part text and tool
+names, ranked by BM25 with snippet context:
+
+```bash
+atrain search "parse error"
+atrain search bash --kind tool_call --source pi --limit 50
+atrain search "*" --source opencode --offset 20   # "*" matches everything
+```
+
+The query DB (`.atrain/query.db`) is derived and disposable; it is
+auto-materialized when missing and always rebuildable from shards with
+identical results.
+
+### List with filters
+
+`atrain ls` composes filters in SQL (nothing is loaded into memory):
+
+```bash
+atrain ls --source pi --model model-a --since 1761984000000
+atrain ls --title "parser" --sort title_asc --limit 20 --offset 40
+```
+
+### Stats rollups
+
+`atrain stats` adds day/source/project/model rollups (sessions, messages,
+tokens, cost) and tool-usage counts when the query DB is materialized:
+
+```bash
+atrain stats --json
+```
+
+### Export
+
+```bash
+atrain export <session-prefix>                     # markdown timeline
+atrain export <session-prefix> --format jsonl      # canonical records
+atrain export <session-prefix> --canonical         # re-importable stream
+atrain export --source pi --max-sessions 100 --out exports/pi.jsonl
+```
+
+Canonical exports re-import to identical logical records (verified by
+session hash).
+
+### Tags and annotations
+
+```bash
+atrain annotate <session> --tag interesting
+atrain annotate <session> --note "reviewed 2026-11-01"
+atrain annotations --kind tag
+```
+
+Annotations live in `annotations.jsonl` (plain Git, never shards), are
+materialized into the query DB, and survive query rebuilds — no shard
+rewrite is ever needed.
+
+### Session diff
+
+```bash
+atrain diff <session-a> <session-b>
+```
+
+Structural comparison of turn/tool sequences: aligned turns show `same` or
+`changed` (with text similarity), unaligned turns show `only-A`/`only-B`.

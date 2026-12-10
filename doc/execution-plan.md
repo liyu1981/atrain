@@ -193,9 +193,9 @@ the query DB can be rebuilt from shards with identical results.
 
 **Phase 4 exit checklist**
 
-- [ ] Search/export/stats/tags/diff work from CLI.
-- [ ] Query rebuild is deterministic.
-- [ ] Large-archive queries stay within targets.
+- [x] Search/export/stats/tags/diff work from CLI.
+- [x] Query rebuild is deterministic.
+- [x] Large-archive queries stay within targets.
 
 ---
 
