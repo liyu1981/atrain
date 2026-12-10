@@ -2,7 +2,7 @@
 
 Design plan (no implementation yet).
 
-Status: draft v0.2
+Status: draft v0.4
 Scope: a Rust tool with a CLI for automation and a TUI for humans. It ingests local
 agent session histories (pi, pi-in-go/PiG, opencode), normalizes them into canonical
 records, seals them into immutable zstd-compressed shards, and stores those shards in a
@@ -12,7 +12,7 @@ Locked storage decisions:
 
 - Committed shards are zstd-compressed canonical **JSONL** (default) or **CBOR**, not
   SQLite.
-- Shards accumulate whole sessions and seal on a size/age/manual trigger; there is no
+- Shards accumulate whole sessions and seal on a size or explicit/manual trigger; there is no
   one-shard-per-session rule.
 - SQLite exists only as the local query projection. Scan, seal, archive, merge, and
   browse are separate layers; merge never requires a query DB.
@@ -61,6 +61,7 @@ atrain/
 │   └── atrain-tui/             # ratatui application (library + entry point)
 ├── doc/
 │   ├── plan.md                 # this file
+│   ├── execution-plan.md       # phases, tasks, dependencies, gates
 │   └── research-notes.md       # observed source formats, sizes, compression tests
 ├── atrain.toml                 # committed manifest/meta file (human-editable)
 ├── atrain.index.jsonl          # append-only shard catalog (plain Git, tiny)
@@ -159,7 +160,7 @@ immutable archive, and derived query. Only the archive is committed.
                                              │ accumulate sessions
                                              ▼
                               ┌──────────────────────────────┐
-                              │ sealer: size/age threshold   │
+                              │ sealer: size threshold       │
                               │ zstd canonical JSONL/CBOR    │
                               └───────┬──────────────┬───────┘
                                       ▼              ▼
@@ -190,7 +191,7 @@ human inspection of a merge, but it is not part of the archive.
   - `ingest`: scan orchestration, cursors, staging writes, idempotent session upsert.
   - `archive`: canonical JSONL/CBOR codec, shard header/footer, logical/file hashes,
     shard reader/writer, media pack reader/writer.
-  - `seal`: accumulation policy, size/age thresholds, session-boundary rules.
+  - `seal`: accumulation policy, size thresholds, session-boundary rules.
   - `catalog`: `atrain.index.jsonl` and `atrain.sessions.jsonl` parsing, lookup,
     append-only updates, merge.
   - `query`: SQLite schema/migrations, materialization from shards, FTS, queries.
@@ -447,7 +448,7 @@ canonical record model should not need changes for another JSONL/SQLite chat sou
 
 **In one sentence:** committed shards are zstd-compressed canonical record streams, not
 SQLite; SQLite is only the disposable local query layer. Shards accumulate complete
-sessions until a size or age threshold, then are sealed and uploaded once.
+sessions until a size trigger or explicit seal, then are sealed and uploaded once.
 
 ### 8.1 The constraints
 
@@ -584,10 +585,14 @@ Seal triggers:
 | Trigger | Default | Purpose |
 |---|---|---|
 | Uncompressed staged bytes | 256 MiB | Primary accumulation limit |
-| Oldest staged session age | 7 days | Prevents small archives from waiting forever |
 | Explicit `atrain seal` | — | Manual flush |
 | `atrain save --seal` | — | Force seal before commit |
 | `atrain seal --max-sessions N` | — | Testing/small-archive convenience |
+
+Seal policy is **size-only** in v1. There is no background age trigger; a user who wants
+to publish a small archive runs `atrain seal` or `atrain save --seal` explicitly. This
+avoids surprising LFS objects from a timer while still preventing an ever-growing hot
+shard.
 
 Post-seal checks:
 
@@ -714,23 +719,26 @@ Browse/query:
 
 - `atrain ls` uses the session catalog, or the query DB when filters/tags are needed.
 - `atrain search`, `atrain stats`, and the TUI read the query DB.
+- If the query DB is missing or stale, browse/query commands auto-materialize it from
+  new shards before reading. `--no-auto-materialize` requires an explicit `atrain sync`
+  or `atrain query rebuild` instead.
 - `atrain show <session>` prefers the query DB; if it is absent or stale, it locates the
   shard through `atrain.sessions.jsonl` and streams only that shard.
 - `atrain search` builds/uses local FTS. On a fresh clone the first build may take
   minutes; it is local and one-time per shard.
 
-### 8.11 Multi-machine, merge, and conflicts
+### 8.11 Single-writer operation and merge recovery
 
-Append-only shards eliminate binary-merge problems:
+v1 assumes **one writer at a time**. Append-only shards mean a second machine will not
+corrupt the archive, but multi-machine operation is not a v1 goal.
 
-- Two machines create distinct shard paths; Git merges both.
-- `atrain.index.jsonl` and `atrain.sessions.jsonl` are plain text; conflicts are
-  line-level. `atrain index merge` dedupes shard lines by logical/file hash and session
-  lines by `session_id`, then sorts deterministically.
-- `atrain merge <repo>` imports shards and merges the catalogs without a query DB.
-- The same session may appear in two shards (re-scan or two machines). The materializer
-  detects the duplicate `session_id`, compares `session_hash`, and keeps the newest /
-  most complete version; conflicts are reported, not silently dropped.
+- Normal operation uses `<repo_root>/.atrain/locks` and one `save`/`sync` process.
+- `atrain.index.jsonl` and `atrain.sessions.jsonl` are plain text, so a Git conflict can
+  be repaired with `atrain index merge` as a recovery tool.
+- `atrain merge <repo>` can import another archive's shards and catalogs, but it is a
+  recovery/optional path, not part of the normal workflow.
+- If duplicate sessions appear, the materializer compares `session_hash` and keeps the
+  newest/most complete version; conflicts are reported, not silently dropped.
 - No SQLite merge, no `git checkout --ours/--theirs`, and no LFS file locking are
   required.
 - If human inspection of a merge is needed, materialize a temporary query DB and discard
@@ -751,7 +759,7 @@ Current corpus projection:
 
 At the 64 MB compressed target this is roughly 3–8 data shards for the current corpus,
 plus media packs. Because shards accumulate, a daily scan usually creates **no** LFS
-object until a size/age trigger fires. `atrain save --seal` is available for workflows
+object until the 256 MiB trigger fires; `atrain save --seal` is available for workflows
 that want one commit per day.
 
 If the archive later grows beyond a comfortable budget, options in order are:
@@ -823,8 +831,7 @@ shard_target_uncompressed_bytes = 268435456   # 256 MiB accumulation trigger
 shard_target_compressed_bytes = 67108864      # 64 MiB soft LFS target
 shard_hard_max_bytes = 268435456              # 256 MiB hard cap
 commit_absolute_max_bytes = 536870912         # 512 MiB; refuse above this
-shard_max_age = "7d"
-seal_policy = "size-or-age"    # "size" | "age" | "size-or-age" | "manual"
+seal_policy = "size"           # "size" | "manual"
 max_record_bytes = 8388608     # split larger text into part_chunk records
 payload_chunk_bytes = 4194304
 
@@ -881,7 +888,7 @@ Rules:
 
 ## 10. CLI surface
 
-Global flags: `--repo <path>`, `--index <path>`, `--query-db <path>`, `--json`,
+Global flags: `--repo <path>`, `--index <path>`, `--query-db <path>`, `--no-auto-materialize`, `--json`,
 `--quiet`, `--verbose`, `--no-color`, `--yes`.
 
 ### Core commands
@@ -1092,7 +1099,7 @@ virtualized TUI lists, and parallel parsing with a single sealer.
   rewrite/truncate the file; full reparse converges.
 - **Shard accumulation tests**: many small sessions batch into one shard; a boundary
   starts a new shard; no session is split; an oversized session gets a dedicated shard;
-  size and age triggers fire correctly.
+  size and explicit/manual triggers fire correctly.
 - **Shard format tests**: header/footer presence, record counts, logical hash excludes
   footer, file hash matches compressed bytes, truncated/partial shard is rejected,
   record order is deterministic.
@@ -1128,23 +1135,29 @@ virtualized TUI lists, and parallel parsing with a single sealer.
 
 ---
 
-## 15. Milestones
+## 15. Execution phases
 
-| Milestone | Deliverable | Done when |
-|---|---|---|
-| **M0 — Plan** | This document + research notes + open decisions | Reviewed and decisions recorded |
-| **M1 — Archive + query skeleton** | Workspace, `atrain init`, manifest, canonical JSONL codec, staging, seal, shard header/footer, index + session catalog, query schema, `doctor`, `status --json` | Empty repo initializes; a synthetic multi-session shard is staged, sealed, indexed, materialized, and passes size/hash/session-boundary checks |
-| **M2 — pi/PiG** | `pi-jsonl` adapter, scan, cursors, staging fragments, accumulation/seal policy, `save`, LFS preflight, `ls`, `show`, `stats` | Full pi+PiG corpus ingests and seals into shards under the cap; many sessions batch into one shard; second scan is a no-op; re-materialization is identical; golden tests pass |
-| **M3 — opencode + media** | `opencode-sqlite` adapter incl. legacy+v2, locked/WAL handling, `part_chunk` for huge diffs, media packs | Both table families reconcile; 79 MB payloads round-trip; media packs verify; no credential tables touched |
-| **M4 — Investigate** | Query DB FTS, export (md/json/jsonl/canonical), filters, tags/annotations, `diff` | Search/export work from CLI; query DB rebuilds from shards; canonical export is stable |
-| **M5 — TUI** | Dashboard, sessions, detail, search, scan/seal/save view, stats, archive budget, help | Scan/Seal/Save work from TUI with progress/cancel; exact byte counts shown; 10k-session list stays responsive |
-| **M6 — Git automation** | `git save/sync/check`, size preflight, catalog merge, CI example | Cron scan→seal→commit→push works; two-machine catalog merge works without binary conflicts |
-| **M7 — Hardening** | Redaction audit, cache/prune, cold repack option, performance pass, docs, release artifacts | Targets met; archive under budget; secrets fixture clean; `cargo test` green on 3 OSes |
+The detailed task breakdown lives in `doc/execution-plan.md`. This is the phase-level
+summary used to order work and decide when a phase is complete.
 
-Suggested order is strict: M1 proves the canonical-record archive and the archive/query
-separation before any source adapter is written. M2–M3 then prove accumulation, sealing,
-compression, and large-payload handling on real data. M4–M6 depend on stable IDs and
-idempotent sealing.
+| Phase | Focus | Depends on | Gate |
+|---|---|---|---|
+| **P0** | Decisions + repository bootstrap | — | Decisions recorded; empty workspace builds; CI green |
+| **P1** | Archive + query skeleton | P0 | Synthetic multi-session shard works end to end |
+| **P2** | pi/PiG ingest + first usable archive | P1 | Full pi+PiG corpus sealed and queryable; second scan no-op |
+| **P3** | opencode + media + oversized payloads | P1, P2 | Legacy/v2 reconcile; 79 MB payload and media round-trip |
+| **P4** | Query/search/export features | P1 | Search, export, stats, tags, diff work from CLI |
+| **P5** | TUI | P2, P4 | Scan/seal/save/browse from TUI; 10k sessions responsive |
+| **P6** | Git automation (single writer) | P2, P3 | Cron save/sync/check; recovery merge available |
+| **P7** | Hardening + release | P2, P6 | Performance targets met; 3-OS CI; release artifact |
+
+Critical path: `P0 → P1 → P2 → P6 → P7`. The query track (`P1 → P4 → P5`) and the
+source track (`P1 → P2 → P3`) run in parallel after the Phase 1 skeleton.
+
+Phase 1 is deliberately strict: prove canonical records, accumulated shards, catalogs,
+and the archive/query separation with synthetic data before parsing real agent stores.
+Every task in `doc/execution-plan.md` has an ID, dependencies, and a concrete "done when"
+condition.
 
 ---
 
@@ -1154,7 +1167,7 @@ idempotent sealing.
 |---|---|---|
 | LFS quota growth | Can't push, archive unusable | Append-only shards, staging + accumulation, upload only sealed data, per-save byte report, media separation |
 | A shard exceeds GitHub's 2 GB limit | Push fails / unusable archive | 256 MiB uncompressed accumulation, 64 MiB compressed target, 256 MiB hard cap, 512 MiB absolute refusal, preflight check |
-| Too many tiny shards | Git/LFS object overhead, slow clone | Accumulate until size/age threshold; no per-session shards; optional one-time repack with explicit cost |
+| Too many tiny shards | Git/LFS object overhead, slow clone | Accumulate until the size trigger; no per-session shards; optional one-time repack with explicit cost |
 | Canonicalization drift | Hashes differ, dedupe/verification fails | RFC 8785 JSON / RFC 8949 CBOR rules, decimal costs, golden hash fixtures, cross-codec tests |
 | A single huge record blows memory | Seal/materialize OOM | `max_record_bytes` + ordered `part_chunk` records; streaming codec; bounded buffers |
 | Shard corruption or truncation | Lost or unreadable history | zstd frame checksums, header/footer counts, logical+file hashes, verify before index append; sealed shards immutable |
@@ -1179,45 +1192,38 @@ idempotent sealing.
 
 ---
 
-## 17. Open decisions (need input before M1)
+## 17. Resolved decisions (v1)
 
-1. **Repo contents**: keep tool source and the archive in this one repo (current plan),
-   or split into `atrain` (code) and `atrain-data` (shards)? This affects clone size and
-   CI; the shard design supports either.
-2. **Default record codec**: canonical JSONL (recommended for v1: readable, easy
-   recovery) or CBOR (smaller, native bytes, less readable)? Both use the same logical
-   schema; the archive header records which one is used.
-3. **Shard thresholds**: 256 MiB uncompressed / 64 MiB compressed (recommended), or
-   different values? Smaller means more frequent, smaller uploads; larger means fewer
-   files and larger uploads.
-4. **Seal policy**: size-or-age with a 7-day fallback (recommended), size-only, or
-   manual only? This determines how long small archives wait before a commit.
-5. **Images**: separate media packs (recommended) or `none`? Current images are ~227 MB
-   and almost incompressible; this is the largest budget decision.
-6. **Compression**: zstd 9 + 64 KiB dictionary at seal (recommended), or faster zstd 3?
-   Level 19 cold repack later?
-7. **Large payload threshold**: `max_record_bytes` 8 MiB and `part_chunk_bytes` 4 MiB
-   (recommended), or smaller/larger?
-8. **Media pack format**: simple length-prefixed blob pack + `media.index.jsonl`
-   (recommended), or one file per image / another container?
-9. **Query DB behavior**: auto-materialize on first browse (recommended), or require an
-   explicit `atrain sync`/`query rebuild` before browse?
-10. **Session catalog duplication**: keep `atrain.sessions.jsonl` for fast `ls`/`show`
-    without a query DB (recommended), or derive everything from shards?
-11. **Sources in v1**: pi + PiG + opencode only, or add `claude-code`/`codex` now?
-12. **Privacy defaults**: default-on redaction, and preserve or normalize home paths?
-    Recommended: redaction on, paths preserved.
-13. **Git sync model**: single writer (simple `save`), or multi-machine from day one?
-    Append-only shards make multi-machine safe; duplicate-session policy is already
-    defined.
-14. **LFS hosting/quota**: GitHub free tier, paid LFS, or a separate data repo/object
-    store? The design keeps objects small, but long-term growth still matters.
-15. **License, author metadata, and "investigate" depth** for v1 (timeline/search/
-    stats/export vs cross-session recall).
+These decisions are locked for v1. They are reflected in the manifest defaults, the
+archive model, and `doc/execution-plan.md`.
+
+| # | Decision |
+|---|---|
+| 1 | **Single repository/folder.** Tool source and archive data live in one `atrain` repo; no split data repo for v1. |
+| 2 | **JSONL** is the default record codec. CBOR remains an optional future codec, not v1 work. |
+| 3 | **Thresholds:** 256 MiB uncompressed accumulation, 64 MiB compressed soft target, 256 MiB hard cap, 512 MiB absolute refusal. |
+| 4 | **Seal policy: size-only.** `atrain seal` / `atrain save --seal` handles small archives; no background age trigger. |
+| 5 | **Media:** separate binary media packs, not inline/base64. |
+| 6 | **Compression:** zstd level 9 with the 64 KiB dictionary at seal. Level 19 cold repack remains optional. |
+| 7 | **Large payloads:** `max_record_bytes = 8 MiB`, `part_chunk_bytes = 4 MiB`. |
+| 8 | **Media pack format:** length-prefixed blob pack plus `media.index.jsonl`. |
+| 9 | **Query DB:** auto-materialize on first browse/query if missing or stale. |
+| 10 | **Session catalog:** keep `atrain.sessions.jsonl` for fast `ls`/`show` without the query DB. |
+| 11 | **Sources in v1:** pi, pi-in-go/PiG, and opencode only. |
+| 12 | **Privacy:** redaction on by default; preserve home paths unless configured otherwise. |
+| 13 | **Git sync:** single writer. Append-only shards remain merge-safe, but multi-machine operation is not a v1 goal. |
+| 14 | **LFS hosting/quota: deferred.** Focus on local shard creation, verification, and catalog integrity first. Revisit hosting before publishing (Phase 6/7). |
+| 15 | **v1 scope accepted:** timeline/search/stats/export, no embeddings. License is MIT placeholder; author metadata must be filled before publishing. |
+
+### Still to fill before publishing
+
+- Actual license and author metadata in `atrain.toml`.
+- LFS hosting/quota choice (GitHub free/paid, separate object store, or separate repo).
+- Final package/binary name and release targets.
 
 ---
 
-## 18. First implementation step (after decisions)
+## 18. First implementation step
 
 Create the workspace and the smallest end-to-end archive/query slice:
 
@@ -1228,7 +1234,8 @@ with no split → `atrain query rebuild` → `atrain ls` / `atrain show <session
 `atrain search <term>`.
 
 Then repeat with many small synthetic sessions to prove shard accumulation: they must
-batch into one shard until the size/age trigger, not create one shard per session.
+batch into one shard until the 256 MiB trigger or an explicit `seal`, not create one
+shard per session.
 
 This proves source → adapter → canonical records → staging → accumulated compressed
 shard → catalogs → SQLite query projection → CLI, while keeping the archive free of
