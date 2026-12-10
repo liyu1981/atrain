@@ -10,7 +10,7 @@ use std::path::Path;
 use atrain_core::adapter::SourceKind;
 use atrain_core::ids;
 use atrain_core::media::{MediaPackWriter, MediaPolicy, verify_media};
-use atrain_core::model::{MessageRecord, PartChunkRecord, Record};
+use atrain_core::model::{PartChunkRecord, Record};
 use atrain_core::opencode::{OpencodeSchema, detect, snapshot};
 use atrain_core::opencode_map::OpencodeMapper;
 use atrain_core::util::blake3_hex;
