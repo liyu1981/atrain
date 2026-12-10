@@ -260,3 +260,52 @@ fn cli_verify_reports_corrupt_shard() {
         "verify should report a clear integrity error in JSON, got: {out}"
     );
 }
+
+#[test]
+fn cold_repack_at_level_19_keeps_shard_valid() {
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, entries) = seed_sealed(dir.path(), 3);
+    let path = repo.root.join(&entries[0].path);
+    let before = std::fs::metadata(&path).unwrap().len();
+    let before_logical = entries[0].logical_sha256.clone();
+
+    // Repack at level 19 ("cold" higher-effort compression).
+    let rewritten = atrain_core::archive::repack_shard(&repo, &path, 19).unwrap();
+    // Same logical content, same path.
+    assert_eq!(rewritten.logical_sha256, before_logical);
+    assert_eq!(rewritten.path, entries[0].path);
+    // Compression level recorded.
+    assert!(rewritten.compression.starts_with("zstd-19"));
+
+    // Repacked shard must still verify against its (unchanged) logical hash.
+    // File hash changes, so pass None for file hash but the logical hash.
+    let verified =
+        atrain_core::archive::verify_shard_file(&repo, &path, None, Some(&before_logical)).unwrap();
+    assert_eq!(verified.logical_sha256, before_logical);
+    // Repack should not make text data larger; level 19 <= level 9 typically.
+    let after = std::fs::metadata(&path).unwrap().len();
+    assert!(
+        after <= before,
+        "repack at 19 should not grow: {before} -> {after}"
+    );
+}
+
+#[test]
+fn compression_ratio_meets_budget_on_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, entries) = seed_sealed(dir.path(), 10);
+    let mut total_uncompressed = 0u64;
+    let mut total_compressed = 0u64;
+    for e in &entries {
+        let meta = std::fs::metadata(repo.root.join(&e.path)).unwrap();
+        total_compressed += meta.len();
+        total_uncompressed += e.uncompressed_bytes;
+    }
+    assert!(total_uncompressed > 0);
+    let ratio = total_uncompressed as f64 / total_compressed as f64;
+    // Text/JSON records: at least 4x at zstd 9 (plan §13).
+    assert!(
+        ratio >= 4.0,
+        "compression ratio {ratio:.2}x below the 4x budget"
+    );
+}

@@ -315,6 +315,87 @@ fn compress(data: &[u8], level: u32) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Cold repack: re-compress an existing shard at a different zstd level
+/// without changing its logical content (same `logical_sha256`, same path).
+///
+/// Used for "cold storage" repacking at a higher level (e.g. 19) to shrink
+/// already-sealed shards, trading CPU for space. The shard's file hash and
+/// compressed size change, so the caller must update the shard index.
+///
+/// Returns the updated `WrittenShard` (new `bytes`/`file_sha256`). The
+/// `compression` field reports the level used; `dict_version` stays None.
+pub fn repack_shard(repo: &Repo, path: &Path, level: u32) -> Result<WrittenShard> {
+    let (records, _info) = read_shard(repo, path)?;
+    let stream_bytes = canonical_lines(&records)?;
+    let compressed = compress(&stream_bytes, level)?;
+    let compressed_len = compressed.len() as u64;
+
+    let policy = &repo.manifest.seal;
+    if compressed_len > policy.commit_absolute_max_bytes {
+        return Err(Error::SealAborted(format!(
+            "repacked shard {} compresses to {} bytes, above the absolute cap {}",
+            path.display(),
+            compressed_len,
+            policy.commit_absolute_max_bytes
+        )));
+    }
+
+    // Write to a temp file in the same dir, verify readback, then rename
+    // over the original so the shard path (and index/catalog references)
+    // stay stable.
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp_path = path.with_extension(format!("zst.tmp{}", std::process::id()));
+    {
+        let mut f = std::fs::File::create(&tmp_path)?;
+        f.write_all(&compressed)?;
+        f.sync_all()?;
+    }
+    let readback = std::fs::read(&tmp_path)?;
+    // verify_compressed only uses shard_id in its error message.
+    verify_compressed(repo, &readback, &records, "repacked")?;
+    std::fs::rename(&tmp_path, path)?;
+
+    // Recompute header/footer-derived fields from the records we just re-wrote.
+    let header_shard_id = records
+        .first()
+        .and_then(|r| match r {
+            Record::ShardHeader(h) => Some(h.shard_id.clone()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    let (created_at, logical_sha256, session_count) = records
+        .last()
+        .and_then(|r| match r {
+            Record::ShardFooter(f) => {
+                Some((f.created_at, f.logical_sha256.clone(), f.session_count))
+            }
+            _ => None,
+        })
+        .unwrap_or((0, String::new(), 0));
+
+    Ok(WrittenShard {
+        shard_id: header_shard_id,
+        path: pathdiff(path, &repo.root)?,
+        record_codec: "jsonl".into(),
+        compression: format!("zstd-{level}"),
+        dict_version: None,
+        tool_version: env!("CARGO_PKG_VERSION").to_string(),
+        created_at,
+        source_kinds: stream_source_kinds(&records),
+        logical_sha256,
+        file_sha256: file_hash(&compressed),
+        bytes: compressed_len,
+        uncompressed_bytes: stream_bytes.len() as u64,
+        record_count: records.len() as u64,
+        session_count,
+        session_ids: Vec::new(),
+        session_first_started_at: 0,
+        session_last_started_at: 0,
+    })
+}
+
 /// Decompress a shard file into canonical record bytes.
 pub fn decompress_shard(compressed: &[u8]) -> Result<Vec<u8>> {
     let mut decoder = zstd::Decoder::new(compressed)?;
