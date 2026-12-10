@@ -1037,6 +1037,74 @@ kbd {
   display: none;
 }
 
+/* Docs pager (prev / next) */
+
+.doc-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+
+.doc-pager-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 48%;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.doc-pager-link:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.doc-pager-link.next {
+  margin-left: auto;
+  text-align: right;
+}
+
+.doc-pager-label {
+  color: var(--faint);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.doc-pager-title {
+  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* Docs landing index */
+
+.docs-index-group {
+  padding-top: 44px;
+  margin-top: 36px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 88px;
+}
+
+.docs-index-group:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.docs-index-group h2 {
+  margin: 0 0 20px;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
 /* ==========================================================================
    Prose
    ========================================================================== */
@@ -1734,6 +1802,7 @@ kbd {
   .site-footer,
   .search-dialog,
   .code-copy,
+  .doc-pager,
   .hero-actions,
   .cta-band {
     display: none !important;

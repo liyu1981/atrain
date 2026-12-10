@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ — atrain docs</title>
+  <meta name="description" content="Common questions about sources, storage, privacy, Git, and archive size.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/faq.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="FAQ — atrain docs">
+  <meta property="og:description" content="Common questions about sources, storage, privacy, Git, and archive size.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/faq.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('atrain-theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html">Core concepts</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">User guide</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="archive-format.html">Archive format</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html" class="active" aria-current="page">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">FAQ</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Project</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">Common questions about sources, storage, privacy, Git, and archive size.</p>
+        </header>
+<h3 id="faq--what-is-atrain">What is atrain?</h3>
+<p>A durable, queryable archive of local agent session histories. It normalizes sessions
+from agent tools into canonical records, seals them into immutable compressed shards,
+stores them in Git + Git LFS, and projects them into a disposable SQLite database for
+listing, search, and browsing.</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">Does atrain replace pi / PiG / opencode?</h3>
+<p>No. It reads their session data; it does not run agents or replay sessions. The agents
+keep their own histories, and atrain archives a normalized copy.</p>
+<h3 id="faq--where-is-my-data-stored">Where is my data stored?</h3>
+<ul>
+<li><strong>Archive</strong> — in the Git repository you initialize: <code>shards/</code>, <code>media/</code>, and the
+  JSONL catalogs.</li>
+<li><strong>Local state</strong> — under <code>.atrain/</code> in the same repository: staging, query database,
+  cache, locks, logs. Never committed.</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">Does atrain upload my sessions anywhere?</h3>
+<p>Only when you run a Git push (<code>atrain git sync</code> or <code>atrain git save --push</code>) to the
+remote you configured. There is no atrain server and no telemetry.</p>
+<h3 id="faq--can-i-use-atrain-without-git">Can I use atrain without Git?</h3>
+<p>You can initialize with <code>--repo</code>, stage synthetics, seal, and browse locally. Git is
+required for the sync/commit workflow and for cloning an existing archive. The archive
+format itself is plain files, so you can back it up without Git if you prefer.</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">Can two machines write to the same archive?</h3>
+<p>No. The design is <strong>single writer</strong>. One machine or cron job pushes; other machines can
+clone and read. Concurrent writers can conflict, and shards are immutable, so recovery
+is awkward. If you need multi-writer sync, this is not the tool for that.</p>
+<h3 id="faq--which-sources-are-supported">Which sources are supported?</h3>
+<p>The scan pipeline currently reads the <strong>pi</strong> source root (<code>[sources.pi]</code>). PiG uses the
+same JSONL format and adapters exist in core, but the CLI scan loop does not yet walk
+<code>[sources.pig]</code>. opencode support exists in core but is not yet wired into the CLI scan.
+See <a href="scanning-real-sessions.html">Scanning real sessions</a> for the current status.</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">Why is there no <code>atrain ingest</code> command?</h3>
+<p>Scanning is currently part of <code>atrain git save</code> and the TUI's <strong>Scan</strong> action. The core
+pipeline is available as a library function; a dedicated CLI subcommand may land as the
+source adapters are wired up.</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">Does redaction guarantee no secrets are stored?</h3>
+<p>No. Redaction is pattern-based and best-effort. It catches common token formats but not
+everything, and it does not scrub binary media. Use a private repository and review
+before publishing. See <a href="privacy-and-redaction.html">Privacy and redaction</a>.</p>
+<h3 id="faq--can-i-delete-atrain">Can I delete <code>.atrain/</code>?</h3>
+<p>Yes, with caveats. <code>.atrain/query.db</code> is always disposable and rebuildable. Staging is
+disposable but requires a re-scan to regenerate. Locks, logs, and caches are
+disposable. Do not delete <code>.atrain/</code> while a scan or seal is running.</p>
+<h3 id="faq--how-big-will-the-archive-get">How big will the archive get?</h3>
+<p>It depends on how much you talk to agents. Shards are zstd-compressed; <code>atrain stats</code>
+reports the compression ratio and <code>projected_lfs_bytes</code> for current staging. Watch Git
+LFS storage and bandwidth quotas. A 256 MiB uncompressed shard target and 64 MiB
+compressed soft target keep individual objects manageable.</p>
+<h3 id="faq--why-is-the-query-database-not-committed">Why is the query database not committed?</h3>
+<p>It is a derived projection. Committing SQLite would create binary merge conflicts,
+duplicate data, and a second source of truth. Shards are the source of truth; the query
+database is rebuilt on demand.</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">Can I browse the archive in a web browser?</h3>
+<p>Not today. atrain is a CLI and TUI. A hosted web UI is explicitly out of scope for v1;
+this site documents the tool, it does not serve archive data.</p>
+<h3 id="faq--how-do-i-start-over">How do I start over?</h3>
+<p>For a scratch archive:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>For a real archive, do <strong>not</strong> delete committed shards casually. To reset only local
+state:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>git<span class="w"> </span>save
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">What is the license?</h3>
+<p>MIT. See the <code>LICENSE</code> file in the repository.</p>
+<h3 id="faq--where-do-i-report-bugs">Where do I report bugs?</h3>
+<p>Open an issue at <a href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a>. Include the output of
+<code>atrain --version</code>, <code>atrain status --json</code>, and <code>atrain doctor --json</code>, with paths and
+content redacted as needed.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Development</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/archive-format.html">Archive format</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+      <span>Built as static HTML. No tracking.</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

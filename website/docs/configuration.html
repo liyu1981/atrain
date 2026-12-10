@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration — atrain docs</title>
+  <meta name="description" content="Every section of atrain.toml, from archive layout to sources and privacy.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/configuration.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Configuration — atrain docs">
+  <meta property="og:description" content="Every section of atrain.toml, from archive layout to sources and privacy.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/configuration.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('atrain-theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html">Core concepts</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">User guide</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html" class="active" aria-current="page">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="archive-format.html">Archive format</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Configuration</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Configuration</h1>
+          <p class="page-lede">Every section of atrain.toml, from archive layout to sources and privacy.</p>
+        </header>
+<p>The archive is configured by a single committed file, <code>atrain.toml</code>. <code>atrain init</code>
+creates it from a working template. The loader rejects unknown fields, so a typo
+produces a clear config error instead of being silently ignored.</p>
+<blockquote>
+<p>Local state paths (<code>[query].query_db</code>, <code>staging_dir</code>, <code>cache_dir</code>) must stay under
+<code>.atrain/</code>. Absolute paths and paths outside <code>.atrain/</code> are rejected.</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">Minimal manifest</h2>
+<p>Only <code>manifest_version</code> is strictly required; every other section has defaults.</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>A fresh <code>atrain init</code> writes the full template with all defaults spelled out.</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> and <code>[author]</code></h2>
+<p>Metadata for humans and publishing. Fill these in before sharing the archive.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain&quot;</span>
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Agent Trajectory Index&quot;</span>
+<span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/liyu1981/atrain&quot;</span>
+<span class="n">license</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MIT&quot;</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Your Name&quot;</span>
+<span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;you@example.com&quot;</span>
+<span class="n">github</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;your-handle&quot;</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>Where shards, media, and catalogs live, and how records are encoded.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;shards&quot;</span>
+<span class="n">media_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;media&quot;</span>
+<span class="n">index_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain.index.jsonl&quot;</span>
+<span class="n">sessions_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain.sessions.jsonl&quot;</span>
+<span class="n">annotations_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;annotations.jsonl&quot;</span>
+<span class="n">record_codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span><span class="w">    </span><span class="c1"># &quot;jsonl&quot; | &quot;cbor&quot;</span>
+<span class="n">compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span>
+<span class="n">zstd_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<span class="n">zstd_long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span>
+<span class="c1"># dictionary = &quot;dict/atrain-v1.zdict&quot;</span>
+</code></pre></div>
+
+<p><code>jsonl</code> is the v1 codec. <code>cbor</code> is modeled but not implemented for v1. The dictionary
+is optional; v1 does not use one.</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>When and how staged data becomes shards.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">  </span><span class="c1"># 256 MiB accumulation trigger</span>
+<span class="n">shard_target_compressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span><span class="w">     </span><span class="c1"># 64 MiB soft LFS target</span>
+<span class="n">shard_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">             </span><span class="c1"># 256 MiB hard cap</span>
+<span class="n">commit_absolute_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">536870912</span><span class="w">        </span><span class="c1"># 512 MiB; refuse above this</span>
+<span class="n">seal_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;size&quot;</span><span class="w">                         </span><span class="c1"># &quot;size&quot; | &quot;manual&quot;</span>
+<span class="n">max_record_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8388608</span><span class="w">                   </span><span class="c1"># split larger text into part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4194304</span>
+</code></pre></div>
+
+<p>Sessions are never split across shards. A session larger than the trigger gets its own
+shard and is reported as oversized. The hard cap and absolute refusal are safety rails
+for Git hosting.</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>Binary blobs are stored in separate zstd packs, never inline.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;separate&quot;</span><span class="w">   </span><span class="c1"># &quot;separate&quot; | &quot;none&quot;</span>
+<span class="n">pack_target_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span>
+<span class="n">pack_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span>
+</code></pre></div>
+
+<p><code>none</code> skips image storage. Duplicate blobs are stored once by content hash.</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>Local-only, disposable paths.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/query.db&quot;</span>
+<span class="n">staging_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/staging&quot;</span>
+<span class="n">cache_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/cache&quot;</span>
+<span class="n">fts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;local&quot;</span>
+</code></pre></div>
+
+<p>These paths are relative to the repository root and must stay under <code>.atrain/</code>. The
+query database is rebuildable; deleting it loses no archive data.</p>
+<h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>Where sessions come from.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> is expanded. If <code>root</code> is omitted, the default location for that source is used.
+See <a href="scanning-real-sessions.html">Scanning real sessions</a> for the current pipeline status.</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy flag for typed secret redaction. The current CLI scan pipeline
+  always redacts, regardless of this value; keep it <code>true</code> to record the intent.</li>
+<li><code>extra_patterns</code> — reserved for additional regexes. The current Kingfisher-based
+  scanner does not apply them yet.</li>
+<li><code>store_home_paths</code> — when <code>false</code>, the core offers home-path rewriting; the CLI scan
+  pipeline currently preserves paths.</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">auto_push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="n">commit_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain: &quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — expect Git LFS for shards and media packs.</li>
+<li><code>auto_push</code> — reserved for automatic push behavior; the explicit commands are
+  <code>atrain git save --push</code> and <code>atrain git sync</code>.</li>
+<li><code>commit_prefix</code> — the documented commit message prefix (the built-in save message
+  currently uses <code>atrain:</code>).</li>
+</ul>
+<h2 id="configuration--environment-and-flags">Environment and flags</h2>
+<table>
+<thead>
+<tr>
+<th>Variable / flag</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Operate on another archive instead of the current Git worktree</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Stable JSON envelope on stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Suppress non-error human output</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>Disable TUI/CLI styling</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>Clone without downloading LFS shard contents</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="cli-reference.html">CLI reference</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Git automation</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">CLI reference</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/archive-format.html">Archive format</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+      <span>Built as static HTML. No tracking.</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

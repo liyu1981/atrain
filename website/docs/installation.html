@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installation — atrain docs</title>
+  <meta name="description" content="Build atrain from source, install the binary, and verify the toolchain.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/installation.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Installation — atrain docs">
+  <meta property="og:description" content="Build atrain from source, install the binary, and verify the toolchain.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/installation.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('atrain-theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html" class="active" aria-current="page">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html">Core concepts</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">User guide</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="archive-format.html">Archive format</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Installation</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">Getting started</p>
+          <h1>Installation</h1>
+          <p class="page-lede">Build atrain from source, install the binary, and verify the toolchain.</p>
+        </header>
+<p>atrain is a Rust workspace with one binary, <code>atrain</code>, that contains both the CLI and
+the terminal UI.</p>
+<h2 id="installation--prerequisites">Prerequisites</h2>
+<ul>
+<li><strong>Rust stable</strong> (edition 2024, so Rust <strong>1.85+</strong>). Install with
+  <a href="https://rustup.rs/">rustup</a> if you do not have it.</li>
+<li><strong>Git</strong> — the archive itself is a Git repository.</li>
+<li><strong>Git LFS</strong> — required when you push sealed shards to a remote. Local archive
+  creation and browsing work without it.</li>
+<li>A Unix-like shell for the examples on this site. Windows is supported by the code
+  and CI; adjust paths as needed.</li>
+</ul>
+<p>Check your toolchain:</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># optional, but recommended</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">Build from source</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p>Install it onto your <code>PATH</code>:</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code> builds an optimized binary and copies it to
+<code>~/.cargo/bin</code>. If you only want to try the tool, the <code>./target/release/atrain</code> path
+works just as well.</p>
+<h2 id="installation--release-packaging">Release packaging</h2>
+<p>The repository ships a small helper that builds the release binary and writes a
+SHA-256 checksum next to it:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">Cloning an archive repository</h2>
+<p>If the repository you clone already contains sealed shards tracked by Git LFS, a
+normal clone downloads the shard contents. For a code-only checkout where you do not
+need the archive data, skip LFS smudge:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>This keeps the checkout small; LFS pointer files remain in place. Do not commit a
+pointer-only shard back to the archive.</p>
+<h2 id="installation--verify-the-install">Verify the install</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code> lists every command. <code>tui --print-keys</code> prints the terminal keymap without
+needing an interactive terminal.</p>
+<p>Next: <a href="quick-start.html">Quick start</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Quick start</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/archive-format.html">Archive format</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+      <span>Built as static HTML. No tracking.</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

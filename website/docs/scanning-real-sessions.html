@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scanning real sessions — atrain docs</title>
+  <meta name="description" content="Configure sources, scan incrementally, redact secrets, and save sessions.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/scanning-real-sessions.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Scanning real sessions — atrain docs">
+  <meta property="og:description" content="Configure sources, scan incrementally, redact secrets, and save sessions.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/scanning-real-sessions.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('atrain-theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html">Core concepts</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">User guide</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html" class="active" aria-current="page">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="archive-format.html">Archive format</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Scanning real sessions</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Scanning real sessions</h1>
+          <p class="page-lede">Configure sources, scan incrementally, redact secrets, and save sessions.</p>
+        </header>
+<p>Real histories enter the archive through a <strong>scan</strong>, which discovers source files,
+parses them into canonical records, redacts secrets, and writes session fragments to
+staging. Sealing and committing happen separately (or in one step with
+<code>atrain git save</code>).</p>
+<blockquote>
+<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> source root configured under
+<code>[sources.pi]</code>. PiG uses the same JSONL session format and the core has adapters for
+it, but the CLI scan loop does not yet walk <code>[sources.pig]</code>. opencode support exists
+in core but is not yet wired into the CLI scan. This page documents the pipeline as
+it behaves today and marks the parts that are still landing.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
+<p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> is expanded. If <code>root</code> is omitted, atrain uses the default location for that
+source. To archive from a non-standard directory, point <code>root</code> at it. Set
+<code>enabled = false</code> to skip a source.</p>
+<p>Check what atrain sees:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--scan-and-save">Scan and save</h2>
+<p>The single-writer command scans, seals, and commits in one pass:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save
+</code></pre></div>
+
+<p>What happens:</p>
+<ol>
+<li>Discover session files under the configured source root.</li>
+<li>Compare each file with its cursor and skip unchanged files.</li>
+<li>Parse changed files into canonical records.</li>
+<li>Redact secrets from message text, thinking, tool arguments, and tool results.</li>
+<li>Write session fragments to <code>.atrain/staging/</code>.</li>
+<li>Seal staged sessions into shards.</li>
+<li>Commit shards, catalogs, and <code>.gitattributes</code> locally.</li>
+</ol>
+<p>A run with nothing new is a no-op: no seal, no commit, no LFS objects.</p>
+<p>To scan without committing, use the TUI's <strong>Scan</strong> action (<code>a</code> → Scan) or drive the
+core pipeline from your own code. The current CLI does not expose a standalone
+<code>atrain ingest</code> subcommand.</p>
+<blockquote>
+<p><strong>Note:</strong> <code>atrain git save</code> does not push. Run <code>atrain git sync</code> afterwards, or use
+<code>atrain git save --push</code> to commit and push in one step.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--incremental-behavior">Incremental behavior</h2>
+<p>Each source file gets a cursor with <code>(size, mtime_ns, inode, prefix_hash,
+last_offset)</code>. On the next scan:</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No cursor, prefix hash changed, file shrank, or inode changed</td>
+<td>Full reparse</td>
+</tr>
+<tr>
+<td>Same prefix, size, and mtime</td>
+<td>Skip</td>
+</tr>
+<tr>
+<td>Same prefix, larger file</td>
+<td>Append from the last complete line</td>
+</tr>
+</tbody>
+</table>
+<p>A file whose final line is incomplete is re-read on the next scan once the writer
+finishes it. Fragments are replaced wholesale for the affected session, so re-scanning
+is idempotent.</p>
+<p>Cursors live under <code>.atrain/</code> and are only advanced after a fragment is written
+successfully. If a scan crashes mid-run, at most the in-flight file is repeated.</p>
+<h2 id="scanning-real-sessions--redaction">Redaction</h2>
+<p>Redaction is on by default. It covers common credential shapes, including:</p>
+<ul>
+<li>OpenAI/Anthropic keys (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab tokens (<code>glpat-</code>)</li>
+<li>AWS access keys (<code>AKIA...</code>)</li>
+<li>Bearer tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> assignments</li>
+<li>Private key blocks</li>
+</ul>
+<p>Matches become stable typed markers such as <code>«redacted:openai-api-key»</code>. The manifest
+records the policy:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>The current scanner uses Kingfisher's built-in rule catalog; <code>extra_patterns</code> is
+reserved for future custom rules. The CLI scan pipeline always redacts. See
+<a href="privacy-and-redaction.html">Privacy and redaction</a> for the full picture.</p>
+<h2 id="scanning-real-sessions--what-gets-stored">What gets stored</h2>
+<p>A session record preserves:</p>
+<ul>
+<li>source kind and source identity</li>
+<li>project, working directory, agent, model provider, and model ID</li>
+<li>start/end timestamps</li>
+<li>token usage and cost (cost as a decimal string)</li>
+<li>messages with roles, sequence, parent links, and timestamps</li>
+<li>parts: text, thinking, tool calls (name, arguments, call ID), tool results
+  (including error flags), and media references</li>
+<li>parent/root session IDs for sub-agent topology</li>
+</ul>
+<p>Binary media is never inlined in records. It is stored once by content hash in
+zstd-compressed packs under <code>media/</code>, with <code>media.index.jsonl</code> mapping hashes to pack,
+offset, and length.</p>
+<h2 id="scanning-real-sessions--verify-the-result">Verify the result</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sealed vs query-db health</span>
+atrain<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash every indexed shard against the catalogs</span>
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># refresh the disposable query database</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>If a scan produced nothing, check that the configured root exists and contains
+<code>.jsonl</code> session files, then run <code>atrain doctor</code>.</p>
+<p>Next: <a href="browsing-and-filtering.html">Browsing and filtering</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="core-concepts.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Core concepts</span></a>
+          <a class="doc-pager-link next" href="browsing-and-filtering.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Browsing and filtering</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/archive-format.html">Archive format</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+      <span>Built as static HTML. No tracking.</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

@@ -122,6 +122,7 @@
   var searchClose = document.querySelector("[data-search-close]");
   var activeIndex = -1;
   var searchArticles = [];
+  var searchBase = body.getAttribute("data-search-base") || "";
 
   var fallbackIndex = [
     { id: "installation", title: "Installation", section: "Getting started", desc: "Build atrain from source, install the binary, and verify the toolchain." },
@@ -220,6 +221,10 @@
     }
   }
 
+  function pageHref(page, anchor) {
+    return searchBase + page + ".html" + (anchor ? "#" + anchor : "");
+  }
+
   function runSearch() {
     var query = input.value.trim();
     if (!query) {
@@ -230,7 +235,35 @@
     var q = query.toLowerCase();
     var results = [];
 
-    if (searchArticles.length) {
+    if (window.ATRAIN_SEARCH_INDEX && window.ATRAIN_SEARCH_INDEX.length) {
+      window.ATRAIN_SEARCH_INDEX.forEach(function (article) {
+        var titleMatch = article.title.toLowerCase().indexOf(q) !== -1;
+        var sectionMatch = article.section.toLowerCase().indexOf(q) !== -1;
+        var descMatch = (article.desc || "").toLowerCase().indexOf(q) !== -1;
+        var textIndex = article.text.toLowerCase().indexOf(q);
+        var heading = article.headings.filter(function (item) {
+          return item.text.toLowerCase().indexOf(q) !== -1;
+        })[0];
+
+        if (!titleMatch && !sectionMatch && !descMatch && textIndex === -1 && !heading) return;
+
+        var score =
+          (titleMatch ? 100 : 0) +
+          (heading ? 30 : 0) +
+          (sectionMatch ? 20 : 0) +
+          (descMatch ? 15 : 0) +
+          (textIndex !== -1 ? 10 : 0);
+
+        results.push({
+          href: pageHref(article.page, heading ? heading.id : null),
+          meta: heading ? article.section + " · " + article.title : article.section,
+          title: heading ? heading.text : article.title,
+          snippet: makeSnippet(article.text, query),
+          score: score
+        });
+      });
+    } else if (searchArticles.length) {
+      var currentPage = window.location.pathname.split("/").pop() || "";
       searchArticles.forEach(function (article) {
         var titleMatch = article.title.toLowerCase().indexOf(q) !== -1;
         var sectionMatch = article.section.toLowerCase().indexOf(q) !== -1;
@@ -241,7 +274,6 @@
 
         if (!titleMatch && !sectionMatch && textIndex === -1 && !heading) return;
 
-        var anchor = heading ? heading.id : article.id;
         var score =
           (titleMatch ? 100 : 0) +
           (heading ? 30 : 0) +
@@ -249,7 +281,7 @@
           (textIndex !== -1 ? 10 : 0);
 
         results.push({
-          href: "#" + anchor,
+          href: currentPage + "#" + (heading ? heading.id : article.id),
           meta: heading ? article.section + " · " + article.title : article.section,
           title: heading ? heading.text : article.title,
           snippet: makeSnippet(article.text, query),
@@ -261,7 +293,7 @@
         var haystack = (item.title + " " + item.section + " " + item.desc).toLowerCase();
         if (haystack.indexOf(q) === -1) return;
         results.push({
-          href: "docs.html#" + item.id,
+          href: "docs/" + item.id + ".html",
           meta: item.section,
           title: item.title,
           snippet: highlight(item.desc, query),
@@ -387,7 +419,7 @@
   var toc = document.querySelector(".docs-toc");
   var tocList = toc ? toc.querySelector(".toc-list") : null;
   var sidebarLinks = Array.prototype.slice.call(
-    document.querySelectorAll(".docs-sidebar a[href^='#']")
+    document.querySelectorAll(".docs-sidebar a")
   );
   var articles = Array.prototype.slice.call(document.querySelectorAll(".doc-article"));
   var currentArticle = null;
@@ -425,7 +457,8 @@
     currentArticle = article;
 
     sidebarLinks.forEach(function (link) {
-      link.classList.toggle("active", link.getAttribute("href") === "#" + article.id);
+      var href = link.getAttribute("href") || "";
+      link.classList.toggle("active", href.split("/").pop() === article.id + ".html");
     });
 
     buildToc(article);

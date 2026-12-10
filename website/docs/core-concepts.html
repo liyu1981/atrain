@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Core concepts — atrain docs</title>
+  <meta name="description" content="Canonical records, staging, shards, catalogs, query projection, and single-writer sync.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/core-concepts.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Core concepts — atrain docs">
+  <meta property="og:description" content="Canonical records, staging, shards, catalogs, query projection, and single-writer sync.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/core-concepts.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('atrain-theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html" class="active" aria-current="page">Core concepts</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">User guide</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="archive-format.html">Archive format</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Core concepts</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">Getting started</p>
+          <h1>Core concepts</h1>
+          <p class="page-lede">Canonical records, staging, shards, catalogs, query projection, and single-writer sync.</p>
+        </header>
+<p>atrain separates four things that are easy to conflate: <strong>source history</strong>,
+<strong>staging</strong>, the <strong>committed archive</strong>, and the <strong>query projection</strong>. Each layer has a
+different lifetime and a different safety story.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, disposable, never committed
+        │  seal
+        ▼
+shards/*.zst + catalogs      immutable, committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+
+<h2 id="core-concepts--canonical-records">Canonical records</h2>
+<p>Every source is normalized into the same record model:</p>
+<table>
+<thead>
+<tr>
+<th>Record</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>One agent conversation: source, project, cwd, model, timestamps, tokens, cost</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>A turn within a session: role, sequence, parent, timestamp</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>Content attached to a message: text, thinking, tool call, tool result, media reference</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>Source-level events that are not messages (model switches, errors, etc.)</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>A byte-exact chunk of an oversized part, reassembled on read</td>
+</tr>
+</tbody>
+</table>
+<p>IDs are deterministic. The same source session produces the same session ID, which is
+what makes re-scans idempotent and makes <code>atrain show &lt;prefix&gt;</code> stable.</p>
+<p>Records are serialized as canonical JSONL with sorted keys. Cost is stored as a decimal
+string, never a float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>Staging is the mutable workspace under <code>.atrain/staging/</code>. A scan parses a source file
+and writes (or replaces) a session fragment there. Staging is:</p>
+<ul>
+<li><strong>incremental</strong> — a per-file cursor records size, mtime, inode, a prefix hash, and
+  the last complete line offset; unchanged files are skipped;</li>
+<li><strong>local</strong> — nothing under <code>.atrain/</code> is ever committed;</li>
+<li><strong>disposable</strong> — if staging is lost, the next scan can rebuild it from the source.</li>
+</ul>
+<p>A partial final line never advances the cursor, so a half-written session file is
+picked up on a later scan.</p>
+<h2 id="core-concepts--shards-and-catalogs">Shards and catalogs</h2>
+<p><code>atrain seal</code> packs whole staged sessions into immutable shards:</p>
+<div class="highlight"><pre><span></span><code>shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>Each shard is a zstd-compressed canonical record stream:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Sessions are never split across shards. A session larger than the seal trigger gets its
+own shard and is reported as oversized. Shards are tracked by <strong>Git LFS</strong>; the small
+text catalogs are plain Git and line-mergeable:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.index.jsonl</code></td>
+<td>One line per shard: path, file hash, logical hash, sizes, counts</td>
+</tr>
+<tr>
+<td><code>atrain.sessions.jsonl</code></td>
+<td>Session ID → shard mapping</td>
+</tr>
+<tr>
+<td><code>annotations.jsonl</code></td>
+<td>Tags and notes, appended without rewriting shards</td>
+</tr>
+<tr>
+<td><code>media.index.jsonl</code></td>
+<td>Content hash → media pack, offset, length</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>logical hash</strong> identifies the record content; the <strong>file hash</strong> identifies the
+compressed bytes. Recompressing a shard at a different level changes the file hash but
+not the logical hash.</p>
+<h2 id="core-concepts--query-database">Query database</h2>
+<p><code>.atrain/query.db</code> is a SQLite database materialized from the shards. It holds
+<code>sessions</code>, <code>messages</code>, <code>parts</code>, <code>session_events</code>, and an FTS5 table over part text and
+tool names.</p>
+<p>It is a <strong>projection</strong>, not a source of truth:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Rebuilding from the same shards produces the same logical results. <code>ls</code>, <code>search</code>,
+<code>show</code>, and <code>stats</code> use the query database when they can; <code>show</code> can fall back to the
+shard.</p>
+<h2 id="core-concepts--redaction">Redaction</h2>
+<p>Redaction runs <strong>before staging</strong>. Message text, thinking, tool arguments, and tool
+results are scanned for typed secret patterns and replaced with stable markers such as
+<code>«redacted:openai-api-key»</code>. Credential/account tables are never read from source
+databases.</p>
+<h2 id="core-concepts--single-writer">Single writer</h2>
+<p>The archive is designed for <strong>one writer</strong>. Cron or a single machine runs:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save
+atrain<span class="w"> </span>git<span class="w"> </span>sync
+</code></pre></div>
+
+<p><code>save</code> scans, seals, and commits; <code>sync</code> pulls with rebase and pushes. A run with no
+new sessions produces no commit and no LFS upload. Do not run two writers against the
+same remote concurrently.</p>
+<p>Next: <a href="scanning-real-sessions.html">Scanning real sessions</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Quick start</span></a>
+          <a class="doc-pager-link next" href="scanning-real-sessions.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Scanning real sessions</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/archive-format.html">Archive format</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+      <span>Built as static HTML. No tracking.</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>
