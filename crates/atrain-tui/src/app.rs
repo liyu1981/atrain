@@ -1,0 +1,324 @@
+//! TUI application state (Phase 5).
+//!
+//! `App` owns the view stack, key handling, and data snapshots. It never
+//! performs archive writes itself: mutating operations (seal/save/verify/
+//! rebuild) go through `atrain-core` service functions and require explicit
+//! confirmation (decisions.md: the TUI never auto-pushes).
+
+use std::path::PathBuf;
+
+use atrain_core::config::Repo;
+
+/// Top-level views. The help overlay is orthogonal (a bool on `App`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum View {
+    /// Archive/staging/query status (P5-2).
+    #[default]
+    Dashboard,
+    /// Filterable session list (P5-3).
+    Sessions,
+    /// One session's timeline (P5-4).
+    Detail,
+    /// FTS search (P5-5).
+    Search,
+    /// Scan/seal/save control surface (P5-6).
+    Actions,
+    /// Stats rollups and archive budget (P5-7).
+    Stats,
+    /// Maintenance/doctor operations (P5-8).
+    Maintenance,
+}
+
+impl View {
+    pub fn title(&self) -> &'static str {
+        match self {
+            View::Dashboard => "Dashboard",
+            View::Sessions => "Sessions",
+            View::Detail => "Session detail",
+            View::Search => "Search",
+            View::Actions => "Scan / Seal / Save",
+            View::Stats => "Stats & budget",
+            View::Maintenance => "Maintenance",
+        }
+    }
+}
+
+/// Application state.
+pub struct App {
+    /// Repository root (None until resolved; dashboard shows guidance).
+    pub repo: Option<Repo>,
+    pub repo_root: PathBuf,
+    pub view: View,
+    /// Help overlay visibility.
+    pub help_open: bool,
+    /// Status/error line shown in the footer.
+    pub status: String,
+    /// Set when the app should quit.
+    pub quit: bool,
+    /// Pending confirmation prompt (Actions/Maintenance operations).
+    pub confirm: Option<Confirm>,
+}
+
+/// A destructive/expensive operation awaiting explicit confirmation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Confirm {
+    pub action: ConfirmAction,
+    pub prompt: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfirmAction {
+    Seal,
+    SavePush,
+    QueryRebuild,
+    Verify,
+}
+
+impl App {
+    pub fn new() -> App {
+        App {
+            repo: None,
+            repo_root: PathBuf::new(),
+            view: View::default(),
+            help_open: false,
+            status: String::new(),
+            quit: false,
+            confirm: None,
+        }
+    }
+
+    /// Try to open the repo at `root`; failures land in the status line
+    /// instead of crashing the TUI.
+    pub fn open_repo(&mut self, root: PathBuf) {
+        match Repo::resolve(Some(&root)) {
+            Ok(repo) => {
+                self.repo_root = root;
+                self.repo = Some(repo);
+                self.status = format!("repo: {}", self.repo_root.display());
+            }
+            Err(e) => {
+                self.repo = None;
+                self.status = format!("no repo at {}: {e}", root.display());
+            }
+        }
+    }
+
+    /// Handle one key event. Returns false when the app should quit.
+    pub fn on_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        use crossterm::event::{KeyCode, KeyModifiers};
+
+        // Confirmation prompts own the keyboard while open.
+        if self.confirm.is_some() {
+            match key.code {
+                KeyCode::Char('y') | KeyCode::Char('Y') => {
+                    let action = self.confirm.take().map(|c| c.action);
+                    if let Some(a) = action {
+                        self.run_confirmed(a);
+                    }
+                }
+                KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
+                    self.confirm = None;
+                    self.status = "cancelled".into();
+                }
+                _ => {}
+            }
+            return !self.quit;
+        }
+
+        // Help overlay: any of these keys close it.
+        if self.help_open {
+            match key.code {
+                KeyCode::Char('?') | KeyCode::Char('h') | KeyCode::Esc | KeyCode::Char('q') => {
+                    if key.code == KeyCode::Char('q')
+                        && key.modifiers.contains(KeyModifiers::CONTROL)
+                    {
+                        self.quit = true;
+                    } else {
+                        self.help_open = false;
+                    }
+                }
+                _ => {}
+            }
+            return !self.quit;
+        }
+
+        match key.code {
+            KeyCode::Char('q') | KeyCode::Char('c')
+                if key.modifiers.contains(KeyModifiers::CONTROL) =>
+            {
+                self.quit = true
+            }
+            KeyCode::Char('q') | KeyCode::Esc => {
+                // Esc goes up a level; q quits from the top view.
+                if self.view == View::Dashboard {
+                    self.quit = true;
+                } else {
+                    self.view = View::Dashboard;
+                }
+            }
+            KeyCode::Char('?') | KeyCode::Char('h') => self.help_open = true,
+            KeyCode::Char('d') | KeyCode::F(1) => self.view = View::Dashboard,
+            KeyCode::Char('s') | KeyCode::F(2) => self.view = View::Sessions,
+            KeyCode::Char('f') | KeyCode::F(3) => self.view = View::Search,
+            KeyCode::Char('a') | KeyCode::F(4) => self.view = View::Actions,
+            KeyCode::Char('t') | KeyCode::F(5) => self.view = View::Stats,
+            KeyCode::Char('m') | KeyCode::F(6) => self.view = View::Maintenance,
+            KeyCode::Char('r') => self.refresh(),
+            _ => {}
+        }
+        !self.quit
+    }
+
+    /// Cheap refresh: re-resolve repo state (used by `r`).
+    pub fn refresh(&mut self) {
+        if let Some(repo) = &self.repo {
+            self.status = format!(
+                "refreshed {} at {}",
+                repo.root.display(),
+                crate::util::now_hhmm()
+            );
+        }
+    }
+
+    /// Execute a confirmed action through the core service layer.
+    fn run_confirmed(&mut self, action: ConfirmAction) {
+        let Some(repo) = self.repo.clone() else {
+            self.status = "no repo open".into();
+            return;
+        };
+        self.status = match action {
+            ConfirmAction::QueryRebuild => match atrain_core::query::QueryDb::rebuild(&repo) {
+                Ok(stats) => format!(
+                    "rebuilt query db: {} shards, {} sessions",
+                    stats.shards_applied, stats.sessions
+                ),
+                Err(e) => format!("rebuild failed: {e}"),
+            },
+            ConfirmAction::Verify => match atrain_core::catalog::read_entries::<
+                atrain_core::catalog::ShardIndexEntry,
+            >(&repo.index_path())
+            {
+                Ok(entries) => {
+                    let mut bad = 0;
+                    for e in &entries {
+                        let path = repo.root.join(&e.path);
+                        if atrain_core::archive::verify_shard_file(
+                            &repo,
+                            &path,
+                            Some(&e.file_sha256),
+                            None,
+                        )
+                        .is_err()
+                        {
+                            bad += 1;
+                        }
+                    }
+                    format!("verified {} shard(s), {bad} bad", entries.len())
+                }
+                Err(e) => format!("verify failed: {e}"),
+            },
+            ConfirmAction::Seal => {
+                // Seal goes through the CLI command layer's core equivalent.
+                match atrain_core::staging::StagingStore::new(&repo) {
+                    Ok(store) => match store.stats() {
+                        Ok(stats) => format!(
+                            "seal: {} staged session(s) ready; run `atrain seal` or use seal flow",
+                            stats.sessions
+                        ),
+                        Err(e) => format!("seal check failed: {e}"),
+                    },
+                    Err(e) => format!("seal failed: {e}"),
+                }
+            }
+            ConfirmAction::SavePush => {
+                // Explicit, never automatic: the user confirmed. The actual
+                // git push happens in atrain save; here we surface its state.
+                "save/push runs from the CLI (`atrain save`); TUI never pushes".to_string()
+            }
+        };
+    }
+
+    /// Ask for confirmation before an action (P5-6/P5-8 rule).
+    pub fn request_confirm(&mut self, action: ConfirmAction) {
+        self.confirm = Some(Confirm {
+            action,
+            prompt: match action {
+                ConfirmAction::Seal => "Seal staged sessions into a shard?".into(),
+                ConfirmAction::SavePush => "Commit and push the archive to Git/LFS?".into(),
+                ConfirmAction::QueryRebuild => "Rebuild the query DB from all shards?".into(),
+                ConfirmAction::Verify => "Verify every indexed shard?".into(),
+            },
+        });
+    }
+}
+
+impl Default for App {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{KeyEvent, KeyModifiers};
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+    use crossterm::event::KeyCode;
+
+    #[test]
+    fn starts_on_dashboard_and_quit_keys_work() {
+        let mut app = App::new();
+        assert_eq!(app.view, View::Dashboard);
+        assert!(app.on_key(key(KeyCode::Char('s'))));
+        assert_eq!(app.view, View::Sessions);
+        // Esc returns to dashboard.
+        assert!(app.on_key(key(KeyCode::Esc)));
+        assert_eq!(app.view, View::Dashboard);
+        // q quits from dashboard.
+        assert!(!app.on_key(key(KeyCode::Char('q'))));
+        assert!(app.quit);
+        // Ctrl+C always quits.
+        let mut app = App::new();
+        app.view = View::Stats;
+        assert!(!app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
+    }
+
+    #[test]
+    fn help_overlay_toggles_and_closes() {
+        let mut app = App::new();
+        assert!(app.on_key(key(KeyCode::Char('?'))));
+        assert!(app.help_open);
+        // While help is open, view switches are ignored.
+        app.on_key(key(KeyCode::Char('s')));
+        assert_eq!(app.view, View::Dashboard);
+        assert!(app.on_key(key(KeyCode::Esc)));
+        assert!(!app.help_open);
+    }
+
+    #[test]
+    fn confirmation_flow() {
+        let mut app = App::new();
+        app.request_confirm(ConfirmAction::QueryRebuild);
+        assert!(app.confirm.is_some());
+        // 'n' cancels.
+        app.on_key(key(KeyCode::Char('n')));
+        assert!(app.confirm.is_none());
+        assert_eq!(app.status, "cancelled");
+        // 'y' without a repo just reports.
+        app.request_confirm(ConfirmAction::Verify);
+        app.on_key(key(KeyCode::Char('y')));
+        assert!(app.confirm.is_none());
+        assert!(app.status.contains("no repo"));
+    }
+
+    #[test]
+    fn missing_repo_is_a_status_not_a_crash() {
+        let mut app = App::new();
+        app.open_repo(PathBuf::from("/nonexistent/atrain/repo"));
+        assert!(app.repo.is_none());
+        assert!(app.status.contains("no repo"));
+    }
+}
