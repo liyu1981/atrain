@@ -245,10 +245,10 @@ enforced, and a catalog merge is available as a recovery tool.
 
 **Phase 6 exit checklist**
 
-- [ ] Cron workflow is documented and tested for one writer.
-- [ ] Recovery merge handles conflicting catalogs and duplicate sessions.
-- [ ] Size preflight refuses dangerous objects before commit.
-- [ ] LFS hosting/quota choice is recorded before publishing.
+- [x] Cron workflow is documented and tested for one writer.
+- [x] Recovery merge handles conflicting catalogs and duplicate sessions.
+- [x] Size preflight refuses dangerous objects before commit.
+- [x] LFS hosting/quota choice is recorded before publishing.
 
 ---
 
