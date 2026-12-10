@@ -9,6 +9,7 @@ use crate::adapter::{DiscoveredSession, PiAdapter, SourceAdapter};
 use crate::config::Repo;
 use crate::error::Result;
 use crate::ingest::{self, ScanAction};
+use crate::redact::redact_record;
 use crate::staging::{CursorState, StagingStore};
 
 /// Summary of one `run` invocation.
@@ -58,7 +59,11 @@ pub fn run(repo: &Repo, max_files: Option<usize>) -> Result<IngestReport> {
                 // Parse the whole file: fragments are replaced wholesale and
                 // the file is the source of truth. (A true byte-range delta is
                 // a P3 optimisation; correctness first.)
-                let frag = parser.parse_file(path)?;
+                let mut frag = parser.parse_file(path)?;
+                // Redact secrets from all record text before staging.
+                for r in &mut frag.records {
+                    redact_record(r);
+                }
                 let session_id = frag.session_id.clone();
                 store.write_fragment(&frag)?;
                 let offset = ingest::complete_prefix_end(path, 0)?;

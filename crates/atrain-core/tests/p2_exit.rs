@@ -113,9 +113,8 @@ fn no_fixture_secrets_reach_output() {
     let seal_report = atrain_core::seal::seal_staged(&repo, None, false).unwrap();
     assert!(!seal_report.shards.is_empty());
 
-    // Read back the sealed shard and verify the redactor catches the
-    // fixture's fake secrets. (Wiring redaction into the ingest pipeline is a
-    // separate step; here we prove the redactor works on real fixture content.)
+    // Read back the sealed shard and verify that secrets were redacted
+    // during ingest (pipeline::run now calls redact_record on each fragment).
     let shard_path = repo.root.join(&seal_report.shards[0].path);
     let records = atrain_core::archive::stream_session_from_shard(
         &repo,
@@ -134,28 +133,33 @@ fn no_fixture_secrets_reach_output() {
         }
     }
 
-    // The fixture contains these synthetic secrets.
+    // Secrets must NOT appear in raw form in the sealed shard.
     assert!(
-        all_text.contains("sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210"),
-        "fixture should contain synthetic OpenAI key"
+        !all_text.contains("sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210"),
+        "OpenAI key should be redacted during ingest"
     );
     assert!(
-        all_text.contains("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"),
-        "fixture should contain synthetic GitHub token"
+        !all_text.contains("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"),
+        "GitHub token should be redacted during ingest"
+    );
+    assert!(
+        !all_text.contains("glpat-test1234567890abcdef12345678"),
+        "GitLab token should be redacted during ingest"
     );
 
-    // The redactor must catch them.
+    // Redaction markers should be present.
+    assert!(
+        all_text.contains("«redacted:"),
+        "expected redaction markers"
+    );
+
+    // Calling redact_text again on already-redacted text is a no-op.
     let (redacted, n) = atrain_core::redact::redact_text(&all_text);
-    assert!(n >= 2, "expected at least 2 redactions, got {n}");
-    assert!(
-        !redacted.contains("sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210"),
-        "OpenAI key not redacted"
+    assert_eq!(n, 0, "already-redacted text should not be re-redacted");
+    assert_eq!(
+        redacted, all_text,
+        "redact_text on redacted text should be idempotent"
     );
-    assert!(
-        !redacted.contains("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"),
-        "GitHub token not redacted"
-    );
-    assert!(redacted.contains("«redacted:"), "expected placeholders");
 }
 
 #[test]

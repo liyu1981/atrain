@@ -151,6 +151,74 @@ pub fn redact_value(value: &Value) -> (Value, usize) {
     }
 }
 
+/// Redact all text-bearing fields in a `Record` in place.
+///
+/// Covers: session (title, cwd, agent, model_provider, model_id, cost),
+/// message (role, model_provider, model_id, stop_reason, cost, response_id),
+/// part (text, tool_name, tool_call_id, arguments JSON), part_chunk (text),
+/// session_event (event_type, data JSON).
+///
+/// Returns the total number of redactions performed.
+pub fn redact_record(record: &mut crate::model::Record) -> usize {
+    use crate::model::Record;
+    let mut count = 0usize;
+    match record {
+        Record::Session(s) => {
+            redact_opt_str(&mut s.title, &mut count);
+            redact_opt_str(&mut s.cwd, &mut count);
+            redact_opt_str(&mut s.agent, &mut count);
+            redact_opt_str(&mut s.model_provider, &mut count);
+            redact_opt_str(&mut s.model_id, &mut count);
+            redact_opt_str(&mut s.cost, &mut count);
+        }
+        Record::Message(m) => {
+            let (redacted, n) = redact_text(&m.role);
+            m.role = redacted;
+            count += n;
+            redact_opt_str(&mut m.model_provider, &mut count);
+            redact_opt_str(&mut m.model_id, &mut count);
+            redact_opt_str(&mut m.stop_reason, &mut count);
+            redact_opt_str(&mut m.cost, &mut count);
+            redact_opt_str(&mut m.response_id, &mut count);
+        }
+        Record::Part(p) => {
+            redact_opt_str(&mut p.text, &mut count);
+            redact_opt_str(&mut p.tool_name, &mut count);
+            redact_opt_str(&mut p.tool_call_id, &mut count);
+            if let Some(v) = &mut p.arguments {
+                let (redacted, n) = redact_value(v);
+                *v = redacted;
+                count += n;
+            }
+        }
+        Record::PartChunk(pc) => {
+            let (redacted, n) = redact_text(&pc.text);
+            pc.text = redacted;
+            count += n;
+        }
+        Record::SessionEvent(se) => {
+            let (redacted, n) = redact_text(&se.event_type);
+            se.event_type = redacted;
+            count += n;
+            let (redacted, n) = redact_value(&se.data);
+            se.data = redacted;
+            count += n;
+        }
+        // ShardHeader/ShardFooter/MediaRef are archive-level, not ingest-level.
+        Record::ShardHeader(_) | Record::ShardFooter(_) | Record::MediaRef(_) => {}
+    }
+    count
+}
+
+/// Redact an `Option<String>` field in place, returning the count of redactions.
+fn redact_opt_str(field: &mut Option<String>, count: &mut usize) {
+    if let Some(v) = field {
+        let (redacted, n) = redact_text(v.as_str());
+        *v = redacted;
+        *count += n;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
