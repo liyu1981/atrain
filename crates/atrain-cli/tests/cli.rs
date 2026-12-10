@@ -217,3 +217,49 @@ fn atrain_shard_path(root: &std::path::Path) -> std::path::PathBuf {
 fn unknown_command_exits_2() {
     atrain(&["definitely-not-a-command"]).assert().code(2);
 }
+
+#[test]
+fn stats_command_reports_archive_totals() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path().join("repo");
+
+    // Init, stage synthetics, seal, rebuild query db.
+    let _ = assert_cmd::Command::cargo_bin("atrain")
+        .unwrap()
+        .args(["--repo", repo.to_str().unwrap(), "init"])
+        .output()
+        .unwrap();
+    let _ = assert_cmd::Command::cargo_bin("atrain")
+        .unwrap()
+        .args([
+            "--repo",
+            repo.to_str().unwrap(),
+            "stage-synthetics",
+            "--sessions",
+            "2",
+        ])
+        .output()
+        .unwrap();
+    let _ = assert_cmd::Command::cargo_bin("atrain")
+        .unwrap()
+        .args(["--repo", repo.to_str().unwrap(), "seal"])
+        .output()
+        .unwrap();
+
+    // Stats should report the sealed archive.
+    let out = assert_cmd::Command::cargo_bin("atrain")
+        .unwrap()
+        .args(["--repo", repo.to_str().unwrap(), "--json", "stats"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let env: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(env["ok"], true);
+    assert_eq!(env["command"], "stats");
+    let data = &env["data"];
+    assert!(data["shards"].as_u64().unwrap() >= 1);
+    assert!(data["sessions"].as_u64().unwrap() >= 1);
+    assert!(data["records"].as_u64().unwrap() >= 1);
+    assert!(data["uncompressed_bytes"].as_u64().unwrap() > 0);
+    assert!(data["compressed_bytes"].as_u64().unwrap() > 0);
+}

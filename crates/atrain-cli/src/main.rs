@@ -82,6 +82,8 @@ enum Command {
         #[arg(long, default_value = "text")]
         format: String,
     },
+    /// Show archive statistics (shards, sessions, messages, parts, storage).
+    Stats,
 }
 
 #[derive(Subcommand)]
@@ -129,6 +131,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Query { .. } => "query",
         Command::Ls { .. } => "ls",
         Command::Show { .. } => "show",
+        Command::Stats => "stats",
     }
 }
 
@@ -192,6 +195,12 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::show(&repo, session, format, cli.json)?;
             emit(cli, "show", data, vec![]);
+            Ok(())
+        }
+        Command::Stats => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::stats(&repo, cli.json)?;
+            emit(cli, "stats", data, vec![]);
             Ok(())
         }
     }

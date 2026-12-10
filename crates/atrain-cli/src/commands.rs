@@ -773,3 +773,57 @@ fn count_zst(dir: &Path) -> Result<u64> {
     }
     Ok(n as u64)
 }
+
+pub fn stats(repo: &Repo, json_mode: bool) -> Result<Value> {
+    let index = catalog::read_entries::<ShardIndexEntry>(&repo.index_path())?;
+    let sessions = catalog::read_entries::<SessionCatalogEntry>(&repo.sessions_path())?;
+    let total_uncompressed: u64 = index.iter().map(|s| s.uncompressed_bytes).sum();
+    let total_compressed: u64 = index.iter().map(|s| s.bytes).sum();
+    let total_records: u64 = index.iter().map(|s| s.record_count).sum();
+
+    let data = json!({
+        "shards": index.len(),
+        "sessions": sessions.len(),
+        "records": total_records,
+        "uncompressed_bytes": total_uncompressed,
+        "compressed_bytes": total_compressed,
+        "compression_ratio": if total_uncompressed > 0 {
+            total_compressed as f64 / total_uncompressed as f64
+        } else {
+            0.0
+        },
+    });
+
+    if !json_mode {
+        println!("archive stats:");
+        println!("  shards: {}", index.len());
+        println!("  sessions: {}", sessions.len());
+        println!("  records: {total_records}");
+        println!(
+            "  storage: {} uncompressed / {} compressed ({:.1}%)",
+            human_bytes(total_uncompressed),
+            human_bytes(total_compressed),
+            if total_uncompressed > 0 {
+                total_compressed as f64 / total_uncompressed as f64 * 100.0
+            } else {
+                0.0
+            }
+        );
+    }
+    Ok(data)
+}
+
+fn human_bytes(n: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut val = n as f64;
+    let mut unit = 0;
+    while val >= 1024.0 && unit < UNITS.len() - 1 {
+        val /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{n} {}", UNITS[0])
+    } else {
+        format!("{val:.1} {}", UNITS[unit])
+    }
+}
