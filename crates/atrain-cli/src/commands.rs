@@ -717,13 +717,36 @@ pub fn git_sync(repo: &Repo, json_mode: bool) -> Result<Value> {
     Ok(data)
 }
 
+/// Install atrain-managed git hooks (idempotent; never clobbers user hooks).
+pub fn git_hook_install(repo: &Repo, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::git::install_hooks(repo)?;
+    let data = serde_json::to_value(&report)?;
+    if !json_mode {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(data)
+}
+
+pub fn git_hook_uninstall(repo: &Repo, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::git::uninstall_hooks(repo)?;
+    let data = serde_json::to_value(&report)?;
+    if !json_mode {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(data)
+}
+
 /// Preflight before mutating git operations. Returns the report (with
 /// `ok: false`) even when checks fail so JSON callers can inspect details.
+/// In human mode, exits non-zero when any check fails.
 pub fn git_check(repo: &Repo, json_mode: bool) -> Result<Value> {
     let report = atrain_core::git::git_check(repo)?;
     let data = serde_json::to_value(&report)?;
     if !json_mode {
         println!("{}", serde_json::to_string_pretty(&data)?);
+        if !report.ok {
+            return Err(Error::Git("preflight checks failed".into()));
+        }
     }
     Ok(data)
 }

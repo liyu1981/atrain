@@ -1,12 +1,12 @@
 //! Phase 6 exit tests (P6-1): git save / commit / sync / check with locks
 //! and clear no-op behavior. Uses only local file:// remotes — no network.
 
-use std::process::Command;
-
 use atrain_core::config::Repo;
 use atrain_core::git::{LockGuard, git_check, git_commit_cmd, git_save, git_sync};
 use atrain_core::save::preflight;
 use atrain_core::{archive, catalog, query::QueryDb};
+use std::process::Command;
+use tempfile::tempdir;
 
 fn init_git_repo(dir: &std::path::Path) -> Repo {
     // git worktree required by `git save/commit/sync`.
@@ -421,7 +421,7 @@ fn merge_files_repairs_conflicting_catalogs() {
     assert_eq!(merged[1].shard_id, "b");
     assert_eq!(merged[2].shard_id, "c");
     // Byte-stable: re-merging produces identical output.
-    let merged2 =
+    let _merged2 =
         atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
     let raw = std::fs::read_to_string(&out).unwrap();
     atrain_core::catalog::merge_files::<atrain_core::catalog::ShardIndexEntry, _>(
@@ -561,4 +561,282 @@ enabled = false
         "expected dup-s in duplicates, got {:?}",
         stats.duplicate_sessions
     );
+}
+
+#[test]
+fn hook_install_creates_executable_atrain_hooks() {
+    let dir = tempfile::tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+
+    let report = atrain_core::git::install_hooks(&repo).unwrap();
+    assert_eq!(report.installed, vec!["pre-commit", "pre-push"]);
+
+    for name in ["pre-commit", "pre-push"] {
+        let path = dir.path().join(".git").join("hooks").join(name);
+        assert!(path.is_file(), "{name} hook missing");
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            content.contains("# atrain-managed hook"),
+            "{name} missing marker"
+        );
+        // Executable bit on unix.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert!(mode & 0o111 != 0, "{name} not executable");
+        }
+    }
+}
+
+#[test]
+fn hook_install_is_idempotent() {
+    let dir = tempfile::tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+
+    let r1 = atrain_core::git::install_hooks(&repo).unwrap();
+    let r2 = atrain_core::git::install_hooks(&repo).unwrap();
+    assert_eq!(r1.installed, vec!["pre-commit", "pre-push"]);
+    assert_eq!(r2.installed, vec!["pre-commit", "pre-push"]); // rewrites, no duplication
+    // Hooks still present exactly once each.
+    for name in ["pre-commit", "pre-push"] {
+        let path = dir.path().join(".git").join("hooks").join(name);
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            content.matches("# atrain-managed hook").count(),
+            1,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn hook_uninstall_removes_only_atrain_hooks() {
+    let dir = tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+
+    // A user hook must not be removed.
+    let user_hook = dir.path().join(".git").join("hooks").join("pre-commit");
+    std::fs::create_dir_all(dir.path().join(".git").join("hooks")).unwrap();
+    std::fs::write(
+        &user_hook,
+        "#!/bin/sh
+echo user hook
+",
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&user_hook, std::fs::Permissions::from_mode(0o755));
+    }
+
+    atrain_core::git::install_hooks(&repo).unwrap();
+    // pre-commit is now atrain-managed (overwrote user hook? No: install skips existing user hooks).
+    // So atrain did NOT overwrite user pre-commit; installed only pre-push.
+    let report = atrain_core::git::install_hooks(&repo).unwrap();
+    assert_eq!(report.installed, vec!["pre-push"]);
+
+    let r = atrain_core::git::uninstall_hooks(&repo).unwrap();
+    assert_eq!(r.removed, vec!["pre-push"]);
+    // User pre-commit must survive.
+    assert!(user_hook.is_file());
+    assert!(
+        !dir.path()
+            .join(".git")
+            .join("hooks")
+            .join("pre-push")
+            .exists()
+    );
+
+    // Uninstall again is a no-op.
+    let r2 = atrain_core::git::uninstall_hooks(&repo).unwrap();
+    assert!(r2.removed.is_empty());
+}
+
+#[test]
+fn pre_commit_hook_blocks_failing_check() {
+    let atrain = std::env::var("CARGO_BIN_EXE_atrain")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/atrain")
+        });
+    assert!(atrain.is_file(), "atrain binary not found at {:?}", atrain);
+
+    let dir = tempfile::tempdir().unwrap();
+    Command::new("git")
+        .arg("init")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.email")
+        .arg("t@t.t")
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("config")
+        .arg("user.name")
+        .arg("t")
+        .output()
+        .unwrap();
+    std::fs::write(
+        dir.path().join("atrain.toml"),
+        "manifest_version = 1
+[sources.pi]
+enabled = false
+[sources.pig]
+enabled = false
+[sources.opencode]
+enabled = false
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitignore"),
+        "/.atrain/
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".gitattributes"),
+        "/shards/**/*.jsonl.zst filter=lfs
+/shards/**/*.cbor.zst filter=lfs
+/media/**/*.pack.zst filter=lfs
+",
+    )
+    .unwrap();
+    let repo = Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+
+    // install hooks
+    let install = std::process::Command::new(&atrain)
+        .args([
+            "--repo",
+            dir.path().to_str().unwrap(),
+            "git",
+            "hook-install",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        install.status.success(),
+        "hook-install failed: {:?}",
+        String::from_utf8_lossy(&install.stderr)
+    );
+
+    // Commit with valid repo should succeed.
+    std::fs::write(
+        dir.path().join("f.txt"),
+        b"x
+",
+    )
+    .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("add")
+        .arg("f.txt")
+        .output()
+        .unwrap();
+    let ok = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("commit")
+        .arg("-m")
+        .arg("ok")
+        .env(
+            "PATH",
+            format!(
+                "{}:{}",
+                atrain.parent().unwrap().display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        )
+        .output()
+        .unwrap();
+    assert!(
+        ok.status.success(),
+        "commit should succeed with valid preflight: {:?}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+
+    // Break preflight: remove .gitattributes.
+    std::fs::remove_file(dir.path().join(".gitattributes")).unwrap();
+    std::fs::write(
+        dir.path().join("g.txt"),
+        b"y
+",
+    )
+    .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("add")
+        .arg("g.txt")
+        .output()
+        .unwrap();
+    let blocked = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .arg("commit")
+        .arg("-m")
+        .arg("blocked")
+        .env(
+            "PATH",
+            format!(
+                "{}:{}",
+                atrain.parent().unwrap().display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        )
+        .output()
+        .unwrap();
+    assert!(
+        !blocked.status.success(),
+        "commit should be blocked when preflight fails"
+    );
+    let out = String::from_utf8_lossy(&blocked.stderr);
+    assert!(out.contains("pre-commit check failed"), "{}", out);
 }

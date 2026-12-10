@@ -206,6 +206,10 @@ enum GitAction {
     Sync,
     /// Preflight checks before mutating operations.
     Check,
+    /// Install atrain-managed git hooks (idempotent).
+    HookInstall,
+    /// Uninstall atrain-managed git hooks (never removes user hooks).
+    HookUninstall,
 }
 
 #[derive(Subcommand)]
@@ -464,6 +468,16 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 GitAction::Check => {
                     let data = commands::git_check(&repo, cli.json)?;
                     emit(cli, "git-check", data, vec![]);
+                    Ok(())
+                }
+                GitAction::HookInstall => {
+                    let data = commands::git_hook_install(&repo, cli.json)?;
+                    emit(cli, "git-hook-install", data, vec![]);
+                    Ok(())
+                }
+                GitAction::HookUninstall => {
+                    let data = commands::git_hook_uninstall(&repo, cli.json)?;
+                    emit(cli, "git-hook-uninstall", data, vec![]);
                     Ok(())
                 }
             }

@@ -471,3 +471,97 @@ mod tests {
         assert!(repo_path(&repo, outside).is_err());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Optional git hooks (P6-6).
+// ---------------------------------------------------------------------------
+
+/// Outcome of hook install/uninstall.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct HookReport {
+    pub installed: Vec<String>,
+    pub removed: Vec<String>,
+}
+
+/// Marker comment injected into atrain-managed hooks so uninstall can
+/// distinguish them from user hooks.
+const ATRAIN_HOOK_MARKER: &str = "# atrain-managed hook";
+
+/// pre-commit: block commits that fail the git preflight (size/LFS/state).
+const PRE_COMMIT_HOOK: &str = r#"#!/bin/sh
+# atrain-managed hook
+# atrain pre-commit: block commits that fail the git preflight.
+if ! atrain git check >/dev/null 2>&1; then
+  echo "atrain: pre-commit check failed; run 'atrain git check' to see details" >&2
+  exit 1
+fi
+exit 0
+"#;
+
+/// pre-push: warn about unsealed staging data (non-blocking).
+const PRE_PUSH_HOOK: &str = r#"#!/bin/sh
+# atrain-managed hook
+# atrain pre-push: warn about unsealed staging data.
+if [ -d .atrain/staging ] && [ -n "$(ls -A .atrain/staging 2>/dev/null)" ]; then
+  echo "atrain warning: unsealed sessions in .atrain/staging; run 'atrain seal' before pushing" >&2
+fi
+exit 0
+"#;
+
+/// Install the atrain pre-commit and pre-push hooks (idempotent).
+pub fn install_hooks(repo: &Repo) -> Result<HookReport> {
+    let hooks_dir = repo.root.join(".git").join("hooks");
+    std::fs::create_dir_all(&hooks_dir)
+        .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?;
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut installed = Vec::new();
+    for (name, content) in [("pre-commit", PRE_COMMIT_HOOK), ("pre-push", PRE_PUSH_HOOK)] {
+        let path = hooks_dir.join(name);
+        let already_atrain = path.is_file()
+            && std::fs::read_to_string(&path)
+                .map(|t| t.contains(ATRAIN_HOOK_MARKER))
+                .unwrap_or(false);
+        if already_atrain {
+            // Idempotent: already installed by atrain; rewrite to current version.
+            std::fs::write(&path, content)?;
+            installed.push(name.to_string());
+        } else if path.is_file() {
+            // A user hook exists; do not clobber it.
+            continue;
+        } else {
+            std::fs::write(&path, content)?;
+            #[cfg(unix)]
+            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755));
+            installed.push(name.to_string());
+        }
+    }
+    Ok(HookReport {
+        installed,
+        removed: Vec::new(),
+    })
+}
+
+/// Uninstall atrain-managed hooks (idempotent; never removes user hooks).
+pub fn uninstall_hooks(repo: &Repo) -> Result<HookReport> {
+    let hooks_dir = repo.root.join(".git").join("hooks");
+    let mut removed = Vec::new();
+    if hooks_dir.is_dir() {
+        for name in ["pre-commit", "pre-push"] {
+            let path = hooks_dir.join(name);
+            if path.is_file()
+                && std::fs::read_to_string(&path)
+                    .map(|t| t.contains(ATRAIN_HOOK_MARKER))
+                    .unwrap_or(false)
+            {
+                std::fs::remove_file(&path)?;
+                removed.push(name.to_string());
+            }
+        }
+    }
+    Ok(HookReport {
+        installed: Vec::new(),
+        removed,
+    })
+}
