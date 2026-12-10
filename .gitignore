@@ -1,0 +1,15 @@
+# Build artifacts
+/target
+
+# Local-only atrain state: staging, query DB, cache, locks, logs, instance ID.
+# Nothing under .atrain/ is ever committed (see doc/plan.md section 2).
+/.atrain/
+
+# Transient SQLite files (local query DB)
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Editor/OS noise
+*.swp
+.DS_Store

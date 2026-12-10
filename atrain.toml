@@ -1,0 +1,78 @@
+# atrain archive manifest (template — P0-3).
+#
+# This is the only committed config. Local overrides go in
+# <repo_root>/.atrain/config.toml (gitignored) and are merged on top.
+# Fill [project] and [author] before publishing (see doc/decisions.md).
+
+manifest_version = 1
+
+[project]
+name = "atrain"
+description = "Agent Trajectory Index"
+repository = "https://github.com/<owner>/atrain"
+license = "MIT"
+
+[author]
+name = "<fill before publishing>"
+email = "<fill before publishing>"
+github = "<fill before publishing>"
+
+[tool]
+schema_version = 1
+min_version = "0.1.0"
+created_at = "<fill: ISO-8601 UTC, set by `atrain init`>"
+
+[archive]
+shard_dir = "shards"
+media_dir = "media"
+index_file = "atrain.index.jsonl"
+sessions_file = "atrain.sessions.jsonl"
+annotations_file = "annotations.jsonl"
+record_codec = "jsonl" # "jsonl" | "cbor"
+compression = "zstd"
+zstd_level = 9
+zstd_long = 27
+# dictionary = "dict/atrain-v1.zdict"  # optional until trained (P7-4)
+
+[seal]
+shard_target_uncompressed_bytes = 268435456 # 256 MiB accumulation trigger
+shard_target_compressed_bytes = 67108864   # 64 MiB soft LFS target
+shard_hard_max_bytes = 268435456           # 256 MiB hard cap
+commit_absolute_max_bytes = 536870912      # 512 MiB; refuse above this
+seal_policy = "size"                       # "size" | "manual"
+max_record_bytes = 8388608                 # split larger text into part_chunk records
+payload_chunk_bytes = 4194304
+
+[media]
+store_images = "separate" # "separate" | "none"
+pack_target_bytes = 67108864
+pack_hard_max_bytes = 268435456
+
+[query]
+query_db = ".atrain/query.db"    # relative to repo root; must stay under .atrain/
+staging_dir = ".atrain/staging"  # relative to repo root
+cache_dir = ".atrain/cache"      # relative to repo root
+fts = "local"
+
+[sources.pi]
+enabled = true
+root = "~/.pi/agent/sessions"
+
+[sources.pig]
+enabled = true
+root = "~/.pig/agent/sessions"
+
+[sources.opencode]
+enabled = true
+db = "~/.local/share/opencode/opencode.db"
+snapshot = "auto" # "auto" | "backup-api" | "copy"
+
+[privacy]
+redact = true
+extra_patterns = []
+store_home_paths = true
+
+[git]
+lfs = true
+auto_push = false
+commit_prefix = "atrain: "
