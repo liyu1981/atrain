@@ -27,7 +27,7 @@ remains ambiguous.
 
 | Item | Deferred to | Note |
 |---|---|---|
-| LFS hosting / quota choice (GitHub free/paid, object store, separate repo) | P6-5, before publishing | Focus first on local shard creation, verification, catalog integrity. |
+| LFS hosting / quota choice | P6-5 (decided) | Git LFS in the same GitHub repo (single repository, decision #1). Free tier: 1 GB storage + 1 GB bandwidth/month; paid packs $5 per 50 GB. Revisit if the archive approaches ~10 GB or the bandwidth limit. |
 | Final license text and author metadata in `atrain.toml` | Before publishing | MIT placeholder committed in P0-3; placeholders must be filled. |
 | Final package/binary name and release targets | P7-5 | Binary name is `atrain`. |
 | CBOR codec implementation | Post-v1 | Model supports it; not v1 work. |

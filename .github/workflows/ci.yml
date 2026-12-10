@@ -31,3 +31,38 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Test
         run: cargo test --all
+  cron-save-sync:
+    name: Cron save/sync workflow (single writer, no network)
+    runs-on: ubuntu-latest
+    schedule:
+      - cron: '0 */6 * * *'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build atrain
+        run: cargo build --release --bin atrain
+      - name: Simulate cron scan→seal→save→sync
+        run: |
+          set -e
+          WORK=$(mktemp -d)
+          REMOTE="$WORK/remote.git"
+          REPO="$WORK/repo"
+          git init --bare "$REMOTE"
+          git init "$REPO"
+          cd "$REPO"
+          git config user.email ci@atrain.local
+          git config user.name "atrain CI"
+          printf 'manifest_version = 1\n[sources.pi]\nenabled = false\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n' > atrain.toml
+          ../target/release/atrain init
+          ../target/release/atrain stage-synthetics --sessions 3
+          echo "--- first save (seal + commit) ---"
+          ../target/release/atrain git save --json
+          echo "--- sync to local remote (push) ---"
+          git remote add origin "$REMOTE"
+          ../target/release/atrain git sync --json
+          echo "--- second save is a no-op (no new commit) ---"
+          ../target/release/atrain git save --json
+          echo "--- remote received the commit ---"
+          (cd "$REMOTE" && git log --oneline)

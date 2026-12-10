@@ -264,3 +264,45 @@ Views (keys in parentheses; `?` opens the in-app help overlay):
 
 `NO_COLOR` (or `--no-color`) suppresses styling. Exit is always clean: raw
 mode off and the alternate screen left, even on errors.
+
+## Phase 6: Git automation (single writer)
+
+The archive is safe to run from cron for a single writer. All mutating
+operations are confirm-gated in the TUI but scriptable from the CLI:
+
+```bash
+# Scan sources → seal staged sessions → commit shards + catalogs.
+# No-op (nothing new) produces no commit.
+atrain git save
+
+# Push committed changes to the configured remote.
+atrain git sync
+
+# Preflight before mutating operations (LFS tracking, shard caps, lock).
+atrain git check
+
+# Just commit pending shards/catalogs (no scan, no seal).
+atrain git commit
+```
+
+### Cron workflow
+
+A CI/cron job (see `.github/workflows/ci.yml`, `cron-save-sync`) simulates the
+single-writer loop against a scratch repo with a `file://` remote (no
+network):
+
+1. `atrain init` — create manifest, catalogs, `.gitignore`, `.gitattributes`.
+2. `atrain stage-synthetics` (or real ingest) — stage sessions.
+3. `atrain git save` — seal staged sessions into shards and commit.
+4. `atrain git sync` — pull (rebase) then push to the remote.
+
+A second `atrain git save` with no new staged sessions is a no-op: no commit,
+no push, zero new LFS objects.
+
+### LFS hosting (decided)
+
+Git LFS in the same GitHub repo (single repository). Free tier: 1 GB storage
++ 1 GB bandwidth/month; paid packs $5 per 50 GB. Revisit if the archive
+approaches ~10 GB or the bandwidth limit. LFS scope is limited to
+`shards/**/*.jsonl.zst`, `shards/**/*.cbor.zst`, and `media/**/*.pack.zst`;
+plain-text catalogs stay in plain Git.
