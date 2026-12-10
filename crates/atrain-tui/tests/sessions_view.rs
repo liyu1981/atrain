@@ -360,3 +360,134 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     assert_eq!(app.view, atrain_tui::View::Sessions);
     assert!(app.detail.is_none());
 }
+
+#[test]
+fn search_view_runs_and_jumps_to_detail_row() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+    let base = 1_761_984_000_000i64;
+    // Two sessions; session B has the distinctive token on its 3rd message.
+    let mut frags = Vec::new();
+    for (sid, special) in [("s-a", false), ("s-b", true)] {
+        let mut records = vec![atrain_core::model::Record::Session(
+            atrain_core::model::SessionRecord {
+                v: atrain_core::model::RECORD_VERSION,
+                id: sid.into(),
+                source_id: "src".into(),
+                source_kind: "pi".into(),
+                project_id: None,
+                external_id: None,
+                parent_session_id: None,
+                root_session_id: None,
+                title: Some(format!("search {sid}")),
+                cwd: None,
+                agent: None,
+                model_provider: None,
+                model_id: None,
+                started_at: base,
+                ended_at: None,
+                tokens: None,
+                cost: None,
+                raw_path: None,
+                raw_hash: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            },
+        )];
+        for m in 0..6 {
+            let text = if special && m == 2 {
+                "zebrafish quantum flux capacitor"
+            } else {
+                "ordinary filler text"
+            };
+            records.push(atrain_core::model::Record::Message(
+                atrain_core::model::MessageRecord {
+                    v: atrain_core::model::RECORD_VERSION,
+                    id: format!("{sid}-m{m}"),
+                    session_id: sid.into(),
+                    external_id: None,
+                    seq: m,
+                    parent_id: None,
+                    role: "user".into(),
+                    timestamp: base + m as i64,
+                    model_provider: None,
+                    model_id: None,
+                    stop_reason: None,
+                    duration_ms: None,
+                    tokens: None,
+                    cost: None,
+                    response_id: None,
+                    metadata: Map::new(),
+                    extra: Map::new(),
+                },
+            ));
+            records.push(atrain_core::model::Record::Part(PartRecord {
+                v: atrain_core::model::RECORD_VERSION,
+                id: format!("{sid}-m{m}-p0"),
+                message_id: format!("{sid}-m{m}"),
+                session_id: sid.into(),
+                seq: 0,
+                kind: PartKind::Text,
+                text: Some(text.to_string()),
+                media_id: None,
+                tool_call_id: None,
+                tool_name: None,
+                arguments: None,
+                is_error: None,
+                duration_ms: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            }));
+        }
+        frags.push(atrain_core::staging::SessionFragment {
+            session_id: sid.into(),
+            records,
+        });
+    }
+    let written = atrain_core::archive::write_shard(&repo, &frags).unwrap();
+    let entries: Vec<_> = written
+        .iter()
+        .map(atrain_core::catalog::ShardIndexEntry::from_written)
+        .collect();
+    atrain_core::catalog::append_entries(&repo.index_path(), &entries).unwrap();
+    atrain_core::query::QueryDb::rebuild(&repo).unwrap();
+
+    let mut app = atrain_tui::App::new();
+    app.open_repo(dir.path().to_path_buf());
+    // Enter search view, type query, run.
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Char('f'),
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert_eq!(app.view, atrain_tui::View::Search);
+    assert!(app.search.inputting);
+    for c in "zebrafish".chars() {
+        app.on_key(crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char(c),
+            crossterm::event::KeyModifiers::NONE,
+        ));
+    }
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Enter,
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert_eq!(app.search.hits.len(), 1);
+    assert_eq!(app.search.hits[0].session_id, "s-b");
+
+    // Rendered results show the snippet.
+    let out = render_rows(&app);
+    assert!(out.contains("search s-b"), "{out}");
+
+    // Enter on the hit jumps to the detail view with the right row selected.
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Enter,
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert_eq!(app.view, atrain_tui::View::Detail);
+    let d = app.detail.as_ref().unwrap();
+    assert_eq!(d.session_id, "s-b");
+    let sel = &d.messages[d.selected];
+    assert_eq!(sel.id, "s-b-m2", "selected row is the hit's message");
+}

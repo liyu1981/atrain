@@ -665,3 +665,13 @@ pub fn session_message_count(conn: &Connection, session_id: &str) -> Result<u64>
         .map_err(rusqlite_err)?;
     Ok(n as u64)
 }
+
+/// Seq of one message (for jumping from a search hit to its detail page).
+pub fn message_seq(conn: &Connection, message_id: &str) -> Result<i64> {
+    conn.query_row(
+        "SELECT seq FROM messages WHERE id = ?",
+        rusqlite::params![message_id],
+        |r| r.get(0),
+    )
+    .map_err(rusqlite_err)
+}

@@ -106,7 +106,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         View::Dashboard => dashboard_lines(app, area),
         View::Sessions => sessions_lines(app, area),
         View::Detail => detail_lines(app, area),
-        View::Search => vec![placeholder("Search lands in P5-5.")],
+        View::Search => search_lines(app, area),
         View::Actions => vec![placeholder("Scan/Seal/Save lands in P5-6.")],
         View::Stats => vec![placeholder("Stats lands in P5-7.")],
         View::Maintenance => vec![placeholder("Maintenance lands in P5-8.")],
@@ -127,6 +127,52 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
 fn placeholder(text: &str) -> Line<'static> {
     Line::from(text.to_string())
+}
+
+/// Search body (P5-5): query line, hit list with snippets, page indicator.
+fn search_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
+    let st = &app.search;
+    let w = area.width as usize;
+    let mut out = Vec::new();
+    if let Some(err) = &st.error {
+        out.push(Line::from(format!(" query error: {err}")));
+        return out;
+    }
+    let mark = if st.inputting { "▏" } else { "" };
+    out.push(Line::from(format!(
+        " query: {}{mark}  (/ edit · Enter run · n/p pages · Enter-on-hit opens)",
+        st.query
+    )));
+    out.push(Line::from(format!(
+        " {} hit(s), page {} [n/p]",
+        st.total,
+        st.offset / crate::search::PAGE + 1
+    )));
+    if st.hits.is_empty() {
+        out.push(Line::from(""));
+        out.push(Line::from(
+            "   (no hits — type a query and press Enter; \"*\" matches all)",
+        ));
+        return out;
+    }
+    for (i, hit) in st.hits.iter().enumerate() {
+        let marker = if i == st.selected { "▸ " } else { "  " };
+        let head = format!(
+            "{marker}{} [{}] {}{}",
+            hit.session_title.as_deref().unwrap_or(&hit.session_id),
+            hit.source_kind.as_deref().unwrap_or("?"),
+            hit.kind,
+            hit.tool_name
+                .as_ref()
+                .map(|t| format!(":{t}"))
+                .unwrap_or_default()
+        );
+        out.push(Line::from(crate::util::truncate(&head, w)));
+        for seg in hit.snippet.lines().take(2) {
+            out.push(Line::from(crate::util::truncate(&format!("    {seg}"), w)));
+        }
+    }
+    out
 }
 
 /// Session detail body (P5-4): virtualized message timeline with

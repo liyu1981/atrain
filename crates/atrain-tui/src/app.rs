@@ -12,6 +12,7 @@ use atrain_core::query::QueryConnection;
 use atrain_core::status::StatusSnapshot;
 
 use crate::detail::DetailState;
+use crate::search::SearchState;
 use crate::sessions::SessionsState;
 
 /// Top-level views. The help overlay is orthogonal (a bool on `App`).
@@ -70,6 +71,8 @@ pub struct App {
     pub sessions: SessionsState,
     /// Session detail view state (P5-4).
     pub detail: Option<DetailState>,
+    /// Search view state (P5-5).
+    pub search: SearchState,
     /// Lazily-opened query DB connection (the UI reads only the query
     /// layer; the DB auto-materializes if missing).
     pub query_conn: Option<QueryConnection>,
@@ -104,6 +107,7 @@ impl App {
             errors: Vec::new(),
             sessions: SessionsState::default(),
             detail: None,
+            search: SearchState::default(),
             query_conn: None,
         }
     }
@@ -203,6 +207,9 @@ impl App {
             }
             return !self.quit;
         }
+        if self.view == View::Search {
+            return self.on_search_key(key);
+        }
         if self.view == View::Sessions {
             return self.on_sessions_key(key);
         }
@@ -230,7 +237,13 @@ impl App {
                 self.view = View::Sessions;
                 self.reload_sessions();
             }
-            KeyCode::Char('f') | KeyCode::F(3) => self.view = View::Search,
+            KeyCode::Char('f') | KeyCode::F(3) => {
+                self.view = View::Search;
+                self.search.inputting = self.search.hits.is_empty();
+                if !self.search.inputting {
+                    self.run_search();
+                }
+            }
             KeyCode::Char('a') | KeyCode::F(4) => self.view = View::Actions,
             KeyCode::Char('t') | KeyCode::F(5) => self.view = View::Stats,
             KeyCode::Char('m') | KeyCode::F(6) => self.view = View::Maintenance,
@@ -263,6 +276,83 @@ impl App {
         if self.repo.is_some() && self.status_snapshot.is_none() {
             self.refresh();
         }
+    }
+
+    /// Run the search query against the query layer.
+    pub fn run_search(&mut self) {
+        if self.query_conn.is_none() {
+            self.reload_sessions();
+        }
+        if let Some(conn) = self.query_conn.as_ref() {
+            self.search.run(conn);
+        }
+    }
+
+    /// Keys owned by the search view (P5-5).
+    fn on_search_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        use crossterm::event::KeyCode;
+        if self.search.inputting {
+            match key.code {
+                KeyCode::Esc => {
+                    self.search.inputting = false;
+                }
+                KeyCode::Enter => {
+                    self.search.inputting = false;
+                    self.run_search();
+                }
+                KeyCode::Backspace => {
+                    self.search.query.pop();
+                }
+                KeyCode::Char(c) => {
+                    self.search.query.push(c);
+                }
+                _ => {}
+            }
+            return !self.quit;
+        }
+        match key.code {
+            KeyCode::Esc => {
+                self.search.inputting = true;
+            }
+            KeyCode::Char('/') => {
+                self.search.inputting = true;
+            }
+            KeyCode::Enter => {
+                // Jump to the hit's session and select its message.
+                if let Some(hit) = self.search.selected_hit().cloned() {
+                    let title = hit.session_title.clone();
+                    let msg_id = hit.message_id.clone();
+                    // Locate the message's seq to page the detail view.
+                    let seq = self
+                        .query_conn
+                        .as_ref()
+                        .and_then(|conn| atrain_core::listing::message_seq(conn, &msg_id).ok())
+                        .unwrap_or(0);
+                    self.open_detail(&hit.session_id, title);
+                    if let (Some(d), Some(conn)) = (self.detail.as_mut(), self.query_conn.as_ref())
+                    {
+                        d.offset = (seq / crate::detail::PAGE).max(0) * crate::detail::PAGE;
+                        d.reload_page(conn);
+                        if let Some(i) = crate::search::locate_message_in_page(&d.messages, &msg_id)
+                        {
+                            d.selected = i;
+                        }
+                    }
+                }
+            }
+            KeyCode::Down | KeyCode::Char('j') => self.search.move_sel(1),
+            KeyCode::Up | KeyCode::Char('k') => self.search.move_sel(-1),
+            KeyCode::PageDown | KeyCode::Char('n') => {
+                self.search.next_page();
+                self.run_search();
+            }
+            KeyCode::PageUp | KeyCode::Char('p') => {
+                self.search.prev_page();
+                self.run_search();
+            }
+            _ => {}
+        }
+        !self.quit
     }
 
     /// Open the detail view for a session (P5-4).
