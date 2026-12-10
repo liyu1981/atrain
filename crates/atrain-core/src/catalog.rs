@@ -9,6 +9,7 @@
 //! canonical JSON (sorted keys). Later lines win on duplicate keys, which
 //! matches append-only semantics; `dedupe_*` functions make that explicit.
 
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::Path;
 
@@ -228,6 +229,58 @@ pub fn merge_index_lines(lines: &[String]) -> Result<Vec<ShardIndexEntry>> {
         entries.push(entry);
     }
     dedupe_index(entries)
+}
+
+/// Merge two catalog entry lists deterministically (P6-3).
+///
+/// Deduplicates by `key` (incoming wins on conflict, matching append-only
+/// "later lines win" semantics) and sorts by `key` so the result is
+/// byte-stable regardless of input order. This is the primitive used to
+/// repair Git conflict markers in catalogs after a concurrent write.
+pub fn merge_by_key<T, F>(existing: Vec<T>, incoming: Vec<T>, key: F) -> Vec<T>
+where
+    F: Fn(&T) -> String,
+{
+    let mut seen: HashSet<String> = existing.iter().map(&key).collect();
+    let mut merged = existing;
+    for e in incoming {
+        let k = key(&e);
+        if seen.insert(k.clone()) {
+            merged.push(e);
+        } else {
+            // Incoming wins: replace the existing entry with the same key.
+            if let Some(pos) = merged.iter().position(|e| key(e) == k) {
+                merged[pos] = e;
+            }
+        }
+    }
+    merged.sort_by_key(&key);
+    merged
+}
+
+/// Merge two catalog files into `out`, deduplicated and sorted (P6-3).
+/// Writes atomically via a temp file + rename. `out` may equal one of the
+/// inputs (in that case the merged result replaces it).
+pub fn merge_files<T, F>(path_a: &Path, path_b: &Path, out: &Path, key: F) -> Result<()>
+where
+    T: for<'de> Deserialize<'de> + Serialize + Clone,
+    F: Fn(&T) -> String + Clone,
+{
+    let a = read_entries(path_a).unwrap_or_default();
+    let b = read_entries(path_b).unwrap_or_default();
+    let merged = merge_by_key(a, b, key.clone());
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = out.with_extension("merge.tmp");
+    let mut buf = String::new();
+    for entry in &merged {
+        buf.push_str(&serde_json::to_string(entry)?);
+        buf.push('\n');
+    }
+    std::fs::write(&tmp, buf)?;
+    std::fs::rename(&tmp, out)?;
+    Ok(())
 }
 
 pub fn dedupe_index(entries: Vec<ShardIndexEntry>) -> Result<Vec<ShardIndexEntry>> {

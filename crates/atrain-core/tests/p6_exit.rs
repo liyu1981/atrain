@@ -364,3 +364,59 @@ enabled = false
     let err = preflight(&repo).unwrap_err();
     assert!(err.to_string().contains("SQLite/temp"), "{err}");
 }
+
+#[test]
+fn merge_by_key_dedupe_and_sorts() {
+    let existing = vec![
+        ("b".to_string(), 2u64),
+        ("a".to_string(), 1u64),
+    ];
+    let incoming = vec![
+        ("a".to_string(), 99u64), // incoming wins on conflict
+        ("c".to_string(), 3u64),
+    ];
+    let merged = atrain_core::catalog::merge_by_key(existing, incoming, |e| e.0.clone());
+    assert_eq!(merged, vec![("a".to_string(), 99), ("b".to_string(), 2), ("c".to_string(), 3)]);
+}
+
+#[test]
+fn merge_files_repairs_conflicting_catalogs() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("a.jsonl");
+    let b = dir.path().join("b.jsonl");
+    let out = dir.path().join("merged.jsonl");
+    // Entry key = shard_id.
+    std::fs::write(
+        &a,
+        r#"{"shard_id":"b","path":"x","record_codec":"jsonl","compression":"zstd","tool_version":"0","created_at":1,"source_kinds":[],"logical_sha256":"aaa","file_sha256":"bbb","bytes":1,"uncompressed_bytes":1,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+{"shard_id":"a","path":"y","record_codec":"jsonl","compression":"zstd","tool_version":"0","created_at":1,"source_kinds":[],"logical_sha256":"aaa","file_sha256":"bbb","bytes":1,"uncompressed_bytes":1,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        &b,
+        r#"{"shard_id":"a","path":"z","record_codec":"jsonl","compression":"zstd","tool_version":"0","created_at":1,"source_kinds":[],"logical_sha256":"aaa","file_sha256":"bbb","bytes":1,"uncompressed_bytes":1,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+{"shard_id":"c","path":"w","record_codec":"jsonl","compression":"zstd","tool_version":"0","created_at":1,"source_kinds":[],"logical_sha256":"aaa","file_sha256":"bbb","bytes":1,"uncompressed_bytes":1,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+"#,
+    )
+    .unwrap();
+    atrain_core::catalog::merge_files::<atrain_core::catalog::ShardIndexEntry, _>(
+        &a, &b, &out, |e| e.shard_id.clone(),
+    )
+    .unwrap();
+    let merged = atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
+    // Deduplicated: a, b, c (3 entries), sorted by shard_id, incoming wins for "a" (path "z").
+    assert_eq!(merged.len(), 3);
+    assert_eq!(merged[0].shard_id, "a");
+    assert_eq!(merged[0].path, "z"); // incoming (b) won
+    assert_eq!(merged[1].shard_id, "b");
+    assert_eq!(merged[2].shard_id, "c");
+    // Byte-stable: re-merging produces identical output.
+    let merged2 = atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
+    let raw = std::fs::read_to_string(&out).unwrap();
+    atrain_core::catalog::merge_files::<atrain_core::catalog::ShardIndexEntry, _>(
+        &out, &out, &out, |e| e.shard_id.clone(),
+    ).unwrap();
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), raw);
+}
+
