@@ -15,6 +15,7 @@ pub mod diff;
 pub mod doctor;
 pub mod error;
 pub mod export;
+pub mod git;
 pub mod ids;
 pub mod ingest;
 pub mod listing;

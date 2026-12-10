@@ -690,6 +690,44 @@ pub struct ExportArgs {
     pub max_sessions: u64,
 }
 
+pub fn git_save(repo: &Repo, push: bool, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::git::git_save(repo, push)?;
+    let data = serde_json::to_value(&report)?;
+    if !json_mode {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(data)
+}
+
+pub fn git_commit_cmd(repo: &Repo, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::git::git_commit_cmd(repo)?;
+    let data = serde_json::to_value(&report)?;
+    if !json_mode {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(data)
+}
+
+pub fn git_sync(repo: &Repo, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::git::git_sync(repo)?;
+    let data = serde_json::to_value(&report)?;
+    if !json_mode {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(data)
+}
+
+/// Preflight before mutating git operations. Returns the report (with
+/// `ok: false`) even when checks fail so JSON callers can inspect details.
+pub fn git_check(repo: &Repo, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::git::git_check(repo)?;
+    let data = serde_json::to_value(&report)?;
+    if !json_mode {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(data)
+}
+
 pub fn export(repo: &Repo, args: ExportArgs, quiet: bool, json_mode: bool) -> Result<Value> {
     use atrain_core::export::{
         ExportFormat, render, resolve_session, session_records, write_export,

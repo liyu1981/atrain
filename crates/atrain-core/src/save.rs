@@ -162,7 +162,7 @@ fn lfs_preflight(repo: &Repo, paths: &[String]) -> Result<()> {
 }
 
 /// Stage and commit the given repo-relative paths.
-fn git_commit(repo: &Repo, paths: &[String]) -> Result<String> {
+pub(crate) fn git_commit(repo: &Repo, paths: &[String]) -> Result<String> {
     let mut cmd = Command::new("git");
     cmd.arg("-C")
         .arg(&repo.root)
@@ -176,6 +176,20 @@ fn git_commit(repo: &Repo, paths: &[String]) -> Result<String> {
             "git add failed: {}",
             String::from_utf8_lossy(&out.stderr)
         )));
+    }
+
+    // Nothing staged to commit (already committed) ⇒ no-op, not an error.
+    let staged = Command::new("git")
+        .arg("-C")
+        .arg(&repo.root)
+        .arg("diff")
+        .arg("--cached")
+        .arg("--quiet")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if staged {
+        return Ok(String::new());
     }
 
     let mut cmd = Command::new("git");

@@ -184,6 +184,28 @@ enum Command {
         #[arg(long)]
         value: Option<String>,
     },
+    /// Git automation for the single-writer archive (Phase 6).
+    Git {
+        #[command(subcommand)]
+        action: GitAction,
+    },
+}
+
+/// Git automation subcommands (P6-1).
+#[derive(Subcommand, Debug, Clone)]
+enum GitAction {
+    /// Scan → seal → commit (cron-friendly; no-op produces no commit).
+    Save {
+        /// Push committed changes to the configured remote after committing.
+        #[arg(long)]
+        push: bool,
+    },
+    /// Commit pending shards/catalogs/.gitattributes.
+    Commit,
+    /// Single-writer sync: fetch + rebase pull, then push.
+    Sync,
+    /// Preflight checks before mutating operations.
+    Check,
 }
 
 #[derive(Subcommand)]
@@ -237,6 +259,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Annotate { .. } => "annotate",
         Command::Diff { .. } => "diff",
         Command::Annotations { .. } => "annotations",
+        Command::Git { .. } => "git",
     }
 }
 
@@ -419,6 +442,31 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             )?;
             emit(cli, "annotations", data, vec![]);
             Ok(())
+        }
+        Command::Git { action } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            match action {
+                GitAction::Save { push } => {
+                    let data = commands::git_save(&repo, *push, cli.json)?;
+                    emit(cli, "git-save", data, vec![]);
+                    Ok(())
+                }
+                GitAction::Commit => {
+                    let data = commands::git_commit_cmd(&repo, cli.json)?;
+                    emit(cli, "git-commit", data, vec![]);
+                    Ok(())
+                }
+                GitAction::Sync => {
+                    let data = commands::git_sync(&repo, cli.json)?;
+                    emit(cli, "git-sync", data, vec![]);
+                    Ok(())
+                }
+                GitAction::Check => {
+                    let data = commands::git_check(&repo, cli.json)?;
+                    emit(cli, "git-check", data, vec![]);
+                    Ok(())
+                }
+            }
         }
     }
 }
