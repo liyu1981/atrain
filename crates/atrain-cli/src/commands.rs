@@ -322,51 +322,8 @@ pub fn seal(
 }
 
 pub fn status(repo: &Repo, json_mode: bool) -> Result<Value> {
-    let store = StagingStore::new(repo)?;
-    let staging = store.stats()?;
-    let index = catalog::read_entries::<ShardIndexEntry>(&repo.index_path()).unwrap_or_default();
-    let sessions =
-        catalog::read_entries::<SessionCatalogEntry>(&repo.sessions_path()).unwrap_or_default();
-
-    let shard_bytes = dir_size(&repo.shard_dir())?;
-    let query: Option<Value> = if repo.query_db_path().exists() {
-        let db = QueryDb::open(&repo.query_db_path())?;
-        let c = db.counts()?;
-        Some(json!({
-            "shards": c.shards, "sessions": c.sessions,
-            "messages": c.messages, "parts": c.parts,
-        }))
-    } else {
-        None
-    };
-
-    let mut warnings = Vec::new();
-    if staging.sessions > 0 && staging.bytes >= repo.manifest.seal.shard_target_uncompressed_bytes {
-        warnings.push(format!(
-            "staging ({} bytes) has reached the seal trigger ({} bytes); run `atrain seal`",
-            staging.bytes, repo.manifest.seal.shard_target_uncompressed_bytes
-        ));
-    }
-    if let Some(q) = &query {
-        let applied = q["shards"].as_u64().unwrap_or(0);
-        if applied < index.len() as u64 {
-            warnings.push(format!(
-                "query db has {applied} shard(s) but the index has {}; run `atrain query rebuild` or `atrain sync`",
-                index.len()
-            ));
-        }
-    }
-
-    let data = json!({
-        "repo": repo.root.display().to_string(),
-        "staging": {"sessions": staging.sessions, "bytes": staging.bytes, "records": staging.records},
-        "seal_trigger_bytes": repo.manifest.seal.shard_target_uncompressed_bytes,
-        "shards_indexed": index.len(),
-        "shard_dir_bytes": shard_bytes,
-        "session_catalog_entries": sessions.len(),
-        "query_db": query,
-        "warnings": warnings,
-    });
+    let snap = atrain_core::status::snapshot(repo)?;
+    let data = serde_json::to_value(&snap)?;
     if !json_mode {
         println!("{}", serde_json::to_string_pretty(&data)?);
     }

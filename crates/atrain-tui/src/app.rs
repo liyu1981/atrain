@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 
 use atrain_core::config::Repo;
+use atrain_core::status::StatusSnapshot;
 
 /// Top-level views. The help overlay is orthogonal (a bool on `App`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -57,6 +58,10 @@ pub struct App {
     pub quit: bool,
     /// Pending confirmation prompt (Actions/Maintenance operations).
     pub confirm: Option<Confirm>,
+    /// Latest status snapshot for the dashboard (P5-2), refreshed on `r`.
+    pub status_snapshot: Option<StatusSnapshot>,
+    /// Errors from the last refresh (source health, P5-2).
+    pub errors: Vec<String>,
 }
 
 /// A destructive/expensive operation awaiting explicit confirmation.
@@ -84,6 +89,8 @@ impl App {
             status: String::new(),
             quit: false,
             confirm: None,
+            status_snapshot: None,
+            errors: Vec::new(),
         }
     }
 
@@ -95,6 +102,7 @@ impl App {
                 self.repo_root = root;
                 self.repo = Some(repo);
                 self.status = format!("repo: {}", self.repo_root.display());
+                self.refresh();
             }
             Err(e) => {
                 self.repo = None;
@@ -169,14 +177,28 @@ impl App {
         !self.quit
     }
 
-    /// Cheap refresh: re-resolve repo state (used by `r`).
+    /// Cheap refresh: re-collect the status snapshot (used by `r` and on
+    /// dashboard entry).
     pub fn refresh(&mut self) {
         if let Some(repo) = &self.repo {
-            self.status = format!(
-                "refreshed {} at {}",
-                repo.root.display(),
-                crate::util::now_hhmm()
-            );
+            match atrain_core::status::snapshot(repo) {
+                Ok(snap) => {
+                    self.status_snapshot = Some(snap);
+                    self.errors.clear();
+                    self.status = format!("refreshed at {}", crate::util::now_hhmm());
+                }
+                Err(e) => {
+                    self.errors = vec![e.to_string()];
+                    self.status = "refresh failed".into();
+                }
+            }
+        }
+    }
+
+    /// Load the status snapshot if missing (dashboard auto-refresh on entry).
+    pub fn ensure_status(&mut self) {
+        if self.repo.is_some() && self.status_snapshot.is_none() {
+            self.refresh();
         }
     }
 

@@ -102,29 +102,97 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
 }
 
 fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
-    let text = match app.view {
-        View::Dashboard => "Dashboard lands in P5-2.".to_string(),
-        View::Sessions => "Session list lands in P5-3.".to_string(),
-        View::Detail => "Session detail lands in P5-4.".to_string(),
-        View::Search => "Search lands in P5-5.".to_string(),
-        View::Actions => "Scan/Seal/Save lands in P5-6.".to_string(),
-        View::Stats => "Stats lands in P5-7.".to_string(),
-        View::Maintenance => "Maintenance lands in P5-8.".to_string(),
+    let mut lines = match app.view {
+        View::Dashboard => dashboard_lines(app, area),
+        View::Sessions => vec![placeholder("Session list lands in P5-3.")],
+        View::Detail => vec![placeholder("Session detail lands in P5-4.")],
+        View::Search => vec![placeholder("Search lands in P5-5.")],
+        View::Actions => vec![placeholder("Scan/Seal/Save lands in P5-6.")],
+        View::Stats => vec![placeholder("Stats lands in P5-7.")],
+        View::Maintenance => vec![placeholder("Maintenance lands in P5-8.")],
     };
-    let mut lines = vec![Line::from(text)];
+    let style = if no_color {
+        Style::default()
+    } else {
+        Style::default().fg(Color::Gray)
+    };
     if app.repo.is_none() {
         lines.push(Line::from(""));
         lines.push(Line::from(
             "Run `atrain init` first, or start with --repo <path>.",
         ));
     }
-    let style = if no_color {
-        Style::default()
-    } else {
-        Style::default().fg(Color::Gray)
-    };
-    let _ = app;
     frame.render_widget(Paragraph::new(lines).style(style), area);
+}
+
+fn placeholder(text: &str) -> Line<'static> {
+    Line::from(text.to_string())
+}
+
+/// Dashboard body (P5-2): staging/query sizes, counts, seal trigger,
+/// source health, warnings — the same numbers as `atrain status --json`.
+fn dashboard_lines(app: &App, area: Rect) -> Vec<Line<'static>> {
+    let w = area.width as usize;
+    let mut out = Vec::new();
+    let Some(snap) = &app.status_snapshot else {
+        out.push(placeholder(
+            "no repo open — pass --repo <path> or run `atrain init`.",
+        ));
+        return out;
+    };
+    out.push(Line::from(format!(
+        " repo: {}",
+        crate::util::truncate(&snap.repo, w.saturating_sub(1))
+    )));
+    out.push(Line::from(""));
+    out.push(Line::from(format!(
+        " staging: {} session(s), {} record(s), {} bytes",
+        snap.staging.sessions, snap.staging.records, snap.staging.bytes
+    )));
+    let pct = if snap.seal_trigger_bytes > 0 {
+        (snap.staging.bytes as f64 / snap.seal_trigger_bytes as f64 * 100.0).min(999.9)
+    } else {
+        0.0
+    };
+    out.push(Line::from(format!(
+        " seal trigger: {} / {} bytes ({pct:.1}%){}",
+        snap.staging.bytes,
+        snap.seal_trigger_bytes,
+        if snap.staging.sessions > 0 && snap.staging.bytes >= snap.seal_trigger_bytes {
+            "  — READY TO SEAL"
+        } else {
+            ""
+        }
+    )));
+    out.push(Line::from(format!(
+        " shards: {} indexed, {} bytes in shard dir",
+        snap.shards_indexed, snap.shard_dir_bytes
+    )));
+    out.push(Line::from(format!(
+        " session catalog: {} entries",
+        snap.session_catalog_entries
+    )));
+    match &snap.query_db {
+        Some(q) => out.push(Line::from(format!(
+            " query db: {} shard(s), {} session(s), {} message(s), {} part(s)",
+            q.shards, q.sessions, q.messages, q.parts
+        ))),
+        None => out.push(Line::from(
+            " query db: not materialized (open Sessions/Search or press rebuild in Maintenance)",
+        )),
+    }
+    // Source health / errors.
+    out.push(Line::from(""));
+    if app.errors.is_empty() && snap.warnings.is_empty() {
+        out.push(Line::from(" health: ok"));
+    }
+    for e in &app.errors {
+        out.push(Line::from(format!(" ERROR {e}")));
+    }
+    for warn in &snap.warnings {
+        out.push(Line::from(format!(" ! {warn}")));
+    }
+    out
 }
 
 fn render_help(frame: &mut Frame, area: Rect, no_color: bool) {
@@ -154,6 +222,17 @@ fn render_help(frame: &mut Frame, area: Rect, no_color: bool) {
 mod tests {
     use super::*;
     use ratatui::{backend::TestBackend, buffer::Buffer};
+
+    fn rows_text(buf: &Buffer, rows: std::ops::Range<usize>) -> String {
+        let mut out = String::new();
+        for y in rows {
+            for x in 0..80_u16 {
+                out.push_str(buf.cell((x, y as u16)).map(|c| c.symbol()).unwrap_or(" "));
+            }
+            out.push('\n');
+        }
+        out
+    }
 
     fn render_app(app: &App, no_color: bool) -> Buffer {
         let backend = TestBackend::new(80, 24);
@@ -198,6 +277,39 @@ mod tests {
         let app = App::new();
         let buf = render_app(&app, true);
         assert_eq!(buf.area().width, 80);
+    }
+
+    #[test]
+    fn dashboard_shows_snapshot_numbers() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let mut app = App::new();
+        app.open_repo(dir.path().to_path_buf());
+        app.view = View::Dashboard;
+        let buf = render_app(&app, false);
+        let body = rows_text(&buf, 2..22);
+        assert!(body.contains("staging: 0 session(s)"), "{body}");
+        assert!(body.contains("shards: 0 indexed"));
+        assert!(body.contains("query db: not materialized"));
+        assert!(body.contains("health: ok"));
+    }
+
+    #[test]
+    fn dashboard_matches_cli_status_json() {
+        // The core snapshot IS the CLI's status output; verify they share
+        // the same shape by round-tripping through serde.
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
+        let snap = atrain_core::status::snapshot(&repo).unwrap();
+        let v = serde_json::to_value(&snap).unwrap();
+        assert!(v.get("staging").is_some());
+        assert!(v.get("seal_trigger_bytes").is_some());
+        assert!(v.get("shards_indexed").is_some());
+        assert!(v.get("shard_dir_bytes").is_some());
+        assert!(v.get("session_catalog_entries").is_some());
+        assert!(v.get("query_db").is_some());
+        assert!(v.get("warnings").is_some());
     }
 
     #[test]
