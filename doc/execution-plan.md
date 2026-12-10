@@ -161,7 +161,7 @@ verify, and credential tables are never read.
 | P3-2 | Consistent snapshot: busy timeout, backup API or copy of `opencode.db` + WAL/SHM. | P3-1 | Locked/live DB is read correctly without writing to opencode's DB. |
 | P3-3 | Map opencode rows to canonical records; reconcile legacy/v2 by session/message ID; derive tool calls. | P3-1, P1-1 | Both families materialize once; no duplicate messages; tool call IDs preserved. |
 | P3-4 | `part_chunk` splitting/reassembly for oversized text/JSON. | P1-1, P3-3 | 79 MB payload round-trips exactly; record memory stays bounded. |
-| P3-5 | Media pack writer/reader/index: blob hash, pack offsets, dedup, `store_images=separate|none`. | P1-5 | Images round-trip; duplicate blobs store once; missing/corrupt pack is reported. |
+| P3-5 | Media pack writer/reader/index: blob hash, pack offsets, dedup, `store_images=separate\|none`. | P1-5 | Images round-trip; duplicate blobs store once; missing/corrupt pack is reported. |
 | P3-6 | Redaction audit for opencode tool output and metadata. | P3-3 | Credential/account tables are never read; secret fixture stays clean. |
 | P3-7 | Tests: legacy-only, v2-only, both, locked/WAL, huge payload, media. | P3-2–P3-5 | Synthetic fixtures pass; real opencode DB scans without lock errors. |
 
