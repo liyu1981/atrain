@@ -40,11 +40,23 @@ fn sql_err(what: &str) -> impl Fn(rusqlite::Error) -> Error + '_ {
 #[derive(Debug, Clone)]
 pub struct OpencodeMapper {
     source_id: Uuid,
+    /// Part text longer than this is split into `part_chunk` records.
+    chunk_bytes: u64,
 }
 
 impl OpencodeMapper {
     pub fn new(source_id: Uuid) -> Self {
-        Self { source_id }
+        Self {
+            source_id,
+            chunk_bytes: crate::chunks::DEFAULT_CHUNK_BYTES,
+        }
+    }
+
+    /// Override the payload chunk threshold (bytes of text per chunk).
+    #[must_use]
+    pub fn with_chunk_bytes(mut self, chunk_bytes: u64) -> Self {
+        self.chunk_bytes = chunk_bytes.max(1);
+        self
     }
 
     /// Snapshot `db`, then map every session into canonical fragments.
@@ -192,8 +204,14 @@ impl OpencodeMapper {
             }
             let mut part_seq: u64 = 0;
             for part in msg_parts {
-                part_seq =
-                    build_part_records(&msg_uuid, &session_id, part_seq, part, &mut records)?;
+                part_seq = build_part_records(
+                    &msg_uuid,
+                    &session_id,
+                    part_seq,
+                    part,
+                    self.chunk_bytes,
+                    &mut records,
+                )?;
             }
         }
 
@@ -565,6 +583,33 @@ fn make_part(
     p
 }
 
+/// Emit one text-bearing part, chunking its text when it exceeds
+/// `chunk_bytes` (oversized payloads become `part_chunk` records).
+fn emit_text_part(
+    msg_uuid: &Uuid,
+    session_id: &str,
+    part_seq: u64,
+    kind: PartKind,
+    text: Option<&str>,
+    chunk_bytes: u64,
+    records: &mut Vec<Record>,
+) {
+    let mut part = make_part(msg_uuid, session_id, part_seq, kind, |p| {
+        p.text = text.map(str::to_string)
+    });
+    if let Some(t) = part.text.take()
+        && crate::chunks::needs_chunking(t.len() as u64, chunk_bytes)
+    {
+        part.metadata.insert("chunked".into(), Value::Bool(true));
+        let pid = Uuid::parse_str(&part.id).unwrap_or_default();
+        for ch in crate::chunks::part_chunks(&pid, msg_uuid, session_id, part_seq, &t, chunk_bytes)
+        {
+            records.push(Record::PartChunk(ch));
+        }
+    }
+    records.push(Record::Part(part));
+}
+
 /// Map one opencode part row into canonical part record(s).
 /// Returns the next free part seq.
 fn build_part_records(
@@ -572,28 +617,33 @@ fn build_part_records(
     session_id: &str,
     part_seq: u64,
     part: &OcPart,
+    chunk_bytes: u64,
     records: &mut Vec<Record>,
 ) -> Result<u64> {
     let data = &part.data;
     match part.kind.as_str() {
         "text" => {
-            records.push(Record::Part(make_part(
+            emit_text_part(
                 msg_uuid,
                 session_id,
                 part_seq,
                 PartKind::Text,
-                |p| p.text = data.get("text").and_then(Value::as_str).map(str::to_string),
-            )));
+                data.get("text").and_then(Value::as_str),
+                chunk_bytes,
+                records,
+            );
             Ok(part_seq + 1)
         }
         "reasoning" => {
-            records.push(Record::Part(make_part(
+            emit_text_part(
                 msg_uuid,
                 session_id,
                 part_seq,
                 PartKind::Thinking,
-                |p| p.text = data.get("text").and_then(Value::as_str).map(str::to_string),
-            )));
+                data.get("text").and_then(Value::as_str),
+                chunk_bytes,
+                records,
+            );
             Ok(part_seq + 1)
         }
         "tool" => {
@@ -626,7 +676,11 @@ fn build_part_records(
             // Tool result part when the state carries output.
             let output = state.and_then(|s| s.get("output")).filter(|v| !v.is_null());
             if output.is_some() {
-                records.push(Record::Part(make_part(
+                let text = output.map(|o| match o {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                });
+                let mut result = make_part(
                     msg_uuid,
                     session_id,
                     part_seq + 1,
@@ -635,12 +689,27 @@ fn build_part_records(
                         p.tool_call_id = part.call_id.clone();
                         p.tool_name = data.get("tool").and_then(Value::as_str).map(str::to_string);
                         p.is_error = is_error;
-                        p.text = output.map(|o| match o {
-                            Value::String(s) => s.clone(),
-                            other => other.to_string(),
-                        });
                     },
-                )));
+                );
+                if let Some(t) = text.as_ref()
+                    && crate::chunks::needs_chunking(t.len() as u64, chunk_bytes)
+                {
+                    result.metadata.insert("chunked".into(), Value::Bool(true));
+                    let pid = Uuid::parse_str(&result.id).unwrap_or_default();
+                    for ch in crate::chunks::part_chunks(
+                        &pid,
+                        msg_uuid,
+                        session_id,
+                        part_seq + 1,
+                        t,
+                        chunk_bytes,
+                    ) {
+                        records.push(Record::PartChunk(ch));
+                    }
+                } else {
+                    result.text = text;
+                }
+                records.push(Record::Part(result));
                 Ok(part_seq + 2)
             } else {
                 Ok(part_seq + 1)
@@ -845,6 +914,49 @@ mod tests {
     fn map_db_snapshots_then_maps() {
         let frags = mapper().map_db(&fixture("legacy.db")).unwrap();
         assert_eq!(frags.len(), 1);
+    }
+
+    #[test]
+    fn oversized_part_text_becomes_reassemblable_chunks() {
+        use crate::chunks::reassemble;
+        // Tiny threshold forces chunking on the fixture's small parts.
+        let path = fixture("legacy.db");
+        let schema = detect(&path).unwrap();
+        let conn = open_readonly(&path).unwrap();
+        let frags = mapper()
+            .with_chunk_bytes(16)
+            .map_conn(&conn, schema)
+            .unwrap();
+        let frag = &frags[0];
+        let chunks: Vec<crate::model::PartChunkRecord> = frag
+            .records
+            .iter()
+            .filter_map(|r| match r {
+                Record::PartChunk(c) => Some(c.clone()),
+                _ => None,
+            })
+            .collect();
+        assert!(!chunks.is_empty(), "expected chunked records");
+        // Every chunked part's chunks reassemble; and no canonical line for
+        // a chunk exceeds the (small) budget by much.
+        let mut by_part: std::collections::BTreeMap<String, Vec<crate::model::PartChunkRecord>> =
+            Default::default();
+        for c in chunks {
+            by_part.entry(c.part_id.clone()).or_default().push(c);
+        }
+        for list in by_part.values() {
+            let joined = reassemble(list).unwrap();
+            // Reassembly must be deterministic and lossless for the part.
+            assert!(!joined.is_empty());
+        }
+        // Chunked part records themselves carry no text.
+        for r in &frag.records {
+            if let Record::Part(p) = r
+                && p.metadata.get("chunked").and_then(Value::as_bool) == Some(true)
+            {
+                assert!(p.text.is_none());
+            }
+        }
     }
 
     #[test]

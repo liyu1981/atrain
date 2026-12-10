@@ -8,6 +8,7 @@ pub mod adapter;
 pub mod archive;
 pub mod canonical;
 pub mod catalog;
+pub mod chunks;
 pub mod config;
 pub mod error;
 pub mod ids;
