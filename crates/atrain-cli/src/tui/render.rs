@@ -728,7 +728,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3),  // header card
-            Constraint::Length(6),   // message list panel (~6 messages)
+            Constraint::Length(8),   // message list panel (6 messages + 2 borders)
             Constraint::Min(0),      // message content panel (gets the rest)
         ])
         .split(area);
@@ -1842,9 +1842,10 @@ mod tests {
                 format!("{row}\n")
             })
             .collect();
-        // Content width is 50 (60 - 4 - 6); 200 chars need >= 4 wrapped lines.
+        // Content width is 50 (60 - 4 - 6); 200 chars need >= 3 wrapped lines
+        // (smaller content panel since message panel is taller).
         let content_lines = right.lines().filter(|l| l.contains("word")).count();
-        assert!(content_lines >= 4, "{right}");
+        assert!(content_lines >= 3, "{right}");
         // Part text is no longer truncated with an ellipsis (the drawer's
         // one-line header still may be).
         assert!(

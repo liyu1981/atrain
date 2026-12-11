@@ -671,13 +671,13 @@ impl App {
             return; // the canonical inspector owns the scroll instead
         }
         // Top message-list panel: ensure the selected message is visible.
-        // The panel shows up to ~6 rows; keep selected within [msg_scroll, msg_scroll + visible).
-        let msg_visible = 6usize;
+        // Panel is Constraint::Length(8) minus 2 borders = 6 content rows.
+        const MSG_VISIBLE: usize = 6;
         let d = self.detail.as_mut().unwrap();
         if d.selected < d.msg_scroll {
             d.msg_scroll = d.selected;
-        } else if d.selected >= d.msg_scroll.saturating_add(msg_visible) {
-            d.msg_scroll = d.selected.saturating_sub(msg_visible - 1);
+        } else if d.selected >= d.msg_scroll.saturating_add(MSG_VISIBLE) {
+            d.msg_scroll = d.selected.saturating_sub(MSG_VISIBLE - 1);
         }
         // Content panel scroll: reset to 0 when selection changes;
         // user scrolls content manually with mouse wheel.
