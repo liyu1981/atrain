@@ -181,6 +181,7 @@ pub fn seal_staged_with_progress(
         return Ok(report);
     }
 
+    let author_hash = repo.author_hash_for_committer();
     let mut report = SealReport::default();
     let total = planned.len() as u64;
     for (idx, shard) in planned.iter().enumerate() {
@@ -193,7 +194,7 @@ pub fn seal_staged_with_progress(
             });
         }
         // write_shard may split further on the compressed hard cap.
-        let written = archive::write_shard(repo, &shard.fragments)?;
+        let written = archive::write_shard(repo, &author_hash, &shard.fragments)?;
         for w in &written {
             // Session catalog lines for the sessions in this written shard.
             let frag_subset: Vec<SessionFragment> = shard

@@ -147,7 +147,7 @@ fn seal_and_rebuild(dir: &std::path::Path, sessions: Vec<SessionFragment>) -> (R
             .cmp(&ts(b))
             .then_with(|| a.session_id.cmp(&b.session_id))
     });
-    let written = atrain_core::archive::write_shard(&repo, &sessions).unwrap();
+    let written = atrain_core::archive::write_shard(&repo, "00000000", &sessions).unwrap();
     let entries: Vec<_> = written
         .iter()
         .map(atrain_core::catalog::ShardIndexEntry::from_written)

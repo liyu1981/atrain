@@ -46,6 +46,19 @@ pub fn part_id(message_id: Uuid, seq: u64, kind: &str) -> Uuid {
     v5("atrain/part", &format!("{message_id}:{seq}:{kind}"))
 }
 
+/// `shard_id = uuidv5("atrain/shard", author_hash + ":" + sorted session specs)`.
+///
+/// Sessions are sorted by (session_id, source_root) and joined with `|` so the
+/// same author + same sessions always produce the same UUID v5.
+pub fn shard_id(author_hash: &str, sessions: &[(String, String)]) -> Uuid {
+    let mut specs: Vec<String> = sessions
+        .iter()
+        .map(|(id, root)| format!("{id}:{root}"))
+        .collect();
+    specs.sort();
+    v5("atrain/shard", &format!("{author_hash}:{}", specs.join("|")))
+}
+
 /// `media_id = blake3(content)` (hex).
 pub fn media_id(content: &[u8]) -> String {
     crate::util::blake3_hex(content)

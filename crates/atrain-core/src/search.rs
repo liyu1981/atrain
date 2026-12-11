@@ -328,7 +328,7 @@ mod tests {
                 None,
             ),
         ];
-        let written = archive::write_shard(&repo, &frags).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &frags).unwrap();
         catalog::append_entries(
             &repo.index_path(),
             &[catalog::ShardIndexEntry::from_written(&written[0])],

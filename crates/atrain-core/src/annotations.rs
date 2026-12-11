@@ -196,7 +196,7 @@ mod tests {
                 extra: Map::new(),
             })],
         };
-        let written = archive::write_shard(&repo, &[frag]).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &[frag]).unwrap();
         catalog::append_entries(
             &repo.index_path(),
             &[ShardIndexEntry::from_written(&written[0])],

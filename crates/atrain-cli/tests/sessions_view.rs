@@ -91,7 +91,7 @@ fn seed(dir: &std::path::Path, n: usize) {
             }
         })
         .collect();
-    let written = atrain_core::archive::write_shard(&repo, &fragments).unwrap();
+    let written = atrain_core::archive::write_shard(&repo, "00000000", &fragments).unwrap();
     let entries: Vec<_> = written
         .iter()
         .map(atrain_core::catalog::ShardIndexEntry::from_written)
@@ -316,6 +316,7 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     }
     let written = atrain_core::archive::write_shard(
         &repo,
+        "00000000",
         &[atrain_core::staging::SessionFragment {
             session_id: sid.into(),
             records,
@@ -465,7 +466,7 @@ fn search_view_runs_and_jumps_to_detail_row() {
             records,
         });
     }
-    let written = atrain_core::archive::write_shard(&repo, &frags).unwrap();
+    let written = atrain_core::archive::write_shard(&repo, "00000000", &frags).unwrap();
     let entries: Vec<_> = written
         .iter()
         .map(atrain_core::catalog::ShardIndexEntry::from_written)

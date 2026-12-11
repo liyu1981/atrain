@@ -358,7 +358,7 @@ mod tests {
             };
             ta.cmp(&tb).then_with(|| a.session_id.cmp(&b.session_id))
         });
-        let written = archive::write_shard(&repo, &frags).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &frags).unwrap();
         catalog::append_entries(
             &repo.index_path(),
             &[catalog::ShardIndexEntry::from_written(&written[0])],
@@ -457,6 +457,7 @@ mod tests {
         }
         let written = archive::write_shard(
             &repo,
+            "00000000",
             &[SessionFragment {
                 session_id: sid.into(),
                 records,
@@ -514,6 +515,7 @@ mod tests {
         ];
         let written = archive::write_shard(
             &repo,
+            "00000000",
             &[SessionFragment {
                 session_id: sid.into(),
                 records,

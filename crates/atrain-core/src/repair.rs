@@ -172,7 +172,7 @@ mod tests {
             .collect();
         let mut entries = Vec::new();
         for frag in frags {
-            let written = crate::archive::write_shard(&repo, &[frag]).unwrap();
+            let written = crate::archive::write_shard(&repo, "00000000", &[frag]).unwrap();
             entries.push(ShardIndexEntry::from_written(&written[0]));
         }
         catalog::append_entries(&repo.index_path(), &entries).unwrap();

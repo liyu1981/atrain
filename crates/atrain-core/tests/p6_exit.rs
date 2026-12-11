@@ -486,31 +486,6 @@ enabled = false
     repo.ensure_local_dirs().unwrap();
 
     let base = 1_793_109_792_000i64;
-    let session = |started: i64| {
-        atrain_core::model::Record::Session(atrain_core::model::SessionRecord {
-            v: atrain_core::model::RECORD_VERSION,
-            id: "dup-s".into(),
-            source_id: "src".into(),
-            source_kind: "synthetic".into(),
-            project_id: None,
-            external_id: None,
-            parent_session_id: None,
-            root_session_id: None,
-            title: Some("duplicate session".into()),
-            cwd: None,
-            agent: None,
-            model_provider: None,
-            model_id: None,
-            started_at: started,
-            ended_at: None,
-            tokens: None,
-            cost: None,
-            raw_path: None,
-            raw_hash: None,
-            metadata: serde_json::Map::new(),
-            extra: serde_json::Map::new(),
-        })
-    };
     let msg = |sid: &str, ts: i64| {
         atrain_core::model::Record::Message(atrain_core::model::MessageRecord {
             v: atrain_core::model::RECORD_VERSION,
@@ -533,17 +508,64 @@ enabled = false
         })
     };
 
-    // Two shards, each containing the same session id "dup-s".
+    // Two shards, each containing the same session id "dup-s" but different
+    // cwd/source_root so they get different UUID v5 shard IDs.
+    let s1 = atrain_core::model::Record::Session(atrain_core::model::SessionRecord {
+        v: atrain_core::model::RECORD_VERSION,
+        id: "dup-s".into(),
+        source_id: "src".into(),
+        source_kind: "synthetic".into(),
+        project_id: None,
+        external_id: None,
+        parent_session_id: None,
+        root_session_id: None,
+        title: Some("duplicate session".into()),
+        cwd: Some("/dup/a".into()),
+        agent: None,
+        model_provider: None,
+        model_id: None,
+        started_at: base,
+        ended_at: None,
+        tokens: None,
+        cost: None,
+        raw_path: None,
+        raw_hash: None,
+        metadata: serde_json::Map::new(),
+        extra: serde_json::Map::new(),
+    });
     let frag1 = atrain_core::staging::SessionFragment {
         session_id: "dup-s".into(),
-        records: vec![session(base), msg("dup-s", base)],
+        records: vec![s1, msg("dup-s", base)],
     };
-    let written1 = archive::write_shard(&repo, &[frag1]).unwrap();
+    let written1 = archive::write_shard(&repo, "00000000", &[frag1]).unwrap();
+    let s2 = atrain_core::model::Record::Session(atrain_core::model::SessionRecord {
+        v: atrain_core::model::RECORD_VERSION,
+        id: "dup-s".into(),
+        source_id: "src".into(),
+        source_kind: "synthetic".into(),
+        project_id: None,
+        external_id: None,
+        parent_session_id: None,
+        root_session_id: None,
+        title: Some("duplicate session".into()),
+        cwd: Some("/dup/b".into()),
+        agent: None,
+        model_provider: None,
+        model_id: None,
+        started_at: base + 1,
+        ended_at: None,
+        tokens: None,
+        cost: None,
+        raw_path: None,
+        raw_hash: None,
+        metadata: serde_json::Map::new(),
+        extra: serde_json::Map::new(),
+    });
     let frag2 = atrain_core::staging::SessionFragment {
         session_id: "dup-s".into(),
-        records: vec![session(base + 1), msg("dup-s", base + 1)],
+        records: vec![s2, msg("dup-s", base + 1)],
     };
-    let written2 = archive::write_shard(&repo, &[frag2]).unwrap();
+    let written2 = archive::write_shard(&repo, "00000000", &[frag2]).unwrap();
 
     catalog::append_entries(
         &repo.index_path(),

@@ -336,7 +336,7 @@ mod tests {
             ],
         };
         let frags = [frag];
-        let written = crate::archive::write_shard(&repo, &frags).unwrap();
+        let written = crate::archive::write_shard(&repo, "00000000", &frags).unwrap();
         let (records, _) =
             crate::archive::read_shard(&repo, &repo.root.join(&written[0].path)).unwrap();
         let entries =

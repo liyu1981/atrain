@@ -734,7 +734,7 @@ mod tests {
 
         // Seal two sessions into one shard and index it.
         let frags = vec![fragment("s1", 100), fragment("s2", 200)];
-        let written = archive::write_shard(&repo, &frags).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &frags).unwrap();
         catalog::append_entries(
             &repo.index_path(),
             &[catalog::ShardIndexEntry::from_written(&written[0])],
@@ -776,7 +776,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = init_repo(tmp.path());
         repo.ensure_local_dirs().unwrap();
-        let written = archive::write_shard(&repo, &[fragment("s1", 100)]).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &[fragment("s1", 100)]).unwrap();
         let mut db = QueryDb::open(&repo.query_db_path()).unwrap();
         let path = repo.root.join(&written[0].path);
         db.apply_shard(&repo, &path, None).unwrap();
@@ -789,7 +789,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = init_repo(tmp.path());
         repo.ensure_local_dirs().unwrap();
-        let written = archive::write_shard(&repo, &[fragment("s1", 100)]).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &[fragment("s1", 100)]).unwrap();
         let path = repo.root.join(&written[0].path);
         // Corrupt the file.
         let mut bytes = std::fs::read(&path).unwrap();
@@ -808,7 +808,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = init_repo(tmp.path());
         repo.ensure_local_dirs().unwrap();
-        let written = archive::write_shard(&repo, &[fragment("s1", 100)]).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &[fragment("s1", 100)]).unwrap();
         let mut db = QueryDb::open(&repo.query_db_path()).unwrap();
         db.apply_shard(&repo, &repo.root.join(&written[0].path), None)
             .unwrap();
@@ -909,7 +909,7 @@ mod tests {
                 }),
             ],
         };
-        let written = archive::write_shard(&repo, &[frag]).unwrap();
+        let written = archive::write_shard(&repo, "00000000", &[frag]).unwrap();
         let mut db = QueryDb::open(&repo.query_db_path()).unwrap();
         db.apply_shard(&repo, &repo.root.join(&written[0].path), None)
             .unwrap();

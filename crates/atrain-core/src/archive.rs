@@ -13,7 +13,7 @@
 //!   renamed into place. Any failure leaves no shard and no index line.
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -51,48 +51,24 @@ pub struct WrittenShard {
     pub session_last_started_at: i64,
 }
 
-/// Time-ordered, machine-scoped shard ID: `<utc>-<machine8>-<seq>`.
-pub fn next_shard_id(repo: &Repo, created_at: i64) -> Result<String> {
-    let stamp = epoch_ms_to_rfc3339(created_at)?;
-    // "2026-12-10T01:04:55.000Z" -> "2026-12-10T01-04-55Z"
-    let stamp: String = format!("{}Z", stamp.get(..19).unwrap_or(&stamp).replace(':', "-"));
-    let instance = repo.instance_id()?;
-    let machine8 = crate::util::blake3_hex(instance.as_bytes())
-        .get(..8)
-        .unwrap_or("00000000")
-        .to_string();
-    let existing = count_shards(repo)?;
-    Ok(format!("{stamp}-{machine8}-{:04}", existing + 1))
-}
-
-fn count_shards(repo: &Repo) -> Result<u64> {
-    let dir = repo.shard_dir();
-    if !dir.is_dir() {
-        return Ok(0);
-    }
-    let mut n = 0;
-    for entry in walk_files(&dir)? {
-        if entry.extension().is_some_and(|e| e == "zst") {
-            n += 1;
+/// Deterministic UUID v5 shard ID derived from `author_hash` + session set.
+///
+/// Same author + same sessions → same shard ID everywhere.
+pub fn next_shard_id(
+    _repo: &Repo,
+    author_hash: &str,
+    fragments: &[SessionFragment],
+) -> Result<String> {
+    let mut specs: Vec<(String, String)> = Vec::new();
+    for frag in fragments {
+        if let Some(Record::Session(s)) = frag.records.first() {
+            specs.push((s.id.clone(), s.cwd.clone().unwrap_or_default()));
         }
     }
-    Ok(n)
-}
-
-fn walk_files(dir: &Path) -> Result<Vec<PathBuf>> {
-    let mut out = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        for entry in std::fs::read_dir(&d)? {
-            let path = entry?.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else {
-                out.push(path);
-            }
-        }
-    }
-    Ok(out)
+    // Sort by (session_id, source_root) for determinism.
+    specs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let uuid = crate::ids::shard_id(author_hash, &specs);
+    Ok(uuid.to_string())
 }
 
 /// Write one shard from whole-session fragments.
@@ -102,26 +78,31 @@ fn walk_files(dir: &Path) -> Result<Vec<PathBuf>> {
 /// is bisected and each half written as its own shard. A single session that
 /// cannot fit under the hard cap fails with `Error::SealAborted` (exit 5);
 /// nothing is silently truncated.
-pub fn write_shard(repo: &Repo, fragments: &[SessionFragment]) -> Result<Vec<WrittenShard>> {
-    write_shard_inner(repo, fragments, now_epoch_ms())
+pub fn write_shard(
+    repo: &Repo,
+    author_hash: &str,
+    fragments: &[SessionFragment],
+) -> Result<Vec<WrittenShard>> {
+    write_shard_inner(repo, author_hash, fragments, now_epoch_ms())
 }
 
 fn write_shard_inner(
     repo: &Repo,
+    author_hash: &str,
     fragments: &[SessionFragment],
     created_at: i64,
 ) -> Result<Vec<WrittenShard>> {
     if fragments.is_empty() {
         return Err(Error::SealAborted("cannot seal zero sessions".into()));
     }
-    let shard_id = next_shard_id(repo, created_at)?;
-    match build_and_compress(repo, &shard_id, fragments, created_at) {
+    let shard_id = next_shard_id(repo, author_hash, fragments)?;
+    match build_and_compress(repo, author_hash, &shard_id, fragments, created_at) {
         Ok(written) => Ok(vec![written]),
         Err(Error::SealAborted(_)) if fragments.len() > 1 => {
             // Hard cap exceeded: split the session set and retry each half.
             let mid = fragments.len() / 2;
-            let mut out = write_shard_inner(repo, &fragments[..mid], created_at)?;
-            out.extend(write_shard_inner(repo, &fragments[mid..], created_at)?);
+            let mut out = write_shard_inner(repo, author_hash, &fragments[..mid], created_at)?;
+            out.extend(write_shard_inner(repo, author_hash, &fragments[mid..], created_at)?);
             Ok(out)
         }
         Err(e) => Err(e),
@@ -130,6 +111,7 @@ fn write_shard_inner(
 
 fn build_and_compress(
     repo: &Repo,
+    author_hash: &str,
     shard_id: &str,
     fragments: &[SessionFragment],
     created_at: i64,
@@ -237,13 +219,13 @@ fn build_and_compress(
         )));
     }
 
-    // Path: <shard_dir>/YYYY/MM/<shard_id>.jsonl.zst
+    // Path: <shard_dir>/<author_hash>/YYYY/MM/<shard_id>.jsonl.zst
     let ym = epoch_ms_to_rfc3339(created_at)?;
     let date = &ym[..10]; // "YYYY-MM-DD"
     let mut parts = date.split('-');
     let year = parts.next().unwrap_or("0000");
     let month = parts.nth(1).unwrap_or("00");
-    let dir = repo.shard_dir().join(year).join(month);
+    let dir = repo.shard_dir().join(author_hash).join(year).join(month);
     std::fs::create_dir_all(&dir)?;
     let filename = format!("{shard_id}.jsonl.zst");
     let final_path = dir.join(&filename);
@@ -709,19 +691,20 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = init_repo(tmp.path());
         let frags = vec![fragment("s1", 100, 64), fragment("s2", 200, 128)];
-        let written = write_shard(&repo, &frags).unwrap();
+        let written = write_shard(&repo, "00000000", &frags).unwrap();
         assert_eq!(written.len(), 1);
         let w = &written[0];
         assert_eq!(w.session_count, 2);
         assert!(w.record_count >= 5); // header + 2 sessions + 2 messages + footer
         assert!(w.bytes < w.uncompressed_bytes, "text must compress");
-        // Path layout: atrain/shards/YYYY/MM/<shard_id>.jsonl.zst
+        // Path layout: atrain/shards/<author_hash>/YYYY/MM/<shard_id>.jsonl.zst
         let comps: Vec<&str> = w.path.split('/').collect();
         assert_eq!(comps[0], "atrain");
         assert_eq!(comps[1], "shards");
-        assert_eq!(comps[2].len(), 4, "year component: {}", w.path);
-        assert_eq!(comps[3].len(), 2, "month component: {}", w.path);
-        assert_eq!(comps[4], format!("{}.jsonl.zst", w.shard_id));
+        assert_eq!(comps[2], "00000000", "author_hash component: {}", w.path);
+        assert_eq!(comps[3].len(), 4, "year component: {}", w.path);
+        assert_eq!(comps[4].len(), 2, "month component: {}", w.path);
+        assert_eq!(comps[5], format!("{}.jsonl.zst", w.shard_id));
 
         // Read back and verify.
         let path = repo.root.join(&w.path);
@@ -755,7 +738,7 @@ mod tests {
         });
         frags[0].records.push(media.clone()); // between sessions
         frags[1].records.push(media); // after the last session
-        let written = write_shard(&repo, &frags).unwrap();
+        let written = write_shard(&repo, "00000000", &frags).unwrap();
         let path = repo.root.join(&written[0].path);
         verify_shard_file(
             &repo,
@@ -790,8 +773,8 @@ mod tests {
         // Fixed clock: the shard header carries created_at, so identical
         // logical content sealed at different times legitimately differs.
         let created = 1793109792000;
-        let w1 = write_shard_inner(&repo1, &frags, created).unwrap();
-        let w2 = write_shard_inner(&repo2, &frags, created).unwrap();
+        let w1 = write_shard_inner(&repo1, "00000000", &frags, created).unwrap();
+        let w2 = write_shard_inner(&repo2, "00000000", &frags, created).unwrap();
         assert_eq!(w1[0].logical_sha256, w2[0].logical_sha256);
         assert_eq!(w1[0].file_sha256, w2[0].file_sha256);
         assert_eq!(w1[0].shard_id, w2[0].shard_id);
@@ -801,7 +784,7 @@ mod tests {
     fn truncated_shard_is_rejected() {
         let tmp = tempfile::tempdir().unwrap();
         let repo = init_repo(tmp.path());
-        let written = write_shard(&repo, &[fragment("s1", 100, 4096)]).unwrap();
+        let written = write_shard(&repo, "00000000", &[fragment("s1", 100, 4096)]).unwrap();
         let path = repo.root.join(&written[0].path);
         let full = std::fs::read(&path).unwrap();
         // Truncate to half: zstd framing or footer check must fail.
@@ -813,7 +796,7 @@ mod tests {
     fn corrupt_shard_is_rejected() {
         let tmp = tempfile::tempdir().unwrap();
         let repo = init_repo(tmp.path());
-        let written = write_shard(&repo, &[fragment("s1", 100, 4096)]).unwrap();
+        let written = write_shard(&repo, "00000000", &[fragment("s1", 100, 4096)]).unwrap();
         let path = repo.root.join(&written[0].path);
         let mut full = std::fs::read(&path).unwrap();
         // Flip a byte deep inside the compressed stream.
@@ -873,6 +856,7 @@ mod tests {
 
         let written = write_shard(
             &repo,
+            "00000000",
             &[noisy("a", 1, 12345, 4096), noisy("b", 2, 999, 4096)],
         )
         .unwrap();
@@ -893,7 +877,7 @@ mod tests {
         )
         .unwrap();
         let repo = Repo::open(tmp.path()).unwrap();
-        let err = write_shard(&repo, &[fragment("huge", 1, 65536)]).unwrap_err();
+        let err = write_shard(&repo, "00000000", &[fragment("huge", 1, 65536)]).unwrap_err();
         assert!(matches!(err, Error::SealAborted(_)), "got: {err}");
     }
 
@@ -909,9 +893,10 @@ mod tests {
         .unwrap();
         let frags = vec![fragment("s1", 100, 8)];
         let created = 1793109792000;
-        let first = write_shard_inner(&repo, &frags, created).unwrap();
+        let first = write_shard_inner(&repo, "00000000", &frags, created).unwrap();
         // Writing the same shard ID again must be refused, not overwritten.
-        let err = build_and_compress(&repo, &first[0].shard_id, &frags, created).unwrap_err();
+        let err =
+            build_and_compress(&repo, "00000000", &first[0].shard_id, &frags, created).unwrap_err();
         assert!(
             matches!(err, Error::Integrity(ref m) if m.contains("already exists")),
             "got: {err}"
@@ -931,7 +916,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = init_repo(tmp.path());
         let frags = vec![fragment("s1", 100, 8), fragment("s2", 200, 8)];
-        let written = write_shard(&repo, &frags).unwrap();
+        let written = write_shard(&repo, "00000000", &frags).unwrap();
         let path = repo.root.join(&written[0].path);
         let records = stream_session_from_shard(&repo, &path, "s2").unwrap();
         assert_eq!(records.len(), 2);
@@ -947,7 +932,7 @@ mod tests {
         store.write_fragment(&fragment("s1", 100, 16)).unwrap();
         store.write_fragment(&fragment("s2", 200, 16)).unwrap();
         let frags = store.list_fragments().unwrap();
-        let written = write_shard(&repo, &frags).unwrap();
+        let written = write_shard(&repo, "00000000", &frags).unwrap();
         assert_eq!(written[0].session_count, 2);
     }
 }

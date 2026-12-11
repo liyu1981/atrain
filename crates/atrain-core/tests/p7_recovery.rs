@@ -69,7 +69,7 @@ fn seed_sealed(dir: &std::path::Path, n: usize) -> (Repo, Vec<ShardIndexEntry>) 
             ],
         });
     }
-    let written = archive::write_shard(&repo, &sessions).unwrap();
+    let written = archive::write_shard(&repo, "00000000", &sessions).unwrap();
     let entries: Vec<ShardIndexEntry> = written.iter().map(ShardIndexEntry::from_written).collect();
     catalog::append_entries(&repo.index_path(), &entries).unwrap();
     (repo, entries)
@@ -225,7 +225,7 @@ fn cli_verify_reports_corrupt_shard() {
             },
         )],
     };
-    let written = archive::write_shard(&repo, &[frag]).unwrap();
+    let written = archive::write_shard(&repo, "00000000", &[frag]).unwrap();
     catalog::append_entries(
         &repo.index_path(),
         &[ShardIndexEntry::from_written(&written[0])],

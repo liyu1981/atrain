@@ -484,6 +484,37 @@ impl Repo {
         Ok(self.root.join(&self.manifest.archive.annotations_file))
     }
 
+    /// Compute the 8-char committer hash `blake3(name|email)[:8]` (hex,
+    /// lowercase) used as the shard directory prefix.
+    pub fn author_hash(name: &str, email: &str) -> String {
+        crate::util::blake3_hex(format!("{name}|{email}").as_bytes())
+            .get(..8)
+            .unwrap_or("00000000")
+            .to_string()
+    }
+
+    /// Resolve the committer identity from `[author]` in `atrain.toml`,
+    /// falling back to `GIT_AUTHOR_NAME`/`GIT_AUTHOR_EMAIL` env vars, then
+    /// sensible defaults. Returns `(name, email)`.
+    pub fn committer_identity(&self) -> (String, String) {
+        let author = &self.manifest.author;
+        let name = author.name.clone().unwrap_or_else(|| {
+            std::env::var("GIT_AUTHOR_NAME").unwrap_or_else(|_| "atrain".into())
+        });
+        let email = author.email.clone().unwrap_or_else(|| {
+            std::env::var("GIT_AUTHOR_EMAIL")
+                .unwrap_or_else(|_| "atrain@localhost".into())
+        });
+        (name, email)
+    }
+
+    /// Convenience: `author_hash` for the committer identity resolved from
+    /// this repo's manifest/env.
+    pub fn author_hash_for_committer(&self) -> String {
+        let (name, email) = self.committer_identity();
+        Self::author_hash(&name, &email)
+    }
+
     /// Read the per-checkout instance ID, creating `.atrain/instance.toml`
     /// with a fresh uuid v4 when missing. Used for locks/logs only; never
     /// part of archive identity.

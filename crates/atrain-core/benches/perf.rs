@@ -151,7 +151,7 @@ fn seed_sealed(n: usize, text_len: usize) -> (Repo, usize) {
             .cmp(&ts(b))
             .then_with(|| a.session_id.cmp(&b.session_id))
     });
-    let written = write_shard(&repo, &sessions).unwrap();
+    let written = write_shard(&repo, "00000000", &sessions).unwrap();
     let entries: Vec<_> = written
         .iter()
         .map(atrain_core::catalog::ShardIndexEntry::from_written)
@@ -244,7 +244,7 @@ fn bench_seal(c: &mut Criterion) {
                 let repo = Repo::open(dir.path()).unwrap();
                 repo.ensure_local_dirs().unwrap();
                 b.iter(|| {
-                    write_shard(black_box(&repo), black_box(sessions)).unwrap();
+                    write_shard(black_box(&repo), black_box("00000000"), black_box(sessions)).unwrap();
                 });
             },
         );
