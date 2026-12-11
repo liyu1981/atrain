@@ -1,0 +1,178 @@
+//! Mouse support: click tab-bar tabs to switch views, click list rows to
+//! open/select entries, and use the wheel to move the current selection.
+//!
+//! Hit-testing mirrors `render::draw`: the tab bar lives on `TAB_ROW` and
+//! the view body starts at `BODY_TOP`. Row offsets below are kept in sync
+//! with the corresponding `*_lines` render functions.
+
+use crossterm::event::{
+    KeyEvent, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+
+use crate::tui::app::{App, View};
+use crate::tui::render::{tab_at, BODY_TOP, TAB_ROW};
+
+/// Handle one mouse event. Returns false when the app should quit.
+pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
+    // Confirmation prompts and the help overlay own the keyboard; ignore
+    // the mouse while they are open.
+    if app.confirm.is_some() || app.help_open {
+        return !app.quit;
+    }
+    match mouse.kind {
+        MouseEventKind::Down(MouseButton::Left) => click(app, mouse.column, mouse.row),
+        // Wheel moves the selection exactly like the up/down keys, so every
+        // view gets consistent behavior (and views without a selection,
+        // like the dashboard, simply ignore it).
+        MouseEventKind::ScrollUp => press(app, KeyCode::Up),
+        MouseEventKind::ScrollDown => press(app, KeyCode::Down),
+        _ => {}
+    }
+    !app.quit
+}
+
+fn press(app: &mut App, code: KeyCode) {
+    let _ = app.on_key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+fn click(app: &mut App, x: u16, y: u16) {
+    if y == TAB_ROW {
+        if let Some(view) = tab_at(app.term_width, x) {
+            app.goto(view);
+        }
+        return;
+    }
+    if y < BODY_TOP {
+        return;
+    }
+    // While a filter/query input is active, body clicks would be surprising;
+    // leave interaction to the keyboard.
+    let typing = match app.view {
+        View::Sessions => app.sessions.inputting,
+        View::Search => app.search.inputting,
+        _ => false,
+    };
+    if typing {
+        return;
+    }
+    let row = y - BODY_TOP;
+    match app.view {
+        View::Sessions => click_session_row(app, row),
+        View::Actions => click_action(app, row),
+        View::Maintenance => click_maintenance_op(app, row),
+        _ => {}
+    }
+}
+
+/// Sessions body: [filter line, column header, rows…]. A click selects the
+/// row and opens its detail, like Enter does.
+fn click_session_row(app: &mut App, row: u16) {
+    if app.sessions.error.is_some() {
+        return;
+    }
+    let Some(idx) = row.checked_sub(2) else {
+        return;
+    };
+    let idx = idx as usize;
+    if idx >= app.sessions.visible().len() {
+        return;
+    }
+    app.sessions.selected = idx;
+    if let Some(r) = app.sessions.selected_session().cloned() {
+        app.open_detail(&r.session_id, r.title);
+    }
+}
+
+/// Actions body: [staging, sealed, blank, header, ops…].
+fn click_action(app: &mut App, row: u16) {
+    if app.status_snapshot.is_none() {
+        return;
+    }
+    let Some(idx) = row.checked_sub(4) else {
+        return;
+    };
+    let idx = idx as usize;
+    if idx >= crate::tui::actions::ACTIONS.len() {
+        return;
+    }
+    app.actions.selected = idx;
+    let (_, action) = app.actions.selected_action();
+    app.request_confirm(action);
+}
+
+/// Maintenance body: optional doctor section, optional media line, blank,
+/// header, then the operations list.
+fn click_maintenance_op(app: &mut App, row: u16) {
+    let st = &app.maintenance;
+    let mut ops_start = 0u16;
+    if let Some(report) = &st.doctor {
+        ops_start += 1 + report.checks.len().min(8) as u16 + report.warnings.len().min(3) as u16;
+    }
+    if st.media.is_some() {
+        ops_start += 1;
+    }
+    ops_start += 2; // blank line + section header
+    let idx = row.saturating_sub(ops_start) as usize;
+    if idx >= crate::tui::maintenance::OPS.len() {
+        return;
+    }
+    app.maintenance.selected = idx;
+    let (_, action) = crate::tui::maintenance::OPS[idx];
+    app.request_confirm(action);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tui::app::ConfirmAction;
+    use crossterm::event::MouseEvent;
+
+    fn mouse(kind: MouseEventKind, x: u16, y: u16) -> MouseEvent {
+        MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn click_on_tab_switches_view() {
+        let mut app = App::new();
+        assert_eq!(app.view, View::Dashboard);
+        // Sessions tab starts at x=14 in the 80-column layout.
+        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 15, TAB_ROW));
+        assert_eq!(app.view, View::Sessions);
+        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 31, TAB_ROW));
+        assert_eq!(app.view, View::Search);
+        // Clicks outside the tab bar do not switch views.
+        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 15, 0));
+        assert_eq!(app.view, View::Search);
+    }
+
+    #[test]
+    fn mouse_ignored_while_confirming_or_help_open() {
+        let mut app = App::new();
+        app.request_confirm(ConfirmAction::Seal);
+        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 15, TAB_ROW));
+        assert_eq!(app.view, View::Dashboard);
+        assert!(app.confirm.is_some());
+
+        let mut app = App::new();
+        app.help_open = true;
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 10, 10));
+        assert_eq!(app.view, View::Dashboard);
+    }
+
+    #[test]
+    fn wheel_routes_to_selection_keys() {
+        let mut app = App::new();
+        app.view = View::Actions;
+        // No crash on views without data; the wheel just routes to the
+        // up/down keys and the view stays put.
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 0, 5));
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollUp, 0, 5));
+        assert_eq!(app.view, View::Actions);
+        assert_eq!(app.actions.selected, 0);
+    }
+}

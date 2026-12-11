@@ -50,6 +50,41 @@ impl View {
             View::Maintenance => "Maintenance",
         }
     }
+
+    /// Views shown in the tab bar, in trigger-key order (1-6). Detail is a
+    /// child of Sessions and highlights the Sessions tab.
+    pub const TABS: [View; 6] = [
+        View::Dashboard,
+        View::Sessions,
+        View::Search,
+        View::Actions,
+        View::Stats,
+        View::Maintenance,
+    ];
+
+    /// Compact tab-bar label.
+    pub fn tab_label(self) -> &'static str {
+        match self {
+            View::Actions => "Actions",
+            View::Stats => "Stats",
+            other => other.title(),
+        }
+    }
+
+    /// Number-key trigger for this view (1-6, tab-bar order).
+    pub fn tab_key(self) -> char {
+        let idx = View::TABS.iter().position(|v| *v == self).unwrap_or(0);
+        (b'1' + idx as u8) as char
+    }
+}
+
+/// The tab a view highlights in the tab bar.
+pub fn tab_of(view: View) -> View {
+    if view == View::Detail {
+        View::Sessions
+    } else {
+        view
+    }
 }
 
 /// Application state.
@@ -85,6 +120,9 @@ pub struct App {
     /// Lazily-opened query DB connection (the UI reads only the query
     /// layer; the DB auto-materializes if missing).
     pub query_conn: Option<QueryConnection>,
+    /// Last known terminal width (kept for mouse hit-testing; updated on
+    /// resize events).
+    pub term_width: u16,
 }
 
 /// A destructive/expensive operation awaiting explicit confirmation.
@@ -124,7 +162,41 @@ impl App {
             stats_snapshot: None,
             maintenance: MaintenanceState::default(),
             query_conn: None,
+            term_width: 80,
         }
+    }
+
+    /// Switch to a view and run its entry side effects (the same work the
+    /// per-view trigger keys do).
+    pub fn goto(&mut self, view: View) {
+        self.view = view;
+        match view {
+            View::Sessions => self.reload_sessions(),
+            View::Search => {
+                self.search.inputting = self.search.hits.is_empty();
+                if !self.search.inputting {
+                    self.run_search();
+                }
+            }
+            View::Stats => self.refresh_quiet(),
+            View::Maintenance => {
+                if let Some(repo) = self.repo.clone() {
+                    self.maintenance.refresh(&repo);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Cycle through the tab bar by `delta` tabs (Detail rides the Sessions
+    /// tab).
+    pub fn cycle_tab(&self, delta: isize) -> View {
+        let n = View::TABS.len() as isize;
+        let idx = View::TABS
+            .iter()
+            .position(|v| *v == tab_of(self.view))
+            .unwrap_or(0) as isize;
+        View::TABS[((((idx + delta) % n) + n) % n) as usize]
     }
 
     /// Re-run the sessions listing (SQL filter/sort/page), connecting the
@@ -241,74 +313,41 @@ impl App {
             }
             return !self.quit;
         }
-        // Global view-switching keys work from any view. Function keys always
-        // navigate; letter keys are suppressed while the search input owns
-        // the keyboard.
-        match key.code {
-            KeyCode::Char('d') | KeyCode::F(1)
-                if self.view != View::Dashboard
-                    && !(self.view == View::Search
-                        && self.search.inputting
-                        && key.code == KeyCode::Char('d')) =>
-            {
-                self.view = View::Dashboard;
-                return !self.quit;
-            }
-            KeyCode::Char('s') | KeyCode::F(2)
-                if self.view != View::Sessions
-                    && !(self.view == View::Search
-                        && self.search.inputting
-                        && key.code == KeyCode::Char('s')) =>
-            {
-                self.view = View::Sessions;
-                self.reload_sessions();
-                return !self.quit;
-            }
-            KeyCode::Char('f') | KeyCode::F(3)
-                if self.view != View::Search
-                    && !(self.view == View::Search
-                        && self.search.inputting
-                        && key.code == KeyCode::Char('f')) =>
-            {
-                self.view = View::Search;
-                self.search.inputting = self.search.hits.is_empty();
-                if !self.search.inputting {
-                    self.run_search();
-                }
-                return !self.quit;
-            }
-            KeyCode::Char('a') | KeyCode::F(4)
-                if self.view != View::Actions
-                    && !(self.view == View::Search
-                        && self.search.inputting
-                        && key.code == KeyCode::Char('a')) =>
-            {
-                self.view = View::Actions;
-                return !self.quit;
-            }
-            KeyCode::Char('t') | KeyCode::F(5)
-                if self.view != View::Stats
-                    && !(self.view == View::Search
-                        && self.search.inputting
-                        && key.code == KeyCode::Char('t')) =>
-            {
-                self.view = View::Stats;
-                self.refresh_quiet();
-                return !self.quit;
-            }
-            KeyCode::Char('m') | KeyCode::F(6)
-                if self.view != View::Maintenance
-                    && !(self.view == View::Search
-                        && self.search.inputting
-                        && key.code == KeyCode::Char('m')) =>
-            {
-                self.view = View::Maintenance;
-                if let Some(repo) = self.repo.clone() {
-                    self.maintenance.refresh(&repo);
-                }
-                return !self.quit;
-            }
-            _ => {}
+        // View switching works from any view: the tab bar (Tab/BackTab
+        // cycling, number keys 1-6), trigger letters (d/s/f/a/t/m), and
+        // function keys F1-F6. Function keys and tab cycling always navigate;
+        // printable characters are suppressed while the search input owns the
+        // keyboard (there they type into the query).
+        let search_typing = self.view == View::Search && self.search.inputting;
+        let target = match key.code {
+            KeyCode::Tab => Some(self.cycle_tab(1)),
+            KeyCode::BackTab => Some(self.cycle_tab(-1)),
+            KeyCode::F(1) => Some(View::Dashboard),
+            KeyCode::F(2) => Some(View::Sessions),
+            KeyCode::F(3) => Some(View::Search),
+            KeyCode::F(4) => Some(View::Actions),
+            KeyCode::F(5) => Some(View::Stats),
+            KeyCode::F(6) => Some(View::Maintenance),
+            code if !search_typing => match code {
+                KeyCode::Char('1') => Some(View::Dashboard),
+                KeyCode::Char('2') => Some(View::Sessions),
+                KeyCode::Char('3') => Some(View::Search),
+                KeyCode::Char('4') => Some(View::Actions),
+                KeyCode::Char('5') => Some(View::Stats),
+                KeyCode::Char('6') => Some(View::Maintenance),
+                KeyCode::Char('d') => Some(View::Dashboard),
+                KeyCode::Char('s') => Some(View::Sessions),
+                KeyCode::Char('f') => Some(View::Search),
+                KeyCode::Char('a') => Some(View::Actions),
+                KeyCode::Char('t') => Some(View::Stats),
+                KeyCode::Char('m') => Some(View::Maintenance),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(view) = target {
+            self.goto(view);
+            return !self.quit;
         }
 
         if self.view == View::Search {
@@ -342,29 +381,6 @@ impl App {
                 }
             }
             KeyCode::Char('?') | KeyCode::Char('h') => self.help_open = true,
-            KeyCode::Char('d') | KeyCode::F(1) => self.view = View::Dashboard,
-            KeyCode::Char('s') | KeyCode::F(2) => {
-                self.view = View::Sessions;
-                self.reload_sessions();
-            }
-            KeyCode::Char('f') | KeyCode::F(3) => {
-                self.view = View::Search;
-                self.search.inputting = self.search.hits.is_empty();
-                if !self.search.inputting {
-                    self.run_search();
-                }
-            }
-            KeyCode::Char('a') | KeyCode::F(4) => self.view = View::Actions,
-            KeyCode::Char('t') | KeyCode::F(5) => {
-                self.view = View::Stats;
-                self.refresh_quiet();
-            }
-            KeyCode::Char('m') | KeyCode::F(6) => {
-                self.view = View::Maintenance;
-                if let Some(repo) = self.repo.clone() {
-                    self.maintenance.refresh(&repo);
-                }
-            }
             KeyCode::Char('r') => {
                 self.refresh();
                 if self.view == View::Stats {
@@ -808,6 +824,36 @@ mod tests {
         assert_eq!(app.view, View::Dashboard);
         assert!(app.on_key(key(KeyCode::Esc)));
         assert!(!app.help_open);
+    }
+
+    #[test]
+    fn tab_bar_cycling_and_number_keys() {
+        let mut app = App::new();
+        // Tab cycles forward through the tab bar.
+        assert!(app.on_key(key(KeyCode::Tab)));
+        assert_eq!(app.view, View::Sessions);
+        assert!(app.on_key(key(KeyCode::Tab)));
+        assert_eq!(app.view, View::Search);
+        // Wrap-around: Search → Actions → Stats → Maintenance → Dashboard.
+        for _ in 0..4 {
+            app.on_key(key(KeyCode::Tab));
+        }
+        assert_eq!(app.view, View::Dashboard);
+        // BackTab cycles backward.
+        app.on_key(key(KeyCode::BackTab));
+        assert_eq!(app.view, View::Maintenance);
+        // Number keys jump directly; they match the tab-bar order.
+        app.on_key(key(KeyCode::Char('1')));
+        assert_eq!(app.view, View::Dashboard);
+        app.on_key(key(KeyCode::Char('6')));
+        assert_eq!(app.view, View::Maintenance);
+        // Letters still work.
+        app.on_key(key(KeyCode::Char('d')));
+        assert_eq!(app.view, View::Dashboard);
+        // Detail highlights the Sessions tab.
+        assert_eq!(crate::tui::app::tab_of(View::Detail), View::Sessions);
+        assert_eq!(View::TABS[0].tab_key(), '1');
+        assert_eq!(View::TABS[5].tab_key(), '6');
     }
 
     #[test]

@@ -23,6 +23,40 @@ use crate::tui::app::{App, View};
 use crate::tui::keys::KEY_HELP;
 use crate::tui::util::{now_hhmm, truncate};
 
+/// Frame rows owned by the shell (title, tab bar, separator, …, status,
+/// hints). Mouse hit-testing uses the same constants as `draw`.
+pub const TAB_ROW: u16 = 1;
+pub const BODY_TOP: u16 = 3;
+
+/// The text of one tab, including its trigger-key number and padding.
+pub fn tab_text(view: View) -> String {
+    format!(" {} {} ", view.tab_key(), view.tab_label())
+}
+
+/// Clickable spans of the tab bar for a given terminal width: each tab is
+/// `(view, start_x, end_x_exclusive)`. Tabs that do not fit are dropped.
+pub fn tab_layout(width: u16) -> Vec<(View, u16, u16)> {
+    let mut out = Vec::new();
+    let mut x = 0u16;
+    for view in View::TABS {
+        let w = tab_text(view).chars().count() as u16;
+        if x + w + 1 > width {
+            break;
+        }
+        out.push((view, x, x + w));
+        x += w + 1; // + separator
+    }
+    out
+}
+
+/// Which tab (if any) contains character cell `x`.
+pub fn tab_at(width: u16, x: u16) -> Option<View> {
+    tab_layout(width)
+        .into_iter()
+        .find(|(_, start, end)| x >= *start && x < *end)
+        .map(|(view, _, _)| view)
+}
+
 /// True when colors should be suppressed (`NO_COLOR` env, no-color flag).
 pub fn colors_disabled(no_color: bool) -> bool {
     no_color
@@ -38,6 +72,7 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1), // title
+            Constraint::Length(1), // tab bar
             Constraint::Length(1), // separator
             Constraint::Min(1),    // body
             Constraint::Length(1), // status
@@ -67,17 +102,22 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
     ]);
     frame.render_widget(Paragraph::new(title), chunks[0]);
 
+    // Tab bar: every view is visible and clickable; the active tab (the
+    // trigger-key row) is highlighted.
+    render_tabs(frame, chunks[1], app, no_color);
+
     // Separator.
     frame.render_widget(
         Paragraph::new("─".repeat((area.width as usize).min(80))),
-        chunks[1],
+        chunks[2],
     );
 
-    // Body: help overlay wins.
+    // Body: help overlay wins. It is a full-frame modal so the (long) key
+    // table is never clipped by the shell rows.
     if app.help_open {
-        render_help(frame, chunks[2], no_color);
+        render_help(frame, frame.area(), no_color);
     } else {
-        render_body(frame, chunks[2], app, no_color);
+        render_body(frame, chunks[3], app, no_color);
     }
 
     // Status line.
@@ -90,16 +130,51 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
     };
     frame.render_widget(
         Paragraph::new(truncate(&status, area.width as usize - 1)),
-        chunks[3],
+        chunks[4],
     );
 
     // Key hints.
     let hints = if no_color {
-        Line::from(" ? help · 1-7 views · r refresh · q quit ")
+        Line::from(" ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ")
     } else {
-        Line::from(" ? help · 1-7 views · r refresh · q quit ".dim())
+        Line::from(
+            " ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ".dim(),
+        )
     };
-    frame.render_widget(Paragraph::new(hints), chunks[4]);
+    frame.render_widget(Paragraph::new(hints), chunks[5]);
+}
+
+/// Render the tab bar from `tab_layout`, so click hit-testing and drawing
+/// always agree. Each tab shows its number trigger (e.g. ` 2 Sessions `).
+fn render_tabs(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
+    let layout = tab_layout(area.width);
+    let active = crate::tui::app::tab_of(app.view);
+    let mut spans = Vec::new();
+    for (i, (view, _, _)) in layout.iter().enumerate() {
+        let style = if *view == active {
+            if no_color {
+                Style::default().add_modifier(Modifier::REVERSED)
+            } else {
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD)
+            }
+        } else if no_color {
+            Style::default()
+        } else {
+            Style::default().fg(Color::Gray)
+        };
+        spans.push(Span::styled(tab_text(*view), style));
+        if i + 1 < layout.len() {
+            let sep = if no_color {
+                Style::default()
+            } else {
+                Style::default().fg(Color::DarkGray)
+            };
+            spans.push(Span::styled("│", sep));
+        }
+    }
+    frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
 fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
@@ -589,13 +664,14 @@ fn render_help(frame: &mut Frame, area: Rect, no_color: bool) {
             Span::raw(*description),
         ]));
     }
-    lines.push(Line::from(""));
     lines.push(Line::from("press any of ? h Esc to close"));
     frame.render_widget(
         Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title(" help ")),
         area,
     );
 }
+
+// Note: render_help is called with the full frame area (modal).
 
 #[cfg(test)]
 mod tests {
@@ -645,10 +721,34 @@ mod tests {
             crossterm::event::KeyModifiers::NONE,
         ));
         let buf = render_app(&app, false);
-        let body: String = (0..80)
-            .map(|x| buf.cell((x, 3)).map(|c| c.symbol()).unwrap_or(" "))
+        // Full-frame modal: border title on line 0, "Keys" on line 1.
+        let top: String = (0..80)
+            .map(|x| buf.cell((x, 0)).map(|c| c.symbol()).unwrap_or(" "))
             .collect();
-        assert!(body.contains("help") || body.contains("Help") || body.contains("Keys"));
+        let body: String = (0..80)
+            .map(|x| buf.cell((x, 1)).map(|c| c.symbol()).unwrap_or(" "))
+            .collect();
+        assert!(top.contains("help"), "{top}");
+        assert!(body.contains("Keys"), "{body}");
+    }
+
+    #[test]
+    fn tab_bar_shows_views_with_trigger_keys() {
+        let app = App::new();
+        let buf = render_app(&app, false);
+        let tabs: String = (0..80)
+            .map(|x| buf.cell((x, TAB_ROW)).map(|c| c.symbol()).unwrap_or(" "))
+            .collect();
+        assert!(tabs.contains("1 Dashboard"), "{tabs}");
+        assert!(tabs.contains("2 Sessions"), "{tabs}");
+        assert!(tabs.contains("3 Search"), "{tabs}");
+        assert!(tabs.contains("4 Actions"), "{tabs}");
+        assert!(tabs.contains("5 Stats"), "{tabs}");
+        assert!(tabs.contains("6 Maintenance"), "{tabs}");
+        // Hit-testing agrees with the drawn spans.
+        assert_eq!(tab_at(80, 1), Some(View::Dashboard));
+        assert_eq!(tab_at(80, 15), Some(View::Sessions));
+        assert_eq!(tab_at(80, 31), Some(View::Search));
     }
 
     #[test]

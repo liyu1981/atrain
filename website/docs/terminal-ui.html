@@ -193,6 +193,11 @@ atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class
 <p><code>Enter</code> from the session list opens the detail view. <code>q</code> goes back or quits from the
 dashboard; <code>Ctrl-C</code> quits from anywhere. <code>r</code> refreshes the current view. <code>?</code> toggles
 the in-app help overlay.</p>
+<p>A tab bar below the title shows every view with its number trigger
+(<code>1 Dashboard │ 2 Sessions │ 3 Search │ 4 Actions │ 5 Stats │ 6 Maintenance</code>).
+<code>Tab</code> / <code>Shift-Tab</code> cycle through it. The mouse works too: click a tab to
+switch views, click a session row to open it, click an operation to get the
+y/N confirmation, and the scroll wheel moves the current selection.</p>
 <h2 id="terminal-ui--keymap">Keymap</h2>
 <p>The complete keymap, also printed by <code>atrain tui --print-keys</code>:</p>
 <div class="highlight"><pre><span></span><code>?            toggle this help overlay
@@ -204,6 +209,9 @@ Ctrl-C       quit from anywhere
 4 / a        scan / seal / save
 5 / t        stats &amp; budget
 6 / m        maintenance
+1-6          jump to a view (tab-bar order)
+Tab / Shift-Tab cycle through the tab bar
+mouse        click tabs and list rows · wheel moves the selection
 r            refresh current view
 (sessions)   / filter · j/k or ↑/↓ move · n/p pages
 (sessions)   o cycle sort · c cycle source · Enter open

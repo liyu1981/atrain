@@ -13,6 +13,12 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("4 / a", "scan / seal / save"),
     ("5 / t", "stats & budget"),
     ("6 / m", "maintenance"),
+    ("1-6", "jump to a view (tab-bar order)"),
+    ("Tab / Shift-Tab", "cycle through the tab bar"),
+    (
+        "mouse",
+        "click tabs and list rows · wheel moves the selection",
+    ),
     ("r", "refresh current view"),
     ("(sessions)", "/ filter · j/k or ↑/↓ move · n/p pages"),
     ("(sessions)", "o cycle sort · c cycle source · Enter open"),

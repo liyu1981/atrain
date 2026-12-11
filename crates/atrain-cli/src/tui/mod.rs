@@ -17,6 +17,7 @@ pub mod app;
 pub mod detail;
 pub mod keys;
 pub mod maintenance;
+pub mod mouse;
 pub mod render;
 pub mod search;
 pub mod sessions;
@@ -25,7 +26,9 @@ pub mod util;
 use std::io;
 use std::path::PathBuf;
 
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers,
+};
 use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, terminal};
 
@@ -41,14 +44,19 @@ pub fn run(mut app: App, repo_arg: Option<PathBuf>, no_color: bool) -> io::Resul
 
     terminal::enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
+    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout))?;
+
+    // Track the terminal width for mouse hit-testing of the tab bar.
+    if let Ok((w, _)) = terminal::size() {
+        app.term_width = w;
+    }
 
     let result = event_loop(&mut terminal, &mut app, no_color);
 
     // Always restore the terminal, even on error.
     disable_raw_mode();
-    let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen);
+    let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen, DisableMouseCapture);
     terminal.show_cursor()?;
     result
 }
@@ -75,7 +83,15 @@ fn event_loop(
                         return Ok(());
                     }
                 }
-                Event::Resize(_, _) => {}
+                Event::Resize(w, _) => {
+                    app.term_width = w;
+                }
+                Event::Mouse(mouse) => {
+                    let keep_running = mouse::on_mouse(app, mouse);
+                    if !keep_running {
+                        return Ok(());
+                    }
+                }
                 _ => {}
             }
         }
