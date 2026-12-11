@@ -5,7 +5,7 @@
 /// `(keys, description)` pairs, in help-overlay order.
 pub const KEY_HELP: &[(&str, &str)] = &[
     ("?", "toggle this help overlay"),
-    ("q / Esc", "quit (from dashboard) or go back"),
+    ("q / Esc", "quit from any view (q) or go back (Esc)"),
     ("Ctrl-C", "quit from anywhere"),
     ("1 / d", "dashboard view"),
     ("2 / s", "session list"),

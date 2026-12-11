@@ -350,6 +350,15 @@ impl App {
             return !self.quit;
         }
 
+        // `q` quits from any view. The search input owns printable keys
+        // while it is typing (there `q` goes into the query); the sessions
+        // filter already returned above, and the help overlay/confirm
+        // prompt own the keyboard before we get here.
+        if key.code == KeyCode::Char('q') && !search_typing {
+            self.quit = true;
+            return false;
+        }
+
         if self.view == View::Search {
             return self.on_search_key(key);
         }
@@ -372,8 +381,8 @@ impl App {
             {
                 self.quit = true
             }
-            KeyCode::Char('q') | KeyCode::Esc => {
-                // Esc goes up a level; q quits from the top view.
+            KeyCode::Esc => {
+                // Esc goes up a level; from the dashboard it quits.
                 if self.view == View::Dashboard {
                     self.quit = true;
                 } else {
@@ -443,6 +452,7 @@ impl App {
         use crate::tui::maintenance::OPS;
         use crossterm::event::KeyCode;
         match key.code {
+            KeyCode::Esc => self.view = View::Dashboard,
             KeyCode::Down | KeyCode::Char('j') => {
                 let cur = self.maintenance.selected as isize + 1;
                 self.maintenance.selected = cur.clamp(0, OPS.len() as isize - 1) as usize;
@@ -464,6 +474,7 @@ impl App {
     fn on_actions_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
         use crossterm::event::KeyCode;
         match key.code {
+            KeyCode::Esc => self.view = View::Dashboard,
             KeyCode::Down | KeyCode::Char('j') => self.actions.move_sel(1),
             KeyCode::Up | KeyCode::Char('k') => self.actions.move_sel(-1),
             KeyCode::Enter => {
@@ -812,6 +823,36 @@ mod tests {
         let mut app = App::new();
         app.view = View::Stats;
         assert!(!app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
+    }
+
+    #[test]
+    fn q_quits_from_every_view() {
+        for view in [
+            View::Dashboard,
+            View::Sessions,
+            View::Search,
+            View::Actions,
+            View::Stats,
+            View::Maintenance,
+        ] {
+            let mut app = App::new();
+            app.view = view;
+            assert!(!app.on_key(key(KeyCode::Char('q'))), "q should quit from {view:?}");
+            assert!(app.quit);
+        }
+        // Esc still goes back instead of quitting.
+        let mut app = App::new();
+        app.view = View::Actions;
+        assert!(app.on_key(key(KeyCode::Esc)));
+        assert_eq!(app.view, View::Dashboard);
+        assert!(!app.quit);
+        // While the search input is typing, q goes into the query.
+        let mut app = App::new();
+        app.view = View::Search;
+        app.search.inputting = true;
+        assert!(app.on_key(key(KeyCode::Char('q'))));
+        assert!(!app.quit);
+        assert!(app.search.query.contains('q'));
     }
 
     #[test]
