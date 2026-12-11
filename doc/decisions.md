@@ -22,6 +22,8 @@ remains ambiguous.
 | 11 | v1 sources: pi, pi-in-go/PiG, opencode only. | plan §7, §9 `[sources]` |
 | 12 | Redaction on by default; home paths preserved unless configured otherwise. | plan §12, §9 `[privacy]` |
 | 13 | Git sync: single writer; catalog merge is a recovery tool only. | plan §8.11 |
+| 14 | Shard organization with committer separation: top-level committer hash directory preserves content-determined shard IDs and query-layer invariants. | plan §8 (shard layout) + doc/shard-reorg-plan.md (migration plan) |
+| 15 | Shard reorg analysis recorded as ADR; committer‑namespace directory added atop content-determined shard IDs. | doc/decisions.md (this file) |
 
 ## Explicitly deferred (not v1 blocking)
 
@@ -34,13 +36,6 @@ remains ambiguous.
 | Content-addressed cross-shard dedup, embeddings, web UI, sync server, extra adapters | Out of scope | plan §1 non-goals; execution-plan "Later" list. |
 
 ## Placeholders that must be filled before publishing
-
-## Active decisions (current focus - blocking shard reorg)
-
-| # | Decision | Where recorded |
-|---|---|---|
-| 14 | Shard organization with committer separation: top-level committer hash directory preserves content-determined shard IDs and query-layer invariants. | plan §8 (shard layout) + decision-deferred.md (migration plan) |
-| 15 | Shard reorg analysis recorded as ADR; committer‑namespace directory added atop content-determined shard IDs. | doc/decisions.md (this file) |
 
 - `[project].repository`, `[author].*` in `atrain.toml` (template committed in P0-3).
 - License confirmation (placeholder is MIT).
