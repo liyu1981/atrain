@@ -40,7 +40,10 @@ enum Command {
         #[arg(long)]
         git_lfs: bool,
     },
+    /// Scan configured sources into staging (ingest pipeline).
+    Scan,
     /// Stage synthetic sessions into staging (dev/test aid; real ingest is P2).
+    #[command(hide = true)]
     StageSynthetics {
         /// Number of sessions to stage.
         #[arg(long, default_value_t = 3)]
@@ -265,6 +268,7 @@ fn run(cli: Cli) -> i32 {
 fn command_name(cmd: &Command) -> &'static str {
     match cmd {
         Command::Init { .. } => "init",
+        Command::Scan => "scan",
         Command::StageSynthetics { .. } => "stage-synthetics",
         Command::Seal { .. } => "seal",
         Command::Status => "status",
@@ -292,7 +296,18 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             emit(cli, "init", data, vec![]);
             Ok(())
         }
+        Command::Scan => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::scan(&repo, cli.quiet, cli.json)?;
+            emit(cli, "scan", data, vec![]);
+            Ok(())
+        }
         Command::StageSynthetics { sessions } => {
+            if std::env::var("ATRAIN_DEV").is_err() {
+                return Err(Error::Config(
+                    "stage-synthetics is a dev-only command; set ATRAIN_DEV=1 to use it".into(),
+                ));
+            }
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::stage_synthetics(&repo, *sessions, cli.quiet, cli.json)?;
             emit(cli, "stage-synthetics", data, vec![]);

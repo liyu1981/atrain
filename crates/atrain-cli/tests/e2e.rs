@@ -21,6 +21,7 @@ fn atrain(home: &Path, repo: &Path, args: &[&str]) -> Value {
         .args(args)
         .env("HOME", home)
         .env_remove("ATRAIN_REPO")
+        .env("ATRAIN_DEV", "1")
         .output()
         .expect("run atrain");
     assert!(

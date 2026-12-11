@@ -16,6 +16,7 @@ use atrain_core::model::{
     MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord, Usage,
 };
 use atrain_core::progress::ProgressSink;
+use atrain_core::pipeline;
 use atrain_core::query::QueryDb;
 use atrain_core::seal::{self, SealReport};
 use atrain_core::staging::{SessionFragment, StagingStore};
@@ -115,6 +116,36 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
         }
     }
     Ok(json!({"root": root.display().to_string(), "created": created, "warnings": warnings}))
+}
+
+/// Scan configured sources into staging (ingest pipeline).
+pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
+    let mut progress = crate::progress::stderr_progress(quiet, json_mode);
+    let report: pipeline::IngestReport = pipeline::run_with_progress(
+        repo,
+        None,
+        progress.as_mut().map(|p| p as &mut dyn ProgressSink),
+    )?;
+    if let Some(p) = progress.as_mut() {
+        p.finish();
+    }
+    if !quiet && !json_mode {
+        println!(
+            "scanned {} file(s): {} skipped, {} re-parsed, {} appended, {} new session(s)",
+            report.discovered,
+            report.skipped,
+            report.re_parsed,
+            report.appended,
+            report.new_sessions
+        );
+    }
+    Ok(json!({
+        "discovered": report.discovered,
+        "skipped": report.skipped,
+        "re_parsed": report.re_parsed,
+        "appended": report.appended,
+        "new_sessions": report.new_sessions,
+    }))
 }
 
 pub fn stage_synthetics(repo: &Repo, sessions: u64, quiet: bool, json_mode: bool) -> Result<Value> {

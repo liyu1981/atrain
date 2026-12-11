@@ -83,15 +83,15 @@ fn synthetic_end_to_end() {
     let root = tmp.path().to_str().unwrap();
     atrain(&["--repo", root, "init"]).assert().success();
 
-    // Stage 3 synthetic sessions.
-    let env = run_json(&[
-        "--repo",
-        root,
-        "--json",
-        "stage-synthetics",
-        "--sessions",
-        "3",
-    ]);
+    // Stage 3 synthetic sessions (dev-only command).
+    let env = atrain(&["--repo", root, "--json", "stage-synthetics", "--sessions", "3"])
+        .env("ATRAIN_DEV", "1")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let env: Value = serde_json::from_slice(&env).unwrap();
     assert_eq!(env["ok"], Value::Bool(true));
     assert_eq!(env["data"]["staged"].as_array().unwrap().len(), 3);
 
@@ -195,6 +195,7 @@ fn verify_detects_tampered_shard() {
     let root = tmp.path().to_str().unwrap();
     atrain(&["--repo", root, "init"]).assert().success();
     atrain(&["--repo", root, "stage-synthetics", "--sessions", "1"])
+        .env("ATRAIN_DEV", "1")
         .assert()
         .success();
     atrain(&["--repo", root, "seal"]).assert().success();
@@ -242,6 +243,7 @@ fn stats_command_reports_archive_totals() {
             "--sessions",
             "2",
         ])
+        .env("ATRAIN_DEV", "1")
         .output()
         .unwrap();
     let _ = assert_cmd::Command::cargo_bin("atrain")
