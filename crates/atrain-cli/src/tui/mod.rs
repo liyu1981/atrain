@@ -95,7 +95,9 @@ fn event_loop(
                         return Ok(());
                     }
                     // Ctrl-Y: capture the current screen as plain text and
-                    // copy it to the clipboard. Handled here — before the
+                    // copy it to the clipboard via OSC 52 (the terminal
+                    // emulator does the copy, so this also works over SSH
+                    // and in headless sessions). Handled here — before the
                     // per-view dispatch — so it works in *any* state: help
                     // overlay, confirmation prompt, or a running operation.
                     if key.code == KeyCode::Char('y')
@@ -103,9 +105,7 @@ fn event_loop(
                     {
                         let text = clipboard::screen_text(completed.buffer);
                         match clipboard::copy_to_clipboard(&text) {
-                            Ok(tool) => {
-                                app.show_toast(format!("screen copied to clipboard ({tool})"))
-                            }
+                            Ok(()) => app.show_toast("screen copied to clipboard (OSC 52)"),
                             Err(e) => app.show_toast(format!("clipboard failed: {e}")),
                         }
                         continue;

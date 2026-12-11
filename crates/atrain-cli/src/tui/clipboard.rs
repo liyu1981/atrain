@@ -1,18 +1,22 @@
-//! Screen capture and clipboard copy for the TUI (Ctrl-Y).
+//! Screen capture and OSC 52 clipboard copy for the TUI (Ctrl-Y).
 //!
 //! Two pieces:
 //!
 //! - [`screen_text`] flattens the last drawn frame into plain text (one
 //!   line per row, trailing spaces stripped, trailing blank lines dropped).
-//! - [`copy_to_clipboard`] pipes text into the first available clipboard
-//!   helper (`wl-copy`, `xclip`, `xsel`, `pbcopy`, `clip`), matching the
-//!   repo's shell-out style (see `atrain_core::git`) instead of pulling in
-//!   a clipboard crate.
+//! - [`copy_to_clipboard`] emits an OSC 52 escape sequence
+//!   (`ESC ] 52 ; c ; <base64> BEL`) on stdout. The terminal emulator
+//!   decodes the payload and writes it to the *local* clipboard, so the
+//!   copy works over SSH and in headless sessions where no native
+//!   clipboard helper (`xclip`, `wl-copy`, …) could run. The terminal may
+//!   silently refuse (clipboard access disabled, multiplexer without
+//!   passthrough), so success is best-effort.
 
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::io::{self, Write};
 
 use ratatui::buffer::Buffer;
+
+const B64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Flatten a terminal buffer into plain text: one line per buffer row,
 /// trailing whitespace stripped per line, trailing blank lines dropped.
@@ -34,84 +38,42 @@ pub fn screen_text(buffer: &Buffer) -> String {
     lines.join("\n")
 }
 
-/// One clipboard helper: the program plus fixed arguments.
-#[derive(Debug, Clone)]
-pub struct ClipboardTool {
-    pub name: String,
-    pub args: Vec<String>,
-}
-
-/// Clipboard helpers tried in order (Wayland, X11, macOS, WSL/Windows).
-fn clipboard_tools() -> Vec<ClipboardTool> {
-    vec![
-        ClipboardTool {
-            name: "wl-copy".into(),
-            args: Vec::new(),
-        },
-        ClipboardTool {
-            name: "xclip".into(),
-            args: vec!["-selection".into(), "clipboard".into()],
-        },
-        ClipboardTool {
-            name: "xsel".into(),
-            args: vec!["--clipboard".into(), "--input".into()],
-        },
-        ClipboardTool {
-            name: "pbcopy".into(),
-            args: Vec::new(),
-        },
-        ClipboardTool {
-            name: "clip".into(),
-            args: Vec::new(),
-        },
-    ]
-}
-
-/// Copy `text` into the system clipboard via the first helper that works.
-/// Returns the helper's name on success; otherwise an error describing
-/// why nothing succeeded.
-pub fn copy_to_clipboard(text: &str) -> Result<String, String> {
-    copy_with(text, &clipboard_tools())
-}
-
-/// Pipe `text` into each tool's stdin until one accepts it. Tools that are
-/// not installed are skipped; a tool that exits unsuccessfully (or fails
-/// while reading stdin, e.g. no X display) moves on to the next.
-fn copy_with(text: &str, tools: &[ClipboardTool]) -> Result<String, String> {
-    let mut last_err = format!(
-        "no clipboard tool found (tried {})",
-        tools
-            .iter()
-            .map(|t| t.name.as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
-    );
-    for tool in tools {
-        let spawned = Command::new(&tool.name)
-            .args(&tool.args)
-            .stdin(Stdio::piped())
-            .spawn();
-        let mut child = match spawned {
-            Ok(child) => child,
-            // Not installed (or not executable): try the next helper.
-            Err(_) => continue,
-        };
-        let written = child
-            .stdin
-            .take()
-            .map(|mut stdin| stdin.write_all(text.as_bytes()));
-        let outcome = match written {
-            Some(Ok(())) => child.wait().map(|status| status.success()),
-            Some(Err(e)) => Err(e),
-            None => Err(std::io::Error::other("stdin unavailable")),
-        };
-        match outcome {
-            Ok(true) => return Ok(tool.name.clone()),
-            Ok(false) => last_err = format!("{} exited unsuccessfully", tool.name),
-            Err(e) => last_err = format!("{}: {e}", tool.name),
-        }
+/// Standard base64 (RFC 4648) encoding, hand-rolled to avoid a dependency.
+pub fn b64_encode(input: &[u8]) -> String {
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = chunk.get(1).map(|&b| u32::from(b)).unwrap_or(0);
+        let b2 = chunk.get(2).map(|&b| u32::from(b)).unwrap_or(0);
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(B64_ALPHABET[((n >> 18) & 0x3F) as usize] as char);
+        out.push(B64_ALPHABET[((n >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            B64_ALPHABET[((n >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            B64_ALPHABET[(n & 0x3F) as usize] as char
+        } else {
+            '='
+        });
     }
-    Err(last_err)
+    out
+}
+
+/// The OSC 52 escape sequence that asks the terminal to put `text` on the
+/// system clipboard (`c` = clipboard; BEL-terminated for compatibility).
+pub fn osc52_sequence(text: &str) -> String {
+    format!("\x1b]52;c;{}\x07", b64_encode(text.as_bytes()))
+}
+
+/// Send `text` to the terminal's clipboard via OSC 52. `Ok` only means the
+/// sequence reached stdout — the terminal decides whether to honour it.
+pub fn copy_to_clipboard(text: &str) -> io::Result<()> {
+    let mut stdout = io::stdout();
+    stdout.write_all(osc52_sequence(text).as_bytes())?;
+    stdout.flush()
 }
 
 #[cfg(test)]
@@ -138,43 +100,30 @@ mod tests {
     }
 
     #[test]
-    fn copy_with_pipes_text_to_the_tool_stdin() {
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().join("clip.txt");
-        let tools = vec![ClipboardTool {
-            name: "tee".into(),
-            args: vec![out.to_string_lossy().into_owned()],
-        }];
-        assert_eq!(copy_with("hello clipboard", &tools).unwrap(), "tee");
-        assert_eq!(std::fs::read_to_string(&out).unwrap(), "hello clipboard");
+    fn b64_matches_rfc_4648_vectors() {
+        assert_eq!(b64_encode(b""), "");
+        assert_eq!(b64_encode(b"f"), "Zg==");
+        assert_eq!(b64_encode(b"fo"), "Zm8=");
+        assert_eq!(b64_encode(b"foo"), "Zm9v");
+        assert_eq!(b64_encode(b"foob"), "Zm9vYg==");
+        assert_eq!(b64_encode(b"fooba"), "Zm9vYmE=");
+        assert_eq!(b64_encode(b"foobar"), "Zm9vYmFy");
     }
 
     #[test]
-    fn copy_with_skips_missing_tools() {
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().join("clip.txt");
-        let tools = vec![
-            ClipboardTool {
-                name: "definitely-not-a-real-tool".into(),
-                args: Vec::new(),
-            },
-            ClipboardTool {
-                name: "tee".into(),
-                args: vec![out.to_string_lossy().into_owned()],
-            },
-        ];
-        assert_eq!(copy_with("fallback", &tools).unwrap(), "tee");
-        assert_eq!(std::fs::read_to_string(&out).unwrap(), "fallback");
+    fn b64_encodes_utf8_bytes() {
+        // "é" is 0xC3 0xA9 in UTF-8.
+        assert_eq!(b64_encode("é".as_bytes()), "w6k=");
     }
 
     #[test]
-    fn copy_with_reports_when_no_tool_works() {
-        let tools = vec![ClipboardTool {
-            name: "definitely-not-a-real-tool".into(),
-            args: Vec::new(),
-        }];
-        let err = copy_with("x", &tools).unwrap_err();
-        assert!(err.contains("no clipboard tool found"), "{err}");
-        assert!(err.contains("definitely-not-a-real-tool"), "{err}");
+    fn osc52_sequence_is_bel_terminated_and_b64_encoded() {
+        assert_eq!(osc52_sequence("hi"), "\x1b]52;c;aGk=\x07");
+        // Multi-line text is encoded as one unbroken payload (no wrapping).
+        let seq = osc52_sequence("a\nb");
+        assert!(seq.starts_with("\x1b]52;c;") && seq.ends_with('\x07'));
+        let payload: String = seq["\x1b]52;c;".len()..seq.len() - 1].chars().collect();
+        assert!(!payload.contains('\n'), "{seq:?}");
+        assert_eq!(payload, b64_encode("a\nb".as_bytes()));
     }
 }
