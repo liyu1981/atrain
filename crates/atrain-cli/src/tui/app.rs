@@ -18,6 +18,7 @@ use atrain_core::status::{StatsSnapshot, StatusSnapshot};
 use crate::tui::actions::ActionsState;
 use crate::tui::detail::DetailState;
 use crate::tui::maintenance::MaintenanceState;
+use crate::tui::render;
 use crate::tui::search::SearchState;
 use crate::tui::sessions::SessionsState;
 
@@ -29,8 +30,6 @@ pub enum View {
     Dashboard,
     /// Filterable session list (P5-3).
     Sessions,
-    /// One session's timeline (P5-4).
-    Detail,
     /// FTS search (P5-5).
     Search,
     /// Scan/seal/save control surface (P5-6).
@@ -46,7 +45,6 @@ impl View {
         match self {
             View::Dashboard => "Dashboard",
             View::Sessions => "Sessions",
-            View::Detail => "Session detail",
             View::Search => "Search",
             View::Actions => "Scan / Seal / Save",
             View::Stats => "Stats & budget",
@@ -54,8 +52,8 @@ impl View {
         }
     }
 
-    /// Views shown in the tab bar, in trigger-key order (1-6). Detail is a
-    /// child of Sessions and highlights the Sessions tab.
+    /// Views shown in the tab bar, in trigger-key order (1-6). The session
+    /// drawer (opened with Enter from the session list) overlays these.
     pub const TABS: [View; 6] = [
         View::Dashboard,
         View::Sessions,
@@ -81,15 +79,6 @@ impl View {
     }
 }
 
-/// The tab a view highlights in the tab bar.
-pub fn tab_of(view: View) -> View {
-    if view == View::Detail {
-        View::Sessions
-    } else {
-        view
-    }
-}
-
 /// Application state.
 pub struct App {
     /// Repository root (None until resolved; dashboard shows guidance).
@@ -110,7 +99,8 @@ pub struct App {
     pub errors: Vec<String>,
     /// Sessions list view state (P5-3).
     pub sessions: SessionsState,
-    /// Session detail view state (P5-4).
+    /// Session drawer state (P5-4): `Some` while the right-side drawer is
+    /// open, overlaying whatever view is active.
     pub detail: Option<DetailState>,
     /// Search view state (P5-5).
     pub search: SearchState,
@@ -209,8 +199,9 @@ impl App {
     }
 
     /// Switch to a view and run its entry side effects (the same work the
-    /// per-view trigger keys do).
+    /// per-view trigger keys do). Switching views closes the session drawer.
     pub fn goto(&mut self, view: View) {
+        self.detail = None;
         self.view = view;
         match view {
             View::Sessions => self.reload_sessions(),
@@ -230,14 +221,10 @@ impl App {
         }
     }
 
-    /// Cycle through the tab bar by `delta` tabs (Detail rides the Sessions
-    /// tab).
+    /// Cycle through the tab bar by `delta` tabs.
     pub fn cycle_tab(&self, delta: isize) -> View {
         let n = View::TABS.len() as isize;
-        let idx = View::TABS
-            .iter()
-            .position(|v| *v == tab_of(self.view))
-            .unwrap_or(0) as isize;
+        let idx = View::TABS.iter().position(|v| *v == self.view).unwrap_or(0) as isize;
         View::TABS[((((idx + delta) % n) + n) % n) as usize]
     }
 
@@ -401,14 +388,16 @@ impl App {
             return false;
         }
 
+        // The session drawer overlays whatever view is open and owns the
+        // keyboard while it is up (Esc closes it; view switches close it).
+        if self.detail.is_some() {
+            return self.on_detail_key(key);
+        }
         if self.view == View::Search {
             return self.on_search_key(key);
         }
         if self.view == View::Sessions {
             return self.on_sessions_key(key);
-        }
-        if self.view == View::Detail {
-            return self.on_detail_key(key);
         }
         if self.view == View::Actions {
             return self.on_actions_key(key);
@@ -590,6 +579,7 @@ impl App {
                             d.selected = i;
                         }
                     }
+                    self.scroll_detail_to_selection();
                 }
             }
             KeyCode::Down | KeyCode::Char('j') => self.search.move_sel(1),
@@ -607,9 +597,9 @@ impl App {
         !self.quit
     }
 
-    /// Open the detail view for a session (P5-4).
+    /// Open the session drawer for a session (P5-4). The drawer overlays
+    /// whatever view is active; the view itself does not change.
     pub fn open_detail(&mut self, session_id: &str, title: Option<String>) {
-        self.view = View::Detail;
         if self.query_conn.is_none() {
             self.reload_sessions(); // ensures the connection exists
         }
@@ -619,29 +609,33 @@ impl App {
         }
     }
 
-    /// Keys owned by the detail view (P5-4).
+    /// Keys owned by the session drawer (P5-4).
     fn on_detail_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
         use crossterm::event::{KeyCode, KeyModifiers};
         if key.code == KeyCode::Esc {
             self.detail = None;
-            self.view = View::Sessions;
             return !self.quit;
         }
-        let conn = match self.query_conn.as_ref() {
-            Some(c) => c,
-            None => return !self.quit,
-        };
         match key.code {
-            KeyCode::Down | KeyCode::Char('j') => self.detail_as_mut().move_sel(1),
-            KeyCode::Up | KeyCode::Char('k') => self.detail_as_mut().move_sel(-1),
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.detail_as_mut().move_sel(1);
+                self.scroll_detail_to_selection();
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.detail_as_mut().move_sel(-1);
+                self.scroll_detail_to_selection();
+            }
             KeyCode::Char(' ') | KeyCode::Enter => {
                 if let Some(i) = self.detail.as_ref().map(|d| d.selected) {
-                    // Ensure parts loaded before toggling expansion.
-                    if let Some(d) = self.detail.as_mut() {
+                    // Ensure parts loaded before toggling expansion (needs
+                    // the query DB; selection still works without it).
+                    if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut())
+                    {
                         d.parts_for(conn, i);
                     }
                     self.detail_as_mut().toggle_expand(i);
                 }
+                self.scroll_detail_to_selection();
             }
             KeyCode::Char('c') if !key.modifiers.contains(KeyModifiers::CONTROL) => {
                 if let Some(i) = self.detail.as_ref().map(|d| d.selected) {
@@ -653,11 +647,17 @@ impl App {
                 if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
                     d.reload_page(conn);
                 }
+                if let Some(d) = self.detail.as_mut() {
+                    d.scroll = 0; // a fresh page starts at the top
+                }
             }
             KeyCode::PageUp | KeyCode::Char('p') => {
                 self.detail_as_mut().prev_page();
                 if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
                     d.reload_page(conn);
+                }
+                if let Some(d) = self.detail.as_mut() {
+                    d.scroll = 0;
                 }
             }
             _ => {}
@@ -665,8 +665,33 @@ impl App {
         !self.quit
     }
 
+    /// Scroll the drawer so the selected message's header line is visible.
+    /// The drawer renders a flat, wrapped line list; `scroll` is the first
+    /// visible line index. `j`/`k`, expansion, and search jumps all funnel
+    /// through here so the selection never leaves the viewport.
+    fn scroll_detail_to_selection(&mut self) {
+        let Some(d) = self.detail.as_ref() else {
+            return;
+        };
+        if d.canonical.is_some() {
+            return; // the canonical inspector owns the scroll instead
+        }
+        let w = render::drawer_content_width(self.term_width);
+        let visible = render::drawer_visible_lines(self.term_height);
+        let (_, headers) = render::detail_message_lines(d, w, false);
+        let Some(&header) = headers.get(d.selected) else {
+            return;
+        };
+        let d = self.detail.as_mut().unwrap();
+        if header < d.scroll {
+            d.scroll = header;
+        } else if header >= d.scroll + visible {
+            d.scroll = header + 1 - visible;
+        }
+    }
+
     fn detail_as_mut(&mut self) -> &mut DetailState {
-        // detail is always Some once the view is Detail.
+        // detail is always Some while the drawer is open (keys route there).
         self.detail.get_or_insert_with(|| DetailState {
             session_id: String::new(),
             title: None,
@@ -677,6 +702,7 @@ impl App {
             selected: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
+            scroll: 0,
             error: Some("no session open".into()),
         })
     }
@@ -997,6 +1023,82 @@ mod tests {
         assert!(!app.expire_toast());
     }
 
+    /// A detail state with `n` collapsed messages (built by hand, no DB).
+    fn manual_detail(n: usize) -> crate::tui::detail::DetailState {
+        use atrain_core::listing::MessageRow;
+        let messages: Vec<MessageRow> = (0..n)
+            .map(|i| MessageRow {
+                id: format!("m{i}"),
+                session_id: "s0".into(),
+                seq: i as i64,
+                role: "user".into(),
+                timestamp: 0,
+                model_id: None,
+                input_tokens: None,
+                output_tokens: None,
+                cost_usd: None,
+                metadata_json: None,
+            })
+            .collect();
+        crate::tui::detail::DetailState {
+            session_id: "s0".into(),
+            title: None,
+            total: n as u64,
+            offset: 0,
+            messages,
+            parts: std::collections::HashMap::new(),
+            selected: 0,
+            expanded: std::collections::HashSet::new(),
+            canonical: None,
+            scroll: 0,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn drawer_owns_keys_esc_closes_and_view_switch_closes() {
+        let mut app = App::new();
+        app.view = View::Sessions;
+        app.detail = Some(manual_detail(20));
+        // Keys belong to the drawer: j moves the message selection.
+        app.on_key(key(KeyCode::Char('j')));
+        assert_eq!(app.detail.as_ref().unwrap().selected, 1);
+        // Esc closes the drawer but keeps the view underneath.
+        app.on_key(key(KeyCode::Esc));
+        assert!(app.detail.is_none());
+        assert_eq!(app.view, View::Sessions);
+        // Reopen; switching views closes it.
+        app.detail = Some(manual_detail(20));
+        app.on_key(key(KeyCode::Char('3')));
+        assert_eq!(app.view, View::Search);
+        assert!(app.detail.is_none());
+    }
+
+    #[test]
+    fn drawer_scroll_follows_selection() {
+        let mut app = App::new();
+        app.detail = Some(manual_detail(20));
+        // 80x24 default: 14 message lines fit (24 - 5 shell - 5 chrome).
+        assert_eq!(
+            crate::tui::render::drawer_visible_lines(app.term_height),
+            14
+        );
+        // Jump to the last message: the viewport follows the selection.
+        for _ in 0..19 {
+            app.on_key(key(KeyCode::Char('j')));
+        }
+        let d = app.detail.as_ref().unwrap();
+        assert_eq!(d.selected, 19);
+        assert_eq!(d.scroll, 6); // header 19 must stay visible: 19 + 1 - 14
+        // Back to the top: the viewport returns.
+        for _ in 0..19 {
+            app.on_key(key(KeyCode::Char('k')));
+        }
+        let d = app.detail.as_ref().unwrap();
+        assert_eq!(d.selected, 0);
+        assert_eq!(d.scroll, 0);
+    }
+
     #[test]
     fn starts_on_dashboard_and_quit_keys_work() {
         let mut app = App::new();
@@ -1084,8 +1186,6 @@ mod tests {
         // Letters still work.
         app.on_key(key(KeyCode::Char('d')));
         assert_eq!(app.view, View::Dashboard);
-        // Detail highlights the Sessions tab.
-        assert_eq!(crate::tui::app::tab_of(View::Detail), View::Sessions);
         assert_eq!(View::TABS[0].tab_key(), '1');
         assert_eq!(View::TABS[5].tab_key(), '6');
     }

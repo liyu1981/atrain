@@ -24,8 +24,8 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("(sessions)", "/ filter · j/k or ↑/↓ move · n/p pages"),
     ("(sessions)", "o cycle sort · c cycle source · Enter open"),
     (
-        "(detail)",
-        "j/k move · space expand · c canonical · n/p pages",
+        "(drawer)",
+        "Enter open · j/k move · space expand · c canonical · n/p pages · Esc close",
     ),
     (
         "(search)",

@@ -109,6 +109,38 @@ pub fn maintenance_sections(st: &MaintenanceState, body_height: u16) -> (u16, u1
     (doctor_h, media_h, doctor_h + media_h)
 }
 
+/// Session drawer geometry (shared with the mouse handler).
+///
+/// The drawer is a right-aligned overlay of the body area: 55% of the
+/// width, clamped to [40, 110] columns (and to the area itself), full body
+/// height.
+pub fn drawer_rect(area: Rect) -> Rect {
+    let width = drawer_width(area.width);
+    Rect::new(
+        area.right().saturating_sub(width),
+        area.top(),
+        width,
+        area.height,
+    )
+}
+
+/// Drawer width for a terminal `width` columns.
+pub fn drawer_width(width: u16) -> u16 {
+    ((width as u32 * 55 / 100) as u16).clamp(40, 110).min(width)
+}
+
+/// Text width inside the drawer (borders + horizontal padding).
+pub fn drawer_content_width(width: u16) -> usize {
+    drawer_width(width).saturating_sub(4) as usize
+}
+
+/// Message lines visible inside the drawer for a terminal `height` rows:
+/// body height minus the drawer's header card (3 rows) and the messages
+/// card border (2 rows).
+pub fn drawer_visible_lines(height: u16) -> usize {
+    height.saturating_sub(SHELL_ROWS).saturating_sub(5) as usize
+}
+
 /// True when colors should be suppressed (`NO_COLOR` env, no-color flag).
 pub fn colors_disabled(no_color: bool) -> bool {
     no_color
@@ -203,6 +235,15 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
     };
     frame.render_widget(Paragraph::new(hints), chunks[5]);
 
+    // Session drawer: Enter from the session list (or a search jump) opens
+    // the session's details as a right-side overlay; the view underneath
+    // stays visible on the left.
+    if app.detail.is_some() {
+        let rect = drawer_rect(chunks[3]);
+        frame.render_widget(Clear, rect);
+        render_detail(frame, rect, app, no_color);
+    }
+
     // Toast overlay: transient messages (clipboard capture result, …) float
     // just above the status line until they expire.
     if let Some(toast) = &app.toast
@@ -259,7 +300,7 @@ fn render_toast(frame: &mut Frame, area: Rect, toast: &Toast, no_color: bool) {
 /// always agree. Each tab shows its number trigger (e.g. ` 2 Sessions `).
 fn render_tabs(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let layout = tab_layout(area.width);
-    let active = crate::tui::app::tab_of(app.view);
+    let active = app.view;
     let mut spans = Vec::new();
     for (i, (view, _, _)) in layout.iter().enumerate() {
         let style = if *view == active {
@@ -379,7 +420,6 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     match app.view {
         View::Dashboard => render_dashboard(frame, area, app, no_color),
         View::Sessions => render_sessions(frame, area, app, no_color),
-        View::Detail => render_detail(frame, area, app, no_color),
         View::Search => render_search(frame, area, app, no_color),
         View::Actions => render_actions(frame, area, app, no_color),
         View::Stats => render_stats(frame, area, app, no_color),
@@ -673,7 +713,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let content_w = inner_width(area);
     let head = truncate(
         &format!(
-            "{} · {} message(s) · page {} [n/p] · space expand · c canonical · Esc back",
+            "{} · {} message(s) · page {} [n/p] · space expand · c canonical · Esc close",
             d.session_id,
             d.total,
             (d.offset / crate::tui::detail::PAGE) + 1,
@@ -692,6 +732,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     if let Some(c) = &d.canonical {
         let lines: Vec<Line> = c
             .lines()
+            .skip(d.scroll)
             .take(rows[1].height.saturating_sub(2) as usize)
             .map(|line| Line::from(truncate(line, content_w)))
             .collect();
@@ -707,20 +748,24 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     }
 
     let block = card("messages", false, no_color);
+    let (lines, _) = detail_message_lines(d, content_w, no_color);
     frame.render_widget(
-        Paragraph::new(detail_message_lines(d, content_w, no_color)).block(block),
+        Paragraph::new(lines.into_iter().skip(d.scroll).collect::<Vec<_>>()).block(block),
         rows[1],
     );
 }
 
 /// The message timeline lines (selected message highlighted; expanded
-/// messages show their parts).
-fn detail_message_lines(
+/// messages show their parts, text wrapped to `w` columns) plus, per
+/// message, the index of its header line — the drawer scrolls to keep a
+/// header in view (`App::scroll_detail_to_selection`).
+pub(crate) fn detail_message_lines(
     d: &crate::tui::detail::DetailState,
     w: usize,
     no_color: bool,
-) -> Vec<Line<'static>> {
+) -> (Vec<Line<'static>>, Vec<usize>) {
     let mut out = Vec::new();
+    let mut headers = Vec::with_capacity(d.messages.len());
     for (i, m) in d.messages.iter().enumerate() {
         let selected = i == d.selected;
         let expanded = d.expanded.contains(&m.id);
@@ -751,6 +796,7 @@ fn detail_message_lines(
             });
         }
         out.push(head);
+        headers.push(out.len() - 1);
         if expanded {
             if let Some(parts) = d.cached_parts(i) {
                 for p in parts {
@@ -765,12 +811,12 @@ fn detail_message_lines(
                     };
                     out.push(meta(truncate(&head, w), no_color));
                     if let Some(t) = &p.text {
-                        for (n, chunk) in t.lines().enumerate() {
-                            if n >= 4 {
-                                out.push(meta("      … more".to_string(), no_color));
-                                break;
+                        // Full text, word-wrapped to the drawer width.
+                        for chunk in t.lines() {
+                            let indented = format!("      {chunk}");
+                            for piece in wrap_text(&indented, w) {
+                                out.push(meta(piece, no_color));
                             }
-                            out.push(meta(truncate(&format!("      {chunk}"), w), no_color));
                         }
                     }
                     if p.chunked {
@@ -784,6 +830,46 @@ fn detail_message_lines(
                 out.push(meta("   (loading parts…)".to_string(), no_color));
             }
         }
+    }
+    (out, headers)
+}
+
+/// Greedy word wrap: split `line` into chunks of at most `w` characters,
+/// breaking at whitespace where possible; words longer than `w` are
+/// hard-split. An empty line wraps to a single empty chunk (so blank lines
+/// survive).
+fn wrap_text(line: &str, w: usize) -> Vec<String> {
+    if w == 0 {
+        return vec![line.to_string()];
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut cur_w = 0usize;
+    for word in line.split_inclusive(char::is_whitespace) {
+        let word_w = word.chars().count();
+        if cur_w > 0 && cur_w + word_w > w {
+            out.push(std::mem::take(&mut cur));
+            cur_w = 0;
+        }
+        if word_w > w {
+            // Hard-split a word longer than the whole line.
+            let mut rest: Vec<char> = word.chars().collect();
+            while rest.len() > w {
+                let chunk: String = rest.drain(..w).collect();
+                out.push(chunk);
+            }
+            cur = rest.into_iter().collect();
+            cur_w = cur.chars().count();
+        } else {
+            cur.push_str(word);
+            cur_w += word_w;
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    if out.is_empty() {
+        out.push(String::new());
     }
     out
 }
@@ -1484,6 +1570,136 @@ mod tests {
             })
             .collect();
         assert!(!screen.contains("zztoastzz"), "{screen}");
+    }
+
+    #[test]
+    fn wrap_text_breaks_at_word_boundaries() {
+        assert_eq!(
+            wrap_text("hello world foo", 11),
+            vec!["hello ", "world foo"]
+        );
+        assert_eq!(wrap_text("short", 10), vec!["short"]);
+        // Blank lines survive wrapping.
+        assert_eq!(wrap_text("", 10), vec![""]);
+    }
+
+    #[test]
+    fn wrap_text_hard_splits_overlong_words() {
+        assert_eq!(wrap_text("abcdefgh", 3), vec!["abc", "def", "gh"]);
+        assert_eq!(wrap_text("ab abcdefgh", 3), vec!["ab ", "abc", "def", "gh"]);
+    }
+
+    #[test]
+    fn drawer_geometry_is_right_aligned_and_clamped() {
+        let area = Rect::new(0, 3, 80, 19);
+        let r = drawer_rect(area);
+        assert_eq!(r.width, 44); // 55% of 80
+        assert_eq!(r.right(), 80);
+        assert_eq!(r.top(), 3);
+        assert_eq!(r.height, 19);
+        // Wide terminals cap at 110 columns; tiny ones never exceed the area.
+        assert_eq!(drawer_rect(Rect::new(0, 3, 200, 19)).width, 110);
+        assert_eq!(drawer_rect(Rect::new(0, 3, 30, 5)).width, 30);
+        assert_eq!(drawer_content_width(80), 40);
+        // 24-row terminal: 24 - 5 shell rows - 5 drawer chrome = 14 lines.
+        assert_eq!(drawer_visible_lines(24), 14);
+    }
+
+    /// A detail state with one expanded message (built by hand, no DB).
+    fn manual_detail() -> crate::tui::detail::DetailState {
+        use atrain_core::listing::{MessageRow, PartRow};
+        let msg = MessageRow {
+            id: "m0".into(),
+            session_id: "s0".into(),
+            seq: 0,
+            role: "user".into(),
+            timestamp: 0,
+            model_id: None,
+            input_tokens: None,
+            output_tokens: None,
+            cost_usd: None,
+            metadata_json: None,
+        };
+        let part = PartRow {
+            id: "p0".into(),
+            message_id: "m0".into(),
+            seq: 0,
+            kind: "text".into(),
+            text: Some("drawer content here".into()),
+            tool_name: None,
+            tool_args_json: None,
+            is_error: None,
+            chunked: false,
+        };
+        let mut parts = std::collections::HashMap::new();
+        parts.insert("m0".to_string(), vec![part]);
+        let mut expanded = std::collections::HashSet::new();
+        expanded.insert("m0".to_string());
+        crate::tui::detail::DetailState {
+            session_id: "s0".into(),
+            title: Some("drawer session".into()),
+            total: 1,
+            offset: 0,
+            messages: vec![msg],
+            parts,
+            selected: 0,
+            expanded,
+            canonical: None,
+            scroll: 0,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn drawer_overlays_the_right_side_of_the_body() {
+        let mut app = seeded_app();
+        app.detail = Some(manual_detail());
+        let buf = render_app(&app, false);
+        let rows = |x0: u16, x1: u16| -> String {
+            (3..22)
+                .map(|y| {
+                    let row: String = (x0..x1)
+                        .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
+                        .collect();
+                    format!("{row}\n")
+                })
+                .collect()
+        };
+        // The drawer (right side, x >= 36 at 80 cols) shows session content.
+        let right = rows(36, 80);
+        assert!(right.contains("drawer session"), "{right}");
+        assert!(right.contains("drawer content here"), "{right}");
+        // The underlying view stays visible on the left, untouched.
+        let left = rows(0, 36);
+        assert!(left.contains("Staging"), "{left}");
+        assert!(!left.contains("drawer content"), "{left}");
+    }
+
+    #[test]
+    fn expanded_part_text_wraps_inside_the_drawer() {
+        let mut app = seeded_app();
+        let mut d = manual_detail();
+        // One long line: must wrap onto several lines, not truncate.
+        d.parts.get_mut("m0").unwrap()[0].text = Some("word ".repeat(40));
+        app.detail = Some(d);
+        let buf = render_app(&app, false);
+        let right: String = (3..22)
+            .map(|y| {
+                let row: String = (36..80)
+                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
+                    .collect();
+                format!("{row}\n")
+            })
+            .collect();
+        // Content width is 40 (44 - 4); 200 chars need >= 5 wrapped lines.
+        let content_lines = right.lines().filter(|l| l.contains("word")).count();
+        assert!(content_lines >= 5, "{right}");
+        // Part text is no longer truncated with an ellipsis (the drawer's
+        // one-line header still may be).
+        assert!(
+            !right.lines().any(|l| l.contains("word") && l.contains('…')),
+            "{right}"
+        );
     }
 
     #[test]

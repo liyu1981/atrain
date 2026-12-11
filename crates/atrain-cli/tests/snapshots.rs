@@ -125,12 +125,61 @@ fn snapshot_confirmation_prompt() {
 }
 
 #[test]
-fn detail_view_snapshot_placeholder_without_session() {
+fn session_drawer_snapshot() {
     let mut app = seeded_app();
-    app.view = View::Detail;
+    press(&mut app, KeyCode::Char('s'));
+    // Open the drawer over the sessions view (hand-built state, no DB).
+    app.detail = Some(manual_detail());
     let s = snap(&app);
-    assert!(s.contains("atrain · Session detail"));
-    assert!(s.contains("no session open"));
+    // The underlying view does not change; the drawer overlays it.
+    assert!(s.contains("atrain · Sessions"), "{s}");
+    assert!(s.contains("drawer session"), "{s}");
+    assert!(s.contains("drawer content here"), "{s}");
+}
+
+/// A detail state with one expanded message (built by hand, no DB).
+fn manual_detail() -> atrain_cli::tui::detail::DetailState {
+    use atrain_core::listing::{MessageRow, PartRow};
+    let msg = MessageRow {
+        id: "m0".into(),
+        session_id: "s0".into(),
+        seq: 0,
+        role: "user".into(),
+        timestamp: 0,
+        model_id: None,
+        input_tokens: None,
+        output_tokens: None,
+        cost_usd: None,
+        metadata_json: None,
+    };
+    let part = PartRow {
+        id: "p0".into(),
+        message_id: "m0".into(),
+        seq: 0,
+        kind: "text".into(),
+        text: Some("drawer content here".into()),
+        tool_name: None,
+        tool_args_json: None,
+        is_error: None,
+        chunked: false,
+    };
+    let mut parts = std::collections::HashMap::new();
+    parts.insert("m0".to_string(), vec![part]);
+    let mut expanded = std::collections::HashSet::new();
+    expanded.insert("m0".to_string());
+    atrain_cli::tui::detail::DetailState {
+        session_id: "s0".into(),
+        title: Some("drawer session".into()),
+        total: 1,
+        offset: 0,
+        messages: vec![msg],
+        parts,
+        selected: 0,
+        expanded,
+        canonical: None,
+        scroll: 0,
+        error: None,
+    }
 }
 
 #[test]
@@ -151,7 +200,7 @@ fn every_documented_key_is_bound() {
     }
     // View-specific rows exist.
     assert!(documented.iter().any(|k| k.contains("sessions")));
-    assert!(documented.iter().any(|k| k.contains("detail")));
+    assert!(documented.iter().any(|k| k.contains("drawer")));
     assert!(documented.iter().any(|k| k.contains("search")));
     assert!(documented.iter().any(|k| k.contains("actions")));
     assert!(documented.iter().any(|k| k.contains("maint")));

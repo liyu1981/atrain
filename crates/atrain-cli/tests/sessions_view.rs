@@ -333,8 +333,11 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
 
     let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
+    let view_before = app.view;
     app.open_detail(sid, Some("detail session".into()));
-    assert_eq!(app.view, atrain_cli::tui::View::Detail);
+    // The drawer opens over the current view; it does not switch views.
+    assert_eq!(app.view, view_before);
+    assert!(app.detail.is_some());
     let d = app.detail.as_ref().unwrap();
     assert_eq!(d.total, 60);
     assert_eq!(d.messages.len(), 25); // one page, not all 60
@@ -368,12 +371,12 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     ));
     assert_eq!(app.detail.as_ref().unwrap().offset, 25);
 
-    // Esc returns to the sessions list.
+    // Esc closes the drawer; the view underneath is unchanged.
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Esc,
         crossterm::event::KeyModifiers::NONE,
     ));
-    assert_eq!(app.view, atrain_cli::tui::View::Sessions);
+    assert_eq!(app.view, view_before);
     assert!(app.detail.is_none());
 }
 
@@ -496,12 +499,14 @@ fn search_view_runs_and_jumps_to_detail_row() {
     let out = render_rows(&app);
     assert!(out.contains("search s-b"), "{out}");
 
-    // Enter on the hit jumps to the detail view with the right row selected.
+    // Enter on the hit opens the drawer with the right row selected; the
+    // search view stays underneath.
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Enter,
         crossterm::event::KeyModifiers::NONE,
     ));
-    assert_eq!(app.view, atrain_cli::tui::View::Detail);
+    assert_eq!(app.view, atrain_cli::tui::View::Search);
+    assert!(app.detail.is_some());
     let d = app.detail.as_ref().unwrap();
     assert_eq!(d.session_id, "s-b");
     let sel = &d.messages[d.selected];

@@ -20,6 +20,24 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
     if app.confirm.is_some() || app.help_open || app.running.is_some() {
         return !app.quit;
     }
+    // The session drawer overlays the view and owns the mouse while open:
+    // the wheel scrolls its content, clicks do nothing (Esc closes it).
+    if app.detail.is_some() {
+        match mouse.kind {
+            MouseEventKind::ScrollDown => {
+                if let Some(d) = app.detail.as_mut() {
+                    d.scroll = d.scroll.saturating_add(3);
+                }
+            }
+            MouseEventKind::ScrollUp => {
+                if let Some(d) = app.detail.as_mut() {
+                    d.scroll = d.scroll.saturating_sub(3);
+                }
+            }
+            _ => {}
+        }
+        return !app.quit;
+    }
     match mouse.kind {
         MouseEventKind::Down(MouseButton::Left) => click(app, mouse.column, mouse.row),
         // Wheel moves the selection exactly like the up/down keys, so every
@@ -199,5 +217,36 @@ mod tests {
         on_mouse(&mut app, mouse(MouseEventKind::ScrollUp, 0, 5));
         assert_eq!(app.view, View::Actions);
         assert_eq!(app.actions.selected, 0);
+    }
+
+    #[test]
+    fn drawer_owns_the_wheel_and_ignores_clicks() {
+        let mut app = App::new();
+        app.view = View::Sessions;
+        app.detail = Some(crate::tui::detail::DetailState {
+            session_id: "s".into(),
+            title: None,
+            total: 0,
+            offset: 0,
+            messages: Vec::new(),
+            parts: std::collections::HashMap::new(),
+            selected: 0,
+            expanded: std::collections::HashSet::new(),
+            canonical: None,
+            scroll: 0,
+            error: None,
+        });
+        // The wheel scrolls the drawer content.
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 60, 10));
+        assert_eq!(app.detail.as_ref().unwrap().scroll, 3);
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollUp, 60, 10));
+        assert_eq!(app.detail.as_ref().unwrap().scroll, 0);
+        // Clicks do nothing — they never reach the view underneath.
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 10, 10),
+        );
+        assert_eq!(app.view, View::Sessions);
+        assert!(app.detail.is_some());
     }
 }

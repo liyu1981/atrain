@@ -192,7 +192,8 @@ atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class
 </tr>
 </tbody>
 </table>
-<p><code>Enter</code> from the session list opens the detail view. <code>q</code> quits from any
+<p><code>Enter</code> from the session list opens the session drawer (a details panel sliding in
+from the right). <code>q</code> quits from any
 view; <code>Esc</code> goes back one level (and quits from the dashboard).
 <code>Ctrl-C</code> quits from anywhere. <code>Ctrl-Y</code> captures the current screen as
 plain text and copies it to the clipboard via an <strong>OSC 52</strong> escape sequence:
@@ -224,7 +225,7 @@ mouse        click tabs and list rows · wheel moves the selection
 r            refresh current view
 (sessions)   / filter · j/k or ↑/↓ move · n/p pages
 (sessions)   o cycle sort · c cycle source · Enter open
-(detail)     j/k move · space expand · c canonical · n/p pages
+(drawer)     Enter open · j/k move · space expand · c canonical · n/p pages · Esc close
 (search)     / edit query · Enter run · j/k select · Enter jump
 (actions)    j/k select · Enter ask y/N (never pushes)
 (maint)      j/k select · Enter ask y/N (verify/rebuild/prune/doctor)
@@ -237,15 +238,19 @@ y / n        answer a confirmation prompt
 <li><code>j</code>/<code>k</code> or arrows move; <code>n</code>/<code>p</code> page.</li>
 <li><code>o</code> cycles sort order (<code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code>).</li>
 <li><code>c</code> cycles source (<code>all</code>, <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...).</li>
-<li><code>Enter</code> opens the detail view.</li>
+<li><code>Enter</code> opens the session drawer.</li>
 </ul>
-<h2 id="terminal-ui--session-detail">Session detail</h2>
-<p>The timeline is virtualized: one page of messages at a time, with parts loaded lazily
-per message. <code>space</code> expands or collapses the selected message, <code>c</code> opens the canonical
-record inspector, and <code>n</code>/<code>p</code> page through messages.</p>
+<h2 id="terminal-ui--session-detail">Session drawer</h2>
+<p><code>Enter</code> on a session opens a drawer from the right edge of the screen; the view
+underneath stays visible on the left and switching views (or <code>Esc</code>) closes it again.
+The timeline is virtualized: one page of messages at a time, with parts loaded lazily
+per message. <code>space</code> expands or collapses the selected message — expanded text is
+<strong>word-wrapped</strong> to the drawer width instead of truncated — <code>c</code> opens the canonical
+record inspector, <code>n</code>/<code>p</code> page through messages, and <code>j</code>/<code>k</code> (or the mouse wheel)
+scroll so the selection stays in view.</p>
 <h2 id="terminal-ui--search-view">Search view</h2>
-<p>Type a query and press <code>Enter</code>. Results show snippets; <code>j</code>/<code>k</code> select and <code>Enter</code> jumps
-to the exact message row in the detail view. FTS5 syntax applies, including quoted
+<p>Type a query and press <code>Enter</code>. Results show snippets; <code>j</code>/<code>k</code> select and <code>Enter</code> opens the session drawer at
+the exact message row. FTS5 syntax applies, including quoted
 phrases and <code>"*"</code> for everything.</p>
 <h2 id="terminal-ui--scan-seal-save">Scan / Seal / Save</h2>
 <p>The actions view reports staged and sealed byte counts and offers:</p>

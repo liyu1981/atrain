@@ -1,9 +1,10 @@
-//! Session detail view state (P5-4).
+//! Session drawer state (P5-4, drawer since the card refresh).
 //!
 //! Virtualized timeline: only a page of messages is loaded at a time, and
-//! parts are loaded lazily per message (cached). Collapsible parts and a
-//! canonical inspector (raw metadata JSON of the selected message) are
-//! included. All data comes from the query layer.
+//! parts are loaded lazily per message (cached, full text — the drawer
+//! wraps it instead of truncating). Collapsible parts, a canonical
+//! inspector (raw metadata JSON of the selected message) and a line scroll
+//! offset are included. All data comes from the query layer.
 
 use std::collections::{HashMap, HashSet};
 
@@ -12,8 +13,6 @@ use atrain_core::query::QueryConnection;
 
 /// Messages loaded per page.
 pub const PAGE: i64 = 25;
-/// Part text shown per line when expanded.
-pub const TEXT_COLS: usize = 76;
 
 pub struct DetailState {
     pub session_id: String,
@@ -30,6 +29,10 @@ pub struct DetailState {
     pub expanded: HashSet<String>,
     /// Canonical inspector content for the selected message (`c` toggles).
     pub canonical: Option<String>,
+    /// First visible line of the flat message/canonical line list (the
+    /// drawer scrolls this to keep the selection in view; the mouse wheel
+    /// moves it directly).
+    pub scroll: usize,
     pub error: Option<String>,
 }
 
@@ -45,6 +48,7 @@ impl DetailState {
             selected: 0,
             expanded: HashSet::new(),
             canonical: None,
+            scroll: 0,
             error: None,
         };
         st.total = atrain_core::listing::session_message_count(conn, session_id).unwrap_or(0);
@@ -73,8 +77,10 @@ impl DetailState {
             return &[];
         };
         if !self.parts.contains_key(&msg.id) {
+            // Full text: the drawer wraps part text to its width instead of
+            // truncating it to a preview.
             let parts =
-                atrain_core::listing::message_parts(conn, &msg.id, TEXT_COLS).unwrap_or_default();
+                atrain_core::listing::message_parts(conn, &msg.id, usize::MAX).unwrap_or_default();
             self.parts.insert(msg.id.clone(), parts);
         }
         self.parts.get(&msg.id).map(Vec::as_slice).unwrap_or(&[])
@@ -104,6 +110,8 @@ impl DetailState {
         let Some(m) = self.messages.get(i) else {
             return;
         };
+        // The inspector is fresh content: start at its top.
+        self.scroll = 0;
         let mut map = serde_json::Map::new();
         map.insert("id".into(), serde_json::json!(m.id));
         map.insert("session_id".into(), serde_json::json!(m.session_id));
@@ -186,6 +194,7 @@ mod tests {
             selected: 0,
             expanded: HashSet::new(),
             canonical: None,
+            scroll: 0,
             error: None,
         };
         st.toggle_expand(0);
@@ -213,6 +222,7 @@ mod tests {
             selected: 0,
             expanded: HashSet::new(),
             canonical: None,
+            scroll: 0,
             error: None,
         };
         st.next_page();
