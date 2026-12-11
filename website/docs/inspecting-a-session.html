@@ -177,7 +177,7 @@ re-importable via canonical export/import workflows.</p>
 <span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
@@ -186,8 +186,8 @@ re-importable via canonical export/import workflows.</p>
 </code></pre></div>
 
 <h2 id="inspecting-a-session--where-the-data-comes-from">Where the data comes from</h2>
-<p><code>show</code> resolves the session through <code>atrain.sessions.jsonl</code>, finds its shard in
-<code>atrain.index.jsonl</code>, and streams the records directly from the shard. It does not
+<p><code>show</code> resolves the session through <code>atrain/atrain.sessions.jsonl</code>, finds its shard in
+<code>atrain/atrain.index.jsonl</code>, and streams the records directly from the shard. It does not
 require the query database, so it still works after deleting <code>.atrain/query.db</code>. The
 shard remains the source of truth.</p>
 <h2 id="inspecting-a-session--compare-two-sessions">Compare two sessions</h2>

@@ -229,8 +229,8 @@ a Git LFS copy).</p>
 <p>Local init, staging, sealing, and browsing work without LFS. Pushing shards does not.
 Install Git LFS and run:</p>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
-git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/shards/**/*.jsonl.zst&#39;</span>
-git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/media/**/*.pack.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
 </code></pre></div>
 
 <h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">Clone has LFS pointer files instead of shards</h3>
@@ -259,7 +259,7 @@ atrain<span class="w"> </span>query<span class="w"> </span>rebuild
 </code></pre></div>
 
 <p>This does not touch committed shards or catalogs. Annotations are in
-<code>annotations.jsonl</code>, so they survive.</p>
+<code>atrain/annotations.jsonl</code>, so they survive.</p>
 <h2 id="recovery-and-troubleshooting--backups">Backups</h2>
 <ul>
 <li><strong>Committed archive</strong> — clone/push the repository, including LFS objects.</li>

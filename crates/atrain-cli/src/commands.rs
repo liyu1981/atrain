@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 
 use atrain_core::archive;
 use atrain_core::catalog::{self, SessionCatalogEntry, ShardIndexEntry};
-use atrain_core::config::Repo;
+use atrain_core::config::{self, Repo};
 use atrain_core::error::{Error, Result};
 use atrain_core::ids;
 use atrain_core::model::{
@@ -52,17 +52,7 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
         created.push("atrain.toml".into());
     }
 
-    let gitignore = root.join(".gitignore");
-    let ignore_text = std::fs::read_to_string(&gitignore).unwrap_or_default();
-    if !ignore_text.lines().any(|l| l.trim() == "/.atrain/") {
-        use std::io::Write;
-        let mut f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&gitignore)?;
-        writeln!(f, "\n# atrain local state\n/.atrain/\n*.db-wal\n*.db-shm\n")?;
-        created.push(".gitignore entries".into());
-    }
+    let gitignore_changed = config::ensure_gitignore_rule(&root)?;
 
     let gitattributes = root.join(".gitattributes");
     if !gitattributes.exists() {
@@ -70,23 +60,29 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
         created.push(".gitattributes".into());
     }
 
-    for name in [
-        "atrain.index.jsonl",
-        "atrain.sessions.jsonl",
-        "annotations.jsonl",
-        "media.index.jsonl",
-    ] {
-        let path = root.join(name);
-        if !path.exists() {
-            std::fs::write(&path, "")?;
-            created.push(name.into());
-        }
-    }
-
     // Local state directories + instance ID.
     let repo = Repo::open(&root)?;
     repo.ensure_local_dirs()?;
     repo.instance_id()?;
+    if gitignore_changed {
+        created.push(".gitignore entries".into());
+    }
+
+    // Catalog files live under the archive directory (atrain/ by default).
+    for (name, path) in [
+        ("atrain.index.jsonl", repo.index_path()),
+        ("atrain.sessions.jsonl", repo.sessions_path()),
+        ("annotations.jsonl", repo.annotations_path()?),
+        ("media.index.jsonl", repo.media_index_path()),
+    ] {
+        if !path.exists() {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&path, "")?;
+            created.push(name.into());
+        }
+    }
 
     if git_lfs {
         let lfs = std::process::Command::new("git")
@@ -94,7 +90,10 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
             .output();
         match lfs {
             Ok(out) if out.status.success() => {
-                for pattern in ["/shards/**/*.jsonl.zst", "/media/**/*.pack.zst"] {
+                for pattern in [
+                    "/atrain/shards/**/*.jsonl.zst",
+                    "/atrain/media/**/*.pack.zst",
+                ] {
                     let _ = std::process::Command::new("git")
                         .args(["lfs", "track", pattern])
                         .current_dir(&root)

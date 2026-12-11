@@ -183,7 +183,7 @@ impl<'a> MediaPackWriter<'a> {
         self.index.entries.insert(
             entry.id.clone(),
             MediaIndexEntry {
-                pack: pack_name(self.pack_seq),
+                pack: pack_name(&self.repo.manifest.archive.media_dir, self.pack_seq),
                 ..entry.clone()
             },
         );
@@ -210,7 +210,7 @@ impl<'a> MediaPackWriter<'a> {
         encoder.finish()?;
         self.buffer.clear();
         self.pack_seq = seq + 1;
-        self.written.push(pack_name(seq));
+        self.written.push(pack_name(&self.repo.manifest.archive.media_dir, seq));
         Ok(())
     }
 
@@ -223,8 +223,10 @@ impl<'a> MediaPackWriter<'a> {
     }
 }
 
-fn pack_name(seq: u64) -> String {
-    format!("media/pack-{seq:04}.pack.zst")
+/// Repo-root-relative pack path for an index entry. `entry.pack` is joined
+/// onto the repo root by readers, so it must include the configured media dir.
+fn pack_name(media_dir: &str, seq: u64) -> String {
+    format!("{media_dir}/pack-{seq:04}.pack.zst")
 }
 
 fn count_packs(media_dir: &Path) -> Result<u64> {

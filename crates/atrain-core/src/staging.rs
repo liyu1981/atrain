@@ -474,11 +474,12 @@ mod tests {
         CursorState::default().save(&repo).unwrap();
         assert!(store.sessions_dir.starts_with(repo.atrain_dir()));
         assert!(repo.atrain_dir().starts_with(tmp.path()));
-        // Nothing outside .atrain except the manifest itself.
+        // Nothing outside .atrain except the manifest and the auto-managed
+        // .gitignore (which keeps .atrain/ uncommitted).
         for entry in std::fs::read_dir(tmp.path()).unwrap() {
             let name = entry.unwrap().file_name().into_string().unwrap();
             assert!(
-                name == "atrain.toml" || name == ".atrain",
+                name == "atrain.toml" || name == ".atrain" || name == ".gitignore",
                 "unexpected: {name}"
             );
         }

@@ -301,7 +301,7 @@ enabled = false
     // Index entry referencing it.
     std::fs::write(
         repo.index_path(),
-        r#"{"shard_id":"big","path":"shards/big.jsonl.zst","record_codec":"jsonl","compression":"zstd","tool_version":"0.0.0","created_at":1,"source_kinds":["synthetic"],"logical_sha256":"aaa","file_sha256":"bbb","bytes":200,"uncompressed_bytes":200,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+        r#"{"shard_id":"big","path":"atrain/shards/big.jsonl.zst","record_codec":"jsonl","compression":"zstd","tool_version":"0.0.0","created_at":1,"source_kinds":["synthetic"],"logical_sha256":"aaa","file_sha256":"bbb","bytes":200,"uncompressed_bytes":200,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
 "#,
     )
     .unwrap();
@@ -899,7 +899,7 @@ enabled = false
     std::fs::write(&shard, vec![0u8; 200]).unwrap();
     std::fs::write(
         repo.index_path(),
-        r#"{"shard_id":"big","path":"shards/big.jsonl.zst","record_codec":"jsonl","compression":"zstd","tool_version":"0","created_at":1,"source_kinds":[],"logical_sha256":"aaa","file_sha256":"bbb","bytes":200,"uncompressed_bytes":200,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
+        r#"{"shard_id":"big","path":"atrain/shards/big.jsonl.zst","record_codec":"jsonl","compression":"zstd","tool_version":"0","created_at":1,"source_kinds":[],"logical_sha256":"aaa","file_sha256":"bbb","bytes":200,"uncompressed_bytes":200,"record_count":1,"session_count":1,"session_first_started_at":1,"session_last_started_at":1}
 "#,
     )
     .unwrap();

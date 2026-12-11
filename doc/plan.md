@@ -64,15 +64,17 @@ atrain/
 │   ├── execution-plan.md       # phases, tasks, dependencies, gates
 │   └── research-notes.md       # observed source formats, sizes, compression tests
 ├── atrain.toml                 # committed manifest/meta file (human-editable)
-├── atrain.index.jsonl          # append-only shard catalog (plain Git, tiny)
-├── atrain.sessions.jsonl       # append-only session -> shard catalog (plain Git)
-├── media.index.jsonl           # append-only media blob -> pack index (plain Git)
-├── annotations.jsonl           # append-only tags/notes (plain Git, tiny)
+├── atrain/                     # all archive data (created by `atrain init`)
+│   ├── atrain.index.jsonl      # append-only shard catalog (plain Git, tiny)
+│   ├── atrain.sessions.jsonl   # append-only session -> shard catalog (plain Git)
+│   ├── annotations.jsonl       # append-only tags/notes (plain Git, tiny)
+│   ├── shards/YYYY/MM/<shard>.jsonl.zst   # immutable canonical record shards (Git LFS)
+│   │                                      # .cbor.zst when record_codec = "cbor"
+│   └── media/                  # optional binary media packs (Git LFS)
+│       ├── media.index.jsonl   # append-only media blob -> pack index (plain Git)
+│       └── YYYY/MM/<pack>.pack.zst
 ├── dict/atrain-v1.zdict        # versioned zstd dictionary (~64 KiB, plain Git)
-├── shards/YYYY/MM/<shard>.jsonl.zst   # immutable canonical record shards (Git LFS)
-│                                      # .cbor.zst when record_codec = "cbor"
-├── media/YYYY/MM/<pack>.pack.zst      # optional binary media packs (Git LFS)
-├── .gitattributes              # LFS rules for shards/ and media/
+├── .gitattributes              # LFS rules for atrain/shards/ and atrain/media/
 ├── .gitignore                  # local staging/query/cache, locks, logs
 └── fixtures/                   # small, anonymized test inputs
 ```
@@ -108,9 +110,10 @@ Notes:
   catalog. SQLite exists only in `<repo_root>/.atrain/query.db` for browse/query and is
   always disposable.
 - Shards accumulate many sessions; they are not one-per-session. See section 8.
-- The data files live at the repository root because the repository itself is the
-  archive. Alternatively, code and data can live in separate repos later; all commands
-  take `--repo <path>` and `--index <path>`.
+- All archive data lives under the `atrain/` directory (shards, catalogs, and media
+  packs), keeping the repository root clean; paths are configured in `[archive]`
+  of `atrain.toml`. Alternatively, code and data can live in separate repos later;
+  all commands take `--repo <path>` and `--index <path>`.
 - Because shards are LFS-tracked, code CI must clone with LFS smudge disabled.
   Document `GIT_LFS_SKIP_SMUDGE=1 git clone ...` for contributors who only build.
 - Local-only state (staging, query DB, cache, locks, logs, instance ID) lives in
@@ -164,8 +167,8 @@ immutable archive, and derived query. Only the archive is committed.
                               │ zstd canonical JSONL/CBOR    │
                               └───────┬──────────────┬───────┘
                                       ▼              ▼
-                        shards/.../*.jsonl.zst   atrain.index.jsonl
-                        + media packs            atrain.sessions.jsonl
+                        atrain/shards/.../*.jsonl.zst   atrain/atrain.index.jsonl
+                        + media packs                  atrain/atrain.sessions.jsonl
                                       │
                                       ▼
                               ┌──────────────────────────────┐
@@ -524,7 +527,7 @@ Decision:
 |---|---|---|---|---|---|
 | Source | agent stores | pi/PiG JSONL, opencode SQLite | Read-only | Source-owned | Raw evidence |
 | Staging/ingest | `<repo_root>/.atrain/staging/` + local cursor state | canonical JSONL/CBOR session fragments | No | Yes | Accumulate parsed sessions |
-| Archive | `shards/`, `media/`, shard index, session catalog, media index | zstd canonical records, binary media packs | Yes (LFS + plain Git) | **No** (append-only) | Durable history |
+| Archive | `atrain/shards/`, `atrain/media/`, shard index, session catalog, media index | zstd canonical records, binary media packs | Yes (LFS + plain Git) | **No** (append-only) | Durable history |
 | Query | `<repo_root>/.atrain/query.db` | SQLite + FTS | No | Yes (derived) | Browse/search/stats |
 
 Rules:
@@ -674,9 +677,9 @@ to new archive data.
 `.gitattributes` (conceptual):
 
 ```
-/shards/**/*.jsonl.zst filter=lfs diff=lfs merge=lfs -text
-/shards/**/*.cbor.zst  filter=lfs diff=lfs merge=lfs -text
-/media/**/*.pack.zst   filter=lfs diff=lfs merge=lfs -text
+/atrain/shards/**/*.jsonl.zst filter=lfs diff=lfs merge=lfs -text
+/atrain/shards/**/*.cbor.zst  filter=lfs diff=lfs merge=lfs -text
+/atrain/media/**/*.pack.zst   filter=lfs diff=lfs merge=lfs -text
 ```
 
 Never LFS-track `atrain.toml`, `atrain.index.jsonl`, `atrain.sessions.jsonl`,
@@ -815,11 +818,11 @@ min_version = "0.1.0"
 created_at = "2026-12-10T00:00:00Z"
 
 [archive]
-shard_dir = "shards"
-media_dir = "media"
-index_file = "atrain.index.jsonl"
-sessions_file = "atrain.sessions.jsonl"
-annotations_file = "annotations.jsonl"
+shard_dir = "atrain/shards"
+media_dir = "atrain/media"
+index_file = "atrain/atrain.index.jsonl"
+sessions_file = "atrain/atrain.sessions.jsonl"
+annotations_file = "atrain/annotations.jsonl"
 record_codec = "jsonl"          # "jsonl" | "cbor"
 compression = "zstd"
 zstd_level = 9
@@ -879,10 +882,10 @@ Rules:
 - `atrain.toml` is the only committed config. Local overrides go in
   `<repo_root>/.atrain/config.toml` (gitignored) and are merged on top.
 - Scan statistics, counts, and last-run times live in the local query DB or in
-  `atrain.index.jsonl`, not in the manifest, to avoid churn.
+  `atrain/atrain.index.jsonl`, not in the manifest, to avoid churn.
 - `atrain init` writes the manifest, `.gitattributes`, `.gitignore`, the empty catalogs,
   and the local staging/query directories. `--git-lfs` runs `git lfs install` and tracks
-  `shards/` and `media/`.
+  `atrain/shards/` and `atrain/media/`.
 
 ---
 

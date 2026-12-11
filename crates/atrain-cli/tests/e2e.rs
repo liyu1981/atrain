@@ -38,7 +38,7 @@ fn atrain(home: &Path, repo: &Path, args: &[&str]) -> Value {
 }
 
 fn session_hashes(root: &Path) -> Vec<String> {
-    let text = std::fs::read_to_string(root.join("atrain.sessions.jsonl")).unwrap();
+    let text = std::fs::read_to_string(root.join("atrain/atrain.sessions.jsonl")).unwrap();
     let mut hashes: Vec<String> = text
         .lines()
         .map(|line| {

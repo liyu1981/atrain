@@ -262,7 +262,7 @@ reserved for future custom rules. The CLI scan pipeline always redacts. See
 <li>parent/root session IDs for sub-agent topology</li>
 </ul>
 <p>Binary media is never inlined in records. It is stored once by content hash in
-zstd-compressed packs under <code>media/</code>, with <code>media.index.jsonl</code> mapping hashes to pack,
+zstd-compressed packs under <code>atrain/media/</code>, with <code>atrain/media/media.index.jsonl</code> mapping hashes to pack,
 offset, and length.</p>
 <h2 id="scanning-real-sessions--verify-the-result">Verify the result</h2>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sealed vs query-db health</span>

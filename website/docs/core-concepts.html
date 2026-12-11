@@ -148,7 +148,7 @@ different lifetime and a different safety story.</p>
 .atrain/staging/        local, disposable, never committed
         │  seal
         ▼
-shards/*.zst + catalogs      immutable, committed with Git (+ LFS)
+atrain/shards + catalogs     immutable, committed with Git (+ LFS)
         │  project
         ▼
 .atrain/query.db       local SQLite + FTS5, disposable, rebuildable
@@ -203,7 +203,7 @@ and writes (or replaces) a session fragment there. Staging is:</p>
 picked up on a later scan.</p>
 <h2 id="core-concepts--shards-and-catalogs">Shards and catalogs</h2>
 <p><code>atrain seal</code> packs whole staged sessions into immutable shards:</p>
-<div class="highlight"><pre><span></span><code>shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
 </code></pre></div>
 
 <p>Each shard is a zstd-compressed canonical record stream:</p>
@@ -224,19 +224,19 @@ text catalogs are plain Git and line-mergeable:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>atrain.index.jsonl</code></td>
+<td><code>atrain/atrain.index.jsonl</code></td>
 <td>One line per shard: path, file hash, logical hash, sizes, counts</td>
 </tr>
 <tr>
-<td><code>atrain.sessions.jsonl</code></td>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
 <td>Session ID → shard mapping</td>
 </tr>
 <tr>
-<td><code>annotations.jsonl</code></td>
+<td><code>atrain/annotations.jsonl</code></td>
 <td>Tags and notes, appended without rewriting shards</td>
 </tr>
 <tr>
-<td><code>media.index.jsonl</code></td>
+<td><code>atrain/media/media.index.jsonl</code></td>
 <td>Content hash → media pack, offset, length</td>
 </tr>
 </tbody>

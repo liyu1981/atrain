@@ -24,6 +24,7 @@ below before contributing.
 crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
 crates/atrain-cli/    # `atrain` binary (CLI + TUI in one binary)
 atrain.toml           # committed archive manifest (template)
+atrain/               # archive data: shards/, catalogs, media (created by `atrain init`)
 fixtures/             # anonymized/synthetic test inputs
 .atrain/              # local-only state (gitignored): staging, query DB, locks, logs
 ```
@@ -33,7 +34,7 @@ fixtures/             # anonymized/synthetic test inputs
 ```sh
 atrain init                 # create atrain.toml, catalogs, and .atrain/ local state
 atrain stage-synthetics -n 3 # stage deterministic synthetic sessions (dev aid)
-atrain seal                 # seal staged sessions into shards/ + catalogs
+atrain seal                 # seal staged sessions into atrain/shards/ + catalogs
 atrain verify               # re-hash every indexed shard against the catalogs
 atrain query rebuild        # rebuild the disposable .atrain/query.db from shards
 atrain ls                   # list sealed sessions (newest first)
@@ -149,7 +150,7 @@ in real opencode `summary.diffs` rows).
 ### Media packs
 
 Binary blobs (images and attachments) never live in record streams. They
-are written to zstd-compressed packs under `media/` (Git LFS tracked) with
+are written to zstd-compressed packs under `atrain/media/` (Git LFS tracked) with
 a plain-JSONL index mapping `blake3(content)` to pack, offset, and length.
 Duplicate blobs are stored once. `[media].store_images` accepts `separate`
 (default) or `none`. Missing or corrupt packs are reported as integrity
@@ -218,7 +219,7 @@ atrain annotate <session> --note "reviewed 2026-11-01"
 atrain annotations --kind tag
 ```
 
-Annotations live in `annotations.jsonl` (plain Git, never shards), are
+Annotations live in `atrain/annotations.jsonl` (plain Git, never shards), are
 materialized into the query DB, and survive query rebuilds — no shard
 rewrite is ever needed.
 
@@ -306,13 +307,13 @@ no push, zero new LFS objects.
 Git LFS in the same GitHub repo (single repository). Free tier: 1 GB storage
 + 1 GB bandwidth/month; paid packs $5 per 50 GB. Revisit if the archive
 approaches ~10 GB or the bandwidth limit. LFS scope is limited to
-`shards/**/*.jsonl.zst`, `shards/**/*.cbor.zst`, and `media/**/*.pack.zst`;
-plain-text catalogs stay in plain Git.
+`atrain/shards/**/*.jsonl.zst`, `atrain/shards/**/*.cbor.zst`, and
+`atrain/media/**/*.pack.zst`; plain-text catalogs stay in plain Git.
 
 ## Archive format spec
 
 ### Shards
-A shard is one zstd-compressed file under `shards/YYYY/MM/<shard-id>.jsonl.zst`,
+A shard is one zstd-compressed file under `atrain/shards/YYYY/MM/<shard-id>.jsonl.zst`,
 tracked by Git LFS. Its canonical record stream (JSONL, sorted keys) is:
 
 ```
@@ -334,11 +335,11 @@ trigger gets a dedicated shard (reported as oversized). Every committed
 shard is under the hard cap (256 MiB; target 64 MiB).
 
 ### Catalogs (plain Git, never LFS)
-- `atrain.index.jsonl` — one line per shard: `shard_id`, `path`,
+- `atrain/atrain.index.jsonl` — one line per shard: `shard_id`, `path`,
   `file_sha256`, `logical_sha256`, `bytes`, `uncompressed_bytes`, counts.
-- `atrain.sessions.jsonl` — one line per session → shard mapping.
-- `annotations.jsonl` — tags/notes, never shard-rewritten on rebuild.
-- `media.index.jsonl` — `blake3(content)` → pack, offset, length.
+- `atrain/atrain.sessions.jsonl` — one line per session → shard mapping.
+- `atrain/annotations.jsonl` — tags/notes, never shard-rewritten on rebuild.
+- `atrain/media/media.index.jsonl` — `blake3(content)` → pack, offset, length.
 
 ### Query DB (disposable, derived)
 `.atrain/query.db` (SQLite, WAL) is materialized from shards on

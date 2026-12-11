@@ -130,19 +130,19 @@ impl Default for ArchiveSection {
 }
 
 fn default_shard_dir() -> String {
-    "shards".into()
+    "atrain/shards".into()
 }
 fn default_media_dir() -> String {
-    "media".into()
+    "atrain/media".into()
 }
 fn default_index_file() -> String {
-    "atrain.index.jsonl".into()
+    "atrain/atrain.index.jsonl".into()
 }
 fn default_sessions_file() -> String {
-    "atrain.sessions.jsonl".into()
+    "atrain/atrain.sessions.jsonl".into()
 }
 fn default_annotations_file() -> String {
-    "annotations.jsonl".into()
+    "atrain/annotations.jsonl".into()
 }
 fn default_record_codec() -> String {
     "jsonl".into()
@@ -427,6 +427,9 @@ impl Repo {
             )));
         }
         let manifest = load_manifest(&manifest_path)?;
+        // Local state is never committed: keep `.atrain/` in .gitignore so
+        // every command, not just `atrain init`, maintains the rule.
+        ensure_gitignore_rule(&root)?;
         Ok(Repo { root, manifest })
     }
 
@@ -447,6 +450,14 @@ impl Repo {
         }
         // staging/sessions is created by the staging store on demand.
         Ok(())
+    }
+
+    pub fn media_dir(&self) -> PathBuf {
+        self.root.join(&self.manifest.archive.media_dir)
+    }
+
+    pub fn media_index_path(&self) -> PathBuf {
+        self.media_dir().join("media.index.jsonl")
     }
 
     pub fn staging_dir(&self) -> PathBuf {
@@ -505,6 +516,28 @@ fn canonicalize_or_abs(p: &Path) -> Result<PathBuf> {
     } else {
         Ok(p.to_path_buf())
     }
+}
+
+/// Ensure `<root>/.gitignore` ignores `/.atrain/`, appending the rule (plus
+/// transient SQLite patterns) when missing. Idempotent; returns whether the
+/// file changed.
+pub fn ensure_gitignore_rule(root: &Path) -> Result<bool> {
+    let gitignore = root.join(".gitignore");
+    let text = std::fs::read_to_string(&gitignore).unwrap_or_default();
+    let covered = text.lines().any(|l| {
+        let t = l.trim();
+        t == "/.atrain/" || t == ".atrain/"
+    });
+    if covered {
+        return Ok(false);
+    }
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&gitignore)?;
+    writeln!(f, "\n# atrain local state\n/.atrain/\n*.db-wal\n*.db-shm\n")?;
+    Ok(true)
 }
 
 /// Parse `atrain.toml`. Local-state paths must stay under `.atrain/`.

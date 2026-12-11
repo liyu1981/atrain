@@ -232,8 +232,8 @@ atrain-managed hooks. Existing user hooks are left alone.</p>
 <h2 id="git-automation--git-lfs">Git LFS</h2>
 <p>Sealed shards and media packs are stored in Git LFS. <code>atrain init --git-lfs</code> runs
 <code>git lfs install</code> and tracks:</p>
-<div class="highlight"><pre><span></span><code>/shards/**/*.jsonl.zst
-/media/**/*.pack.zst
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
 </code></pre></div>
 
 <p>Catalogs and annotations stay in plain Git. The recommended hosting layout is LFS in
@@ -265,32 +265,32 @@ may already have fetched them.</p>
 <td>Yes</td>
 </tr>
 <tr>
-<td><code>atrain.index.jsonl</code></td>
+<td><code>atrain/atrain.index.jsonl</code></td>
 <td>Git</td>
 <td>Yes</td>
 </tr>
 <tr>
-<td><code>atrain.sessions.jsonl</code></td>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
 <td>Git</td>
 <td>Yes</td>
 </tr>
 <tr>
-<td><code>annotations.jsonl</code></td>
+<td><code>atrain/annotations.jsonl</code></td>
 <td>Git</td>
 <td>Yes</td>
 </tr>
 <tr>
-<td><code>media.index.jsonl</code></td>
+<td><code>atrain/media/media.index.jsonl</code></td>
 <td>Git</td>
 <td>Yes</td>
 </tr>
 <tr>
-<td><code>shards/**/*.zst</code></td>
+<td><code>atrain/shards/**/*.zst</code></td>
 <td>Git LFS</td>
 <td>Yes</td>
 </tr>
 <tr>
-<td><code>media/**/*.pack.zst</code></td>
+<td><code>atrain/media/**/*.pack.zst</code></td>
 <td>Git LFS</td>
 <td>Yes</td>
 </tr>

@@ -23,11 +23,12 @@ min_version = "0.1.0"
 created_at = "<fill: ISO-8601 UTC, set by `atrain init`>"
 
 [archive]
-shard_dir = "shards"
-media_dir = "media"
-index_file = "atrain.index.jsonl"
-sessions_file = "atrain.sessions.jsonl"
-annotations_file = "annotations.jsonl"
+# All archive data lives under the atrain/ directory (created by `atrain init`).
+shard_dir = "atrain/shards"
+media_dir = "atrain/media"
+index_file = "atrain/atrain.index.jsonl"
+sessions_file = "atrain/atrain.sessions.jsonl"
+annotations_file = "atrain/annotations.jsonl"
 record_codec = "jsonl" # "jsonl" | "cbor"
 compression = "zstd"
 zstd_level = 9

@@ -32,11 +32,12 @@ fn init_creates_manifest_dirs_and_catalogs() {
     assert!(root.join(".gitignore").is_file());
     let ignore = std::fs::read_to_string(root.join(".gitignore")).unwrap();
     assert!(ignore.contains("/.atrain/"));
+    assert!(root.join("atrain").is_dir(), "atrain/ archive dir should exist");
     for name in [
-        "atrain.index.jsonl",
-        "atrain.sessions.jsonl",
-        "annotations.jsonl",
-        "media.index.jsonl",
+        "atrain/atrain.index.jsonl",
+        "atrain/atrain.sessions.jsonl",
+        "atrain/annotations.jsonl",
+        "atrain/media/media.index.jsonl",
     ] {
         assert!(root.join(name).is_file(), "{name} should exist");
     }
@@ -96,7 +97,7 @@ fn synthetic_end_to_end() {
     assert_eq!(env["data"]["sessions"], serde_json::json!(3));
     assert_eq!(env["data"]["dry_run"], Value::Bool(true));
     assert_eq!(env["data"]["sealed"], serde_json::json!(0));
-    assert!(!tmp.path().join("shards").exists());
+    assert!(!tmp.path().join("atrain").join("shards").exists());
 
     // Real seal.
     let env = run_json(&["--repo", root, "--json", "seal"]);
@@ -207,7 +208,7 @@ fn verify_detects_tampered_shard() {
 }
 
 fn atrain_shard_path(root: &std::path::Path) -> std::path::PathBuf {
-    let index = std::fs::read_to_string(root.join("atrain.index.jsonl")).unwrap();
+    let index = std::fs::read_to_string(root.join("atrain/atrain.index.jsonl")).unwrap();
     let line = index.lines().next().unwrap();
     let v: Value = serde_json::from_str(line).unwrap();
     root.join(v["path"].as_str().unwrap())

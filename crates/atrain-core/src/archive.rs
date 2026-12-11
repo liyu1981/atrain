@@ -715,12 +715,13 @@ mod tests {
         assert_eq!(w.session_count, 2);
         assert!(w.record_count >= 5); // header + 2 sessions + 2 messages + footer
         assert!(w.bytes < w.uncompressed_bytes, "text must compress");
-        // Path layout: shards/YYYY/MM/<shard_id>.jsonl.zst
+        // Path layout: atrain/shards/YYYY/MM/<shard_id>.jsonl.zst
         let comps: Vec<&str> = w.path.split('/').collect();
-        assert_eq!(comps[0], "shards");
-        assert_eq!(comps[1].len(), 4, "year component: {}", w.path);
-        assert_eq!(comps[2].len(), 2, "month component: {}", w.path);
-        assert_eq!(comps[3], format!("{}.jsonl.zst", w.shard_id));
+        assert_eq!(comps[0], "atrain");
+        assert_eq!(comps[1], "shards");
+        assert_eq!(comps[2].len(), 4, "year component: {}", w.path);
+        assert_eq!(comps[3].len(), 2, "month component: {}", w.path);
+        assert_eq!(comps[4], format!("{}.jsonl.zst", w.shard_id));
 
         // Read back and verify.
         let path = repo.root.join(&w.path);

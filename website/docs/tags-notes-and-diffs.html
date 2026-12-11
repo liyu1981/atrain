@@ -140,7 +140,7 @@
           <p class="page-lede">Annotate sessions without rewriting shards, and compare two sessions structurally.</p>
         </header>
 <p>Shards are immutable, so atrain keeps human metadata in a separate append-only file.
-Tags and notes live in <code>annotations.jsonl</code> (plain Git, never LFS) and are materialized
+Tags and notes live in <code>atrain/annotations.jsonl</code> (plain Git, never LFS) and are materialized
 into the query database. No shard is ever rewritten to add a note.</p>
 <h2 id="tags-notes-and-diffs--add-a-tag">Add a tag</h2>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
@@ -169,7 +169,7 @@ shows every session tagged for review.</p>
 <li><strong>Mergeable</strong> — plain JSONL lines merge far more cleanly than rewritten binary
   shards.</li>
 <li><strong>Rebuild-safe</strong> — annotations survive <code>atrain query rebuild</code> because they are
-  replayed into the new database from <code>annotations.jsonl</code>.</li>
+  replayed into the new database from <code>atrain/annotations.jsonl</code>.</li>
 <li><strong>Cheap</strong> — no decompression, recompression, or LFS upload for a one-word note.</li>
 </ul>
 <h2 id="tags-notes-and-diffs--compare-sessions">Compare sessions</h2>
@@ -186,7 +186,7 @@ shows every session tagged for review.</p>
 "did the retry change the tool calls?" or "where did these two runs diverge?".</p>
 <h2 id="tags-notes-and-diffs--export-annotations">Export annotations</h2>
 <p>Annotations are part of the query database and are included where relevant in
-<code>--json</code> output. For a durable copy, <code>annotations.jsonl</code> is already a plain-text file
+<code>--json</code> output. For a durable copy, <code>atrain/annotations.jsonl</code> is already a plain-text file
 in the archive repository; back it up with the rest of the repository.</p>
 <p>Next: <a href="exporting.html">Exporting</a>.</p>
       </article>

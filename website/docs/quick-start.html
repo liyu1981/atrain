@@ -155,8 +155,8 @@ atrain<span class="w"> </span>init
 <p>You should see output like:</p>
 <div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
   created atrain.toml
-  created .gitignore entries
   created .gitattributes
+  created .gitignore entries
   created atrain.index.jsonl
   created atrain.sessions.jsonl
   created annotations.jsonl
@@ -184,7 +184,7 @@ development and demo aid, not the way real histories enter the archive.</p>
 <p>Staging lives in <code>.atrain/staging/</code> and is never committed.</p>
 <h2 id="quick-start--3-seal-staging-into-shards">3. Seal staging into shards</h2>
 <p>Sealing packs the staged sessions into immutable, zstd-compressed shards under
-<code>shards/YYYY/MM/</code> and appends lines to the catalogs.</p>
+<code>atrain/shards/YYYY/MM/</code> and appends lines to the catalogs.</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
 </code></pre></div>
 
