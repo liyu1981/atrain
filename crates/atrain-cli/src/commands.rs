@@ -133,12 +133,13 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
     }
     if !quiet && !json_mode {
         println!(
-            "scanned {} file(s): {} skipped, {} re-parsed, {} appended, {} new session(s)",
+            "scanned {} file(s): {} skipped, {} re-parsed, {} appended, {} new session(s), {} errors",
             report.discovered,
             report.skipped,
             report.re_parsed,
             report.appended,
-            report.new_sessions
+            report.new_sessions,
+            report.errors
         );
     }
     Ok(json!({
@@ -147,6 +148,7 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
         "re_parsed": report.re_parsed,
         "appended": report.appended,
         "new_sessions": report.new_sessions,
+        "errors": report.errors,
     }))
 }
 

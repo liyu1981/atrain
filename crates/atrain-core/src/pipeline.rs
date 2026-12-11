@@ -21,6 +21,8 @@ pub struct IngestReport {
     pub re_parsed: usize,
     pub appended: usize,
     pub new_sessions: usize,
+    /// Files that failed to parse (skipped, scan continues).
+    pub errors: usize,
 }
 
 /// Drive one ingest pass over the configured pi/PiG source roots.
@@ -81,7 +83,19 @@ pub fn run_with_progress(
                 // Parse the whole file: fragments are replaced wholesale and
                 // the file is the source of truth. (A true byte-range delta is
                 // a P3 optimisation; correctness first.)
-                let mut frag = parser.parse_file(path)?;
+                // A single bad file must not abort the whole scan — report it
+                // as an error and keep going.
+                let mut frag = match parser.parse_file(path) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        report.errors += 1;
+                        eprintln!(
+                            "warning: skipping {}: {e}",
+                            path.display()
+                        );
+                        continue;
+                    }
+                };
                 // Redact secrets from all record text before staging.
                 for r in &mut frag.records {
                     redact_record(r);
