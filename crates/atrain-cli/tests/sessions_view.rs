@@ -556,8 +556,8 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
 
     // Rendered view shows byte counts (exit checklist: exact counts).
     let out = render_rows(&app);
-    assert!(out.contains("staging:"), "{out}");
-    assert!(out.contains("sealed:"), "{out}");
+    assert!(out.contains("Staging"), "{out}");
+    assert!(out.contains("Sealed"), "{out}");
 }
 
 #[test]
@@ -587,8 +587,8 @@ fn stats_view_matches_cli_stats_json() {
     assert!(rollups.contains_key("tool_usage"));
 
     let out = render_rows(&app);
-    assert!(out.contains("storage:"), "{out}");
-    assert!(out.contains("projected LFS growth"), "{out}");
+    assert!(out.contains("Storage"), "{out}");
+    assert!(out.contains("projected growth"), "{out}");
     assert!(out.contains("by source:"), "{out}");
     assert!(out.contains("tool usage:"), "{out}");
 }
@@ -611,7 +611,7 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
 
     // Doctor report rendered.
     let out = render_rows(&app);
-    assert!(out.contains("doctor:"), "{out}");
+    assert!(out.contains("doctor"), "{out}");
     assert!(out.contains("operations"), "{out}");
     assert!(app.maintenance.doctor.is_some());
 

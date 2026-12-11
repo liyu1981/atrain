@@ -42,8 +42,10 @@ fn snapshot_dashboard() {
     let app = seeded_app();
     let s = snap(&app);
     assert!(s.contains("atrain · Dashboard"));
-    assert!(s.contains("staging: 0 session(s)"));
-    assert!(s.contains("health: ok"));
+    // Card-based dashboard: stat cards + contents.
+    assert!(s.contains("Staging"));
+    assert!(s.contains("0 session(s)"));
+    assert!(s.contains("Health"));
 }
 
 #[test]
@@ -74,7 +76,7 @@ fn snapshot_actions() {
     assert_eq!(app.view, View::Actions);
     let s = snap(&app);
     assert!(s.contains("atrain · Scan / Seal / Save"));
-    assert!(s.contains("staging:"));
+    assert!(s.contains("Staging"));
     assert!(s.contains("Seal staged sessions into shards"));
 }
 
@@ -85,7 +87,7 @@ fn snapshot_stats() {
     assert_eq!(app.view, View::Stats);
     let s = snap(&app);
     assert!(s.contains("atrain · Stats & budget"));
-    assert!(s.contains("storage:"));
+    assert!(s.contains("Storage"));
 }
 
 #[test]
@@ -95,7 +97,7 @@ fn snapshot_maintenance() {
     assert_eq!(app.view, View::Maintenance);
     let s = snap(&app);
     assert!(s.contains("atrain · Maintenance"));
-    assert!(s.contains("doctor:"));
+    assert!(s.contains("doctor"));
     assert!(s.contains("operations"));
 }
 

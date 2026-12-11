@@ -123,6 +123,8 @@ pub struct App {
     /// Last known terminal width (kept for mouse hit-testing; updated on
     /// resize events).
     pub term_width: u16,
+    /// Last known terminal height (mouse hit-testing; updated on resize).
+    pub term_height: u16,
 }
 
 /// A destructive/expensive operation awaiting explicit confirmation.
@@ -163,6 +165,7 @@ impl App {
             maintenance: MaintenanceState::default(),
             query_conn: None,
             term_width: 80,
+            term_height: 24,
         }
     }
 

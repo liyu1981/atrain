@@ -10,7 +10,10 @@ use crossterm::event::{
 };
 
 use crate::tui::app::{App, View};
-use crate::tui::render::{tab_at, BODY_TOP, TAB_ROW};
+use crate::tui::render::{
+    tab_at, maintenance_sections, sessions_cards_fit, card_scroll, ACTIONS_OPS_TOP,
+    BODY_TOP, SESSION_CARD_H, SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW,
+};
 
 /// Handle one mouse event. Returns false when the app should quit.
 pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
@@ -64,16 +67,28 @@ fn click(app: &mut App, x: u16, y: u16) {
     }
 }
 
-/// Sessions body: [filter line, column header, rows…]. A click selects the
-/// row and opens its detail, like Enter does.
+/// Sessions body: [toolbar card, card list]. A click selects the card
+/// under the cursor and opens its detail, like Enter does. The list
+/// scrolls with the selection, so the window offset comes from the same
+/// geometry helper the renderer uses.
 fn click_session_row(app: &mut App, row: u16) {
     if app.sessions.error.is_some() {
         return;
     }
-    let Some(idx) = row.checked_sub(2) else {
+    if row < SESSION_TOOLBAR_H {
         return;
-    };
-    let idx = idx as usize;
+    }
+    let body_h = app.term_height.saturating_sub(SHELL_ROWS);
+    let fit = sessions_cards_fit(body_h.saturating_sub(SESSION_TOOLBAR_H));
+    if fit == 0 {
+        return;
+    }
+    let scroll = card_scroll(app.sessions.selected, fit);
+    let in_window = (row - SESSION_TOOLBAR_H) / SESSION_CARD_H;
+    if in_window as usize >= fit {
+        return;
+    }
+    let idx = scroll + in_window as usize;
     if idx >= app.sessions.visible().len() {
         return;
     }
@@ -83,12 +98,13 @@ fn click_session_row(app: &mut App, row: u16) {
     }
 }
 
-/// Actions body: [staging, sealed, blank, header, ops…].
+/// Actions body: [stat cards row, operations card (border + ops…),
+/// result].
 fn click_action(app: &mut App, row: u16) {
     if app.status_snapshot.is_none() {
         return;
     }
-    let Some(idx) = row.checked_sub(4) else {
+    let Some(idx) = row.checked_sub(ACTIONS_OPS_TOP) else {
         return;
     };
     let idx = idx as usize;
@@ -100,19 +116,18 @@ fn click_action(app: &mut App, row: u16) {
     app.request_confirm(action);
 }
 
-/// Maintenance body: optional doctor section, optional media line, blank,
-/// header, then the operations list.
+/// Maintenance body: [doctor card?, media card?, operations card, last
+/// result?]. The operations card position comes from the same layout
+/// helper the renderer uses.
 fn click_maintenance_op(app: &mut App, row: u16) {
     let st = &app.maintenance;
-    let mut ops_start = 0u16;
-    if let Some(report) = &st.doctor {
-        ops_start += 1 + report.checks.len().min(8) as u16 + report.warnings.len().min(3) as u16;
-    }
-    if st.media.is_some() {
-        ops_start += 1;
-    }
-    ops_start += 2; // blank line + section header
-    let idx = row.saturating_sub(ops_start) as usize;
+    let body_h = app.term_height.saturating_sub(SHELL_ROWS);
+    let (_, _, ops_top) = maintenance_sections(st, body_h);
+    // First operations line = card border row + 1.
+    let Some(idx) = row.checked_sub(ops_top + 1) else {
+        return;
+    };
+    let idx = idx as usize;
     if idx >= crate::tui::maintenance::OPS.len() {
         return;
     }

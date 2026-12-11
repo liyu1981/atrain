@@ -47,9 +47,10 @@ pub fn run(mut app: App, repo_arg: Option<PathBuf>, no_color: bool) -> io::Resul
     execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout))?;
 
-    // Track the terminal width for mouse hit-testing of the tab bar.
-    if let Ok((w, _)) = terminal::size() {
+    // Track the terminal size for mouse hit-testing of the tab bar/cards.
+    if let Ok((w, h)) = terminal::size() {
         app.term_width = w;
+        app.term_height = h;
     }
 
     let result = event_loop(&mut terminal, &mut app, no_color);
@@ -83,8 +84,9 @@ fn event_loop(
                         return Ok(());
                     }
                 }
-                Event::Resize(w, _) => {
+                Event::Resize(w, h) => {
                     app.term_width = w;
+                    app.term_height = h;
                 }
                 Event::Mouse(mouse) => {
                     let keep_running = mouse::on_mouse(app, mouse);
