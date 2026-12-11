@@ -231,6 +231,7 @@ mod tests {
             messages: Vec::new(),
             parts: std::collections::HashMap::new(),
             selected: 0,
+            msg_scroll: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
             content_scroll: 0,

@@ -18,7 +18,6 @@ use atrain_core::status::{StatsSnapshot, StatusSnapshot};
 use crate::tui::actions::ActionsState;
 use crate::tui::detail::DetailState;
 use crate::tui::maintenance::MaintenanceState;
-use crate::tui::render;
 use crate::tui::search::SearchState;
 use crate::tui::sessions::SessionsState;
 
@@ -661,8 +660,9 @@ impl App {
         !self.quit
     }
 
-    /// Scroll the drawer's content panel so the selected message stays in view.
-    /// `content_scroll` is the first visible line in the bottom panel.
+    /// Scroll the drawer's panels so the selected message stays in view.
+    /// `msg_scroll` is the first visible row in the top message-list panel;
+    /// `content_scroll` is the first visible line in the bottom content panel.
     fn scroll_detail_to_selection(&mut self) {
         let Some(d) = self.detail.as_ref() else {
             return;
@@ -670,15 +670,17 @@ impl App {
         if d.canonical.is_some() {
             return; // the canonical inspector owns the scroll instead
         }
-        let _w = render::drawer_content_width(self.term_width);
-        // Message list panel shows ~10 messages; ensure selected is visible.
-        let msg_visible = 10usize;
+        // Top message-list panel: ensure the selected message is visible.
+        // The panel shows up to ~6 rows; keep selected within [msg_scroll, msg_scroll + visible).
+        let msg_visible = 6usize;
         let d = self.detail.as_mut().unwrap();
-        if d.selected < msg_visible / 2 {
-            // top area: no scroll needed for message list (it always starts at 0)
+        if d.selected < d.msg_scroll {
+            d.msg_scroll = d.selected;
+        } else if d.selected >= d.msg_scroll.saturating_add(msg_visible) {
+            d.msg_scroll = d.selected.saturating_sub(msg_visible - 1);
         }
-        // Content panel scroll: keep content_scroll at 0 when selection changes;
-        // user scrolls content manually with mouse wheel or it stays at top.
+        // Content panel scroll: reset to 0 when selection changes;
+        // user scrolls content manually with mouse wheel.
         d.content_scroll = 0;
     }
 
@@ -692,6 +694,7 @@ impl App {
             messages: Vec::new(),
             parts: std::collections::HashMap::new(),
             selected: 0,
+            msg_scroll: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
             content_scroll: 0,
@@ -1040,6 +1043,7 @@ mod tests {
             messages,
             parts: std::collections::HashMap::new(),
             selected: 0,
+            msg_scroll: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
             content_scroll: 0,

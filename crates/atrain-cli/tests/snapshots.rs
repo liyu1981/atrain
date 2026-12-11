@@ -177,6 +177,7 @@ fn manual_detail() -> atrain_cli::tui::detail::DetailState {
         messages: vec![msg],
         parts,
         selected: 0,
+        msg_scroll: 0,
         expanded,
         canonical: None,
         content_scroll: 0,

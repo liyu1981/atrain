@@ -126,7 +126,7 @@ pub fn drawer_rect(area: Rect) -> Rect {
 
 /// Drawer width for a terminal `width` columns.
 pub fn drawer_width(width: u16) -> u16 {
-    ((width as u32 * 55 / 100) as u16).clamp(40, 110).min(width)
+    ((width as u32 * 80 / 100) as u16).clamp(60, 140).min(width)
 }
 
 /// Text width inside the drawer (borders + horizontal padding).
@@ -762,10 +762,16 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         return;
     }
 
-    // Top panel: message list.
+    // Top panel: message list with scroll indicators.
     let msg_list_w = content_w;
+    let msg_visible = rows[1].height.saturating_sub(2) as usize; // minus borders
+    let total_msgs = d.messages.len();
+    let visible_end = (d.msg_scroll + msg_visible).min(total_msgs);
+    let visible_range = d.msg_scroll..visible_end;
+
     let mut msg_lines: Vec<Line> = Vec::new();
-    for (i, m) in d.messages.iter().enumerate() {
+    for i in visible_range {
+        let m = &d.messages[i];
         let selected = i == d.selected;
         let tok = match (m.input_tokens, m.output_tokens) {
             (Some(a), Some(b)) => format!("[{a}→{b}]"),
@@ -795,6 +801,18 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         }
         msg_lines.push(line);
     }
+
+    // Scroll indicators at top/bottom of the message list panel.
+    if total_msgs > msg_visible {
+        if d.msg_scroll > 0 {
+            // Add ▲ indicator at the top by prepending
+            msg_lines.insert(0, Line::from("▲ more above").dim());
+        }
+        if visible_end < total_msgs {
+            msg_lines.push(Line::from("▼ more below").dim());
+        }
+    }
+
     let msg_block = card("messages", false, no_color);
     frame.render_widget(
         Paragraph::new(msg_lines).block(msg_block),
@@ -867,14 +885,18 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         content_lines.push(Line::from(meta("(no message selected)".to_string(), no_color)));
     }
 
-    // Apply content scroll.
+    // Apply content scroll. Pad with empty lines so the panel is fully
+    // cleared (no leftover characters from previously drawn content).
     let visible_h = rows[2].height.saturating_sub(2) as usize;
     let skip = d.content_scroll.min(content_lines.len());
-    let content_lines: Vec<Line> = content_lines
+    let mut content_lines: Vec<Line> = content_lines
         .into_iter()
         .skip(skip)
         .take(visible_h)
         .collect();
+    while content_lines.len() < visible_h {
+        content_lines.push(Line::from(""));
+    }
 
     frame.render_widget(
         Paragraph::new(content_lines).block(content_block),
@@ -1721,14 +1743,14 @@ mod tests {
     fn drawer_geometry_is_right_aligned_and_clamped() {
         let area = Rect::new(0, 3, 80, 19);
         let r = drawer_rect(area);
-        assert_eq!(r.width, 44); // 55% of 80
+        assert_eq!(r.width, 64); // 80% of 80
         assert_eq!(r.right(), 80);
         assert_eq!(r.top(), 3);
         assert_eq!(r.height, 19);
-        // Wide terminals cap at 110 columns; tiny ones never exceed the area.
-        assert_eq!(drawer_rect(Rect::new(0, 3, 200, 19)).width, 110);
+        // Wide terminals cap at 140 columns; tiny ones never exceed the area.
+        assert_eq!(drawer_rect(Rect::new(0, 3, 200, 19)).width, 140);
         assert_eq!(drawer_rect(Rect::new(0, 3, 30, 5)).width, 30);
-        assert_eq!(drawer_content_width(80), 40);
+        assert_eq!(drawer_content_width(80), 60);
         // 24-row terminal: 24 - 5 shell rows - 5 drawer chrome = 14 lines.
         assert_eq!(drawer_visible_lines(24), 14);
     }
@@ -1771,6 +1793,7 @@ mod tests {
             messages: vec![msg],
             parts,
             selected: 0,
+            msg_scroll: 0,
             expanded,
             canonical: None,
             content_scroll: 0,
@@ -1793,12 +1816,12 @@ mod tests {
                 })
                 .collect()
         };
-        // The drawer (right side, x >= 36 at 80 cols) shows session content.
-        let right = rows(36, 80);
+        // The drawer (right side, x >= 16 at 80 cols with 80% width) shows session content.
+        let right = rows(16, 80);
         assert!(right.contains("drawer session"), "{right}");
         assert!(right.contains("drawer content here"), "{right}");
         // The underlying view stays visible on the left, untouched.
-        let left = rows(0, 36);
+        let left = rows(0, 16);
         assert!(left.contains("Staging"), "{left}");
         assert!(!left.contains("drawer content"), "{left}");
     }
@@ -1813,15 +1836,15 @@ mod tests {
         let buf = render_app(&app, false);
         let right: String = (3..22)
             .map(|y| {
-                let row: String = (36..80)
+                let row: String = (16..80)
                     .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
                     .collect();
                 format!("{row}\n")
             })
             .collect();
-        // Content width is 40 (44 - 4); 200 chars need >= 5 wrapped lines.
+        // Content width is 50 (60 - 4 - 6); 200 chars need >= 4 wrapped lines.
         let content_lines = right.lines().filter(|l| l.contains("word")).count();
-        assert!(content_lines >= 5, "{right}");
+        assert!(content_lines >= 4, "{right}");
         // Part text is no longer truncated with an ellipsis (the drawer's
         // one-line header still may be).
         assert!(

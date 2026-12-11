@@ -25,6 +25,8 @@ pub struct DetailState {
     pub parts: HashMap<String, Vec<PartRow>>,
     /// Selected message index within the page (top panel selection).
     pub selected: usize,
+    /// Scroll offset within the top message-list panel (for scrollbar).
+    pub msg_scroll: usize,
     /// Message ids whose parts are expanded (collapsible parts in bottom panel).
     pub expanded: HashSet<String>,
     /// Canonical inspector content for the selected message (`c` toggles).
@@ -44,6 +46,7 @@ impl DetailState {
             messages: Vec::new(),
             parts: HashMap::new(),
             selected: 0,
+            msg_scroll: 0,
             expanded: HashSet::new(),
             canonical: None,
             content_scroll: 0,
@@ -60,6 +63,7 @@ impl DetailState {
             Ok(msgs) => {
                 self.messages = msgs;
                 self.selected = self.selected.min(self.messages.len().saturating_sub(1));
+                self.msg_scroll = 0;
                 self.error = None;
             }
             Err(e) => {
@@ -148,12 +152,14 @@ impl DetailState {
         if (self.offset + PAGE) < self.total as i64 {
             self.offset += PAGE;
             self.selected = 0;
+            self.msg_scroll = 0;
         }
     }
 
     pub fn prev_page(&mut self) {
         self.offset = (self.offset - PAGE).max(0);
         self.selected = 0;
+        self.msg_scroll = 0;
     }
 
     pub fn move_sel(&mut self, delta: isize) {
@@ -195,6 +201,7 @@ mod tests {
             messages: vec![msg("m0", 0), msg("m1", 1)],
             parts: HashMap::new(),
             selected: 0,
+            msg_scroll: 0,
             expanded: HashSet::new(),
             canonical: None,
             content_scroll: 0,
@@ -223,6 +230,7 @@ mod tests {
             messages: vec![msg("m", 0)],
             parts: HashMap::new(),
             selected: 0,
+            msg_scroll: 0,
             expanded: HashSet::new(),
             canonical: None,
             content_scroll: 0,
