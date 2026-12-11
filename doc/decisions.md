@@ -22,6 +22,8 @@ remains ambiguous.
 | 11 | v1 sources: pi, pi-in-go/PiG, opencode only. | plan §7, §9 `[sources]` |
 | 12 | Redaction on by default; home paths preserved unless configured otherwise. | plan §12, §9 `[privacy]` |
 | 13 | Git sync: single writer; catalog merge is a recovery tool only. | plan §8.11 |
+| 14 | Shard organization with committer separation: top-level committer hash directory preserves content-determined shard IDs and query-layer invariants. | plan §8 (shard layout) + decision-deferred.md (migration plan) |
+| 15 | Shard reorg analysis recorded as ADR; committer‑namespace directory added atop content-determined shard IDs. | doc/decisions.md (this file) |
 
 ## Explicitly deferred (not v1 blocking)
 
