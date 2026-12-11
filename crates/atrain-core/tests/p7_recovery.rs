@@ -13,7 +13,8 @@ use atrain_core::query::QueryDb;
 use atrain_core::staging::SessionFragment;
 
 fn seed_sealed(dir: &std::path::Path, n: usize) -> (Repo, Vec<ShardIndexEntry>) {
-    std::fs::write(dir.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(dir.join("atrain")).unwrap();
+    std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let repo = Repo::open(dir).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;
@@ -182,8 +183,9 @@ fn cli_verify_reports_corrupt_shard() {
         .arg("t")
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1\n[sources.pi]\nenabled = false\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
     )
     .unwrap();

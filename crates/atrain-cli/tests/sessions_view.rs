@@ -10,7 +10,9 @@ use atrain_core::staging::SessionFragment;
 use serde_json::{Map, json};
 
 fn seed(dir: &std::path::Path, n: usize) {
-    std::fs::write(dir.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(dir.join("atrain")).unwrap();
+    std::fs::create_dir_all(dir.join("atrain")).unwrap();
+    std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let repo = atrain_core::config::Repo::open(dir).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;
@@ -244,7 +246,9 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     use atrain_core::model::{PartKind, PartRecord};
     let dir = tempfile::tempdir().unwrap();
     // Seed a session with 60 messages, each with one part.
-    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;
@@ -384,7 +388,9 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
 #[test]
 fn search_view_runs_and_jumps_to_detail_row() {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;
@@ -526,7 +532,9 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
         "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
         serde_json::to_string(&fixtures.display().to_string()).unwrap()
     );
-    std::fs::write(repo_root.join("atrain.toml"), manifest).unwrap();
+    std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+    std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+    std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest).unwrap();
 
     let mut app = atrain_cli::tui::App::new();
     app.open_repo(repo_root.clone());
@@ -621,10 +629,14 @@ fn stats_view_matches_cli_stats_json() {
 fn maintenance_view_doctor_and_confirm_gated_ops() {
     use crossterm::event::{KeyCode, KeyModifiers};
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let repo_root = dir.path().join("repo");
     std::fs::create_dir_all(&repo_root).unwrap();
-    std::fs::write(repo_root.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+    std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+    std::fs::write(repo_root.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
 
     let mut app = atrain_cli::tui::App::new();
     app.open_repo(repo_root);

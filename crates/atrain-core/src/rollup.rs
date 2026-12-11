@@ -236,7 +236,8 @@ mod tests {
 
     fn seed() -> (tempfile::TempDir, Repo) {
         let tmp = tempfile::tempdir().unwrap();
-        std::fs::write(tmp.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(tmp.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = Repo::open(tmp.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
 

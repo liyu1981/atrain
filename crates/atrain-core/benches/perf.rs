@@ -136,7 +136,8 @@ fn synth_sessions(n: usize, text_len: usize) -> Vec<SessionFragment> {
 /// Seed a repo with `n` sealed sessions and return (repo, fragment_count).
 fn seed_sealed(n: usize, text_len: usize) -> (Repo, usize) {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let repo = Repo::open(dir.path()).unwrap();
     repo.ensure_local_dirs().unwrap();
     let sessions = synth_sessions(n, text_len);
@@ -240,7 +241,8 @@ fn bench_seal(c: &mut Criterion) {
             &sessions,
             |b, sessions| {
                 let dir = tempfile::tempdir().unwrap();
-                std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+                std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+                std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
                 let repo = Repo::open(dir.path()).unwrap();
                 repo.ensure_local_dirs().unwrap();
                 b.iter(|| {

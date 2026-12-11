@@ -29,7 +29,9 @@ fn snap(app: &App) -> String {
 fn seeded_app() -> App {
     // Empty repo: enough for shell-level snapshots of every view.
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let mut app = App::new();
     app.open_repo(dir.path().to_path_buf());
     // Keep the tempdir alive for the process lifetime of the test.

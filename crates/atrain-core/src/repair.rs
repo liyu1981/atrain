@@ -112,7 +112,8 @@ mod tests {
     #[test]
     fn repair_removes_corrupt_shard_and_rebuilds() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
 

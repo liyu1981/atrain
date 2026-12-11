@@ -103,7 +103,7 @@ impl PiAdapter {
         expand_tilde(rel)
     }
 
-    /// Build the adapters enabled in `atrain.toml`, in stable order (pi,
+    /// Build the adapters enabled in `atrain/atrain.toml`, in stable order (pi,
     /// pig). Roots come from `[sources.<kind>].root` when set, otherwise the
     /// default location for the kind.
     pub fn from_manifest(repo: &Repo) -> Result<Vec<Box<dyn SourceAdapter>>> {
@@ -265,8 +265,9 @@ mod tests {
     fn from_manifest_respects_enabled_and_roots() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
+        std::fs::create_dir_all(root.join("atrain")).unwrap();
         std::fs::write(
-            root.join("atrain.toml"),
+            root.join("atrain").join("atrain.toml"),
             "manifest_version = 1\n\
              [sources.pi]\nenabled = true\nroot = \"/custom/pi\"\n\
              [sources.pig]\nenabled = false\n",
@@ -284,7 +285,8 @@ mod tests {
     #[test]
     fn from_manifest_defaults_when_root_omitted() {
         let tmp = tempfile::tempdir().unwrap();
-        std::fs::write(tmp.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(tmp.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = crate::config::Repo::open(tmp.path()).unwrap();
         let adapters = PiAdapter::from_manifest(&repo).unwrap();
         // Both pi and pig default to enabled.

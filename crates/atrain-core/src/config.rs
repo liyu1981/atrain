@@ -1,4 +1,4 @@
-//! Manifest (`atrain.toml`) and repository layout (doc/plan.md sections 2, 9).
+//! Manifest (`atrain/atrain.toml`) and repository layout (doc/plan.md sections 2, 9).
 //!
 //! All local state lives under `<repo_root>/.atrain/` and is never committed.
 //! Repository root resolution: `--repo <path>` when given, otherwise the
@@ -390,7 +390,7 @@ pub struct Repo {
 
 impl Repo {
     /// Resolve the repository root: use `explicit` when given, otherwise the
-    /// current Git worktree root. The root must contain `atrain.toml`.
+    /// current Git worktree root. The root must contain `atrain/atrain.toml`.
     pub fn resolve(explicit: Option<&Path>) -> Result<Repo> {
         let root = match explicit {
             Some(p) => {
@@ -419,10 +419,10 @@ impl Repo {
                 PathBuf::from(s)
             }
         };
-        let manifest_path = root.join("atrain.toml");
+        let manifest_path = root.join("atrain").join("atrain.toml");
         if !manifest_path.is_file() {
             return Err(Error::NotInitialized(format!(
-                "no atrain.toml at {} (run `atrain init`)",
+                "no atrain/atrain.toml at {} (run `atrain init`)",
                 root.display()
             )));
         }
@@ -493,7 +493,7 @@ impl Repo {
             .to_string()
     }
 
-    /// Resolve the committer identity from `[author]` in `atrain.toml`,
+    /// Resolve the committer identity from `[author]` in `atrain/atrain.toml`,
     /// falling back to `GIT_AUTHOR_NAME`/`GIT_AUTHOR_EMAIL` env vars, then
     /// sensible defaults. Returns `(name, email)`.
     pub fn committer_identity(&self) -> (String, String) {
@@ -571,7 +571,7 @@ pub fn ensure_gitignore_rule(root: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// Parse `atrain.toml`. Local-state paths must stay under `.atrain/`.
+/// Parse `atrain/atrain.toml`. Local-state paths must stay under `.atrain/`.
 pub fn load_manifest(path: &Path) -> Result<Manifest> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| Error::Config(format!("cannot read {}: {e}", path.display())))?;

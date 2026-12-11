@@ -1397,7 +1397,9 @@ mod tests {
 
     fn seeded_app() -> App {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let mut app = App::new();
         app.open_repo(dir.path().to_path_buf());
         std::mem::forget(dir);
@@ -1489,7 +1491,9 @@ mod tests {
         // The core snapshot IS the CLI's status output; verify they share
         // the same shape by round-tripping through serde.
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
         let snap = atrain_core::status::snapshot(&repo).unwrap();
         let v = serde_json::to_value(&snap).unwrap();

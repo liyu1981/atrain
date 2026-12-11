@@ -297,7 +297,8 @@ mod tests {
         let repo_root = tmp.path().join("repo");
         std::fs::create_dir_all(&repo_root).unwrap();
         // Minimal manifest.
-        std::fs::write(repo_root.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(repo_root.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         std::fs::write(repo_root.join(".gitattributes"), "*.zst filter=lfs\n").unwrap();
         let repo = Repo::open(&repo_root).unwrap();
         repo.ensure_local_dirs().unwrap();

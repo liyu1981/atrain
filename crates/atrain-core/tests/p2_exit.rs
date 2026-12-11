@@ -19,7 +19,8 @@ fn init_repo(tmp: &tempfile::TempDir, root: &std::path::Path) -> Repo {
         serde_json::to_string(&root.display().to_string()).unwrap()
     );
     std::fs::create_dir_all(&repo_root).unwrap();
-    std::fs::write(repo_root.join("atrain.toml"), manifest_toml).unwrap();
+    std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+    std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
     let repo = Repo::open(&repo_root).unwrap();
     repo.ensure_local_dirs().unwrap();
     repo

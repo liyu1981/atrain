@@ -118,7 +118,8 @@ mod tests {
     #[test]
     fn snapshot_of_empty_repo() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         let snap = snapshot(&repo).unwrap();
@@ -131,7 +132,8 @@ mod tests {
     #[test]
     fn bytes_are_counted() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         std::fs::create_dir_all(repo.shard_dir()).unwrap();
@@ -214,7 +216,8 @@ mod stats_tests {
     #[test]
     fn stats_snapshot_empty_repo() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         let snap = stats_snapshot(&repo).unwrap();

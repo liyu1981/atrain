@@ -139,7 +139,8 @@ mod tests {
             serde_json::to_string(&fixture_root().display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
-        std::fs::write(repo_root.join("atrain.toml"), manifest_toml).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
         let repo = Repo::open(&repo_root).unwrap();
 
         // First pass: everything is a fresh parse.
@@ -200,7 +201,8 @@ mod tests {
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
-        std::fs::write(repo_root.join("atrain.toml"), manifest_toml).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
         let repo = Repo::open(&repo_root).unwrap();
 
         let r1 = run(&repo, None).unwrap();

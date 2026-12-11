@@ -210,7 +210,8 @@ fn huge_payload_roundtrips_through_chunk_records() {
 #[test]
 fn media_packs_roundtrip_and_dedup() {
     let tmp = tempfile::TempDir::new().unwrap();
-    std::fs::write(tmp.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+    std::fs::write(tmp.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
     let repo = atrain_core::config::Repo::open(tmp.path()).unwrap();
 
     let png = b"\x89PNG\r\n\x1a\nfake-pixel-data".to_vec();

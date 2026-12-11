@@ -22,7 +22,7 @@ use atrain_core::seal::{self, SealReport};
 use atrain_core::staging::{SessionFragment, StagingStore};
 use atrain_core::util::epoch_ms_to_rfc3339;
 
-const DEFAULT_MANIFEST: &str = include_str!("../../../atrain.toml");
+const DEFAULT_MANIFEST: &str = include_str!("../../../atrain/atrain.toml");
 const DEFAULT_GITATTRIBUTES: &str = include_str!("../../../.gitattributes");
 
 pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool) -> Result<Value> {
@@ -48,10 +48,12 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
     let mut warnings: Vec<String> = Vec::new();
     let mut created: Vec<String> = Vec::new();
 
-    let manifest_path = root.join("atrain.toml");
+    let manifest_dir = root.join("atrain");
+    let manifest_path = manifest_dir.join("atrain.toml");
     if !manifest_path.exists() {
+        std::fs::create_dir_all(&manifest_dir)?;
         std::fs::write(&manifest_path, DEFAULT_MANIFEST)?;
-        created.push("atrain.toml".into());
+        created.push("atrain/atrain.toml".into());
     }
 
     let gitignore_changed = config::ensure_gitignore_rule(&root)?;

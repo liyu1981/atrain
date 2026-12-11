@@ -29,8 +29,9 @@ fn init_git_repo(dir: &std::path::Path) -> Repo {
         .unwrap();
 
     // Minimal manifest with sources disabled (avoid scanning real ~/.pi data).
+    std::fs::create_dir_all(dir.join("atrain")).unwrap();
     std::fs::write(
-        dir.join("atrain.toml"),
+        dir.join("atrain").join("atrain.toml"),
         "manifest_version = 1\n[sources.pi]\nenabled = false\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
     )
     .unwrap();
@@ -265,8 +266,9 @@ fn preflight_refuses_oversized_shard() {
         .arg("t")
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 [seal]
 shard_hard_max_bytes = 100
@@ -333,8 +335,9 @@ fn preflight_refuses_sqlite_and_temp_files() {
         .arg("t")
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 [sources.pi]
 enabled = false
@@ -458,8 +461,9 @@ fn rebuild_reports_duplicate_sessions_across_shards() {
         .arg("t")
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 [sources.pi]
 enabled = false
@@ -593,8 +597,9 @@ fn hook_install_creates_executable_atrain_hooks() {
         .arg(dir.path())
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 ",
     )
@@ -631,8 +636,9 @@ fn hook_install_is_idempotent() {
         .arg(dir.path())
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 ",
     )
@@ -664,8 +670,9 @@ fn hook_uninstall_removes_only_atrain_hooks() {
         .arg(dir.path())
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 ",
     )
@@ -743,8 +750,9 @@ fn pre_commit_hook_blocks_failing_check() {
         .arg("t")
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 [sources.pi]
 enabled = false
@@ -887,8 +895,9 @@ fn preflight_refuses_oversized_shard_and_blocks_commit() {
         .arg("t")
         .output()
         .unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::write(
-        dir.path().join("atrain.toml"),
+        dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
 [seal]
 shard_hard_max_bytes = 100

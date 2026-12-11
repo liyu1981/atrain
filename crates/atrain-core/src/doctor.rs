@@ -40,7 +40,7 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
     push(
         "manifest",
         true,
-        repo.root.join("atrain.toml").display().to_string(),
+        repo.root.join("atrain").join("atrain.toml").display().to_string(),
     );
 
     // Local state dirs.
@@ -240,7 +240,8 @@ mod tests {
     #[test]
     fn doctor_flags_missing_dirs_and_fixes() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         // No ensure_local_dirs, no .gitignore.
         let report = run(&repo, false).unwrap();
@@ -254,7 +255,8 @@ mod tests {
     #[test]
     fn prune_cache_only_touches_cache() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         let cache = repo.atrain_dir().join("cache");
@@ -275,7 +277,8 @@ mod tests {
     #[test]
     fn media_lfs_state_reads() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         let state = media_lfs_state(&repo).unwrap();

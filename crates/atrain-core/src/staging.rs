@@ -320,7 +320,8 @@ mod tests {
     use serde_json::Map;
 
     fn init_repo(dir: &std::path::Path) -> Repo {
-        std::fs::write(dir.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.join("atrain")).unwrap();
+        std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         Repo::open(dir).unwrap()
     }
 
@@ -479,7 +480,7 @@ mod tests {
         for entry in std::fs::read_dir(tmp.path()).unwrap() {
             let name = entry.unwrap().file_name().into_string().unwrap();
             assert!(
-                name == "atrain.toml" || name == ".atrain" || name == ".gitignore",
+                name == "atrain" || name == ".atrain" || name == ".gitignore",
                 "unexpected: {name}"
             );
         }

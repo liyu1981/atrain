@@ -346,8 +346,9 @@ mod tests {
 
     fn repo_with_target(store_images: &str, pack_target: u64) -> (TempDir, Repo) {
         let tmp = TempDir::new().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
         std::fs::write(
-            tmp.path().join("atrain.toml"),
+            tmp.path().join("atrain").join("atrain.toml"),
             format!(
                 "manifest_version = 1\n[media]\nstore_images = {store_images:?}\npack_target_bytes = {pack_target}\n"
             ),

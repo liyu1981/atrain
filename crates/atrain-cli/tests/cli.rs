@@ -27,7 +27,7 @@ fn init_creates_manifest_dirs_and_catalogs() {
         .assert()
         .success();
 
-    assert!(root.join("atrain.toml").is_file());
+    assert!(root.join("atrain").join("atrain.toml").is_file());
     assert!(root.join(".gitattributes").is_file());
     assert!(root.join(".gitignore").is_file());
     let ignore = std::fs::read_to_string(root.join(".gitignore")).unwrap();
@@ -172,7 +172,9 @@ fn doctor_fix_creates_missing_state() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     // Hand-made manifest only; no .atrain/, no .gitignore entry.
-    std::fs::write(root.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::create_dir_all(root.join("atrain")).unwrap();
+    std::fs::create_dir_all(root.join("atrain")).unwrap();
+    std::fs::write(root.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
 
     atrain(&["--repo", root.to_str().unwrap(), "doctor", "--fix"])
         .assert()

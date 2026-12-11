@@ -627,7 +627,8 @@ mod tests {
     use serde_json::{Map, Value};
 
     fn init_repo(dir: &Path) -> Repo {
-        std::fs::write(dir.join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::create_dir_all(dir.join("atrain")).unwrap();
+        std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         Repo::open(dir).unwrap()
     }
 
@@ -811,8 +812,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         // Hard cap between one session's compressed size and two sessions',
         // forcing the split path; pads are high-entropy so zstd cannot help.
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
         std::fs::write(
-            tmp.path().join("atrain.toml"),
+            tmp.path().join("atrain").join("atrain.toml"),
             "manifest_version = 1\n\n[seal]\nshard_hard_max_bytes = 6000\ncommit_absolute_max_bytes = 100000\n",
         )
         .unwrap();
@@ -871,8 +873,9 @@ mod tests {
     #[test]
     fn single_oversized_session_aborts() {
         let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
         std::fs::write(
-            tmp.path().join("atrain.toml"),
+            tmp.path().join("atrain").join("atrain.toml"),
             "manifest_version = 1\n\n[seal]\nshard_hard_max_bytes = 100\ncommit_absolute_max_bytes = 100000\n",
         )
         .unwrap();
