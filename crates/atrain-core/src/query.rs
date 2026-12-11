@@ -399,6 +399,37 @@ fn migrate(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Extract the system prompt a message carries in its `extra` map.
+///
+/// Pi keeps the system prompt in a `sections` object (`preamble`, `tools`,
+/// `rules`, …) with `content` empty, so the canonical message has no text of
+/// its own. This joins the section texts (deterministic key order) so the
+/// prompt can be projected as a searchable text part by the query layer.
+/// Returns `None` when the message carries no usable `sections`.
+fn system_prompt_text(extra: &serde_json::Map<String, serde_json::Value>) -> Option<String> {
+    use serde_json::Value;
+    let sections = extra.get("sections")?;
+    let mut parts: Vec<String> = Vec::new();
+    match sections {
+        Value::Object(map) => {
+            for v in map.values() {
+                match v {
+                    Value::String(s) if !s.is_empty() => parts.push(s.clone()),
+                    Value::Null => {}
+                    other => parts.push(other.to_string()),
+                }
+            }
+        }
+        Value::String(s) if !s.is_empty() => parts.push(s.clone()),
+        _ => {}
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("\n\n"))
+    }
+}
+
 fn insert_records(
     tx: &rusqlite::Transaction<'_>,
     records: &[Record],
@@ -537,6 +568,28 @@ fn insert_records(
                     ],
                 )
                 .map_err(rusqlite_err)?;
+                // Project the system prompt (kept in `extra.sections` with an
+                // empty `content`) as a synthesized text part so it is visible
+                // in the detail view and searchable. The canonical record is
+                // unchanged — this is a query-layer projection only, and the
+                // deterministic id keeps re-application idempotent.
+                if let Some(text) = system_prompt_text(&m.extra) {
+                    let part_id = format!("{}:system-prompt", m.id);
+                    tx.execute(
+                        "INSERT OR REPLACE INTO parts (
+                            id, message_id, session_id, seq, kind, text, media_id,
+                            tool_call_id, tool_name, tool_args_json, is_error, duration_ms, metadata_json
+                         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, NULL, NULL, NULL, NULL, NULL, NULL)",
+                        params![part_id, m.id, m.session_id, 0_i64, "text", text],
+                    )
+                    .map_err(rusqlite_err)?;
+                    tx.execute(
+                        "INSERT INTO parts_fts (part_id, session_id, tool_name, text)
+                         VALUES (?1, ?2, '', ?3)",
+                        params![part_id, m.session_id, text],
+                    )
+                    .map_err(rusqlite_err)?;
+                }
             }
             Record::Part(p) => {
                 tx.execute(
@@ -768,5 +821,128 @@ mod tests {
             )
             .unwrap();
         assert_eq!(hits, 1);
+    }
+
+    #[test]
+    fn system_prompt_text_joins_sections() {
+        let mut extra = Map::new();
+        extra.insert(
+            "sections".into(),
+            serde_json::json!({"preamble": "You are helpful.", "tools": "<tools>read</tools>"}),
+        );
+        // Deterministic (alphabetical) key order: preamble, tools.
+        assert_eq!(
+            system_prompt_text(&extra).as_deref(),
+            Some("You are helpful.\n\n<tools>read</tools>")
+        );
+
+        // No sections -> None.
+        assert_eq!(system_prompt_text(&Map::new()), None);
+        // Empty sections object -> None.
+        let mut empty = Map::new();
+        empty.insert("sections".into(), serde_json::json!({}));
+        assert_eq!(system_prompt_text(&empty), None);
+        // A bare string is used directly.
+        let mut s = Map::new();
+        s.insert("sections".into(), serde_json::json!("plain prompt"));
+        assert_eq!(system_prompt_text(&s).as_deref(), Some("plain prompt"));
+    }
+
+    #[test]
+    fn system_message_sections_project_as_searchable_part() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+
+        // A session whose system message carries the prompt in `extra.sections`.
+        let sid = "sys-s";
+        let started = 100i64;
+        let mut sys_extra = Map::new();
+        sys_extra.insert(
+            "sections".into(),
+            serde_json::json!({"preamble": "You are an expert coding assistant."}),
+        );
+        let frag = SessionFragment {
+            session_id: sid.into(),
+            records: vec![
+                Record::Session(SessionRecord {
+                    v: RECORD_VERSION,
+                    id: sid.into(),
+                    source_id: "src".into(),
+                    source_kind: "pi".into(),
+                    project_id: None,
+                    external_id: None,
+                    parent_session_id: None,
+                    root_session_id: None,
+                    title: None,
+                    cwd: None,
+                    agent: None,
+                    model_provider: None,
+                    model_id: None,
+                    started_at: started,
+                    ended_at: None,
+                    tokens: None,
+                    cost: None,
+                    raw_path: None,
+                    raw_hash: None,
+                    metadata: Map::new(),
+                    extra: Map::new(),
+                }),
+                Record::Message(MessageRecord {
+                    v: RECORD_VERSION,
+                    id: format!("{sid}-sys"),
+                    session_id: sid.into(),
+                    external_id: None,
+                    seq: 0,
+                    parent_id: None,
+                    role: "system".into(),
+                    timestamp: started,
+                    model_provider: None,
+                    model_id: None,
+                    stop_reason: None,
+                    duration_ms: None,
+                    tokens: None,
+                    cost: None,
+                    response_id: None,
+                    metadata: Map::new(),
+                    extra: sys_extra,
+                }),
+            ],
+        };
+        let written = archive::write_shard(&repo, &[frag]).unwrap();
+        let mut db = QueryDb::open(&repo.query_db_path()).unwrap();
+        db.apply_shard(&repo, &repo.root.join(&written[0].path), None)
+            .unwrap();
+
+        // The prompt is projected as a text part with a deterministic id.
+        let (text, kind): (String, String) = db
+            .conn
+            .query_row(
+                "SELECT text, kind FROM parts WHERE id = ?1",
+                params![format!("{sid}-sys:system-prompt")],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(kind, "text");
+        assert_eq!(text, "You are an expert coding assistant.");
+
+        // And it is searchable via FTS.
+        let hits: i64 = db
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM parts_fts WHERE parts_fts MATCH 'expert'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(hits, 1);
+
+        // Re-applying the shard is a no-op (idempotent).
+        assert_eq!(
+            db.apply_shard(&repo, &repo.root.join(&written[0].path), None)
+                .unwrap()
+                .outcome,
+            ApplyOutcome::AlreadyApplied
+        );
     }
 }

@@ -210,7 +210,8 @@ impl<'a> MediaPackWriter<'a> {
         encoder.finish()?;
         self.buffer.clear();
         self.pack_seq = seq + 1;
-        self.written.push(pack_name(&self.repo.manifest.archive.media_dir, seq));
+        self.written
+            .push(pack_name(&self.repo.manifest.archive.media_dir, seq));
         Ok(())
     }
 

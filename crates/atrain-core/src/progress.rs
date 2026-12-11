@@ -33,7 +33,12 @@ impl Progress {
     /// The `12/134 (9%)` counter part of a progress line.
     pub fn counter(&self) -> String {
         match self.fraction() {
-            Some(f) => format!("{}/{} ({:.0}%)", self.done, self.total.unwrap_or(0), f * 100.0),
+            Some(f) => format!(
+                "{}/{} ({:.0}%)",
+                self.done,
+                self.total.unwrap_or(0),
+                f * 100.0
+            ),
             None => format!("{}", self.done),
         }
     }

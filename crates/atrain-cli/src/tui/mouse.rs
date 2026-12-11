@@ -5,14 +5,12 @@
 //! the view body starts at `BODY_TOP`. Row offsets below are kept in sync
 //! with the corresponding `*_lines` render functions.
 
-use crossterm::event::{
-    KeyEvent, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use crate::tui::app::{App, View};
 use crate::tui::render::{
-    tab_at, maintenance_sections, sessions_cards_fit, card_scroll, ACTIONS_OPS_TOP,
-    BODY_TOP, SESSION_CARD_H, SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW,
+    ACTIONS_OPS_TOP, BODY_TOP, SESSION_CARD_H, SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll,
+    maintenance_sections, sessions_cards_fit, tab_at,
 };
 
 /// Handle one mouse event. Returns false when the app should quit.
@@ -156,12 +154,21 @@ mod tests {
         let mut app = App::new();
         assert_eq!(app.view, View::Dashboard);
         // Sessions tab starts at x=14 in the 80-column layout.
-        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 15, TAB_ROW));
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 15, TAB_ROW),
+        );
         assert_eq!(app.view, View::Sessions);
-        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 31, TAB_ROW));
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 31, TAB_ROW),
+        );
         assert_eq!(app.view, View::Search);
         // Clicks outside the tab bar do not switch views.
-        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 15, 0));
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 15, 0),
+        );
         assert_eq!(app.view, View::Search);
     }
 
@@ -169,7 +176,10 @@ mod tests {
     fn mouse_ignored_while_confirming_or_help_open() {
         let mut app = App::new();
         app.request_confirm(ConfirmAction::Seal);
-        on_mouse(&mut app, mouse(MouseEventKind::Down(MouseButton::Left), 15, TAB_ROW));
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 15, TAB_ROW),
+        );
         assert_eq!(app.view, View::Dashboard);
         assert!(app.confirm.is_some());
 

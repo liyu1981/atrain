@@ -43,9 +43,7 @@ pub fn save_with_progress(
         SaveReport::default()
     } else {
         let seal_report = match sink.as_mut() {
-            Some(sink) => {
-                seal::seal_staged_with_progress(repo, None, dry_run, Some(&mut **sink))?
-            }
+            Some(sink) => seal::seal_staged_with_progress(repo, None, dry_run, Some(&mut **sink))?,
             None => seal::seal_staged_with_progress(repo, None, dry_run, None)?,
         };
         SaveReport {

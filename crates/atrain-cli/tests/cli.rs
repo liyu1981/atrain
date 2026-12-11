@@ -32,7 +32,10 @@ fn init_creates_manifest_dirs_and_catalogs() {
     assert!(root.join(".gitignore").is_file());
     let ignore = std::fs::read_to_string(root.join(".gitignore")).unwrap();
     assert!(ignore.contains("/.atrain/"));
-    assert!(root.join("atrain").is_dir(), "atrain/ archive dir should exist");
+    assert!(
+        root.join("atrain").is_dir(),
+        "atrain/ archive dir should exist"
+    );
     for name in [
         "atrain/atrain.index.jsonl",
         "atrain/atrain.sessions.jsonl",

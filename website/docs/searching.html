@@ -140,8 +140,9 @@
           <p class="page-lede">Full-text search with FTS5, filters, snippets, and pagination.</p>
         </header>
 <p><code>atrain search</code> runs SQLite <strong>FTS5</strong> full-text search over indexed part text and tool
-names, ranked by BM25 and returned with snippet context. The query database is created
-automatically if it is missing.</p>
+names, ranked by BM25 and returned with snippet context. System prompts are included:
+the query layer projects the <code>sections</code> field Pi stores them in as a searchable text part.
+The query database is created automatically if it is missing.</p>
 <h2 id="searching--basic-search">Basic search</h2>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
 </code></pre></div>

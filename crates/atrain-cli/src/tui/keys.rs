@@ -7,6 +7,7 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("?", "toggle this help overlay"),
     ("q / Esc", "quit from any view (q) or go back (Esc)"),
     ("Ctrl-C", "quit from anywhere"),
+    ("Ctrl-Y", "copy the current screen to the clipboard"),
     ("1 / d", "dashboard view"),
     ("2 / s", "session list"),
     ("3 / f", "search"),

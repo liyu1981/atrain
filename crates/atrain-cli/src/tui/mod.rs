@@ -14,6 +14,7 @@
 
 pub mod actions;
 pub mod app;
+pub mod clipboard;
 pub mod detail;
 pub mod keys;
 pub mod maintenance;
@@ -57,7 +58,11 @@ pub fn run(mut app: App, repo_arg: Option<PathBuf>, no_color: bool) -> io::Resul
 
     // Always restore the terminal, even on error.
     disable_raw_mode();
-    let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen, DisableMouseCapture);
+    let _ = execute!(
+        terminal.backend_mut(),
+        LeaveAlternateScreen,
+        DisableMouseCapture
+    );
     terminal.show_cursor()?;
     result
 }
@@ -68,7 +73,10 @@ fn event_loop(
     no_color: bool,
 ) -> io::Result<()> {
     loop {
-        terminal.draw(|f| render::draw(f, app, no_color))?;
+        // `completed` references the frame that was just drawn (what is on
+        // screen right now); the Ctrl-Y capture below reads it. It is only
+        // valid until the next `draw`, i.e. until the next loop iteration.
+        let completed = terminal.draw(|f| render::draw(f, app, no_color))?;
         if app.quit {
             return Ok(());
         }
@@ -78,14 +86,29 @@ fn event_loop(
             60
         } else {
             250
-        }))?
-        {
+        }))? {
             match event::read()? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
                     if key.code == KeyCode::Char('c')
                         && key.modifiers.contains(KeyModifiers::CONTROL)
                     {
                         return Ok(());
+                    }
+                    // Ctrl-Y: capture the current screen as plain text and
+                    // copy it to the clipboard. Handled here — before the
+                    // per-view dispatch — so it works in *any* state: help
+                    // overlay, confirmation prompt, or a running operation.
+                    if key.code == KeyCode::Char('y')
+                        && key.modifiers.contains(KeyModifiers::CONTROL)
+                    {
+                        let text = clipboard::screen_text(completed.buffer);
+                        match clipboard::copy_to_clipboard(&text) {
+                            Ok(tool) => {
+                                app.show_toast(format!("screen copied to clipboard ({tool})"))
+                            }
+                            Err(e) => app.show_toast(format!("clipboard failed: {e}")),
+                        }
+                        continue;
                     }
                     if !app.on_key(key) {
                         return Ok(());
@@ -107,6 +130,8 @@ fn event_loop(
         // Apply progress/completion updates from a running operation; the
         // next `terminal.draw` (top of loop) shows them.
         app.drain_progress();
+        // Drop the toast once its deadline passed (the next draw removes it).
+        app.expire_toast();
     }
 }
 

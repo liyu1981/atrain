@@ -19,13 +19,13 @@
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Direction, Layout, Rect},
+    layout::{Constraint, Direction, Layout, Margin, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Padding, Paragraph},
+    widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph},
 };
 
-use crate::tui::app::{App, View};
+use crate::tui::app::{App, Toast, View};
 use crate::tui::keys::KEY_HELP;
 use crate::tui::maintenance::MaintenanceState;
 use crate::tui::util::{fmt_ts, human_bytes, now_hhmm, truncate};
@@ -199,11 +199,60 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
     let hints = if no_color {
         Line::from(" ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ")
     } else {
-        Line::from(
-            " ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ".dim(),
-        )
+        Line::from(" ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ".dim())
     };
     frame.render_widget(Paragraph::new(hints), chunks[5]);
+
+    // Toast overlay: transient messages (clipboard capture result, …) float
+    // just above the status line until they expire.
+    if let Some(toast) = &app.toast
+        && !toast.expired()
+    {
+        render_toast(frame, area, toast, no_color);
+    }
+}
+
+/// Render a transient toast: a small rounded card centred one row above the
+/// status line. The area underneath is cleared first so the toast reads as
+/// an overlay; over-long messages are truncated with an ellipsis.
+fn render_toast(frame: &mut Frame, area: Rect, toast: &Toast, no_color: bool) {
+    let max_text = (area.width as usize).saturating_sub(6);
+    let chars: Vec<char> = toast.message.chars().collect();
+    let mut text: String = chars.iter().take(max_text).collect();
+    if chars.len() > max_text {
+        text.push('…');
+    }
+    // 2 borders + 2 horizontal padding around the text.
+    let width = ((text.chars().count() as u16) + 4)
+        .min(area.width.saturating_sub(2))
+        .max(3);
+    let height = 3u16.min(area.height);
+    let x = area.width.saturating_sub(width) / 2;
+    // Float one row above the status line (second-to-last row); tiny
+    // terminals simply push the toast towards the top.
+    let y = area.height.saturating_sub(height + 2);
+    let rect = Rect::new(x, y, width, height);
+    frame.render_widget(Clear, rect);
+    let border_style = if no_color {
+        Style::default()
+    } else {
+        Style::default().fg(Color::Yellow)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(border_style)
+        .padding(Padding::horizontal(1));
+    frame.render_widget(block, rect);
+    let text_style = if no_color {
+        Style::default().add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Yellow)
+    };
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(text, text_style))),
+        rect.inner(Margin::new(1, 1)),
+    );
 }
 
 /// Render the tab bar from `tab_layout`, so click hit-testing and drawing
@@ -406,10 +455,7 @@ fn render_dashboard(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     );
     let query_lines = match &snap.query_db {
         Some(q) => vec![
-            Line::from(format!(
-                "{} shard(s) · {} session(s)",
-                q.shards, q.sessions
-            )),
+            Line::from(format!("{} shard(s) · {} session(s)", q.shards, q.sessions)),
             Line::from(format!("{} message(s) · {} part(s)", q.messages, q.parts)),
         ],
         None => vec![
@@ -470,7 +516,9 @@ fn render_dashboard(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             if no_color {
                 Style::default().add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD)
             },
         ));
     }
@@ -487,10 +535,7 @@ fn render_dashboard(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         frame,
         rows[3],
         "Repo",
-        vec![meta(
-            truncate(&snap.repo, content_w),
-            no_color,
-        )],
+        vec![meta(truncate(&snap.repo, content_w), no_color)],
         false,
         no_color,
     );
@@ -534,7 +579,14 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             .div_ceil(crate::tui::sessions::PAGE_SIZE)
             .max(1),
     ));
-    card_lines(frame, rows[0], "filters", vec![toolbar], st.inputting, no_color);
+    card_lines(
+        frame,
+        rows[0],
+        "filters",
+        vec![toolbar],
+        st.inputting,
+        no_color,
+    );
 
     let visible = st.visible();
     if visible.is_empty() {
@@ -693,7 +745,9 @@ fn detail_message_lines(
             head = head.style(if no_color {
                 Style::default().add_modifier(Modifier::REVERSED)
             } else {
-                Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD)
             });
         }
         out.push(head);
@@ -894,7 +948,9 @@ fn render_actions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                 Line::from(text).style(if no_color {
                     Style::default().add_modifier(Modifier::REVERSED)
                 } else {
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD)
                 })
             } else {
                 Line::from(text)
@@ -1141,8 +1197,16 @@ fn render_maintenance(frame: &mut Frame, area: Rect, app: &App, no_color: bool) 
                         "{} on disk · {} index entries · git-lfs: {} · tracking: {}",
                         human_bytes(m.media_dir_bytes),
                         m.media_index_entries,
-                        if m.lfs_installed { "installed" } else { "MISSING" },
-                        if m.lfs_tracking_ok { "ok" } else { "not configured" },
+                        if m.lfs_installed {
+                            "installed"
+                        } else {
+                            "MISSING"
+                        },
+                        if m.lfs_tracking_ok {
+                            "ok"
+                        } else {
+                            "not configured"
+                        },
                     ),
                     content_w,
                 ),
@@ -1168,7 +1232,9 @@ fn render_maintenance(frame: &mut Frame, area: Rect, app: &App, no_color: bool) 
                 Line::from(text).style(if no_color {
                     Style::default().add_modifier(Modifier::REVERSED)
                 } else {
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD)
                 })
             } else {
                 Line::from(text)
@@ -1190,11 +1256,7 @@ fn render_maintenance(frame: &mut Frame, area: Rect, app: &App, no_color: bool) 
         if !last_area.is_empty() {
             let line = Line::from(truncate(&format!(" last: {r}"), area.width as usize));
             frame.render_widget(
-                Paragraph::new(if no_color {
-                    line
-                } else {
-                    line.dim()
-                }),
+                Paragraph::new(if no_color { line } else { line.dim() }),
                 last_area,
             );
         }
@@ -1382,6 +1444,46 @@ mod tests {
         assert!(status.contains("session-01.jsonl"), "{status}");
         // A progress bar is drawn when the total is known.
         assert!(status.contains('█') && status.contains('░'), "{status}");
+    }
+
+    #[test]
+    fn toast_renders_as_overlay_card() {
+        let mut app = App::new();
+        app.show_toast("screen copied to clipboard (wl-copy)");
+        let buf = render_app(&app, false);
+        let screen: String = (0..24)
+            .map(|y| {
+                let row: String = (0..80)
+                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
+                    .collect();
+                format!("{row}\n")
+            })
+            .collect();
+        assert!(screen.contains("screen copied to clipboard"), "{screen}");
+        // Rounded border drawn around the card.
+        assert!(screen.contains('╭') && screen.contains('╯'), "{screen}");
+        // The toast floats above the status line (row 22).
+        let toast_row: String = (0..80)
+            .map(|x| buf.cell((x, 20)).map(|c| c.symbol()).unwrap_or(" "))
+            .collect();
+        assert!(toast_row.contains("screen copied"), "{toast_row}");
+    }
+
+    #[test]
+    fn expired_toast_is_not_rendered() {
+        let mut app = App::new();
+        app.show_toast("zztoastzz");
+        app.toast.as_mut().unwrap().expires =
+            std::time::Instant::now() - std::time::Duration::from_secs(1);
+        let buf = render_app(&app, false);
+        let screen: String = (0..24 * 80)
+            .map(|i| {
+                buf.cell((i % 80, i / 80))
+                    .map(|c| c.symbol())
+                    .unwrap_or(" ")
+            })
+            .collect();
+        assert!(!screen.contains("zztoastzz"), "{screen}");
     }
 
     #[test]

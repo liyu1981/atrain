@@ -8,6 +8,7 @@
 
 use std::path::PathBuf;
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use atrain_core::config::Repo;
 use atrain_core::progress::{Progress, ProgressSink};
@@ -128,6 +129,9 @@ pub struct App {
     /// A running operation: its action plus the receiver the worker thread
     /// reports progress/completion through. Drained by `drain_progress`.
     pub running: Option<(ConfirmAction, mpsc::Receiver<OpMsg>)>,
+    /// Transient overlay message (clipboard capture result, …), shown as a
+    /// floating card until it expires. Cleared by `expire_toast`.
+    pub toast: Option<Toast>,
     /// Last known terminal width (kept for mouse hit-testing; updated on
     /// resize events).
     pub term_width: u16,
@@ -140,6 +144,23 @@ pub enum OpMsg {
     Progress(Progress),
     /// `Ok(status)` / `Err(message)` — the final status-line text.
     Done(Result<String, String>),
+}
+
+/// How long a toast stays on screen before [`App::expire_toast`] removes it.
+pub const TOAST_DURATION: Duration = Duration::from_secs(3);
+
+/// A transient overlay message (clipboard capture result, …), rendered as
+/// a small floating card by `render::draw` until `expires`.
+#[derive(Debug, Clone)]
+pub struct Toast {
+    pub message: String,
+    pub expires: Instant,
+}
+
+impl Toast {
+    pub fn expired(&self) -> bool {
+        Instant::now() >= self.expires
+    }
 }
 
 /// A destructive/expensive operation awaiting explicit confirmation.
@@ -181,6 +202,7 @@ impl App {
             query_conn: None,
             progress: None,
             running: None,
+            toast: None,
             term_width: 80,
             term_height: 24,
         }
@@ -802,6 +824,25 @@ impl App {
         }
     }
 
+    /// Show a transient toast (auto-expires after [`TOAST_DURATION`]).
+    pub fn show_toast(&mut self, message: impl Into<String>) {
+        self.toast = Some(Toast {
+            message: message.into(),
+            expires: Instant::now() + TOAST_DURATION,
+        });
+    }
+
+    /// Drop the toast once it has expired. Returns `true` when the toast
+    /// state changed (so the event loop knows a redraw is warranted).
+    pub fn expire_toast(&mut self) -> bool {
+        if self.toast.as_ref().is_some_and(Toast::expired) {
+            self.toast = None;
+            true
+        } else {
+            false
+        }
+    }
+
     /// Ask for confirmation before an action (P5-6/P5-8 rule).
     pub fn request_confirm(&mut self, action: ConfirmAction) {
         self.confirm = Some(Confirm {
@@ -831,17 +872,16 @@ fn execute_action(
     sink: Option<&mut dyn ProgressSink>,
 ) -> Result<String, String> {
     match action {
-        ConfirmAction::QueryRebuild => atrain_core::query::QueryDb::rebuild_with_progress(
-            repo,
-            sink,
-        )
-        .map(|stats| {
-            format!(
-                "rebuilt query db: {} shards, {} sessions",
-                stats.shards_applied, stats.sessions
-            )
-        })
-        .map_err(|e| format!("rebuild failed: {e}")),
+        ConfirmAction::QueryRebuild => {
+            atrain_core::query::QueryDb::rebuild_with_progress(repo, sink)
+                .map(|stats| {
+                    format!(
+                        "rebuilt query db: {} shards, {} sessions",
+                        stats.shards_applied, stats.sessions
+                    )
+                })
+                .map_err(|e| format!("rebuild failed: {e}"))
+        }
         ConfirmAction::Verify => verify_action(repo, sink),
         ConfirmAction::Scan => atrain_core::pipeline::run_with_progress(repo, None, sink)
             .map(|report| {
@@ -899,10 +939,7 @@ fn execute_action(
 }
 
 /// Verify every indexed shard, reporting per-shard progress through `sink`.
-fn verify_action(
-    repo: &Repo,
-    mut sink: Option<&mut dyn ProgressSink>,
-) -> Result<String, String> {
+fn verify_action(repo: &Repo, mut sink: Option<&mut dyn ProgressSink>) -> Result<String, String> {
     let entries = atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(
         &repo.index_path(),
     )
@@ -919,8 +956,7 @@ fn verify_action(
             });
         }
         let path = repo.root.join(&e.path);
-        if atrain_core::archive::verify_shard_file(repo, &path, Some(&e.file_sha256), None)
-            .is_err()
+        if atrain_core::archive::verify_shard_file(repo, &path, Some(&e.file_sha256), None).is_err()
         {
             bad += 1;
         }
@@ -943,6 +979,23 @@ mod tests {
         KeyEvent::new(code, KeyModifiers::NONE)
     }
     use crossterm::event::KeyCode;
+
+    #[test]
+    fn toast_shows_and_expires() {
+        let mut app = App::new();
+        assert!(app.toast.is_none());
+        app.show_toast("copied!");
+        assert_eq!(app.toast.as_ref().unwrap().message, "copied!");
+        // Fresh toast: nothing expires yet.
+        assert!(!app.expire_toast());
+        assert!(app.toast.is_some());
+        // Simulate the deadline passing.
+        app.toast.as_mut().unwrap().expires = Instant::now() - Duration::from_secs(1);
+        assert!(app.expire_toast());
+        assert!(app.toast.is_none());
+        // Idempotent: no toast left to expire.
+        assert!(!app.expire_toast());
+    }
 
     #[test]
     fn starts_on_dashboard_and_quit_keys_work() {
@@ -974,7 +1027,10 @@ mod tests {
         ] {
             let mut app = App::new();
             app.view = view;
-            assert!(!app.on_key(key(KeyCode::Char('q'))), "q should quit from {view:?}");
+            assert!(
+                !app.on_key(key(KeyCode::Char('q'))),
+                "q should quit from {view:?}"
+            );
             assert!(app.quit);
         }
         // Esc still goes back instead of quitting.
