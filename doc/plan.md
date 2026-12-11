@@ -807,10 +807,10 @@ description = "Agent Trajectory Index"
 repository = "https://github.com/<owner>/atrain"
 license = "MIT"
 
-[author]
+[[authors]]
 name = "..."
 email = "..."
-github = "..."
+hash = "<blake3(name|email)[:8]>"
 
 [tool]
 schema_version = 1

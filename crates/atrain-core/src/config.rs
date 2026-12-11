@@ -19,7 +19,7 @@ pub struct Manifest {
     #[serde(default)]
     pub project: ProjectSection,
     #[serde(default)]
-    pub author: AuthorSection,
+    pub authors: Vec<AuthorEntry>,
     #[serde(default)]
     pub tool: ToolSection,
     #[serde(default)]
@@ -51,15 +51,13 @@ pub struct ProjectSection {
     pub license: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct AuthorSection {
+pub struct AuthorEntry {
+    pub name: String,
+    pub email: String,
     #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub email: Option<String>,
-    #[serde(default)]
-    pub github: Option<String>,
+    pub hash: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -493,26 +491,52 @@ impl Repo {
             .to_string()
     }
 
-    /// Resolve the committer identity from `[author]` in `atrain/atrain.toml`,
-    /// falling back to `GIT_AUTHOR_NAME`/`GIT_AUTHOR_EMAIL` env vars, then
-    /// sensible defaults. Returns `(name, email)`.
-    pub fn committer_identity(&self) -> (String, String) {
-        let author = &self.manifest.author;
-        let name = author.name.clone().unwrap_or_else(|| {
-            std::env::var("GIT_AUTHOR_NAME").unwrap_or_else(|_| "atrain".into())
-        });
-        let email = author.email.clone().unwrap_or_else(|| {
-            std::env::var("GIT_AUTHOR_EMAIL")
-                .unwrap_or_else(|_| "atrain@localhost".into())
-        });
-        (name, email)
+    /// Resolve the committer identity from git config, matched against
+    /// `[[authors]]` in `atrain/atrain.toml`.
+    ///
+    /// Returns `(name, email, hash)` where `hash` is the pre-computed
+    /// `blake3(name|email)[:8]` from the matching author entry, or computed
+    /// on the fly if no entry matches.
+    pub fn committer_identity(&self) -> (String, String, String) {
+        let git_name = std::env::var("GIT_AUTHOR_NAME")
+            .or_else(|_| std::env::var("GIT_COMMITTER_NAME"))
+            .unwrap_or_default();
+        let git_email = std::env::var("GIT_AUTHOR_EMAIL")
+            .or_else(|_| std::env::var("GIT_COMMITTER_EMAIL"))
+            .unwrap_or_default();
+
+        // Try to match git identity against a registered author.
+        for a in &self.manifest.authors {
+            if a.name == git_name && a.email == git_email {
+                return (a.name.clone(), a.email.clone(), a.hash.clone());
+            }
+        }
+
+        // Fall back to first registered author.
+        if let Some(a) = self.manifest.authors.first() {
+            return (a.name.clone(), a.email.clone(), a.hash.clone());
+        }
+
+        // No authors registered: compute hash from git/env identity or defaults.
+        let name = if !git_name.is_empty() {
+            git_name
+        } else {
+            "atrain".into()
+        };
+        let email = if !git_email.is_empty() {
+            git_email
+        } else {
+            "atrain@localhost".into()
+        };
+        let hash = Self::author_hash(&name, &email);
+        (name, email, hash)
     }
 
     /// Convenience: `author_hash` for the committer identity resolved from
-    /// this repo's manifest/env.
+    /// this repo's manifest/git config.
     pub fn author_hash_for_committer(&self) -> String {
-        let (name, email) = self.committer_identity();
-        Self::author_hash(&name, &email)
+        let (_, _, hash) = self.committer_identity();
+        hash
     }
 
     /// Read the per-checkout instance ID, creating `.atrain/instance.toml`

@@ -22,7 +22,6 @@ use atrain_core::seal::{self, SealReport};
 use atrain_core::staging::{SessionFragment, StagingStore};
 use atrain_core::util::epoch_ms_to_rfc3339;
 
-const DEFAULT_MANIFEST: &str = include_str!("../../../atrain/atrain.toml");
 const DEFAULT_GITATTRIBUTES: &str = include_str!("../../../.gitattributes");
 
 pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool) -> Result<Value> {
@@ -48,11 +47,158 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
     let mut warnings: Vec<String> = Vec::new();
     let mut created: Vec<String> = Vec::new();
 
+    // Resolve committer identity: git config first, then prompt.
+    let git_name = std::process::Command::new("git")
+        .current_dir(&root)
+        .args(["config", "user.name"])
+        .output()
+        .ok()
+        .and_then(|o| {
+            if o.status.success() {
+                String::from_utf8(o.stdout).ok()
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let git_email = std::process::Command::new("git")
+        .current_dir(&root)
+        .args(["config", "user.email"])
+        .output()
+        .ok()
+        .and_then(|o| {
+            if o.status.success() {
+                String::from_utf8(o.stdout).ok()
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+
+    let (author_name, author_email) = if !git_name.is_empty() && !git_email.is_empty() {
+        (git_name, git_email)
+    } else if quiet || json_mode {
+        // Non-interactive: use defaults.
+        (
+            if git_name.is_empty() { "atrain".into() } else { git_name },
+            if git_email.is_empty() { "atrain@localhost".into() } else { git_email },
+        )
+    } else {
+        // Interactive: prompt for missing fields.
+        use std::io::{self, Write};
+        let name = if git_name.is_empty() {
+            print!("Git user.name not configured. Enter author name: ");
+            io::stdout().flush().ok();
+            let mut input = String::new();
+            io::stdin().read_line(&mut input).ok();
+            input.trim().to_string()
+        } else {
+            git_name
+        };
+        let email = if git_email.is_empty() {
+            print!("Git user.email not configured. Enter author email: ");
+            io::stdout().flush().ok();
+            let mut input = String::new();
+            io::stdin().read_line(&mut input).ok();
+            input.trim().to_string()
+        } else {
+            git_email
+        };
+        if name.is_empty() || email.is_empty() {
+            return Err(Error::Config(
+                "author name and email are required for `atrain init`".into(),
+            ));
+        }
+        (name, email)
+    };
+
+    let author_hash = atrain_core::config::Repo::author_hash(&author_name, &author_email);
+
     let manifest_dir = root.join("atrain");
     let manifest_path = manifest_dir.join("atrain.toml");
     if !manifest_path.exists() {
         std::fs::create_dir_all(&manifest_dir)?;
-        std::fs::write(&manifest_path, DEFAULT_MANIFEST)?;
+        // Generate manifest with [[authors]] instead of [author].
+        let manifest = format!(
+            r#"manifest_version = 1
+
+[[authors]]
+name = "{author_name}"
+email = "{author_email}"
+hash = "{author_hash}"
+
+[project]
+name = "atrain"
+description = "Agent Trajectory Index"
+repository = "https://github.com/atrain/atrain"
+license = "MIT"
+
+[tool]
+schema_version = 1
+min_version = "0.1.0"
+created_at = "2026-12-10T00:00:00Z"
+
+[archive]
+shard_dir = "atrain/shards"
+media_dir = "atrain/media"
+index_file = "atrain/atrain.index.jsonl"
+sessions_file = "atrain/atrain.sessions.jsonl"
+annotations_file = "atrain/annotations.jsonl"
+record_codec = "jsonl"
+compression = "zstd"
+zstd_level = 9
+zstd_long = 27
+dictionary = "dict/atrain-v1.zdict"
+
+[seal]
+shard_target_uncompressed_bytes = 268435456
+shard_target_compressed_bytes = 67108864
+shard_hard_max_bytes = 268435456
+commit_absolute_max_bytes = 536870912
+seal_policy = "size"
+max_record_bytes = 8388608
+payload_chunk_bytes = 4194304
+
+[media]
+store_images = "separate"
+pack_target_bytes = 67108864
+pack_hard_max_bytes = 268435456
+
+[query]
+query_db = ".atrain/query.db"
+staging_dir = ".atrain/staging"
+cache_dir = ".atrain/cache"
+fts = "local"
+
+[sources.pi]
+enabled = true
+root = "~/.pi/agent/sessions"
+
+[sources.pig]
+enabled = true
+root = "~/.pig/agent/sessions"
+
+[sources.opencode]
+enabled = true
+db = "~/.local/share/opencode/opencode.db"
+snapshot = "auto"
+
+[privacy]
+redact = true
+extra_patterns = []
+store_home_paths = true
+
+[git]
+lfs = true
+auto_push = false
+commit_prefix = "atrain: "
+"#
+        );
+        std::fs::write(&manifest_path, manifest)?;
         created.push("atrain/atrain.toml".into());
     }
 
