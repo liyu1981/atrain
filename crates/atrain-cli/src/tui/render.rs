@@ -172,9 +172,19 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
         render_body(frame, chunks[3], app, no_color);
     }
 
-    // Status line.
+    // Status line. A running operation's progress takes precedence over
+    // the idle status (the confirmation prompt wins over everything).
     let status = if let Some(c) = &app.confirm {
         format!("{} [y/N]", c.prompt)
+    } else if let Some(p) = &app.progress {
+        let bar = match p.fraction() {
+            Some(f) => {
+                let filled = (f * 10.0).round() as usize;
+                format!("[{}{}] ", "█".repeat(filled), "░".repeat(10 - filled))
+            }
+            None => String::new(),
+        };
+        format!("{bar}{}: {} — {}", p.op, p.counter(), p.item)
     } else if app.status.is_empty() {
         "ready".to_string()
     } else {
@@ -1353,6 +1363,25 @@ mod tests {
             .map(|x| buf.cell((x, 22)).map(|c| c.symbol()).unwrap_or(" "))
             .collect();
         assert!(status.contains("[y/N]"));
+    }
+
+    #[test]
+    fn status_line_shows_running_operation_progress() {
+        let mut app = App::new();
+        app.progress = Some(atrain_core::progress::Progress {
+            op: "scan",
+            item: "session-01.jsonl".into(),
+            done: 1,
+            total: Some(2),
+        });
+        let buf = render_app(&app, false);
+        let status: String = (0..80)
+            .map(|x| buf.cell((x, 22)).map(|c| c.symbol()).unwrap_or(" "))
+            .collect();
+        assert!(status.contains("scan: 1/2 (50%)"), "{status}");
+        assert!(status.contains("session-01.jsonl"), "{status}");
+        // A progress bar is drawn when the total is known.
+        assert!(status.contains('█') && status.contains('░'), "{status}");
     }
 
     #[test]

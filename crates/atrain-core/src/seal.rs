@@ -130,6 +130,16 @@ pub fn seal_staged(
     max_sessions: Option<usize>,
     dry_run: bool,
 ) -> crate::Result<SealReport> {
+    seal_staged_with_progress(repo, max_sessions, dry_run, None)
+}
+
+/// Like [`seal_staged`], but reports progress per planned shard to `sink`.
+pub fn seal_staged_with_progress(
+    repo: &Repo,
+    max_sessions: Option<usize>,
+    dry_run: bool,
+    mut sink: Option<&mut dyn crate::progress::ProgressSink>,
+) -> crate::Result<SealReport> {
     let store = StagingStore::new(repo)?;
     let fragments = store.list_fragments()?;
     if fragments.is_empty() {
@@ -172,7 +182,16 @@ pub fn seal_staged(
     }
 
     let mut report = SealReport::default();
-    for shard in &planned {
+    let total = planned.len() as u64;
+    for (idx, shard) in planned.iter().enumerate() {
+        if let Some(sink) = sink.as_deref_mut() {
+            sink.report(&crate::progress::Progress {
+                op: "seal",
+                item: format!("{} session(s)", shard.fragments.len()),
+                done: idx as u64 + 1,
+                total: Some(total),
+            });
+        }
         // write_shard may split further on the compressed hard cap.
         let written = archive::write_shard(repo, &shard.fragments)?;
         for w in &written {

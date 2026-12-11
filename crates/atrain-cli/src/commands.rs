@@ -15,6 +15,7 @@ use atrain_core::ids;
 use atrain_core::model::{
     MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord, Usage,
 };
+use atrain_core::progress::ProgressSink;
 use atrain_core::query::QueryDb;
 use atrain_core::seal::{self, SealReport};
 use atrain_core::staging::{SessionFragment, StagingStore};
@@ -279,7 +280,16 @@ pub fn seal(
     quiet: bool,
     json_mode: bool,
 ) -> Result<Value> {
-    let report: SealReport = seal::seal_staged(repo, max_sessions, dry_run)?;
+    let mut progress = crate::progress::stderr_progress(quiet, json_mode);
+    let report: SealReport = seal::seal_staged_with_progress(
+        repo,
+        max_sessions,
+        dry_run,
+        progress.as_mut().map(|p| p as &mut dyn ProgressSink),
+    )?;
+    if let Some(p) = progress.as_mut() {
+        p.finish();
+    }
     if report.shards.is_empty() && !dry_run {
         if !quiet && !json_mode {
             println!("nothing to seal");
@@ -371,13 +381,28 @@ pub fn verify(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
     let mut index = catalog::dedupe_index(index)?;
     index.sort_by(|a, b| a.shard_id.cmp(&b.shard_id));
 
-    for entry in &index {
+    // On a TTY show a single self-updating progress line; when piped, keep
+    // the per-shard `[ok]` log lines instead.
+    let mut progress = crate::progress::stderr_progress(quiet, json_mode);
+    let total = index.len() as u64;
+    for (idx, entry) in index.iter().enumerate() {
         let path = repo.root.join(&entry.path);
         if !path.is_file() {
+            if let Some(p) = progress.as_mut() {
+                p.finish();
+            }
             return Err(Error::Integrity(format!(
                 "indexed shard missing on disk: {}",
                 entry.path
             )));
+        }
+        if let Some(p) = progress.as_mut() {
+            p.render(&atrain_core::progress::Progress {
+                op: "verify",
+                item: entry.shard_id.clone(),
+                done: idx as u64 + 1,
+                total: Some(total),
+            });
         }
         archive::verify_shard_file(
             repo,
@@ -385,11 +410,20 @@ pub fn verify(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
             Some(&entry.file_sha256),
             Some(&entry.logical_sha256),
         )
-        .map_err(|e| Error::Integrity(format!("{}: {e}", entry.path)))?;
+        .map_err(|e| {
+            if let Some(p) = progress.as_mut() {
+                p.finish();
+            }
+            Error::Integrity(format!("{}: {e}", entry.path))
+        })?;
         verified += 1;
-        if !quiet && !json_mode {
+        // Only log per-shard lines when there is no live progress line.
+        if progress.is_none() && !quiet && !json_mode {
             println!("[ok] {} ({} sessions)", entry.shard_id, entry.session_count);
         }
+    }
+    if let Some(p) = progress.as_mut() {
+        p.finish();
     }
 
     // Catalog consistency: every session line resolves to an indexed shard.
@@ -427,7 +461,14 @@ pub fn verify(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
 }
 
 pub fn query_rebuild(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
-    let stats = QueryDb::rebuild(repo)?;
+    let mut progress = crate::progress::stderr_progress(quiet, json_mode);
+    let stats = QueryDb::rebuild_with_progress(
+        repo,
+        progress.as_mut().map(|p| p as &mut dyn ProgressSink),
+    )?;
+    if let Some(p) = progress.as_mut() {
+        p.finish();
+    }
     if !quiet && !json_mode {
         println!(
             "rebuilt query db: {} shard(s), {} sessions, {} messages, {} parts",
@@ -690,7 +731,15 @@ pub struct ExportArgs {
 }
 
 pub fn git_save(repo: &Repo, push: bool, json_mode: bool) -> Result<Value> {
-    let report = atrain_core::git::git_save(repo, push)?;
+    let mut progress = crate::progress::stderr_progress(false, json_mode);
+    let report = atrain_core::git::git_save_with_progress(
+        repo,
+        push,
+        progress.as_mut().map(|p| p as &mut dyn ProgressSink),
+    )?;
+    if let Some(p) = progress.as_mut() {
+        p.finish();
+    }
     let data = serde_json::to_value(&report)?;
     if !json_mode {
         println!("{}", serde_json::to_string_pretty(&data)?);

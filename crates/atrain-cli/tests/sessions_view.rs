@@ -132,6 +132,22 @@ fn render_rows(app: &atrain_cli::tui::App) -> String {
     out
 }
 
+/// Drain progress/completion messages until any running operation finishes.
+/// Confirmed actions now run on a worker thread, so tests must wait rather
+/// than assert on `app.status` immediately after pressing `y`. The generous
+/// deadline covers the one-time Kingfisher rule compilation (debug builds
+/// take ~10s for the secret scanner's first use on a thread).
+fn wait_idle(app: &mut atrain_cli::tui::App) {
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while app.running.is_some() {
+        app.drain_progress();
+        if Instant::now() > deadline {
+            panic!("operation did not finish within 90s");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn sessions_view_lists_rows_and_paginates() {
     let dir = tempfile::tempdir().unwrap();
@@ -520,6 +536,7 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
         KeyCode::Char('y'),
         KeyModifiers::NONE,
     ));
+    wait_idle(&mut app);
     assert!(app.status.contains("scan:"), "{}", app.status);
     let snap = app.status_snapshot.clone().unwrap();
     assert!(snap.staging.sessions > 0, "fixtures staged by scan");
@@ -548,6 +565,7 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
         KeyCode::Char('y'),
         KeyModifiers::NONE,
     ));
+    wait_idle(&mut app);
     assert!(app.status.contains("sealed"), "{}", app.status);
     app.refresh();
     let snap = app.status_snapshot.clone().unwrap();
@@ -643,6 +661,7 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
         KeyCode::Char('y'),
         KeyModifiers::NONE,
     ));
+    wait_idle(&mut app);
     assert!(app.status.contains("verified"), "{}", app.status);
     assert!(app.maintenance.last_result.is_some());
 
@@ -656,5 +675,6 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
         KeyCode::Char('y'),
         KeyModifiers::NONE,
     ));
+    wait_idle(&mut app);
     assert!(app.status.contains("doctor:"), "{}", app.status);
 }

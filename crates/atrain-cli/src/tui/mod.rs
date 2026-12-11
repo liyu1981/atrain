@@ -72,7 +72,14 @@ fn event_loop(
         if app.quit {
             return Ok(());
         }
-        if event::poll(std::time::Duration::from_millis(250))? {
+        if event::poll(std::time::Duration::from_millis(if app.running.is_some() {
+            // Poll faster while an operation runs so progress updates feel
+            // live; the worker reports through the channel.
+            60
+        } else {
+            250
+        }))?
+        {
             match event::read()? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
                     if key.code == KeyCode::Char('c')
@@ -97,6 +104,9 @@ fn event_loop(
                 _ => {}
             }
         }
+        // Apply progress/completion updates from a running operation; the
+        // next `terminal.draw` (top of loop) shows them.
+        app.drain_progress();
     }
 }
 

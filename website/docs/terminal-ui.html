@@ -141,7 +141,9 @@
         </header>
 <p><code>atrain tui</code> is a ratatui browser and control surface over the same core services as
 the CLI. It reads the query layer for browsing and gates every archive write behind an
-explicit <code>y/N</code> confirmation. <strong>The TUI never pushes to Git.</strong></p>
+explicit <code>y/N</code> confirmation. <strong>The TUI never pushes to Git.</strong> Confirmed operations run
+on a background worker, so the interface stays responsive while a live progress line
+(<code>scan: 12/134 (9%) — file.jsonl</code>) is shown in the status line.</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
 atrain<span class="w"> </span>tui<span class="w"> </span>--repo<span class="w"> </span>/path/to/archive
 atrain<span class="w"> </span>tui<span class="w"> </span>--no-color<span class="w">       </span><span class="c1"># also honours NO_COLOR</span>
@@ -246,7 +248,9 @@ phrases and <code>"*"</code> for everything.</p>
 <li><strong>Seal</strong> — pack staged sessions into shards.</li>
 <li><strong>Save</strong> — seal and commit locally.</li>
 </ul>
-<p>Each operation asks <code>y/N</code> first. Save commits locally; it does not push. Run
+<p>Each operation asks <code>y/N</code> first, then runs on a worker thread with per-file or
+per-shard progress in the status line; the view stays responsive and you can press
+<code>q</code> to quit at any point. Save commits locally; it does not push. Run
 <code>atrain git sync</code> from a shell (or cron) to publish.</p>
 <h2 id="terminal-ui--maintenance">Maintenance</h2>
 <p>Doctor checks, shard verification, query rebuild, cache prune, and media/LFS state are

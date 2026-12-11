@@ -196,7 +196,8 @@ not the real ingest path.</p>
 
 <p>Seals staged sessions into immutable shards and appends catalog lines.
 <code>--max-sessions</code> caps the number of sessions sealed in one run. <code>--dry-run</code> prints the
-plan and writes nothing.</p>
+plan and writes nothing. On a terminal, a live progress line (per shard) is
+drawn on stderr; it is suppressed when output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
 <h3 id="cli-reference--status"><code>status</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
 </code></pre></div>
@@ -214,12 +215,16 @@ repairs (creating missing local state).</p>
 </code></pre></div>
 
 <p>Re-hashes every indexed shard against the catalogs and checks headers/footers. An
-integrity failure exits with code 3.</p>
+integrity failure exits with code 3. On a terminal, progress is a single
+self-updating stderr line (<code>verify: 3/12 (25%) — &lt;shard&gt;</code>); when piped, per-shard
+<code>[ok]</code> log lines are printed instead.</p>
 <h3 id="cli-reference--query-rebuild"><code>query rebuild</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>query<span class="w"> </span>rebuild
 </code></pre></div>
 
-<p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards.</p>
+<p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards. On a terminal, a
+self-updating stderr line reports progress per shard; it is suppressed when
+output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
 <h3 id="cli-reference--ls"><code>ls</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
 </code></pre></div>

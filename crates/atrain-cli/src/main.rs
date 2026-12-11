@@ -5,6 +5,7 @@
 //! Progress goes to stderr; JSON goes to stdout.
 
 mod commands;
+mod progress;
 pub mod tui;
 
 use clap::{Parser, Subcommand};

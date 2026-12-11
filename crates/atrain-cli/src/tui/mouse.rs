@@ -17,9 +17,9 @@ use crate::tui::render::{
 
 /// Handle one mouse event. Returns false when the app should quit.
 pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
-    // Confirmation prompts and the help overlay own the keyboard; ignore
-    // the mouse while they are open.
-    if app.confirm.is_some() || app.help_open {
+    // Confirmation prompts, the help overlay, and a running operation own
+    // the keyboard; ignore the mouse while any of them is active.
+    if app.confirm.is_some() || app.help_open || app.running.is_some() {
         return !app.quit;
     }
     match mouse.kind {

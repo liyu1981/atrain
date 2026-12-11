@@ -153,7 +153,9 @@ sync server and no real-time multi-writer merge.</p>
 <tbody>
 <tr>
 <td><code>atrain git save</code></td>
-<td>Scan the configured pi source → seal staged sessions → commit shards/catalogs locally</td>
+<td>Scan the configured pi source → seal staged sessions → commit shards/catalogs
+locally. On a terminal, stderr shows a live progress line for the scan and seal
+stages (suppressed when piped or with <code>--json</code>).</td>
 </tr>
 <tr>
 <td><code>atrain git save --push</code></td>

@@ -103,13 +103,29 @@ impl Drop for LockGuard {
 /// into shards, preflight, then commit. Returns `no_op=true` when nothing
 /// changed (no commit is produced).
 pub fn git_save(repo: &Repo, push: bool) -> Result<SaveReport> {
+    git_save_with_progress(repo, push, None)
+}
+
+/// Like [`git_save`], but reports progress (scan then seal) to `sink`.
+pub fn git_save_with_progress(
+    repo: &Repo,
+    push: bool,
+    mut sink: Option<&mut dyn crate::progress::ProgressSink>,
+) -> Result<SaveReport> {
     let _guard = LockGuard::acquire(repo)?;
 
     // 1. Scan → stage fragments (incremental; cursors only advance on success).
-    let scanned = pipeline::run(repo, None)?;
+    // The sink is reborrowed for each stage in turn (scan, then seal).
+    let scanned = match sink.as_mut() {
+        Some(sink) => pipeline::run_with_progress(repo, None, Some(&mut **sink))?,
+        None => pipeline::run_with_progress(repo, None, None)?,
+    };
 
     // 2. Seal staged fragments into shards + append catalog lines.
-    let sealed = seal::seal_staged(repo, None, false)?;
+    let sealed = match sink.as_mut() {
+        Some(sink) => seal::seal_staged_with_progress(repo, None, false, Some(&mut **sink))?,
+        None => seal::seal_staged_with_progress(repo, None, false, None)?,
+    };
 
     // Nothing new staged → nothing to commit.
     if sealed.shards.is_empty() && scanned.new_sessions == 0 {

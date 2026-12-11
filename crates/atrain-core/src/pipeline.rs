@@ -9,6 +9,7 @@ use crate::adapter::{DiscoveredSession, PiAdapter, SourceAdapter};
 use crate::config::Repo;
 use crate::error::Result;
 use crate::ingest::{self, ScanAction};
+use crate::progress::ProgressSink;
 use crate::redact::redact_record;
 use crate::staging::{CursorState, StagingStore};
 
@@ -24,6 +25,15 @@ pub struct IngestReport {
 
 /// Drive one ingest pass over the configured pi/PiG source roots.
 pub fn run(repo: &Repo, max_files: Option<usize>) -> Result<IngestReport> {
+    run_with_progress(repo, max_files, None)
+}
+
+/// Like [`run`], but reports progress per discovered file to `sink`.
+pub fn run_with_progress(
+    repo: &Repo,
+    max_files: Option<usize>,
+    mut sink: Option<&mut dyn ProgressSink>,
+) -> Result<IngestReport> {
     let manifest = &repo.manifest;
     let pi_cfg = &manifest.sources.pi;
     if !pi_cfg.enabled {
@@ -48,10 +58,22 @@ pub fn run(repo: &Repo, max_files: Option<usize>) -> Result<IngestReport> {
         ..Default::default()
     };
     let mut seen_sessions: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let total = discovered.len() as u64;
 
-    for d in &discovered {
+    for (idx, d) in discovered.iter().enumerate() {
         let path = &d.path;
         let key = path.to_string_lossy().to_string();
+        if let Some(sink) = sink.as_deref_mut() {
+            sink.report(&crate::progress::Progress {
+                op: "scan",
+                item: path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| key.clone()),
+                done: idx as u64 + 1,
+                total: Some(total),
+            });
+        }
         let action = ingest::decide(path, d, &cursors)?;
         match action {
             ScanAction::Skip => report.skipped += 1,

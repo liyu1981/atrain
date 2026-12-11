@@ -29,10 +29,25 @@ pub struct SaveReport {
 
 /// Seal staged fragments (unless `skip_seal`), preflight, and commit.
 pub fn save(repo: &Repo, skip_seal: bool, dry_run: bool) -> Result<SaveReport> {
+    save_with_progress(repo, skip_seal, dry_run, None)
+}
+
+/// Same as [`save`], but reports seal-stage progress to `sink`.
+pub fn save_with_progress(
+    repo: &Repo,
+    skip_seal: bool,
+    dry_run: bool,
+    mut sink: Option<&mut dyn crate::progress::ProgressSink>,
+) -> Result<SaveReport> {
     let report = if skip_seal {
         SaveReport::default()
     } else {
-        let seal_report = seal::seal_staged(repo, None, dry_run)?;
+        let seal_report = match sink.as_mut() {
+            Some(sink) => {
+                seal::seal_staged_with_progress(repo, None, dry_run, Some(&mut **sink))?
+            }
+            None => seal::seal_staged_with_progress(repo, None, dry_run, None)?,
+        };
         SaveReport {
             sealed: !seal_report.shards.is_empty(),
             shard_paths: seal_report.shards.iter().map(|s| s.path.clone()).collect(),

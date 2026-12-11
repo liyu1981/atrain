@@ -25,6 +25,7 @@ pub mod opencode;
 pub mod opencode_map;
 pub mod pi;
 pub mod pipeline;
+pub mod progress;
 pub mod query;
 pub mod redact;
 pub mod repair;

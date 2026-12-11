@@ -80,6 +80,15 @@ impl QueryDb {
 
     /// Delete and recreate the query DB, replaying every shard in the index.
     pub fn rebuild(repo: &Repo) -> Result<RebuildStats> {
+        Self::rebuild_with_progress(repo, None)
+    }
+
+    /// Like [`rebuild`](Self::rebuild), but reports progress per shard to
+    /// `sink`.
+    pub fn rebuild_with_progress(
+        repo: &Repo,
+        mut sink: Option<&mut dyn crate::progress::ProgressSink>,
+    ) -> Result<RebuildStats> {
         let path = repo.query_db_path();
         if path.exists() {
             std::fs::remove_file(&path)?;
@@ -94,7 +103,16 @@ impl QueryDb {
         index.sort_by(|a, b| a.shard_id.cmp(&b.shard_id));
 
         let mut stats = RebuildStats::default();
-        for entry in &index {
+        let total = index.len() as u64;
+        for (idx, entry) in index.iter().enumerate() {
+            if let Some(sink) = sink.as_deref_mut() {
+                sink.report(&crate::progress::Progress {
+                    op: "rebuild",
+                    item: entry.shard_id.clone(),
+                    done: idx as u64 + 1,
+                    total: Some(total),
+                });
+            }
             let shard_path = repo.root.join(&entry.path);
             let report = db.apply_shard(repo, &shard_path, Some(&entry.file_sha256))?;
             stats

@@ -7,8 +7,10 @@
 //! confirmation (decisions.md: the TUI never auto-pushes).
 
 use std::path::PathBuf;
+use std::sync::mpsc;
 
 use atrain_core::config::Repo;
+use atrain_core::progress::{Progress, ProgressSink};
 use atrain_core::query::QueryConnection;
 use atrain_core::status::{StatsSnapshot, StatusSnapshot};
 
@@ -120,11 +122,24 @@ pub struct App {
     /// Lazily-opened query DB connection (the UI reads only the query
     /// layer; the DB auto-materializes if missing).
     pub query_conn: Option<QueryConnection>,
+    /// Latest progress update from the running background operation (shown
+    /// in the status line while `running` is `Some`).
+    pub progress: Option<Progress>,
+    /// A running operation: its action plus the receiver the worker thread
+    /// reports progress/completion through. Drained by `drain_progress`.
+    pub running: Option<(ConfirmAction, mpsc::Receiver<OpMsg>)>,
     /// Last known terminal width (kept for mouse hit-testing; updated on
     /// resize events).
     pub term_width: u16,
     /// Last known terminal height (mouse hit-testing; updated on resize).
     pub term_height: u16,
+}
+
+/// Messages a background operation's worker thread sends to the UI.
+pub enum OpMsg {
+    Progress(Progress),
+    /// `Ok(status)` / `Err(message)` — the final status-line text.
+    Done(Result<String, String>),
 }
 
 /// A destructive/expensive operation awaiting explicit confirmation.
@@ -164,6 +179,8 @@ impl App {
             stats_snapshot: None,
             maintenance: MaintenanceState::default(),
             query_conn: None,
+            progress: None,
+            running: None,
             term_width: 80,
             term_height: 24,
         }
@@ -247,28 +264,10 @@ impl App {
         if self.confirm.is_some() {
             match key.code {
                 KeyCode::Char('y') | KeyCode::Char('Y') => {
-                    let action = self.confirm.take().map(|c| c.action);
-                    if let Some(a) = action {
-                        self.run_confirmed(a);
-                        self.actions.last_result = Some(self.status.clone());
-                        if matches!(
-                            a,
-                            ConfirmAction::Scan | ConfirmAction::Seal | ConfirmAction::SavePush
-                        ) {
-                            self.refresh_quiet();
-                        }
-                        if matches!(
-                            a,
-                            ConfirmAction::DoctorFix
-                                | ConfirmAction::Verify
-                                | ConfirmAction::QueryRebuild
-                                | ConfirmAction::PruneCache
-                        ) {
-                            self.maintenance.last_result = Some(self.status.clone());
-                            if let Some(repo) = self.repo.clone() {
-                                self.maintenance.refresh(&repo);
-                            }
-                        }
+                    // Post-completion handling (status line, refreshes)
+                    // happens in `finish_action` once the worker is done.
+                    if let Some(c) = self.confirm.take() {
+                        self.run_confirmed(c.action);
                     }
                 }
                 KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
@@ -292,6 +291,24 @@ impl App {
                         self.help_open = false;
                     }
                 }
+                _ => {}
+            }
+            return !self.quit;
+        }
+
+        // While an operation runs on the worker thread the UI stays
+        // responsive but input is mostly ignored: quitting (q/Esc/Ctrl-C)
+        // and the help overlay remain available; everything else is
+        // swallowed until the operation finishes.
+        if self.running.is_some() {
+            match key.code {
+                KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    self.quit = true;
+                }
+                // `q`/Esc quit (the detached worker dies with the process);
+                // Ctrl-Q lands here too.
+                KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
+                KeyCode::Char('?') | KeyCode::Char('h') => self.help_open = true,
                 _ => {}
             }
             return !self.quit;
@@ -678,99 +695,111 @@ impl App {
         !self.quit
     }
 
-    /// Execute a confirmed action through the core service layer.
+    /// Run a confirmed action on a worker thread and stream its progress to
+    /// the UI. The event loop stays responsive; `drain_progress` applies the
+    /// updates. Quitting mid-operation is allowed (scans are resumable, seal
+    /// and rebuild are idempotent); the detached worker then dies with the
+    /// process.
     fn run_confirmed(&mut self, action: ConfirmAction) {
         let Some(repo) = self.repo.clone() else {
             self.status = "no repo open".into();
             return;
         };
+        let (tx, rx) = mpsc::channel();
+        self.progress = None;
+        // Until the first progress update lands, show what is starting so
+        // the status line never displays a stale result.
         self.status = match action {
-            ConfirmAction::QueryRebuild => match atrain_core::query::QueryDb::rebuild(&repo) {
-                Ok(stats) => format!(
-                    "rebuilt query db: {} shards, {} sessions",
-                    stats.shards_applied, stats.sessions
-                ),
-                Err(e) => format!("rebuild failed: {e}"),
-            },
-            ConfirmAction::Verify => match atrain_core::catalog::read_entries::<
-                atrain_core::catalog::ShardIndexEntry,
-            >(&repo.index_path())
-            {
-                Ok(entries) => {
-                    let mut bad = 0;
-                    for e in &entries {
-                        let path = repo.root.join(&e.path);
-                        if atrain_core::archive::verify_shard_file(
-                            &repo,
-                            &path,
-                            Some(&e.file_sha256),
-                            None,
-                        )
-                        .is_err()
-                        {
-                            bad += 1;
-                        }
-                    }
-                    format!("verified {} shard(s), {bad} bad", entries.len())
-                }
-                Err(e) => format!("verify failed: {e}"),
-            },
-            ConfirmAction::Scan => match atrain_core::pipeline::run(&repo, None) {
-                Ok(report) => {
-                    self.query_conn = None; // catalog may have changed
-                    format!(
-                        "scan: {} discovered, {} staged new, {} appended, {} skipped",
-                        report.discovered, report.new_sessions, report.appended, report.skipped
-                    )
-                }
-                Err(e) => format!("scan failed: {e}"),
-            },
-            ConfirmAction::Seal => match atrain_core::seal::seal_staged(&repo, None, false) {
-                Ok(report) => {
-                    self.query_conn = None;
-                    format!(
-                        "sealed {} session(s) into {} shard(s): {} -> {} bytes",
-                        report.sessions_sealed,
-                        report.shards.len(),
-                        report.uncompressed_bytes,
-                        report.compressed_bytes
-                    )
-                }
-                Err(e) => format!("seal failed: {e}"),
-            },
-            ConfirmAction::DoctorFix => match atrain_core::doctor::run(&repo, true) {
-                Ok(report) => {
-                    let failed = report.checks.iter().filter(|c| !c.ok).count();
-                    format!(
-                        "doctor: {} check(s), {failed} failed, {} warning(s)",
-                        report.checks.len(),
-                        report.warnings.len()
-                    )
-                }
-                Err(e) => format!("doctor failed: {e}"),
-            },
-            ConfirmAction::PruneCache => match atrain_core::doctor::prune_cache(&repo) {
-                Ok((files, bytes)) => format!("pruned cache: {files} file(s), {bytes} bytes"),
-                Err(e) => format!("prune failed: {e}"),
-            },
-            ConfirmAction::SavePush => {
-                // Explicit, never automatic: the user confirmed. save()
-                // commits locally; the TUI never pushes (decisions.md).
-                match atrain_core::save::save(&repo, false, false) {
-                    Ok(report) if report.no_op => "save: nothing to commit".to_string(),
-                    Ok(report) => {
-                        self.query_conn = None;
-                        format!(
-                            "save: {} shard(s) committed ({}), lfs objects: {}",
-                            report.shard_paths.len(),
-                            &report.commit[..8.min(report.commit.len())],
-                            report.lfs_objects
-                        )
-                    }
-                    Err(e) => format!("save failed: {e}"),
+            ConfirmAction::Scan => "scan: starting…".to_string(),
+            ConfirmAction::Seal => "seal: starting…".to_string(),
+            ConfirmAction::SavePush => "save: starting…".to_string(),
+            ConfirmAction::QueryRebuild => "rebuild: starting…".to_string(),
+            ConfirmAction::Verify => "verify: starting…".to_string(),
+            ConfirmAction::DoctorFix => "doctor: running…".to_string(),
+            ConfirmAction::PruneCache => "prune: running…".to_string(),
+        };
+        self.running = Some((action, rx));
+        std::thread::spawn(move || {
+            // Adapter shipping progress updates over the channel. Sends
+            // after quit are dropped silently (`let _ =`).
+            struct Sender(mpsc::Sender<OpMsg>);
+            impl ProgressSink for Sender {
+                fn report(&mut self, p: &Progress) {
+                    let _ = self.0.send(OpMsg::Progress(p.clone()));
                 }
             }
+            let mut sink = Sender(tx.clone());
+            let result = execute_action(&repo, action, Some(&mut sink));
+            let _ = tx.send(OpMsg::Done(result));
+        });
+    }
+
+    /// Apply the outcome of a finished operation: status line, query-cache
+    /// invalidation, and the refreshes the pre-thread version did inline.
+    fn finish_action(&mut self, action: ConfirmAction, result: Result<String, String>) {
+        self.running = None;
+        self.progress = None;
+        // Invalidate the cached query connection when the archive may
+        // have changed (harmless when nothing changed: it reopens lazily).
+        if result.is_ok()
+            && matches!(
+                action,
+                ConfirmAction::Scan | ConfirmAction::Seal | ConfirmAction::SavePush
+            )
+        {
+            self.query_conn = None;
+        }
+        let status = match result {
+            Ok(s) => s,
+            Err(e) => e,
         };
+        self.status = status.clone();
+        self.actions.last_result = Some(status.clone());
+        if matches!(
+            action,
+            ConfirmAction::Scan | ConfirmAction::Seal | ConfirmAction::SavePush
+        ) {
+            self.refresh_quiet();
+        }
+        if matches!(
+            action,
+            ConfirmAction::DoctorFix
+                | ConfirmAction::Verify
+                | ConfirmAction::QueryRebuild
+                | ConfirmAction::PruneCache
+        ) {
+            self.maintenance.last_result = Some(status);
+            if let Some(repo) = self.repo.clone() {
+                self.maintenance.refresh(&repo);
+            }
+        }
+    }
+
+    /// Apply pending progress/completion messages from the running
+    /// operation. Returns true when something changed (the event loop then
+    /// redraws). `Done` finalizes via `finish_action`.
+    pub fn drain_progress(&mut self) -> bool {
+        let Some((action, rx)) = self.running.as_ref() else {
+            return false;
+        };
+        let action = *action;
+        // Keep only the latest message: progress updates are transient and
+        // `Done` is always sent last.
+        let mut latest = None;
+        while let Ok(msg) = rx.try_recv() {
+            latest = Some(msg);
+        }
+        match latest {
+            Some(OpMsg::Progress(p)) => {
+                self.progress = Some(p);
+                true
+            }
+            Some(OpMsg::Done(result)) => {
+                self.finish_action(action, result);
+                true
+            }
+            None => false,
+        }
     }
 
     /// Ask for confirmation before an action (P5-6/P5-8 rule).
@@ -792,6 +821,111 @@ impl App {
             },
         });
     }
+}
+
+/// Run a confirmed action to completion, reporting progress through `sink`.
+/// `Ok` carries the success status line, `Err` the failure message.
+fn execute_action(
+    repo: &Repo,
+    action: ConfirmAction,
+    sink: Option<&mut dyn ProgressSink>,
+) -> Result<String, String> {
+    match action {
+        ConfirmAction::QueryRebuild => atrain_core::query::QueryDb::rebuild_with_progress(
+            repo,
+            sink,
+        )
+        .map(|stats| {
+            format!(
+                "rebuilt query db: {} shards, {} sessions",
+                stats.shards_applied, stats.sessions
+            )
+        })
+        .map_err(|e| format!("rebuild failed: {e}")),
+        ConfirmAction::Verify => verify_action(repo, sink),
+        ConfirmAction::Scan => atrain_core::pipeline::run_with_progress(repo, None, sink)
+            .map(|report| {
+                format!(
+                    "scan: {} discovered, {} staged new, {} appended, {} skipped",
+                    report.discovered, report.new_sessions, report.appended, report.skipped
+                )
+            })
+            .map_err(|e| format!("scan failed: {e}")),
+        ConfirmAction::Seal => {
+            atrain_core::seal::seal_staged_with_progress(repo, None, false, sink)
+                .map(|report| {
+                    format!(
+                        "sealed {} session(s) into {} shard(s): {} -> {} bytes",
+                        report.sessions_sealed,
+                        report.shards.len(),
+                        report.uncompressed_bytes,
+                        report.compressed_bytes
+                    )
+                })
+                .map_err(|e| format!("seal failed: {e}"))
+        }
+        ConfirmAction::DoctorFix => atrain_core::doctor::run(repo, true)
+            .map(|report| {
+                let failed = report.checks.iter().filter(|c| !c.ok).count();
+                format!(
+                    "doctor: {} check(s), {failed} failed, {} warning(s)",
+                    report.checks.len(),
+                    report.warnings.len()
+                )
+            })
+            .map_err(|e| format!("doctor failed: {e}")),
+        ConfirmAction::PruneCache => atrain_core::doctor::prune_cache(repo)
+            .map(|(files, bytes)| format!("pruned cache: {files} file(s), {bytes} bytes"))
+            .map_err(|e| format!("prune failed: {e}")),
+        ConfirmAction::SavePush => {
+            // Explicit, never automatic: the user confirmed. save()
+            // commits locally; the TUI never pushes (decisions.md).
+            atrain_core::save::save_with_progress(repo, false, false, sink)
+                .map(|report| {
+                    if report.no_op {
+                        "save: nothing to commit".to_string()
+                    } else {
+                        format!(
+                            "save: {} shard(s) committed ({}), lfs objects: {}",
+                            report.shard_paths.len(),
+                            &report.commit[..8.min(report.commit.len())],
+                            report.lfs_objects
+                        )
+                    }
+                })
+                .map_err(|e| format!("save failed: {e}"))
+        }
+    }
+}
+
+/// Verify every indexed shard, reporting per-shard progress through `sink`.
+fn verify_action(
+    repo: &Repo,
+    mut sink: Option<&mut dyn ProgressSink>,
+) -> Result<String, String> {
+    let entries = atrain_core::catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(
+        &repo.index_path(),
+    )
+    .map_err(|e| format!("verify failed: {e}"))?;
+    let mut bad = 0;
+    let total = entries.len() as u64;
+    for (idx, e) in entries.iter().enumerate() {
+        if let Some(sink) = sink.as_deref_mut() {
+            sink.report(&Progress {
+                op: "verify",
+                item: e.shard_id.clone(),
+                done: idx as u64 + 1,
+                total: Some(total),
+            });
+        }
+        let path = repo.root.join(&e.path);
+        if atrain_core::archive::verify_shard_file(repo, &path, Some(&e.file_sha256), None)
+            .is_err()
+        {
+            bad += 1;
+        }
+    }
+    Ok(format!("verified {} shard(s), {bad} bad", entries.len()))
 }
 
 impl Default for App {
@@ -914,6 +1048,40 @@ mod tests {
         app.on_key(key(KeyCode::Char('y')));
         assert!(app.confirm.is_none());
         assert!(app.status.contains("no repo"));
+    }
+
+    #[test]
+    fn confirmed_action_runs_on_worker_thread() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let mut app = App::new();
+        app.open_repo(dir.path().to_path_buf());
+        assert!(app.running.is_none());
+        app.request_confirm(ConfirmAction::Seal);
+        app.on_key(key(KeyCode::Char('y')));
+        // The action runs on a worker thread; view switching is ignored
+        // while it runs.
+        assert!(app.running.is_some());
+        app.on_key(key(KeyCode::Char('s')));
+        assert_eq!(app.view, View::Dashboard, "input ignored while running");
+        // Drain until the worker reports Done.
+        for _ in 0..600 {
+            app.drain_progress();
+            if app.running.is_none() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(app.running.is_none(), "seal completed");
+        assert!(app.progress.is_none());
+        assert!(app.status.contains("sealed"), "{}", app.status);
+    }
+
+    #[test]
+    fn drain_progress_is_a_noop_when_nothing_runs() {
+        let mut app = App::new();
+        assert!(!app.drain_progress());
+        assert!(app.progress.is_none());
     }
 
     #[test]
