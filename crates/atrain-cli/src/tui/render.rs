@@ -39,7 +39,7 @@ pub const SHELL_ROWS: u16 = 5;
 
 /// Card geometry shared with `tui::mouse`.
 pub const SESSION_TOOLBAR_H: u16 = 3;
-pub const SESSION_CARD_H: u16 = 3;
+pub const SESSION_CARD_H: u16 = 5;
 pub const SEARCH_QUERY_H: u16 = 4;
 pub const SEARCH_HIT_H: u16 = 4;
 /// First body row of an operations list line (stats cards row + card
@@ -650,35 +650,43 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             SESSION_CARD_H,
         );
         let active = n == st.selected;
+        let short_id = &row.session_id[..12.min(row.session_id.len())];
         let title = row.title.as_deref().unwrap_or(&row.session_id);
         let title = truncate(
-            &format!("{} {title}", if active { "▸" } else { " " }),
+            &format!("{} [{}] {title}", if active { "▸" } else { " " }, short_id),
             card_area.width.saturating_sub(4) as usize,
         );
-        let meta_text = truncate(
+        let model = row.model_id.as_deref().unwrap_or("-");
+        let line2 = truncate(
             &format!(
-                "{} · {} · {} msg(s) · {} · {}",
-                row.session_id,
+                "started {} · {} · {} msg(s) · {}",
+                fmt_ts(row.started_at),
                 row.source_kind,
                 row.message_count,
-                row.cost_usd.as_deref().unwrap_or("-"),
-                fmt_ts(row.started_at),
+                model,
             ),
             inner_width(card_area),
         );
-        card_lines(
-            frame,
-            card_area,
-            &title,
-            vec![meta(meta_text, no_color)],
-            active,
-            no_color,
+        let line3 = truncate(
+            &format!(
+                "cost {} · cwd {}",
+                row.cost_usd.as_deref().unwrap_or("-"),
+                row.cwd.as_deref().unwrap_or("-"),
+            ),
+            inner_width(card_area),
         );
+        let lines = vec![
+            Line::from(title),
+            meta(line2, no_color),
+            meta(line3, no_color),
+        ];
+        card_lines(frame, card_area, "", lines, active, no_color);
     }
 }
 
-/// Session detail: header card plus either the canonical inspector card or
-/// the messages panel (selected message highlighted, parts expandable).
+/// Session detail: two-panel drawer.
+/// Top: header card + message list (select which message to read).
+/// Bottom: content of the selected message (parts expanded inline).
 fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let Some(d) = &app.detail else {
         card_lines(
@@ -706,20 +714,26 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         );
         return;
     }
-    let rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Length(3), Constraint::Min(0)])
-        .split(area);
     let content_w = inner_width(area);
     let head = truncate(
         &format!(
-            "{} · {} message(s) · page {} [n/p] · space expand · c canonical · Esc close",
+            "{} · {} message(s) · page {} [n/p] · j/k select · space expand · c canonical · Esc close",
             d.session_id,
             d.total,
             (d.offset / crate::tui::detail::PAGE) + 1,
         ),
         content_w,
     );
+    let rows = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(3),  // header card
+            Constraint::Length(6),   // message list panel (~6 messages)
+            Constraint::Min(0),      // message content panel (gets the rest)
+        ])
+        .split(area);
+
+    // Header card.
     card_lines(
         frame,
         rows[0],
@@ -729,11 +743,12 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         no_color,
     );
 
+    // Canonical inspector replaces both panels.
     if let Some(c) = &d.canonical {
         let lines: Vec<Line> = c
             .lines()
-            .skip(d.scroll)
-            .take(rows[1].height.saturating_sub(2) as usize)
+            .skip(d.content_scroll)
+            .take((rows[1].height + rows[2].height).saturating_sub(4) as usize)
             .map(|line| Line::from(truncate(line, content_w)))
             .collect();
         card_lines(
@@ -747,18 +762,127 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         return;
     }
 
-    let block = card("messages", false, no_color);
-    let (lines, _) = detail_message_lines(d, content_w, no_color);
+    // Top panel: message list.
+    let msg_list_w = content_w;
+    let mut msg_lines: Vec<Line> = Vec::new();
+    for (i, m) in d.messages.iter().enumerate() {
+        let selected = i == d.selected;
+        let tok = match (m.input_tokens, m.output_tokens) {
+            (Some(a), Some(b)) => format!("[{a}→{b}]"),
+            (Some(a), None) => format!("[{a}]"),
+            _ => String::new(),
+        };
+        let head = truncate(
+            &format!(
+                "{}#{} {:<12} {} {}",
+                if selected { "▸" } else { " " },
+                m.seq,
+                m.role,
+                tok,
+                fmt_ts(m.timestamp),
+            ),
+            msg_list_w,
+        );
+        let mut line = Line::from(head);
+        if selected {
+            line = line.style(if no_color {
+                Style::default().add_modifier(Modifier::REVERSED)
+            } else {
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD)
+            });
+        }
+        msg_lines.push(line);
+    }
+    let msg_block = card("messages", false, no_color);
     frame.render_widget(
-        Paragraph::new(lines.into_iter().skip(d.scroll).collect::<Vec<_>>()).block(block),
+        Paragraph::new(msg_lines).block(msg_block),
         rows[1],
+    );
+
+    // Bottom panel: content of selected message.
+    let content_block = card("content", false, no_color);
+    let mut content_lines: Vec<Line> = Vec::new();
+    if let Some(m) = d.selected_message() {
+        // Message header line.
+        let role_style = match m.role.as_str() {
+            "user" => Style::default().fg(Color::Green),
+            "assistant" => Style::default().fg(Color::Blue),
+            "system" => Style::default().fg(Color::Magenta),
+            "tool_result" => Style::default().fg(Color::Yellow),
+            _ => Style::default(),
+        };
+        content_lines.push(Line::from(vec![
+            Span::styled(format!("{} #{} ", m.role, m.seq), role_style),
+            Span::raw(fmt_ts(m.timestamp)),
+            if let Some(mid) = &m.model_id {
+                Span::styled(format!(" · {mid}"), Style::default().dim())
+            } else {
+                Span::raw("")
+            },
+        ]));
+        content_lines.push(Line::from(""));
+
+        if d.expanded.contains(&m.id) {
+            if let Some(parts) = d.cached_parts(d.selected) {
+                for p in parts {
+                    let kind_head = match p.kind.as_str() {
+                        "tool_call" => format!(
+                            "   ⚙ tool_call: {}",
+                            p.tool_name.as_deref().unwrap_or("?")
+                        ),
+                        "tool_result" => "   ⮐ tool_result".to_string(),
+                        _ => "   ✎ part".to_string(),
+                    };
+                    content_lines.push(Line::from(
+                        truncate(&kind_head, content_w.saturating_sub(2)),
+                    ));
+                    if let Some(t) = &p.text {
+                        if !t.is_empty() {
+                            for piece in wrap_text(t, content_w.saturating_sub(6)) {
+                                content_lines.push(Line::from(Span::raw(
+                                    truncate(&format!("      {piece}"), content_w),
+                                )));
+                            }
+                        }
+                    }
+                    if p.chunked {
+                        content_lines.push(Line::from(meta(
+                            "      (payload chunked; use export to see the full text)".to_string(),
+                            no_color,
+                        )));
+                    }
+                }
+            } else {
+                content_lines.push(Line::from(meta("   (loading parts…)".to_string(), no_color)));
+            }
+        } else {
+            content_lines.push(Line::from(meta(
+                "   (press space to expand parts)".to_string(),
+                no_color,
+            )));
+        }
+    } else {
+        content_lines.push(Line::from(meta("(no message selected)".to_string(), no_color)));
+    }
+
+    // Apply content scroll.
+    let visible_h = rows[2].height.saturating_sub(2) as usize;
+    let skip = d.content_scroll.min(content_lines.len());
+    let content_lines: Vec<Line> = content_lines
+        .into_iter()
+        .skip(skip)
+        .take(visible_h)
+        .collect();
+
+    frame.render_widget(
+        Paragraph::new(content_lines).block(content_block),
+        rows[2],
     );
 }
 
-/// The message timeline lines (selected message highlighted; expanded
-/// messages show their parts, text wrapped to `w` columns) plus, per
-/// message, the index of its header line — the drawer scrolls to keep a
-/// header in view (`App::scroll_detail_to_selection`).
+/// The message timeline lines (kept for backward-compat / tests).
 pub(crate) fn detail_message_lines(
     d: &crate::tui::detail::DetailState,
     w: usize,
@@ -1649,7 +1773,7 @@ mod tests {
             selected: 0,
             expanded,
             canonical: None,
-            scroll: 0,
+            content_scroll: 0,
             error: None,
         }
     }
@@ -1708,14 +1832,14 @@ mod tests {
 
     #[test]
     fn sessions_render_one_card_per_row_and_scroll_with_selection() {
-        // 80x24 body height = 19; toolbar 3 + 5 cards of 3 = 18 fits,
-        // the 6th card scrolls in when the selection moves down.
+        // 80x24 body height = 19; toolbar 3 + 3 cards of 5 = 18 fits,
+        // the 4th card scrolls in when the selection moves down.
         let fit = sessions_cards_fit(19 - SESSION_TOOLBAR_H);
-        assert_eq!(fit, 5);
+        assert_eq!(fit, 3);
         assert_eq!(card_scroll(0, fit), 0);
-        assert_eq!(card_scroll(4, fit), 0);
-        assert_eq!(card_scroll(5, fit), 1);
-        assert_eq!(card_scroll(9, fit), 5);
+        assert_eq!(card_scroll(2, fit), 0);
+        assert_eq!(card_scroll(3, fit), 1);
+        assert_eq!(card_scroll(5, fit), 3);
     }
 
     #[test]

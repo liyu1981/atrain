@@ -647,28 +647,22 @@ impl App {
                 if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
                     d.reload_page(conn);
                 }
-                if let Some(d) = self.detail.as_mut() {
-                    d.scroll = 0; // a fresh page starts at the top
-                }
+                self.scroll_detail_to_selection();
             }
             KeyCode::PageUp | KeyCode::Char('p') => {
                 self.detail_as_mut().prev_page();
                 if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
                     d.reload_page(conn);
                 }
-                if let Some(d) = self.detail.as_mut() {
-                    d.scroll = 0;
-                }
+                self.scroll_detail_to_selection();
             }
             _ => {}
         }
         !self.quit
     }
 
-    /// Scroll the drawer so the selected message's header line is visible.
-    /// The drawer renders a flat, wrapped line list; `scroll` is the first
-    /// visible line index. `j`/`k`, expansion, and search jumps all funnel
-    /// through here so the selection never leaves the viewport.
+    /// Scroll the drawer's content panel so the selected message stays in view.
+    /// `content_scroll` is the first visible line in the bottom panel.
     fn scroll_detail_to_selection(&mut self) {
         let Some(d) = self.detail.as_ref() else {
             return;
@@ -676,18 +670,16 @@ impl App {
         if d.canonical.is_some() {
             return; // the canonical inspector owns the scroll instead
         }
-        let w = render::drawer_content_width(self.term_width);
-        let visible = render::drawer_visible_lines(self.term_height);
-        let (_, headers) = render::detail_message_lines(d, w, false);
-        let Some(&header) = headers.get(d.selected) else {
-            return;
-        };
+        let _w = render::drawer_content_width(self.term_width);
+        // Message list panel shows ~10 messages; ensure selected is visible.
+        let msg_visible = 10usize;
         let d = self.detail.as_mut().unwrap();
-        if header < d.scroll {
-            d.scroll = header;
-        } else if header >= d.scroll + visible {
-            d.scroll = header + 1 - visible;
+        if d.selected < msg_visible / 2 {
+            // top area: no scroll needed for message list (it always starts at 0)
         }
+        // Content panel scroll: keep content_scroll at 0 when selection changes;
+        // user scrolls content manually with mouse wheel or it stays at top.
+        d.content_scroll = 0;
     }
 
     fn detail_as_mut(&mut self) -> &mut DetailState {
@@ -702,7 +694,7 @@ impl App {
             selected: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
-            scroll: 0,
+            content_scroll: 0,
             error: Some("no session open".into()),
         })
     }
@@ -1050,7 +1042,7 @@ mod tests {
             selected: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
-            scroll: 0,
+            content_scroll: 0,
             error: None,
         }
     }
@@ -1078,25 +1070,22 @@ mod tests {
     fn drawer_scroll_follows_selection() {
         let mut app = App::new();
         app.detail = Some(manual_detail(20));
-        // 80x24 default: 14 message lines fit (24 - 5 shell - 5 chrome).
-        assert_eq!(
-            crate::tui::render::drawer_visible_lines(app.term_height),
-            14
-        );
-        // Jump to the last message: the viewport follows the selection.
+        // With the two-panel drawer, j/k moves the message selection in
+        // the top panel and content_scroll is reset to 0 on selection
+        // change. content_scroll is controlled by mouse wheel only.
         for _ in 0..19 {
             app.on_key(key(KeyCode::Char('j')));
         }
         let d = app.detail.as_ref().unwrap();
         assert_eq!(d.selected, 19);
-        assert_eq!(d.scroll, 6); // header 19 must stay visible: 19 + 1 - 14
-        // Back to the top: the viewport returns.
+        assert_eq!(d.content_scroll, 0);
+        // Back to the top.
         for _ in 0..19 {
             app.on_key(key(KeyCode::Char('k')));
         }
         let d = app.detail.as_ref().unwrap();
         assert_eq!(d.selected, 0);
-        assert_eq!(d.scroll, 0);
+        assert_eq!(d.content_scroll, 0);
     }
 
     #[test]

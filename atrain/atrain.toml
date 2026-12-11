@@ -1,15 +1,15 @@
 manifest_version = 1
 
+[[authors]]
+name = "Yu Li"
+email = "liyu1981@gmail.com"
+hash = "8c74fff3"
+
 [project]
 name = "atrain"
 description = "Agent Trajectory Index"
 repository = "https://github.com/atrain/atrain"
 license = "MIT"
-
-[[authors]]
-name = "atrain"
-email = "atrain@localhost"
-hash = "7341e125"
 
 [tool]
 schema_version = 1

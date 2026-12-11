@@ -23,16 +23,14 @@ pub struct DetailState {
     pub messages: Vec<MessageRow>,
     /// Parts cache keyed by message id (loaded on demand).
     pub parts: HashMap<String, Vec<PartRow>>,
-    /// Selected message index within the page.
+    /// Selected message index within the page (top panel selection).
     pub selected: usize,
-    /// Message ids whose parts are expanded (collapsible parts).
+    /// Message ids whose parts are expanded (collapsible parts in bottom panel).
     pub expanded: HashSet<String>,
     /// Canonical inspector content for the selected message (`c` toggles).
     pub canonical: Option<String>,
-    /// First visible line of the flat message/canonical line list (the
-    /// drawer scrolls this to keep the selection in view; the mouse wheel
-    /// moves it directly).
-    pub scroll: usize,
+    /// Scroll offset within the bottom content panel.
+    pub content_scroll: usize,
     pub error: Option<String>,
 }
 
@@ -48,7 +46,7 @@ impl DetailState {
             selected: 0,
             expanded: HashSet::new(),
             canonical: None,
-            scroll: 0,
+            content_scroll: 0,
             error: None,
         };
         st.total = atrain_core::listing::session_message_count(conn, session_id).unwrap_or(0);
@@ -91,6 +89,11 @@ impl DetailState {
         self.messages.get(i).and_then(|m| self.parts.get(&m.id))
     }
 
+    /// Selected message row, if any.
+    pub fn selected_message(&self) -> Option<&MessageRow> {
+        self.messages.get(self.selected)
+    }
+
     pub fn toggle_expand(&mut self, i: usize) {
         if let Some(m) = self.messages.get(i) {
             let id = m.id.clone();
@@ -111,7 +114,7 @@ impl DetailState {
             return;
         };
         // The inspector is fresh content: start at its top.
-        self.scroll = 0;
+        self.content_scroll = 0;
         let mut map = serde_json::Map::new();
         map.insert("id".into(), serde_json::json!(m.id));
         map.insert("session_id".into(), serde_json::json!(m.session_id));
@@ -194,7 +197,7 @@ mod tests {
             selected: 0,
             expanded: HashSet::new(),
             canonical: None,
-            scroll: 0,
+            content_scroll: 0,
             error: None,
         };
         st.toggle_expand(0);
@@ -222,7 +225,7 @@ mod tests {
             selected: 0,
             expanded: HashSet::new(),
             canonical: None,
-            scroll: 0,
+            content_scroll: 0,
             error: None,
         };
         st.next_page();

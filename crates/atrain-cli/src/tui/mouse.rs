@@ -26,12 +26,12 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
         match mouse.kind {
             MouseEventKind::ScrollDown => {
                 if let Some(d) = app.detail.as_mut() {
-                    d.scroll = d.scroll.saturating_add(3);
+                    d.content_scroll = d.content_scroll.saturating_add(3);
                 }
             }
             MouseEventKind::ScrollUp => {
                 if let Some(d) = app.detail.as_mut() {
-                    d.scroll = d.scroll.saturating_sub(3);
+                    d.content_scroll = d.content_scroll.saturating_sub(3);
                 }
             }
             _ => {}
@@ -233,14 +233,14 @@ mod tests {
             selected: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
-            scroll: 0,
+            content_scroll: 0,
             error: None,
         });
         // The wheel scrolls the drawer content.
         on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 60, 10));
-        assert_eq!(app.detail.as_ref().unwrap().scroll, 3);
+        assert_eq!(app.detail.as_ref().unwrap().content_scroll, 3);
         on_mouse(&mut app, mouse(MouseEventKind::ScrollUp, 60, 10));
-        assert_eq!(app.detail.as_ref().unwrap().scroll, 0);
+        assert_eq!(app.detail.as_ref().unwrap().content_scroll, 0);
         // Clicks do nothing — they never reach the view underneath.
         on_mouse(
             &mut app,
