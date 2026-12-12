@@ -348,8 +348,43 @@ impl App {
         // keyboard (there they type into the query).
         let search_typing = self.view == View::Search && self.search.inputting;
         let target = match key.code {
-            KeyCode::Tab => Some(self.cycle_tab(1)),
-            KeyCode::BackTab => Some(self.cycle_tab(-1)),
+            KeyCode::Tab => {
+                // If detail is open, cycle focus between the two panels.
+                // 0 = message list (top), 1 = content (bottom).
+                // If detail is closed, cycle session selection forward.
+                if self.detail.is_some() {
+                    // Toggle panel focus
+                    let d = self.detail.as_mut().unwrap();
+                    d.panel_focus = (d.panel_focus + 1) % 2;
+                    None // view stays the same, focus moved internally
+                } else {
+                    // Cycle session selection forward
+                    if !self.sessions.rows.is_empty() {
+                        let new_sel = (self.sessions.selected as isize + 1)
+                            .clamp(0, self.sessions.rows.len() as isize - 1) as usize;
+                        self.sessions.selected = new_sel;
+                    }
+                    None
+                }
+            }
+            KeyCode::BackTab => {
+                // If detail is open, cycle focus between the two panels in reverse.
+                // 1 = content (bottom), 0 = message list (top).
+                // If detail is closed, cycle session selection backward.
+                if self.detail.is_some() {
+                    // Toggle panel focus backward
+                    let d = self.detail.as_mut().unwrap();
+                    d.panel_focus = if d.panel_focus == 0 { 1 } else { 0 };
+                    None // view stays the same, focus moved internally
+                } else {
+                    if !self.sessions.rows.is_empty() {
+                        let new_sel = (self.sessions.selected as isize - 1)
+                            .clamp(0, self.sessions.rows.len() as isize - 1) as usize;
+                        self.sessions.selected = new_sel;
+                    }
+                    None
+                }
+            }
             KeyCode::F(1) => Some(View::Dashboard),
             KeyCode::F(2) => Some(View::Sessions),
             KeyCode::F(3) => Some(View::Search),
@@ -698,6 +733,7 @@ impl App {
             expanded: std::collections::HashSet::new(),
             canonical: None,
             content_scroll: 0,
+            panel_focus: 0,
             error: Some("no session open".into()),
         })
     }
@@ -1046,6 +1082,7 @@ mod tests {
             msg_scroll: 0,
             expanded: std::collections::HashSet::new(),
             canonical: None,
+            panel_focus: 0,
             content_scroll: 0,
             error: None,
         }
@@ -1158,20 +1195,23 @@ mod tests {
     #[test]
     fn tab_bar_cycling_and_number_keys() {
         let mut app = App::new();
-        // Tab cycles forward through the tab bar.
-        assert!(app.on_key(key(KeyCode::Tab)));
-        assert_eq!(app.view, View::Sessions);
-        assert!(app.on_key(key(KeyCode::Tab)));
-        assert_eq!(app.view, View::Search);
-        // Wrap-around: Search → Actions → Stats → Maintenance → Dashboard.
-        for _ in 0..4 {
-            app.on_key(key(KeyCode::Tab));
-        }
+        // When detail is closed, Tab cycles session selection within the
+        // current tab (Sessions view). From other tabs, Tab has no effect
+        // on the view (stays on the same view).
+        // If detail is open, Tab closes it first.
+        // Tab/BackTab no longer cycles through 6 views globally.
+        // Assert that Tab does NOT change the view to Sessions globally.
         assert_eq!(app.view, View::Dashboard);
-        // BackTab cycles backward.
-        app.on_key(key(KeyCode::BackTab));
-        assert_eq!(app.view, View::Maintenance);
-        // Number keys jump directly; they match the tab-bar order.
+        // Press Tab - if detail is closed, it moves session selection.
+        // If detail is open, it closes it.
+        let _ = app.on_key(key(KeyCode::Tab));
+        // View should stay on Dashboard since there's no detail open and
+        // we're not globally cycling tabs.
+        assert_eq!(app.view, View::Dashboard);
+        // BackTab also stays on Dashboard.
+        let _ = app.on_key(key(KeyCode::BackTab));
+        assert_eq!(app.view, View::Dashboard);
+        // Number keys still jump directly; they match the tab-bar order.
         app.on_key(key(KeyCode::Char('1')));
         assert_eq!(app.view, View::Dashboard);
         app.on_key(key(KeyCode::Char('6')));

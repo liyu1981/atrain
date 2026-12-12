@@ -180,6 +180,7 @@ fn manual_detail() -> atrain_cli::tui::detail::DetailState {
         msg_scroll: 0,
         expanded,
         canonical: None,
+        panel_focus: 0,
         content_scroll: 0,
         error: None,
     }

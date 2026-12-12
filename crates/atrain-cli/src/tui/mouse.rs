@@ -235,6 +235,7 @@ mod tests {
             expanded: std::collections::HashSet::new(),
             canonical: None,
             content_scroll: 0,
+            panel_focus: 0,
             error: None,
         });
         // The wheel scrolls the drawer content.

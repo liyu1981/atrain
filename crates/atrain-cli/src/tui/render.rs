@@ -1797,6 +1797,7 @@ mod tests {
             expanded,
             canonical: None,
             content_scroll: 0,
+            panel_focus: 0,
             error: None,
         }
     }

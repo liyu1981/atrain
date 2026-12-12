@@ -33,6 +33,8 @@ pub struct DetailState {
     pub canonical: Option<String>,
     /// Scroll offset within the bottom content panel.
     pub content_scroll: usize,
+    /// Which panel has focus: 0 = message list, 1 = content panel.
+    pub panel_focus: usize,
     pub error: Option<String>,
 }
 
@@ -50,6 +52,7 @@ impl DetailState {
             expanded: HashSet::new(),
             canonical: None,
             content_scroll: 0,
+            panel_focus: 0,
             error: None,
         };
         st.total = atrain_core::listing::session_message_count(conn, session_id).unwrap_or(0);
@@ -205,6 +208,7 @@ mod tests {
             expanded: HashSet::new(),
             canonical: None,
             content_scroll: 0,
+            panel_focus: 0,
             error: None,
         };
         st.toggle_expand(0);
@@ -234,6 +238,7 @@ mod tests {
             expanded: HashSet::new(),
             canonical: None,
             content_scroll: 0,
+            panel_focus: 0,
             error: None,
         };
         st.next_page();
