@@ -272,11 +272,29 @@ impl DetailState {
     }
 
     /// Scroll the message list so the selected row stays in view.
+    ///
+    /// The panel shares its last inner row with the scroll indicators: when
+    /// the list is scrolled (`msg_scroll > 0`) the renderer prepends the
+    /// "▲ more above" row, so only `viewport - 1` message rows render. The
+    /// selection must stay inside that reduced window, otherwise it is
+    /// clipped just below the display (the "selected row one line off-screen"
+    /// bug).
     pub fn ensure_selected_visible(&mut self, viewport: usize) {
         if self.selected < self.msg_scroll {
             self.msg_scroll = self.selected;
         } else if self.selected >= self.msg_scroll.saturating_add(viewport) {
             self.msg_scroll = self.selected.saturating_sub(viewport.saturating_sub(1));
+        }
+        // ▲ indicator row: when scrolled, keep the selection within the first
+        // `viewport - 1` rows of the window.
+        if self.msg_scroll > 0
+            && self
+                .selected
+                .saturating_sub(self.msg_scroll)
+                .saturating_add(1)
+                >= viewport
+        {
+            self.msg_scroll = self.selected.saturating_sub(viewport.saturating_sub(2));
         }
     }
 }
@@ -405,6 +423,45 @@ mod tests {
         st.move_focused(-1, 10);
         assert_eq!(st.selected, 18);
         assert_eq!(st.content_scroll, 0);
+    }
+
+    /// The message panel shares its last inner row with the scroll
+    /// indicators: whenever the list is scrolled the ▲ row is prepended, so
+    /// only `MSG_VIEWPORT - 1` message rows render. Walking the selection
+    /// down (and back up) must never leave the selected row outside that
+    /// window — the "selected row one line off-screen" bug.
+    #[test]
+    fn selected_row_never_leaves_the_rendered_window() {
+        let n = 40;
+        let mut st = drawer_msgs(n);
+        // Mirrors render.rs: the ▲ indicator occupies one panel row when the
+        // list is scrolled, shrinking the message window by one row.
+        let assert_visible = |st: &DetailState| {
+            let cap = if st.msg_scroll > 0 {
+                MSG_VIEWPORT - 1
+            } else {
+                MSG_VIEWPORT
+            };
+            assert!(
+                st.selected >= st.msg_scroll && st.selected < st.msg_scroll + cap,
+                "selection {} outside window {}..{}",
+                st.selected,
+                st.msg_scroll,
+                st.msg_scroll + cap
+            );
+        };
+        assert_visible(&st);
+        for _ in 0..n {
+            st.move_focused(1, 10);
+            assert_visible(&st);
+        }
+        assert_eq!(st.selected, n - 1);
+        for _ in 0..n {
+            st.move_focused(-1, 10);
+            assert_visible(&st);
+        }
+        assert_eq!(st.selected, 0);
+        assert_eq!(st.msg_scroll, 0);
     }
 
     #[test]
