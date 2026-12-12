@@ -1353,39 +1353,45 @@ fn render_stats(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         .constraints([Constraint::Ratio(1, 2); 2])
         .split(rows[1]);
 
-    let mut left = vec![Line::from("by source:")];
-    if let Some(obj) = rollups["by_source"].as_object() {
-        for (k, v) in obj.iter().take(5) {
-            left.push(meta(
-                truncate(
-                    &format!(
-                        "  {k}: {} session(s), {} message(s)",
-                        v["sessions"].as_u64().unwrap_or(0),
-                        v["messages"].as_u64().unwrap_or(0),
-                    ),
-                    content_w,
-                ),
-                no_color,
-            ));
+    // by_source/by_model rollups are `{"sessions": [row…], "messages":
+    // [row…]}` with `key`-tagged rows; merge the two row lists per key.
+    let merge_groups = |v: &serde_json::Value| -> std::collections::BTreeMap<String, (u64, u64, f64)> {
+        let mut out: std::collections::BTreeMap<String, (u64, u64, f64)> =
+            std::collections::BTreeMap::new();
+        if let Some(obj) = v.as_object() {
+            for row in obj["sessions"].as_array().into_iter().flatten() {
+                let e = out.entry(row["key"].as_str().unwrap_or("?").to_string()).or_default();
+                e.0 = row["sessions"].as_u64().unwrap_or(0);
+                e.2 += row["cost_usd"].as_f64().unwrap_or(0.0);
+            }
+            for row in obj["messages"].as_array().into_iter().flatten() {
+                let e = out.entry(row["key"].as_str().unwrap_or("?").to_string()).or_default();
+                e.1 = row["messages"].as_u64().unwrap_or(0);
+                e.2 += row["cost_usd"].as_f64().unwrap_or(0.0);
+            }
         }
+        out
+    };
+
+    let mut left = vec![Line::from("by source:")];
+    for (k, (sessions, messages, _)) in merge_groups(&rollups["by_source"]).iter().take(5) {
+        left.push(meta(
+            truncate(
+                &format!("  {k}: {sessions} session(s), {messages} message(s)"),
+                content_w,
+            ),
+            no_color,
+        ));
     }
     left.push(Line::from("by model:"));
-    if let Some(arr) = rollups["by_model"].as_array() {
-        for row in arr.iter().take(5) {
-            left.push(meta(
-                truncate(
-                    &format!(
-                        "  {}: {} session(s), {} message(s), ${:.2}",
-                        row["key"].as_str().unwrap_or("?"),
-                        row["sessions"].as_u64().unwrap_or(0),
-                        row["messages"].as_u64().unwrap_or(0),
-                        row["cost_usd"].as_f64().unwrap_or(0.0),
-                    ),
-                    content_w,
-                ),
-                no_color,
-            ));
-        }
+    for (k, (sessions, messages, cost)) in merge_groups(&rollups["by_model"]).iter().take(5) {
+        left.push(meta(
+            truncate(
+                &format!("  {k}: {sessions} session(s), {messages} message(s), ${cost:.2}"),
+                content_w,
+            ),
+            no_color,
+        ));
     }
     card_lines(frame, cols2[0], "sources & models", left, false, no_color);
 
@@ -1994,6 +2000,67 @@ mod tests {
         assert!(right.contains("tool_result: bash"), "{right}");
         assert!(right.contains("\"command\""), "{right}");
         assert!(right.contains("git log --oneline"), "{right}");
+    }
+
+    #[test]
+    fn stats_view_renders_source_and_model_rollups() {
+        let mut app = seeded_app();
+        app.view = View::Stats;
+        // Rollups in the shape rollup::by_source/by_model produce:
+        // {"sessions": [row…], "messages": [row…]} with key-tagged rows.
+        app.stats_snapshot = Some(atrain_core::status::StatsSnapshot {
+            shards: 0,
+            sessions: 0,
+            records: 0,
+            uncompressed_bytes: 0,
+            compressed_bytes: 0,
+            media_bytes: 0,
+            compression_ratio: 0.0,
+            projected_lfs_bytes: 0,
+            rollups: Some(serde_json::json!({
+                "by_source": {
+                    "sessions": [{ "key": "pi", "sessions": 2, "cost_usd": 0.5 }],
+                    "messages": [{ "key": "pi", "messages": 10, "input_tokens": 0,
+                                   "output_tokens": 0, "cost_usd": 0.1 }]
+                },
+                "by_model": {
+                    "sessions": [
+                        { "key": "model-a", "sessions": 1, "cost_usd": 0.2 },
+                        { "key": "model-b", "sessions": 1, "cost_usd": 0.3 }
+                    ],
+                    "messages": [
+                        { "key": "model-a", "messages": 6, "input_tokens": 0,
+                          "output_tokens": 0, "cost_usd": 0.05 },
+                        { "key": "model-b", "messages": 4, "input_tokens": 0,
+                          "output_tokens": 0, "cost_usd": 0.04 }
+                    ]
+                },
+                "tool_usage": [],
+                "sessions_by_day": []
+            })),
+        });
+        // Wide terminal so the half-card rows are not clipped.
+        let backend = TestBackend::new(160, 24);
+        let mut terminal = ratatui::Terminal::new(backend).unwrap();
+        terminal.draw(|f| draw(f, &app, false)).unwrap();
+        let buf = terminal.backend().buffer().clone();
+        let body = rows_text(&buf, 3..22);
+        assert!(body.contains("by source:"), "{body}");
+        // Source rows merge the sessions/messages lists per key.
+        assert!(body.contains("pi: 2 session(s), 10 message(s)"), "{body}");
+        assert!(body.contains("by model:"), "{body}");
+        // Model rows merge counts and cost across both lists.
+        assert!(
+            body.contains("model-a: 1 session(s), 6 message(s), $0.25"),
+            "{body}"
+        );
+        assert!(
+            body.contains("model-b: 1 session(s), 4 message(s), $0.34"),
+            "{body}"
+        );
+        // Regression: the old renderer walked the top-level object and
+        // printed zero rows for the literal "sessions"/"messages" keys.
+        assert!(!body.contains("sessions: 0 session(s)"), "{body}");
     }
 
     #[test]
