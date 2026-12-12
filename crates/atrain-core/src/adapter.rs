@@ -72,6 +72,8 @@ pub struct DiscoveredSession {
 /// Read-only source adapter.
 pub trait SourceAdapter {
     fn kind(&self) -> SourceKind;
+    /// The source root this adapter discovers under.
+    fn root(&self) -> &std::path::Path;
     /// Enumerate session files. A missing root yields an empty list, not an
     /// error (the source may simply not exist on this machine).
     fn discover(&self) -> Result<Vec<DiscoveredSession>>;
@@ -130,6 +132,10 @@ impl PiAdapter {
 impl SourceAdapter for PiAdapter {
     fn kind(&self) -> SourceKind {
         self.kind
+    }
+
+    fn root(&self) -> &std::path::Path {
+        &self.root
     }
 
     fn discover(&self) -> Result<Vec<DiscoveredSession>> {

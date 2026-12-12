@@ -52,6 +52,55 @@ fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
     }
 }
 
+/// pi/pig encode a session's cwd as the project directory directly under
+/// the source root: `/home/yli/atrain` → `--home-yli-atrain--`. Returns the
+/// encoded name for `root`, or `None` when it cannot be encoded (relative
+/// or empty roots).
+fn encoded_project_dir(root: &std::path::Path) -> Option<String> {
+    let trimmed = root.display().to_string().trim_matches('/').to_string();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(format!("--{}--", trimmed.replace('/', "-")))
+}
+
+/// True when `path` sits in a project directory that is known to belong to
+/// a different project: the first component under the source root looks
+/// like an encoded cwd (`--…--`) and does not encode this repo's root.
+/// Such files are skipped before parsing, so foreign projects (and their
+/// non-session files like `observation-pack/ledger.jsonl`) never produce
+/// warnings. Directory names outside the convention (fixtures, custom
+/// layouts) fall through to the authoritative header-cwd check; so does an
+/// unencodable repo root (fail open to the old behaviour).
+fn in_foreign_project_dir(
+    path: &std::path::Path,
+    source_root: &std::path::Path,
+    repo_root: &std::path::Path,
+) -> bool {
+    let Some(ours) = encoded_project_dir(repo_root) else {
+        return false;
+    };
+    let Ok(rel) = path.strip_prefix(source_root) else {
+        return false;
+    };
+    let Some(name) = rel.components().next().and_then(|c| c.as_os_str().to_str()) else {
+        return false;
+    };
+    if !(name.starts_with("--") && name.ends_with("--") && name.len() > 4) {
+        return false;
+    }
+    if name == ours {
+        return false;
+    }
+    // Also accept the canonicalised root's encoding (symlinked repo paths).
+    if let Ok(canon) = repo_root.canonicalize() {
+        if encoded_project_dir(&canon).as_deref() == Some(name) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Drive one ingest pass over the configured pi/PiG source roots.
 pub fn run(repo: &Repo, max_files: Option<usize>) -> Result<IngestReport> {
     run_with_progress(repo, max_files, None)
@@ -102,6 +151,13 @@ pub fn run_with_progress(
                 });
             }
             done += 1;
+            // Discovery-time scope skip: a foreign encoded project directory
+            // can never hold this repo's sessions — skip before parsing so
+            // foreign files never warn or cost parse time.
+            if in_foreign_project_dir(path, adapter.root(), &repo.root) {
+                report.outside_repo += 1;
+                continue;
+            }
             let action = ingest::decide(path, d, &cursors)?;
             match action {
                 ScanAction::Skip => report.skipped += 1,
@@ -404,5 +460,55 @@ mod tests {
         assert_eq!(r2.outside_repo, 0);
         let frags2 = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
         assert_eq!(frags2.len(), 2);
+    }
+
+    #[test]
+    fn ingest_skips_foreign_encoded_project_dirs_before_parsing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        let sess = tmp.path().join("sessions");
+        std::fs::create_dir_all(&sess).unwrap();
+
+        // This repo's own encoded project dir: in scope, header cwd matches.
+        let ours = encoded_project_dir(&repo_root).unwrap();
+        let our_dir = sess.join(&ours);
+        std::fs::create_dir_all(&our_dir).unwrap();
+        write_session(
+            &our_dir.join("here.jsonl"),
+            "aaaaaaaa-0000-0000-0000-000000000000",
+            &repo_root.display().to_string(),
+        );
+
+        // A foreign encoded project dir containing a non-session file: it
+        // must be skipped at discovery — no parse, no warning, no fragment.
+        let foreign = sess.join("--home-dev-elsewhere--");
+        std::fs::create_dir_all(&foreign).unwrap();
+        std::fs::write(foreign.join("ledger.jsonl"), "not a session header\n").unwrap();
+
+        // A non-conforming directory name falls through to the header-cwd
+        // check (the fixture layout) and is staged.
+        let plain = sess.join("plain");
+        std::fs::create_dir_all(&plain).unwrap();
+        write_session(
+            &plain.join("x.jsonl"),
+            "cccccccc-0000-0000-0000-000000000000",
+            &repo_root.display().to_string(),
+        );
+
+        let manifest_toml = format!(
+            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            serde_json::to_string(&sess.display().to_string()).unwrap()
+        );
+        std::fs::create_dir_all(&repo_root).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.discovered, 3);
+        assert_eq!(r1.re_parsed, 2, "foreign file is never parsed");
+        assert_eq!(r1.outside_repo, 1);
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 2);
     }
 }
