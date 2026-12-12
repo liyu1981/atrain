@@ -50,6 +50,18 @@ pub const MAINTENANCE_OPS_H: u16 = 7;
 /// Height of the maintenance media/LFS card.
 pub const MAINTENANCE_MEDIA_H: u16 = 3;
 
+/// Drawer geometry (shared with `tui::mouse` and the drawer key routing).
+/// Height of the drawer's header card.
+pub const DRAWER_HEADER_H: u16 = 3;
+/// Height of the drawer's message-list panel (6 rows + borders).
+pub const DRAWER_MSG_PANEL_H: u16 = 8;
+
+/// Usable content rows of the drawer's bottom (content) panel for a
+/// terminal `height` (shell rows + header + message panel + borders).
+pub fn drawer_content_viewport(term_height: u16) -> usize {
+    term_height.saturating_sub(SHELL_ROWS + DRAWER_HEADER_H + DRAWER_MSG_PANEL_H + 2) as usize
+}
+
 /// The text of one tab, including its trigger-key number and padding.
 pub fn tab_text(view: View) -> String {
     format!(" {} {} ", view.tab_key(), view.tab_label())
@@ -717,7 +729,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let content_w = inner_width(area);
     let head = truncate(
         &format!(
-            "{} · {} message(s) · page {} [n/p] · j/k select · space expand · c canonical · Esc close",
+            "{} · {} message(s) · page {} [n/p] · Tab panel · j/k · PgUp/PgDn · space expand · c canonical · Esc close",
             d.session_id,
             d.total,
             (d.offset / crate::tui::detail::PAGE) + 1,
@@ -727,8 +739,8 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(3),  // header card
-            Constraint::Length(8),   // message list panel (6 messages + 2 borders)
+            Constraint::Length(DRAWER_HEADER_H),    // header card
+            Constraint::Length(DRAWER_MSG_PANEL_H), // message list panel
             Constraint::Min(0),      // message content panel (gets the rest)
         ])
         .split(area);
@@ -769,10 +781,12 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let visible_end = (d.msg_scroll + msg_visible).min(total_msgs);
     let visible_range = d.msg_scroll..visible_end;
 
+    let is_msg_focused = d.panel_focus == 0; // 0 = message list has focus
+
     let mut msg_lines: Vec<Line> = Vec::new();
     for i in visible_range {
         let m = &d.messages[i];
-        let selected = i == d.selected;
+        let selected = i == d.selected && is_msg_focused; // only highlight when message list has focus
         let tok = match (m.input_tokens, m.output_tokens) {
             (Some(a), Some(b)) => format!("[{a}→{b}]"),
             (Some(a), None) => format!("[{a}]"),
@@ -813,14 +827,19 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         }
     }
 
-    let msg_block = card("messages", false, no_color);
+    let msg_block = card("messages", d.panel_focus == 0, no_color);
     frame.render_widget(
         Paragraph::new(msg_lines).block(msg_block),
         rows[1],
     );
 
     // Bottom panel: content of selected message.
-    let content_block = card("content", false, no_color);
+    // Use focused card style when content panel has focus (panel_focus == 1)
+    let content_block = if d.panel_focus == 1 {
+        card("content", true, no_color)
+    } else {
+        card("content", false, no_color)
+    };
     let mut content_lines: Vec<Line> = Vec::new();
     if let Some(m) = d.selected_message() {
         // Message header line.

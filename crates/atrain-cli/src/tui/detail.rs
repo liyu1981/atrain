@@ -14,6 +14,21 @@ use atrain_core::query::QueryConnection;
 /// Messages loaded per page.
 pub const PAGE: i64 = 25;
 
+/// The drawer's two scrollable panels. The focused panel owns the scroll
+/// keys (up/down, PageUp/PageDown) and the wheel scrolls the hovered panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    /// Top panel: the message list (selection-driven; it scrolls with the
+    /// selection).
+    Messages,
+    /// Bottom panel: the selected message's content (scroll-driven).
+    Content,
+}
+
+/// Rows visible in the messages panel (panel height minus borders); keep
+/// in sync with `render::DRAWER_MSG_PANEL_H`.
+pub const MSG_VIEWPORT: usize = 6;
+
 pub struct DetailState {
     pub session_id: String,
     pub title: Option<String>,
@@ -173,6 +188,81 @@ impl DetailState {
         let cur = self.selected as isize + delta;
         self.selected = cur.clamp(0, self.messages.len() as isize - 1) as usize;
     }
+
+    /// The panel that owns the scroll keys.
+    pub fn focused_panel(&self) -> Panel {
+        if self.panel_focus == 1 {
+            Panel::Content
+        } else {
+            Panel::Messages
+        }
+    }
+
+    /// Move keyboard/mouse focus to `panel`.
+    pub fn set_panel(&mut self, panel: Panel) {
+        self.panel_focus = match panel {
+            Panel::Messages => 0,
+            Panel::Content => 1,
+        };
+    }
+
+    /// Move the focused panel by `delta` rows (see `move_panel`).
+    pub fn move_focused(&mut self, delta: isize, content_viewport: usize) {
+        let panel = self.focused_panel();
+        self.move_panel(panel, delta, content_viewport);
+    }
+
+    /// Move one panel by `delta` rows, regardless of focus: the message
+    /// list moves its selection (keeping it visible and resetting the
+    /// content scroll); the content panel scrolls its offset. The canonical
+    /// inspector replaces both panels, so it always scrolls.
+    pub fn move_panel(&mut self, panel: Panel, delta: isize, _content_viewport: usize) {
+        if self.canonical.is_some() {
+            self.scroll_content(delta);
+            return;
+        }
+        match panel {
+            Panel::Messages => {
+                if delta != 0 && !self.messages.is_empty() {
+                    self.move_sel(delta);
+                    self.ensure_selected_visible(MSG_VIEWPORT);
+                    // New selection: the content panel starts at its top.
+                    self.content_scroll = 0;
+                }
+            }
+            Panel::Content => self.scroll_content(delta),
+        }
+    }
+
+    /// Page the focused panel by one viewport (`up` = PageUp).
+    pub fn page_focused(&mut self, up: bool, content_viewport: usize) {
+        let content = self.canonical.is_some() || self.focused_panel() == Panel::Content;
+        let step = if content {
+            content_viewport.max(1) as isize
+        } else {
+            MSG_VIEWPORT as isize
+        };
+        let delta = if up { -step } else { step };
+        self.move_focused(delta, content_viewport);
+    }
+
+    /// Scroll the content panel by `delta` rows (clamped at 0).
+    fn scroll_content(&mut self, delta: isize) {
+        if delta >= 0 {
+            self.content_scroll = self.content_scroll.saturating_add(delta as usize);
+        } else {
+            self.content_scroll = self.content_scroll.saturating_sub((-delta) as usize);
+        }
+    }
+
+    /// Scroll the message list so the selected row stays in view.
+    pub fn ensure_selected_visible(&mut self, viewport: usize) {
+        if self.selected < self.msg_scroll {
+            self.msg_scroll = self.selected;
+        } else if self.selected >= self.msg_scroll.saturating_add(viewport) {
+            self.msg_scroll = self.selected.saturating_sub(viewport.saturating_sub(1));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -250,5 +340,72 @@ mod tests {
         assert_eq!(st.offset, 25);
         st.move_sel(5);
         assert_eq!(st.selected, 0);
+    }
+
+    fn drawer_msgs(n: usize) -> DetailState {
+        DetailState {
+            session_id: "s".into(),
+            title: None,
+            total: n as u64,
+            offset: 0,
+            messages: (0..n).map(|i| msg(&format!("m{i}"), i as i64)).collect(),
+            parts: HashMap::new(),
+            selected: 0,
+            msg_scroll: 0,
+            expanded: HashSet::new(),
+            canonical: None,
+            content_scroll: 0,
+            panel_focus: 0,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn panel_focus_routing() {
+        let mut st = drawer_msgs(20);
+        assert_eq!(st.focused_panel(), Panel::Messages);
+        // Messages focused: movement moves the selection and keeps it
+        // visible; the content scroll stays at 0.
+        st.move_focused(1, 10);
+        assert_eq!(st.selected, 1);
+        for _ in 0..20 {
+            st.move_focused(1, 10);
+        }
+        assert_eq!(st.selected, 19);
+        assert!(st.msg_scroll > 0);
+        // Content focused: movement scrolls the content only.
+        st.set_panel(Panel::Content);
+        st.move_focused(3, 10);
+        assert_eq!(st.content_scroll, 3);
+        assert_eq!(st.selected, 19);
+        st.move_focused(-1, 10);
+        assert_eq!(st.content_scroll, 2);
+        // Moving back to the messages panel restores selection movement
+        // and resets the content scroll.
+        st.set_panel(Panel::Messages);
+        st.move_focused(-1, 10);
+        assert_eq!(st.selected, 18);
+        assert_eq!(st.content_scroll, 0);
+    }
+
+    #[test]
+    fn page_keys_page_the_focused_panel() {
+        let mut st = drawer_msgs(40);
+        // Messages focused: PageDown moves the selection one viewport.
+        st.page_focused(false, 10);
+        assert_eq!(st.selected, MSG_VIEWPORT);
+        st.page_focused(true, 10);
+        assert_eq!(st.selected, 0);
+        // Content focused: PageDown scrolls one content viewport.
+        st.set_panel(Panel::Content);
+        st.page_focused(false, 10);
+        assert_eq!(st.content_scroll, 10);
+        st.page_focused(true, 10);
+        assert_eq!(st.content_scroll, 0);
+        // The canonical inspector always scrolls, whatever the focus.
+        st.set_panel(Panel::Messages);
+        st.toggle_canonical(0);
+        st.page_focused(false, 10);
+        assert_eq!(st.content_scroll, 10);
     }
 }

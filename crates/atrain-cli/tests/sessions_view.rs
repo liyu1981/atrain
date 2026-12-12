@@ -365,13 +365,20 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     assert!(app.detail.as_ref().unwrap().canonical.is_some());
     let out = render_rows(&app);
     assert!(out.contains("canonical inspector"), "{out}");
-    // Close inspector, page down.
+    // Close inspector. PageDown pages the focused panel only (the message
+    // list here), never the DB page; `n` pages through DB pages.
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Char('c'),
         crossterm::event::KeyModifiers::NONE,
     ));
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::PageDown,
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert_eq!(app.detail.as_ref().unwrap().offset, 0, "PageDown stays in-panel");
+    assert_eq!(app.detail.as_ref().unwrap().selected, 6, "PageDown moved the selection one viewport");
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Char('n'),
         crossterm::event::KeyModifiers::NONE,
     ));
     assert_eq!(app.detail.as_ref().unwrap().offset, 25);

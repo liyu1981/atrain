@@ -16,7 +16,7 @@ use atrain_core::query::QueryConnection;
 use atrain_core::status::{StatsSnapshot, StatusSnapshot};
 
 use crate::tui::actions::ActionsState;
-use crate::tui::detail::DetailState;
+use crate::tui::detail::{DetailState, Panel};
 use crate::tui::maintenance::MaintenanceState;
 use crate::tui::search::SearchState;
 use crate::tui::sessions::SessionsState;
@@ -350,12 +350,14 @@ impl App {
         let target = match key.code {
             KeyCode::Tab => {
                 // If detail is open, cycle focus between the two panels.
-                // 0 = message list (top), 1 = content (bottom).
                 // If detail is closed, cycle session selection forward.
                 if self.detail.is_some() {
-                    // Toggle panel focus
+                    // Toggle panel focus: messages <-> content.
                     let d = self.detail.as_mut().unwrap();
-                    d.panel_focus = (d.panel_focus + 1) % 2;
+                    d.set_panel(match d.focused_panel() {
+                        Panel::Messages => Panel::Content,
+                        Panel::Content => Panel::Messages,
+                    });
                     None // view stays the same, focus moved internally
                 } else {
                     // Cycle session selection forward
@@ -368,13 +370,16 @@ impl App {
                 }
             }
             KeyCode::BackTab => {
-                // If detail is open, cycle focus between the two panels in reverse.
-                // 1 = content (bottom), 0 = message list (top).
-                // If detail is closed, cycle session selection backward.
+                // If detail is open, cycle focus between the two panels in
+                // reverse. If detail is closed, cycle session selection
+                // backward.
                 if self.detail.is_some() {
-                    // Toggle panel focus backward
+                    // Toggle panel focus backward: content <-> messages.
                     let d = self.detail.as_mut().unwrap();
-                    d.panel_focus = if d.panel_focus == 0 { 1 } else { 0 };
+                    d.set_panel(match d.focused_panel() {
+                        Panel::Messages => Panel::Content,
+                        Panel::Content => Panel::Messages,
+                    });
                     None // view stays the same, focus moved internally
                 } else {
                     if !self.sessions.rows.is_empty() {
@@ -650,14 +655,31 @@ impl App {
             self.detail = None;
             return !self.quit;
         }
+        // Scroll keys follow panel focus: up/down move the focused panel
+        // (selection in the message list, scroll offset in the content
+        // panel); PageUp/PageDown page the focused panel by a viewport.
+        // n/p page through the message database pages regardless of focus.
+        let content_vp = crate::tui::render::drawer_content_viewport(self.term_height);
         match key.code {
             KeyCode::Down | KeyCode::Char('j') => {
-                self.detail_as_mut().move_sel(1);
-                self.scroll_detail_to_selection();
+                if let Some(d) = self.detail.as_mut() {
+                    d.move_focused(1, content_vp);
+                }
             }
             KeyCode::Up | KeyCode::Char('k') => {
-                self.detail_as_mut().move_sel(-1);
-                self.scroll_detail_to_selection();
+                if let Some(d) = self.detail.as_mut() {
+                    d.move_focused(-1, content_vp);
+                }
+            }
+            KeyCode::PageDown => {
+                if let Some(d) = self.detail.as_mut() {
+                    d.page_focused(false, content_vp);
+                }
+            }
+            KeyCode::PageUp => {
+                if let Some(d) = self.detail.as_mut() {
+                    d.page_focused(true, content_vp);
+                }
             }
             KeyCode::Char(' ') | KeyCode::Enter => {
                 if let Some(i) = self.detail.as_ref().map(|d| d.selected) {
@@ -676,14 +698,14 @@ impl App {
                     self.detail_as_mut().toggle_canonical(i);
                 }
             }
-            KeyCode::PageDown | KeyCode::Char('n') => {
+            KeyCode::Char('n') => {
                 self.detail_as_mut().next_page();
                 if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
                     d.reload_page(conn);
                 }
                 self.scroll_detail_to_selection();
             }
-            KeyCode::PageUp | KeyCode::Char('p') => {
+            KeyCode::Char('p') => {
                 self.detail_as_mut().prev_page();
                 if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
                     d.reload_page(conn);
@@ -697,25 +719,17 @@ impl App {
 
     /// Scroll the drawer's panels so the selected message stays in view.
     /// `msg_scroll` is the first visible row in the top message-list panel;
-    /// `content_scroll` is the first visible line in the bottom content panel.
+    /// `content_scroll` is the first visible line in the bottom content
+    /// panel.
     fn scroll_detail_to_selection(&mut self) {
-        let Some(d) = self.detail.as_ref() else {
+        let Some(d) = self.detail.as_mut() else {
             return;
         };
         if d.canonical.is_some() {
             return; // the canonical inspector owns the scroll instead
         }
-        // Top message-list panel: ensure the selected message is visible.
-        // Panel is Constraint::Length(8) minus 2 borders = 6 content rows.
-        const MSG_VISIBLE: usize = 6;
-        let d = self.detail.as_mut().unwrap();
-        if d.selected < d.msg_scroll {
-            d.msg_scroll = d.selected;
-        } else if d.selected >= d.msg_scroll.saturating_add(MSG_VISIBLE) {
-            d.msg_scroll = d.selected.saturating_sub(MSG_VISIBLE - 1);
-        }
-        // Content panel scroll: reset to 0 when selection changes;
-        // user scrolls content manually with mouse wheel.
+        d.ensure_selected_visible(crate::tui::detail::MSG_VIEWPORT);
+        // Content panel: a fresh selection starts at its top.
         d.content_scroll = 0;
     }
 
@@ -1127,6 +1141,31 @@ mod tests {
         let d = app.detail.as_ref().unwrap();
         assert_eq!(d.selected, 0);
         assert_eq!(d.content_scroll, 0);
+    }
+
+    #[test]
+    fn drawer_tab_cycles_panel_focus_and_keys_follow_it() {
+        let mut app = App::new();
+        app.detail = Some(manual_detail(20));
+        // Initially the message list (panel 0) has focus.
+        assert_eq!(app.detail.as_ref().unwrap().panel_focus, 0);
+        // Tab moves focus to the content panel (panel 1).
+        app.on_key(key(KeyCode::Tab));
+        assert_eq!(app.detail.as_ref().unwrap().panel_focus, 1);
+        // With content focused, j scrolls the content instead of moving
+        // the message selection.
+        app.on_key(key(KeyCode::Char('j')));
+        let d = app.detail.as_ref().unwrap();
+        assert_eq!(d.content_scroll, 1);
+        assert_eq!(d.selected, 0);
+        // BackTab returns focus to the message list.
+        app.on_key(key(KeyCode::BackTab));
+        assert_eq!(app.detail.as_ref().unwrap().panel_focus, 0);
+        // With the message list focused again, j moves the selection.
+        app.on_key(key(KeyCode::Char('j')));
+        let d = app.detail.as_ref().unwrap();
+        assert_eq!(d.selected, 1);
+        assert_eq!(d.content_scroll, 0); // reset by selection change
     }
 
     #[test]

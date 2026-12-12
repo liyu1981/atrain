@@ -6,11 +6,14 @@
 //! with the corresponding `*_lines` render functions.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::layout::Rect;
 
 use crate::tui::app::{App, View};
+use crate::tui::detail::Panel;
 use crate::tui::render::{
-    ACTIONS_OPS_TOP, BODY_TOP, SESSION_CARD_H, SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll,
-    maintenance_sections, sessions_cards_fit, tab_at,
+    ACTIONS_OPS_TOP, BODY_TOP, DRAWER_HEADER_H, DRAWER_MSG_PANEL_H, SESSION_CARD_H,
+    SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll, drawer_rect, maintenance_sections,
+    sessions_cards_fit, tab_at,
 };
 
 /// Handle one mouse event. Returns false when the app should quit.
@@ -21,17 +24,44 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
         return !app.quit;
     }
     // The session drawer overlays the view and owns the mouse while open:
-    // the wheel scrolls its content, clicks do nothing (Esc closes it).
+    // the wheel scrolls the panel under the cursor, a click focuses the
+    // panel under the cursor (Esc closes the drawer).
     if app.detail.is_some() {
         match mouse.kind {
-            MouseEventKind::ScrollDown => {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                let dir = if matches!(mouse.kind, MouseEventKind::ScrollDown) {
+                    1
+                } else {
+                    -1
+                };
+                let panel = drawer_panel_at(app, mouse.column, mouse.row);
                 if let Some(d) = app.detail.as_mut() {
-                    d.content_scroll = d.content_scroll.saturating_add(3);
+                    match panel {
+                        // Wheel over the message list moves the selection,
+                        // exactly like j/k.
+                        Some(Panel::Messages) => {
+                            d.move_panel(Panel::Messages, dir, usize::MAX);
+                        }
+                        // Wheel over the content panel (or anywhere else in
+                        // the drawer, e.g. the header or outside a tiny
+                        // terminal) scrolls the content.
+                        _ => {
+                            d.content_scroll = if dir > 0 {
+                                d.content_scroll.saturating_add(3)
+                            } else {
+                                d.content_scroll.saturating_sub(3)
+                            };
+                        }
+                    }
                 }
             }
-            MouseEventKind::ScrollUp => {
-                if let Some(d) = app.detail.as_mut() {
-                    d.content_scroll = d.content_scroll.saturating_sub(3);
+            MouseEventKind::Down(MouseButton::Left) => {
+                // Clicking a drawer panel focuses it; clicks elsewhere do
+                // nothing (they never reach the view underneath).
+                if let (Some(panel), Some(d)) =
+                    (drawer_panel_at(app, mouse.column, mouse.row), app.detail.as_mut())
+                {
+                    d.set_panel(panel);
                 }
             }
             _ => {}
@@ -52,6 +82,31 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
 
 fn press(app: &mut App, code: KeyCode) {
     let _ = app.on_key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+/// Which drawer panel (if any) contains the terminal cell `(col, row)`.
+/// Mirrors the drawer layout in `render::render_detail` (header card, then
+/// the message-list panel, then the content panel). The drawer header and
+/// positions outside the drawer return `None`.
+fn drawer_panel_at(app: &App, col: u16, row: u16) -> Option<Panel> {
+    let body = Rect::new(
+        0,
+        BODY_TOP,
+        app.term_width,
+        app.term_height.saturating_sub(SHELL_ROWS),
+    );
+    let rect = drawer_rect(body);
+    if col < rect.x || row < rect.y || row >= rect.bottom() {
+        return None;
+    }
+    if row < rect.y + DRAWER_HEADER_H {
+        return None; // header card: not scrollable
+    }
+    if row < rect.y + DRAWER_HEADER_H + DRAWER_MSG_PANEL_H {
+        Some(Panel::Messages)
+    } else {
+        Some(Panel::Content)
+    }
 }
 
 fn click(app: &mut App, x: u16, y: u16) {
@@ -220,15 +275,34 @@ mod tests {
     }
 
     #[test]
-    fn drawer_owns_the_wheel_and_ignores_clicks() {
+    fn drawer_wheel_and_clicks_follow_panels() {
+        use atrain_core::listing::MessageRow;
+        let msgs: Vec<MessageRow> = (0..20)
+            .map(|i| MessageRow {
+                id: format!("m{i}"),
+                session_id: "s".into(),
+                seq: i,
+                role: "user".into(),
+                timestamp: 0,
+                model_id: None,
+                input_tokens: None,
+                output_tokens: None,
+                cost_usd: None,
+                metadata_json: None,
+            })
+            .collect();
         let mut app = App::new();
         app.view = View::Sessions;
+        // 120x40 terminal: drawer at x=24..120, header rows 3-5, message
+        // panel rows 6-13, content panel rows 14-37.
+        app.term_width = 120;
+        app.term_height = 40;
         app.detail = Some(crate::tui::detail::DetailState {
             session_id: "s".into(),
             title: None,
-            total: 0,
+            total: 20,
             offset: 0,
-            messages: Vec::new(),
+            messages: msgs,
             parts: std::collections::HashMap::new(),
             selected: 0,
             msg_scroll: 0,
@@ -238,15 +312,33 @@ mod tests {
             panel_focus: 0,
             error: None,
         });
-        // The wheel scrolls the drawer content.
-        on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 60, 10));
+        // The wheel over the content panel scrolls the content.
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 60, 20));
         assert_eq!(app.detail.as_ref().unwrap().content_scroll, 3);
-        on_mouse(&mut app, mouse(MouseEventKind::ScrollUp, 60, 10));
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollUp, 60, 20));
         assert_eq!(app.detail.as_ref().unwrap().content_scroll, 0);
-        // Clicks do nothing — they never reach the view underneath.
+        // The wheel over the message panel moves the selection (like j/k),
+        // not the content.
+        on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 60, 8));
+        let d = app.detail.as_ref().unwrap();
+        assert_eq!(d.selected, 1);
+        assert_eq!(d.content_scroll, 0);
+        // A click focuses the panel under the cursor.
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), 10, 10),
+            mouse(MouseEventKind::Down(MouseButton::Left), 60, 20),
+        );
+        assert_eq!(app.detail.as_ref().unwrap().panel_focus, 1);
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 60, 8),
+        );
+        assert_eq!(app.detail.as_ref().unwrap().panel_focus, 0);
+        // Clicks outside the drawer do nothing — they never reach the view
+        // underneath.
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 10, 20),
         );
         assert_eq!(app.view, View::Sessions);
         assert!(app.detail.is_some());
