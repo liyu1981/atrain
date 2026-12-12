@@ -123,7 +123,7 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
     if repo.query_db_path().exists() {
         let db = QueryDb::open(&repo.query_db_path())?;
         let c = db.counts()?;
-        let indexed = index.map(|v| v.len() as u64).unwrap_or(0);
+        let indexed = index.as_ref().map(|v| v.len() as u64).unwrap_or(0);
         if c.shards < indexed {
             warnings.push(format!(
                 "query db stale: {} of {indexed} shards applied",
@@ -137,6 +137,34 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
             false,
             "missing (run `atrain query rebuild`)".into(),
         );
+    }
+
+    // Orphaned scan cursors: cursors.json tracks source files as scanned,
+    // but nothing is staged and no shard is indexed — the archive output
+    // was lost (or never written), so `seal` reports "nothing to seal"
+    // until the cursors are reset and the sources are scanned again.
+    let cursors = crate::staging::CursorState::load(repo)?;
+    if !cursors.files.is_empty() {
+        let staged = crate::staging::StagingStore::new(repo)?.stats()?;
+        let indexed = index.as_ref().map(|v| v.len()).unwrap_or(0);
+        if staged.sessions == 0 && indexed == 0 {
+            push(
+                "scan cursors",
+                false,
+                format!(
+                    "{} file(s) tracked but nothing staged or sealed — \
+                     delete {} and re-run `atrain scan`",
+                    cursors.files.len(),
+                    repo.staging_dir().join("cursors.json").display()
+                ),
+            );
+        } else {
+            push(
+                "scan cursors",
+                true,
+                format!("{} file(s) tracked", cursors.files.len()),
+            );
+        }
     }
 
     // Stale locks.
@@ -250,6 +278,31 @@ mod tests {
         let report = run(&repo, true).unwrap();
         assert!(repo.atrain_dir().is_dir());
         assert!(report.checks.iter().all(|c| c.name != ".atrain/" || c.ok));
+    }
+
+    #[test]
+    fn doctor_flags_orphaned_scan_cursors() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let repo = crate::config::Repo::open(dir.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+        // Cursors that track files while nothing is staged and no shard is
+        // indexed: the archive output is gone, seal would find nothing.
+        let cursors_path = repo.staging_dir().join("cursors.json");
+        std::fs::write(
+            &cursors_path,
+            r#"{"files":{"/x/s.jsonl":{"size":1,"mtime_ns":1,"inode":1,"prefix_hash":"h","last_offset":1,"session_id":null,"last_seen":0}}}"#,
+        )
+        .unwrap();
+        let report = run(&repo, false).unwrap();
+        let c = report.checks.iter().find(|c| c.name == "scan cursors").unwrap();
+        assert!(!c.ok, "{:?}", c);
+        assert!(c.detail.contains("atrain scan"), "{:?}", c);
+        // Without cursors the check is not reported at all.
+        std::fs::remove_file(&cursors_path).unwrap();
+        let report = run(&repo, false).unwrap();
+        assert!(!report.checks.iter().any(|c| c.name == "scan cursors"));
     }
 
     #[test]
