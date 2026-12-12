@@ -279,12 +279,13 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
     }
     if !quiet && !json_mode {
         println!(
-            "scanned {} file(s): {} skipped, {} re-parsed, {} appended, {} new session(s), {} errors",
+            "scanned {} file(s): {} skipped, {} re-parsed, {} appended, {} new session(s), {} outside repo, {} errors",
             report.discovered,
             report.skipped,
             report.re_parsed,
             report.appended,
             report.new_sessions,
+            report.outside_repo,
             report.errors
         );
     }
@@ -294,6 +295,7 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
         "re_parsed": report.re_parsed,
         "appended": report.appended,
         "new_sessions": report.new_sessions,
+        "outside_repo": report.outside_repo,
         "errors": report.errors,
     }))
 }

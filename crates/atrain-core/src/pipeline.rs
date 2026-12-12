@@ -11,7 +11,7 @@ use crate::error::Result;
 use crate::ingest::{self, ScanAction};
 use crate::progress::ProgressSink;
 use crate::redact::redact_record;
-use crate::staging::{CursorState, StagingStore};
+use crate::staging::{CursorState, SessionFragment, StagingStore};
 
 /// Summary of one `run` invocation.
 #[derive(Debug, Default, Clone, serde::Serialize)]
@@ -21,8 +21,35 @@ pub struct IngestReport {
     pub re_parsed: usize,
     pub appended: usize,
     pub new_sessions: usize,
+    /// Sessions whose cwd is outside this repo's folder: discovered and
+    /// cursor-advanced, but never staged (the archive is per-project).
+    pub outside_repo: usize,
     /// Files that failed to parse (skipped, scan continues).
     pub errors: usize,
+}
+
+/// Only this repo's folder is archived: a session is in scope when its
+/// cwd is the repo root or a subdirectory of it (component-wise, so
+/// `/home/dev/atrain2` does not match `/home/dev/atrain`). Sessions
+/// without a cwd cannot be attributed and stay out.
+fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
+    let cwd = frag
+        .records
+        .iter()
+        .find_map(|r| match r {
+            crate::model::Record::Session(s) => s.cwd.as_deref(),
+            _ => None,
+        });
+    let Some(cwd) = cwd else { return false };
+    let path = std::path::Path::new(cwd);
+    if path == root || path.starts_with(root) {
+        return true;
+    }
+    // Best effort through symlinks (e.g. a repo opened via a link).
+    match (path.canonicalize(), root.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b || a.starts_with(b),
+        _ => false,
+    }
 }
 
 /// Drive one ingest pass over the configured pi/PiG source roots.
@@ -36,87 +63,102 @@ pub fn run_with_progress(
     max_files: Option<usize>,
     mut sink: Option<&mut dyn ProgressSink>,
 ) -> Result<IngestReport> {
-    let manifest = &repo.manifest;
-    let pi_cfg = &manifest.sources.pi;
-    if !pi_cfg.enabled {
+    // Every enabled source (pi, pig), not just pi.
+    let adapters = PiAdapter::from_manifest(repo)?;
+    if adapters.is_empty() {
         return Ok(IngestReport::default());
     }
-    let root = match pi_cfg.root.as_deref() {
-        Some(s) => crate::util::expand_tilde(s),
-        None => std::path::PathBuf::from(".pi/agent/sessions"),
-    };
-    let adapter = PiAdapter::new(crate::adapter::SourceKind::Pi, root.clone());
-    let discovered = adapter.discover()?;
-    let discovered: Vec<DiscoveredSession> = discovered
-        .into_iter()
-        .take(max_files.unwrap_or(usize::MAX))
-        .collect();
+    let limit = max_files.unwrap_or(usize::MAX);
+    let mut sources: Vec<(Box<dyn SourceAdapter>, Vec<DiscoveredSession>)> = Vec::new();
+    let mut total = 0u64;
+    for adapter in adapters {
+        let files: Vec<DiscoveredSession> = adapter.discover()?.into_iter().take(limit).collect();
+        total += files.len() as u64;
+        sources.push((adapter, files));
+    }
 
     let store = StagingStore::new(repo)?;
     let mut cursors = CursorState::load(repo)?;
-    let parser = crate::pi::PiParser::new(adapter.source_id(), crate::adapter::SourceKind::Pi);
     let mut report = IngestReport {
-        discovered: discovered.len(),
+        discovered: total as usize,
         ..Default::default()
     };
     let mut seen_sessions: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let total = discovered.len() as u64;
+    let mut done = 0u64;
 
-    for (idx, d) in discovered.iter().enumerate() {
-        let path = &d.path;
-        let key = path.to_string_lossy().to_string();
-        if let Some(sink) = sink.as_deref_mut() {
-            sink.report(&crate::progress::Progress {
-                op: "scan",
-                item: path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| key.clone()),
-                done: idx as u64 + 1,
-                total: Some(total),
-            });
-        }
-        let action = ingest::decide(path, d, &cursors)?;
-        match action {
-            ScanAction::Skip => report.skipped += 1,
-            ScanAction::FullReparse | ScanAction::Append { .. } => {
-                // Parse the whole file: fragments are replaced wholesale and
-                // the file is the source of truth. (A true byte-range delta is
-                // a P3 optimisation; correctness first.)
-                // A single bad file must not abort the whole scan — report it
-                // as an error and keep going.
-                let mut frag = match parser.parse_file(path) {
-                    Ok(f) => f,
-                    Err(e) => {
-                        report.errors += 1;
-                        eprintln!(
-                            "warning: skipping {}: {e}",
-                            path.display()
+    for (adapter, discovered) in sources.iter() {
+        for d in discovered.iter() {
+            let path = &d.path;
+            let key = path.to_string_lossy().to_string();
+            if let Some(sink) = sink.as_deref_mut() {
+                sink.report(&crate::progress::Progress {
+                    op: "scan",
+                    item: path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_else(|| key.clone()),
+                    done: done + 1,
+                    total: Some(total),
+                });
+            }
+            done += 1;
+            let action = ingest::decide(path, d, &cursors)?;
+            match action {
+                ScanAction::Skip => report.skipped += 1,
+                ScanAction::FullReparse | ScanAction::Append { .. } => {
+                    // Parse the whole file: fragments are replaced wholesale
+                    // and the file is the source of truth. (A true byte-range
+                    // delta is a P3 optimisation; correctness first.)
+                    // A single bad file must not abort the whole scan —
+                    // report it as an error and keep going.
+                    let mut frag = match adapter.read_session(d) {
+                        Ok(f) => f,
+                        Err(e) => {
+                            report.errors += 1;
+                            eprintln!(
+                                "warning: skipping {}: {e}",
+                                path.display()
+                            );
+                            continue;
+                        }
+                    };
+                    // Scope: only this repo's folder is archived. An
+                    // out-of-scope file still advances its cursor (later
+                    // scans skip it) but is never staged.
+                    if !in_repo_scope(&frag, &repo.root) {
+                        report.outside_repo += 1;
+                        let offset = ingest::complete_prefix_end(path, 0)?;
+                        let c = ingest::cursor_for(
+                            d,
+                            ingest::prefix_hash(path)?,
+                            offset,
+                            Some(frag.session_id.clone()),
                         );
+                        cursors.files.insert(key, c);
                         continue;
                     }
-                };
-                // Redact secrets from all record text before staging.
-                for r in &mut frag.records {
-                    redact_record(r);
-                }
-                let session_id = frag.session_id.clone();
-                store.write_fragment(&frag)?;
-                let offset = ingest::complete_prefix_end(path, 0)?;
-                let c = ingest::cursor_for(
-                    d,
-                    ingest::prefix_hash(path)?,
-                    offset,
-                    Some(session_id.clone()),
-                );
-                cursors.files.insert(key, c);
-                if seen_sessions.insert(session_id) {
-                    report.new_sessions += 1;
-                }
-                if matches!(action, ScanAction::Append { .. }) {
-                    report.appended += 1;
-                } else {
-                    report.re_parsed += 1;
+                    // Redact secrets from all record text before staging.
+                    for r in &mut frag.records {
+                        redact_record(r);
+                    }
+                    let session_id = frag.session_id.clone();
+                    store.write_fragment(&frag)?;
+                    let offset = ingest::complete_prefix_end(path, 0)?;
+                    let c = ingest::cursor_for(
+                        d,
+                        ingest::prefix_hash(path)?,
+                        offset,
+                        Some(session_id.clone()),
+                    );
+                    cursors.files.insert(key, c);
+                    if seen_sessions.insert(session_id) {
+                        report.new_sessions += 1;
+                    }
+                    if matches!(action, ScanAction::Append { .. }) {
+                        report.appended += 1;
+                    } else {
+                        report.re_parsed += 1;
+                    }
                 }
             }
         }
@@ -144,13 +186,68 @@ mod tests {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/pi/sessions")
     }
 
+    /// Copy session fixtures into `dest` (preserving the relative layout),
+    /// rewriting each session header's `cwd` to `repo_root` so the scoped
+    /// ingest stages them.
+    fn scoped_fixtures(src: &std::path::Path, dest: &std::path::Path, repo_root: &std::path::Path) {
+        let mut stack = vec![src.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                let mut lines = text.lines();
+                let Some(first) = lines.next() else { continue };
+                let mut header: serde_json::Value = serde_json::from_str(first).unwrap();
+                header["cwd"] = serde_json::Value::String(repo_root.display().to_string());
+                let mut out = serde_json::to_string(&header).unwrap();
+                for line in lines {
+                    out.push('\n');
+                    out.push_str(line);
+                }
+                // Preserve the original trailing-newline behaviour: a fixture's
+                // unterminated final line is a "partial line" the parser leaves
+                // for a later scan, and terminating it would turn it into an
+                // invalid complete record.
+                if text.ends_with('\n') {
+                    out.push('\n');
+                }
+                let rel = path.strip_prefix(src).unwrap();
+                let target = dest.join(rel);
+                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                std::fs::write(&target, out).unwrap();
+            }
+        }
+    }
+
+    /// Write a minimal v3 session file (header only).
+    fn write_session(path: &std::path::Path, id: &str, cwd: &str) {
+        std::fs::write(
+            path,
+            format!(
+                "{{\"type\":\"session\",\"version\":3,\"id\":\"{id}\",\"timestamp\":\"2026-11-01T10:00:00.000Z\",\"cwd\":\"{cwd}\"}}\n"
+            ),
+        )
+        .unwrap();
+    }
+
     #[test]
     fn ingest_stages_fixtures_and_is_idempotent() {
         let tmp = tempfile::tempdir().unwrap();
         let repo_root = tmp.path().join("repo");
+        // Scoped copy: the fixtures' recorded cwd must be this repo's
+        // folder or the scoped ingest skips them.
+        let sess = tmp.path().join("sessions");
+        scoped_fixtures(&fixture_root(), &sess, &repo_root);
         let manifest_toml = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n",
-            serde_json::to_string(&fixture_root().display().to_string()).unwrap()
+            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
         std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
@@ -200,18 +297,13 @@ mod tests {
     fn ingest_appends_new_lines() {
         let tmp = tempfile::tempdir().unwrap();
         let repo_root = tmp.path().join("repo");
-        // Copy the fixture sessions into the temp dir so appending to a file
-        // never mutates the shared (git-tracked) fixtures.
+        // Copy the fixture sessions into the temp dir (cwd rewritten to
+        // this repo's folder) so appending never mutates the shared
+        // (git-tracked) fixtures.
         let sess = tmp.path().join("sessions");
-        std::fs::create_dir_all(&sess).unwrap();
-        for entry in std::fs::read_dir(fixture_root().join("example-project")).unwrap() {
-            let entry = entry.unwrap();
-            if entry.path().extension().and_then(|e| e.to_str()) == Some("jsonl") {
-                std::fs::copy(entry.path(), sess.join(entry.file_name())).unwrap();
-            }
-        }
+        scoped_fixtures(&fixture_root(), &sess, &repo_root);
         let manifest_toml = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n",
+            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
@@ -223,7 +315,7 @@ mod tests {
         assert_eq!(r1.re_parsed, 3);
 
         // Append a new message line to one (copied) session.
-        let target = sess.join("session-01.jsonl");
+        let target = sess.join("example-project").join("session-01.jsonl");
         let extra = serde_json::json!({
             "type": "message",
             "id": "e9999",
@@ -258,5 +350,59 @@ mod tests {
             }
         }
         assert!(found, "appended message not present in staged fragments");
+    }
+
+    #[test]
+    fn ingest_scopes_sessions_to_the_repo_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        let sess = tmp.path().join("sessions");
+        std::fs::create_dir_all(&sess).unwrap();
+        // In scope: the repo root itself and a subdirectory of it.
+        write_session(
+            &sess.join("here.jsonl"),
+            "aaaaaaaa-0000-0000-0000-000000000000",
+            &repo_root.display().to_string(),
+        );
+        write_session(
+            &sess.join("sub.jsonl"),
+            "bbbbbbbb-0000-0000-0000-000000000000",
+            &repo_root.join("sub").display().to_string(),
+        );
+        // Out of scope: another project, and a sibling whose path merely
+        // shares the repo-root prefix (component-wise matching required).
+        write_session(
+            &sess.join("there.jsonl"),
+            "cccccccc-0000-0000-0000-000000000000",
+            "/home/dev/elsewhere",
+        );
+        write_session(
+            &sess.join("sibling.jsonl"),
+            "dddddddd-0000-0000-0000-000000000000",
+            &format!("{}2", repo_root.display()),
+        );
+        let manifest_toml = format!(
+            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            serde_json::to_string(&sess.display().to_string()).unwrap()
+        );
+        std::fs::create_dir_all(&repo_root).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.discovered, 4);
+        assert_eq!(r1.re_parsed, 2);
+        assert_eq!(r1.outside_repo, 2);
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 2, "only in-scope sessions are staged");
+
+        // Out-of-scope files still advance their cursors: the second scan
+        // skips all four and stages nothing new.
+        let r2 = run(&repo, None).unwrap();
+        assert_eq!(r2.skipped, 4);
+        assert_eq!(r2.outside_repo, 0);
+        let frags2 = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags2.len(), 2);
     }
 }

@@ -527,6 +527,46 @@ fn search_view_runs_and_jumps_to_detail_row() {
     assert_eq!(sel.id, "s-b-m2", "selected row is the hit's message");
 }
 
+/// Copy session fixtures into `dest` (preserving the relative layout),
+/// rewriting each session header's `cwd` to `repo_root` so the scoped
+/// ingest stages them.
+fn scoped_fixtures(src: &std::path::Path, dest: &std::path::Path, repo_root: &std::path::Path) {
+    let mut stack = vec![src.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let mut lines = text.lines();
+            let Some(first) = lines.next() else { continue };
+            let mut header: serde_json::Value = serde_json::from_str(first).unwrap();
+            header["cwd"] = serde_json::Value::String(repo_root.display().to_string());
+            let mut out = serde_json::to_string(&header).unwrap();
+            for line in lines {
+                out.push('\n');
+                out.push_str(line);
+            }
+            // Preserve the original trailing-newline behaviour: a fixture's
+            // unterminated final line is a "partial line" the parser leaves
+            // for a later scan, and terminating it would turn it into an
+            // invalid complete record.
+            if text.ends_with('\n') {
+                out.push('\n');
+            }
+            let rel = path.strip_prefix(src).unwrap();
+            let target = dest.join(rel);
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::write(&target, out).unwrap();
+        }
+    }
+}
+
 #[test]
 fn actions_view_scan_seal_with_confirmation_and_cancel() {
     use crossterm::event::{KeyCode, KeyModifiers};
@@ -535,9 +575,12 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/pi/sessions");
     let repo_root = tmp.path().join("repo");
     std::fs::create_dir_all(&repo_root).unwrap();
+    // Scoped copy: the ingest only archives the repo's own folder.
+    let sessions = tmp.path().join("sessions");
+    scoped_fixtures(&fixtures, &sessions, &repo_root);
     let manifest = format!(
         "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
-        serde_json::to_string(&fixtures.display().to_string()).unwrap()
+        serde_json::to_string(&sessions.display().to_string()).unwrap()
     );
     std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
     std::fs::create_dir_all(repo_root.join("atrain")).unwrap();

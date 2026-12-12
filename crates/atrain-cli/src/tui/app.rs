@@ -958,8 +958,12 @@ fn execute_action(
         ConfirmAction::Scan => atrain_core::pipeline::run_with_progress(repo, None, sink)
             .map(|report| {
                 format!(
-                    "scan: {} discovered, {} staged new, {} appended, {} skipped",
-                    report.discovered, report.new_sessions, report.appended, report.skipped
+                    "scan: {} discovered, {} staged new, {} appended, {} skipped, {} outside repo",
+                    report.discovered,
+                    report.new_sessions,
+                    report.appended,
+                    report.skipped,
+                    report.outside_repo
                 )
             })
             .map_err(|e| format!("scan failed: {e}")),

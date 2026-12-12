@@ -15,7 +15,7 @@ fn fixture_root() -> std::path::PathBuf {
 fn init_repo(tmp: &tempfile::TempDir, root: &std::path::Path) -> Repo {
     let repo_root = tmp.path().join("repo");
     let manifest_toml = format!(
-        "manifest_version = 1\n[sources.pi]\nroot = {}\n",
+        "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
         serde_json::to_string(&root.display().to_string()).unwrap()
     );
     std::fs::create_dir_all(&repo_root).unwrap();
@@ -26,10 +26,59 @@ fn init_repo(tmp: &tempfile::TempDir, root: &std::path::Path) -> Repo {
     repo
 }
 
+/// Copy session fixtures into the temp dir (preserving the relative
+/// layout), rewriting each session header's `cwd` to the repo root so the
+/// scoped ingest stages them.
+fn scoped_fixtures(src: &std::path::Path, dest: &std::path::Path, repo_root: &std::path::Path) {
+    let mut stack = vec![src.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let mut lines = text.lines();
+            let Some(first) = lines.next() else { continue };
+            let mut header: serde_json::Value = serde_json::from_str(first).unwrap();
+            header["cwd"] = serde_json::Value::String(repo_root.display().to_string());
+            let mut out = serde_json::to_string(&header).unwrap();
+            for line in lines {
+                out.push('\n');
+                out.push_str(line);
+            }
+            // Preserve the original trailing-newline behaviour: a fixture's
+            // unterminated final line is a "partial line" the parser leaves
+            // for a later scan, and terminating it would turn it into an
+            // invalid complete record.
+            if text.ends_with('\n') {
+                out.push('\n');
+            }
+            let rel = path.strip_prefix(src).unwrap();
+            let target = dest.join(rel);
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::write(&target, out).unwrap();
+        }
+    }
+}
+
+/// A repo whose pi root holds the fixtures with their cwd rewritten to the
+/// repo root (the ingest only archives the repo's own folder).
+fn scoped_repo(tmp: &tempfile::TempDir, src: &std::path::Path) -> Repo {
+    let repo_root = tmp.path().join("repo");
+    let pi_root = tmp.path().join("pi-sessions");
+    scoped_fixtures(src, &pi_root, &repo_root);
+    init_repo(tmp, &pi_root)
+}
+
 #[test]
 fn full_corpus_seals_under_hard_cap_and_batches() {
     let tmp = tempfile::tempdir().unwrap();
-    let repo = init_repo(&tmp, &fixture_root());
+    let repo = scoped_repo(&tmp, &fixture_root());
 
     // Ingest the full fixture corpus.
     let report = atrain_core::pipeline::run(&repo, None).unwrap();
@@ -67,7 +116,7 @@ fn full_corpus_seals_under_hard_cap_and_batches() {
 #[test]
 fn second_scan_is_no_op() {
     let tmp = tempfile::tempdir().unwrap();
-    let repo = init_repo(&tmp, &fixture_root());
+    let repo = scoped_repo(&tmp, &fixture_root());
 
     // First scan.
     let r1 = atrain_core::pipeline::run(&repo, None).unwrap();
@@ -84,7 +133,7 @@ fn second_scan_is_no_op() {
 #[test]
 fn second_materialization_is_no_op() {
     let tmp = tempfile::tempdir().unwrap();
-    let repo = init_repo(&tmp, &fixture_root());
+    let repo = scoped_repo(&tmp, &fixture_root());
 
     // Ingest + seal + materialize.
     atrain_core::pipeline::run(&repo, None).unwrap();
@@ -107,7 +156,7 @@ fn no_fixture_secrets_reach_output() {
     // Point at the secrets fixture (which contains fake keys/tokens).
     let secrets_root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/secrets/sessions");
-    let repo = init_repo(&tmp, &secrets_root);
+    let repo = scoped_repo(&tmp, &secrets_root);
 
     // Ingest + seal.
     atrain_core::pipeline::run(&repo, None).unwrap();
@@ -167,7 +216,7 @@ fn no_fixture_secrets_reach_output() {
 fn golden_hash_stability() {
     // Same input produces the same session hash across runs.
     let tmp = tempfile::tempdir().unwrap();
-    let repo = init_repo(&tmp, &fixture_root());
+    let repo = scoped_repo(&tmp, &fixture_root());
 
     atrain_core::pipeline::run(&repo, None).unwrap();
     let store = atrain_core::staging::StagingStore::new(&repo).unwrap();
