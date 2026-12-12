@@ -1,8 +1,8 @@
 //! Release candidate validation (Phase 7, P7-7).
 //!
 //! End-to-end acceptance run on a scratch repo with a local file:// remote
-//! (no network): fresh clone → corpus → seal → save → sync → rebuild →
-//! search → catalog merge → LFS round-trip.
+//! (no network): fresh clone → corpus → seal → commit → plain `git push` →
+//! rebuild → search → catalog merge → LFS round-trip.
 
 use std::process::Command;
 
@@ -127,15 +127,17 @@ fn release_candidate_end_to_end() {
     let dir = tempfile::tempdir().unwrap();
     let repo = make_repo(dir.path());
 
-    // 1. Fresh clone → stage a corpus → seal → save.
+    // 1. Fresh clone → stage a corpus → seal → commit.
     stage_many(&repo, 200);
-    let save = atrain_core::git::git_save(&repo, false).unwrap();
-    assert!(!save.no_op);
-    assert!(save.committed);
-    assert_eq!(save.sealed.sessions_sealed, 200);
-    assert!(!save.sealed.shards.is_empty());
+    let sealed = atrain_core::seal::seal_staged(&repo, None, false).unwrap();
+    assert_eq!(sealed.sessions_sealed, 200);
+    assert!(!sealed.shards.is_empty());
+    let commit = atrain_core::git::git_commit_cmd(&repo, Some("rc: corpus")).unwrap();
+    assert!(commit.committed);
+    assert!(!commit.commit.is_empty());
 
-    // 2. Sync to a local bare remote (LFS round-trip: shard is LFS-tracked).
+    // 2. Plain git push to a local bare remote (LFS round-trip: the shard
+    // is LFS-tracked; push/pull are plain git, not atrain commands).
     let remote = tempfile::tempdir().unwrap();
     Command::new("git")
         .arg("init")
@@ -152,8 +154,13 @@ fn release_candidate_end_to_end() {
         .arg(remote.path())
         .output()
         .unwrap();
-    let sync = atrain_core::git::git_sync(&repo).unwrap();
-    assert!(sync.pushed);
+    let push = Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .args(["push", "origin", "HEAD"])
+        .output()
+        .unwrap();
+    assert!(push.status.success(), "plain git push should succeed");
     let log = Command::new("git")
         .arg("-C")
         .arg(remote.path())
@@ -165,7 +172,7 @@ fn release_candidate_end_to_end() {
 
     // 3. Rebuild the query DB from shards.
     let stats = QueryDb::rebuild(&repo).unwrap();
-    assert_eq!(stats.shards_applied, save.sealed.shards.len() as u64);
+    assert_eq!(stats.shards_applied, sealed.shards.len() as u64);
     assert_eq!(stats.sessions, 200);
     assert!(stats.messages > 0);
     assert!(stats.parts > 0);
@@ -189,16 +196,12 @@ fn release_candidate_end_to_end() {
     let out = dir.path().join("idx-merged.jsonl");
     catalog::append_entries(
         &a,
-        &[catalog::ShardIndexEntry::from_written(
-            &save.sealed.shards[0],
-        )],
+        &[catalog::ShardIndexEntry::from_written(&sealed.shards[0])],
     )
     .unwrap();
     catalog::append_entries(
         &b,
-        &[catalog::ShardIndexEntry::from_written(
-            &save.sealed.shards[0],
-        )],
+        &[catalog::ShardIndexEntry::from_written(&sealed.shards[0])],
     )
     .unwrap();
     catalog::merge_files::<atrain_core::catalog::ShardIndexEntry, _>(&a, &b, &out, |e| {
@@ -208,14 +211,13 @@ fn release_candidate_end_to_end() {
     let merged = catalog::read_entries::<atrain_core::catalog::ShardIndexEntry>(&out).unwrap();
     assert_eq!(merged.len(), 1, "duplicate shard lines merge to one");
 
-    // 6. Second save is a no-op (nothing new staged).
-    let save2 = atrain_core::git::git_save(&repo, false).unwrap();
-    assert!(save2.no_op);
-    assert!(!save2.committed);
+    // 6. Second commit is a no-op (nothing changed since the first).
+    let commit2 = atrain_core::git::git_commit_cmd(&repo, Some("rc: noop")).unwrap();
+    assert!(!commit2.committed);
 
     println!(
         "release candidate OK: {} shards, {} sessions, search hits={}, merged={}",
-        save.sealed.shards.len(),
+        sealed.shards.len(),
         stats.sessions,
         hits.len(),
         merged.len()

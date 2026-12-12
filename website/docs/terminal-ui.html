@@ -261,8 +261,8 @@ phrases and <code>"*"</code> for everything.</p>
 </ul>
 <p>Each operation asks <code>y/N</code> first, then runs on a worker thread with per-file or
 per-shard progress in the status line; the view stays responsive and you can press
-<code>q</code> to quit at any point. Save commits locally; it does not push. Run
-<code>atrain git sync</code> from a shell (or cron) to publish.</p>
+<code>q</code> to quit at any point. Save commits locally; it does not push. Run a plain
+<code>git push</code> from a shell (or cron) to publish.</p>
 <h2 id="terminal-ui--maintenance">Maintenance</h2>
 <p>Doctor checks, shard verification, query rebuild, cache prune, and media/LFS state are
 available here. Every operation is confirm-gated and reports its result in the view.</p>

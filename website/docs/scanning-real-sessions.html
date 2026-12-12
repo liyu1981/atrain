@@ -141,14 +141,14 @@
         </header>
 <p>Real histories enter the archive through a <strong>scan</strong>, which discovers source files,
 parses them into canonical records, redacts secrets, and writes session fragments to
-staging. Sealing and committing happen separately (or in one step with
-<code>atrain git save</code>).</p>
+staging. Sealing (<code>atrain seal</code>) and committing (<code>atrain git commit</code>) are
+separate, explicit steps.</p>
 <blockquote>
-<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> source root configured under
-<code>[sources.pi]</code>. PiG uses the same JSONL session format and the core has adapters for
-it, but the CLI scan loop does not yet walk <code>[sources.pig]</code>. opencode support exists
-in core but is not yet wired into the CLI scan. This page documents the pipeline as
-it behaves today and marks the parts that are still landing.</p>
+<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source roots
+configured under <code>[sources.pi]</code> and <code>[sources.pig]</code>; both use the same JSONL
+session format. opencode support exists in core but is not yet wired into the CLI
+scan. This page documents the pipeline as it behaves today and marks the parts that
+are still landing.</p>
 </blockquote>
 <h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
 <p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
@@ -175,28 +175,25 @@ atrain<span class="w"> </span>doctor
 </code></pre></div>
 
 <h2 id="scanning-real-sessions--scan-and-save">Scan and save</h2>
-<p>The single-writer command scans, seals, and commits in one pass:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save
+<p>Ingest is a sequence of explicit steps:</p>
+<div class="highlight"><pre><span></span><code>atrain scan                          <span class="c1"># stage fragments (incremental)</span>
+atrain seal                          <span class="c1"># write shards + catalog lines</span>
+atrain git commit -m <span class="s2">"atrain: seal"</span>  <span class="c1"># LFS-aware commit</span>
+git push                            <span class="c1"># plain git; LFS uploads via the pre-push hook</span>
 </code></pre></div>
 
-<p>What happens:</p>
+<p>What the scan does:</p>
 <ol>
-<li>Discover session files under the configured source root.</li>
+<li>Discover session files under the configured source roots.</li>
 <li>Compare each file with its cursor and skip unchanged files.</li>
 <li>Parse changed files into canonical records.</li>
 <li>Redact secrets from message text, thinking, tool arguments, and tool results.</li>
 <li>Write session fragments to <code>.atrain/staging/</code>.</li>
-<li>Seal staged sessions into shards.</li>
-<li>Commit shards, catalogs, and <code>.gitattributes</code> locally.</li>
 </ol>
-<p>A run with nothing new is a no-op: no seal, no commit, no LFS objects.</p>
-<p>To scan without committing, use the TUI's <strong>Scan</strong> action (<code>a</code> → Scan) or drive the
-core pipeline from your own code. The current CLI does not expose a standalone
-<code>atrain ingest</code> subcommand.</p>
-<blockquote>
-<p><strong>Note:</strong> <code>atrain git save</code> does not push. Run <code>atrain git sync</code> afterwards, or use
-<code>atrain git save --push</code> to commit and push in one step.</p>
-</blockquote>
+<p>Sealing writes the staged fragments into immutable shards and appends catalog
+lines; <code>atrain git commit</code> then commits shards, catalogs, and <code>.gitattributes</code>.
+A scan with nothing new is a no-op, and so are a seal and a commit with nothing
+pending: no LFS objects, no new commits.</p>
 <h2 id="scanning-real-sessions--incremental-behavior">Incremental behavior</h2>
 <p>Each source file gets a cursor with <code>(size, mtime_ns, inode, prefix_hash,
 last_offset)</code>. On the next scan:</p>

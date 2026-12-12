@@ -913,34 +913,8 @@ pub struct ExportArgs {
     pub max_sessions: u64,
 }
 
-pub fn git_save(repo: &Repo, push: bool, json_mode: bool) -> Result<Value> {
-    let mut progress = crate::progress::stderr_progress(false, json_mode);
-    let report = atrain_core::git::git_save_with_progress(
-        repo,
-        push,
-        progress.as_mut().map(|p| p as &mut dyn ProgressSink),
-    )?;
-    if let Some(p) = progress.as_mut() {
-        p.finish();
-    }
-    let data = serde_json::to_value(&report)?;
-    if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
-    }
-    Ok(data)
-}
-
-pub fn git_commit_cmd(repo: &Repo, json_mode: bool) -> Result<Value> {
-    let report = atrain_core::git::git_commit_cmd(repo)?;
-    let data = serde_json::to_value(&report)?;
-    if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
-    }
-    Ok(data)
-}
-
-pub fn git_sync(repo: &Repo, json_mode: bool) -> Result<Value> {
-    let report = atrain_core::git::git_sync(repo)?;
+pub fn git_commit_cmd(repo: &Repo, message: Option<&str>, json_mode: bool) -> Result<Value> {
+    let report = atrain_core::git::git_commit_cmd(repo, message)?;
     let data = serde_json::to_value(&report)?;
     if !json_mode {
         println!("{}", serde_json::to_string_pretty(&data)?);

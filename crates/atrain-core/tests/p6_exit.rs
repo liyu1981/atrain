@@ -1,15 +1,16 @@
-//! Phase 6 exit tests (P6-1): git save / commit / sync / check with locks
-//! and clear no-op behavior. Uses only local file:// remotes — no network.
+//! Phase 6 exit tests (P6-1): git commit / check with locks and clear
+//! no-op behavior. Scan/seal are explicit separate commands; pull/push are
+//! plain git and not wrapped by atrain.
 
 use atrain_core::config::Repo;
-use atrain_core::git::{LockGuard, git_check, git_commit_cmd, git_save, git_sync};
+use atrain_core::git::{LockGuard, git_check, git_commit_cmd};
 use atrain_core::save::preflight;
 use atrain_core::{archive, catalog, query::QueryDb};
 use std::process::Command;
 use tempfile::tempdir;
 
 fn init_git_repo(dir: &std::path::Path) -> Repo {
-    // git worktree required by `git save/commit/sync`.
+    // git worktree required by `git commit`.
     Command::new("git").arg("init").arg(dir).output().unwrap();
     Command::new("git")
         .arg("-C")
@@ -143,101 +144,107 @@ fn git_check_fails_without_gitattributes() {
     assert!(report.checks.iter().any(|c| c.name == "git-lfs" && !c.ok));
 }
 
-#[test]
-fn git_save_seals_and_commits_then_noop() {
-    let dir = tempfile::tempdir().unwrap();
-    let repo = init_git_repo(dir.path());
-
-    stage_two_sessions(&repo);
-
-    // First save: scan (no sources) → seal 2 sessions → commit.
-    let report = git_save(&repo, false).unwrap();
-    assert!(!report.no_op);
-    assert!(report.committed);
-    assert!(!report.commit.is_empty());
-    assert_eq!(report.sealed.sessions_sealed, 2);
-    assert_eq!(report.sealed.shards.len(), 1);
-
-    // Second save: nothing staged → no-op, no new commit.
-    let report2 = git_save(&repo, false).unwrap();
-    assert!(report2.no_op);
-    assert!(!report2.committed);
-    assert!(report2.commit.is_empty());
+/// Seal the staged fixtures, then commit with a message; returns the report.
+fn seal_and_commit(repo: &Repo, message: &str) -> atrain_core::git::CommitReport {
+    atrain_core::seal::seal_staged(repo, None, false).unwrap();
+    git_commit_cmd(repo, Some(message)).unwrap()
 }
 
 #[test]
-fn git_commit_commits_pending_catalogs() {
+fn seal_then_commit_then_noop() {
     let dir = tempfile::tempdir().unwrap();
     let repo = init_git_repo(dir.path());
 
     stage_two_sessions(&repo);
 
-    // Seal first to create catalog changes, then commit.
-    atrain_core::seal::seal_staged(&repo, None, false).unwrap();
-    let report = git_commit_cmd(&repo).unwrap();
+    // Seal produces a shard + catalog lines; commit stages and commits them.
+    let report = seal_and_commit(&repo, "test: seal two sessions");
     assert!(report.committed);
     assert!(!report.commit.is_empty());
+    // The shard dir and catalogs were staged.
+    assert!(
+        report.staged.iter().any(|p| p.contains("shards")),
+        "shard dir staged: {:?}",
+        report.staged
+    );
+    assert!(
+        report.staged.iter().any(|p| p.contains("index.jsonl")),
+        "index catalog staged: {:?}",
+        report.staged
+    );
 
-    // Again: nothing new → no-op.
-    let report2 = git_commit_cmd(&repo).unwrap();
-    assert!(!report2.committed);
-}
-
-#[test]
-fn git_sync_pushes_to_local_remote_without_network() {
-    let dir = tempfile::tempdir().unwrap();
-    let repo = init_git_repo(dir.path());
-
-    stage_two_sessions(&repo);
-    git_save(&repo, false).unwrap(); // creates a commit
-
-    // Local bare remote (file://), no network.
-    let remote = tempfile::tempdir().unwrap();
-    Command::new("git")
-        .arg("init")
-        .arg("--bare")
-        .arg(remote.path())
-        .output()
-        .unwrap();
-    Command::new("git")
+    // The commit carries the given message.
+    let log = Command::new("git")
         .arg("-C")
         .arg(dir.path())
-        .arg("remote")
-        .arg("add")
-        .arg("origin")
-        .arg(remote.path())
+        .args(["log", "-1", "--format=%s"])
         .output()
         .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&log.stdout).trim(),
+        "test: seal two sessions"
+    );
 
-    let report = git_sync(&repo).unwrap();
-    assert!(report.pushed);
-    assert!(!report.commit.is_empty());
-
-    // Remote received the commit.
-    let out = Command::new("git")
+    // The shard file is actually tracked (not left uncommitted).
+    let ls = Command::new("git")
         .arg("-C")
-        .arg(remote.path())
-        .arg("log")
-        .arg("--oneline")
+        .arg(dir.path())
+        .args(["ls-files", "atrain/shards"])
         .output()
         .unwrap();
-    let log = String::from_utf8_lossy(&out.stdout);
-    assert!(!log.is_empty(), "remote should have received the commit");
+    assert!(
+        !String::from_utf8_lossy(&ls.stdout).trim().is_empty(),
+        "shard must be tracked after commit"
+    );
+
+    // Second commit: nothing changed since → no-op, no new commit.
+    let head_before = report.commit.clone();
+    let report2 = git_commit_cmd(&repo, Some("test: noop")).unwrap();
+    assert!(!report2.committed);
+    assert!(report2.commit.is_empty());
+    let head_after = Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&head_after.stdout).trim(),
+        head_before
+    );
 }
 
 #[test]
-fn git_lock_serializes_concurrent_save() {
+fn git_commit_installs_lfs_config_locally() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = init_git_repo(dir.path());
+
+    stage_two_sessions(&repo);
+    let report = seal_and_commit(&repo, "test: lfs");
+    assert!(report.committed);
+    assert!(report.lfs_installed);
+
+    // `git lfs install --local` wrote the filter config into .git/config.
+    let config = std::fs::read_to_string(dir.path().join(".git").join("config")).unwrap();
+    assert!(
+        config.contains("[filter \"lfs\"]"),
+        "lfs filter config missing: {config}"
+    );
+}
+
+#[test]
+fn git_lock_serializes_concurrent_commit() {
     let dir = tempfile::tempdir().unwrap();
     let repo = init_git_repo(dir.path());
 
     {
         let _first = LockGuard::acquire(&repo).unwrap();
-        let result = git_save(&repo, false);
-        assert!(result.is_err(), "second save should fail while lock held");
+        let result = git_commit_cmd(&repo, Some("test"));
+        assert!(result.is_err(), "commit should fail while lock held");
     }
-    // After releasing the lock, save succeeds.
-    let result = git_save(&repo, false);
-    assert!(result.is_ok(), "save should succeed after lock released");
+    // After releasing the lock, commit succeeds (no-op: nothing pending).
+    let result = git_commit_cmd(&repo, Some("test"));
+    assert!(result.is_ok(), "commit should succeed after lock released");
 }
 
 #[test]
@@ -945,7 +952,7 @@ enabled = false
     assert!(report.checks.iter().any(|c| c.name == "shards" && !c.ok));
 
     // git commit is blocked by preflight (rollback: no commit created).
-    let err = git_commit_cmd(&repo).unwrap_err();
+    let err = git_commit_cmd(&repo, Some("test: blocked")).unwrap_err();
     assert!(err.to_string().contains("exceeds hard cap"), "{err}");
 
     // No commit exists in the repo.

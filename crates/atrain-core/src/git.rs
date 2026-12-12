@@ -1,9 +1,12 @@
 //! Git automation for the single-writer archive (Phase 6, P6-1).
 //!
-//! `git save`  = scan → seal → commit (cron-friendly; no-op ⇒ no commit).
-//! `git commit`= commit pending shards/catalogs.
-//! `git sync`  = single-writer pull then push.
-//! `git check` = preflight before any mutating operation.
+//! `git commit` = the one atrain git command: LFS-aware, stages pending
+//! shards/catalogs/.gitattributes, commits with `-m` or the git editor.
+//! Pull and push are plain git commands and are deliberately not wrapped.
+//! Scan and seal stay separate, explicit commands (`atrain scan`,
+//! `atrain seal`); the archive loop composes them:
+//! `atrain scan && atrain seal && atrain git commit && git push`.
+//! `git check`  = preflight before any mutating operation.
 //!
 //! A file lock at `.atrain/locks/git.lock` serializes concurrent runs so a
 //! cron job and a human can never clobber each other.
@@ -14,35 +17,18 @@ use std::process::{Command, Stdio};
 
 use crate::config::Repo;
 use crate::error::{Error, Result};
-use crate::pipeline;
-use crate::save::{self, preflight};
-use crate::seal;
-
-/// Outcome of `git save`.
-#[derive(Debug, Clone, Default, serde::Serialize)]
-pub struct SaveReport {
-    pub scanned: crate::pipeline::IngestReport,
-    pub sealed: crate::seal::SealReport,
-    pub committed: bool,
-    pub commit: String,
-    pub pushed: bool,
-    pub no_op: bool,
-}
+use crate::save::preflight;
 
 /// Outcome of `git commit`.
 #[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct CommitReport {
     pub committed: bool,
+    /// HEAD commit OID (empty when nothing was committed).
     pub commit: String,
-}
-
-/// Outcome of `git sync`.
-#[derive(Debug, Clone, Default, serde::Serialize)]
-pub struct SyncReport {
-    pub fetched: bool,
-    pub rebased: bool,
-    pub pushed: bool,
-    pub commit: String,
+    /// Repo-relative paths handed to `git add` (empty on a no-op).
+    pub staged: Vec<String>,
+    /// Whether git-lfs repo configuration was (re)installed by this run.
+    pub lfs_installed: bool,
 }
 
 /// Outcome of `git check`.
@@ -99,172 +85,137 @@ impl Drop for LockGuard {
     }
 }
 
-/// `git save`: scan configured sources into staging, seal staged fragments
-/// into shards, preflight, then commit. Returns `no_op=true` when nothing
-/// changed (no commit is produced).
-pub fn git_save(repo: &Repo, push: bool) -> Result<SaveReport> {
-    git_save_with_progress(repo, push, None)
-}
-
-/// Like [`git_save`], but reports progress (scan then seal) to `sink`.
-pub fn git_save_with_progress(
-    repo: &Repo,
-    push: bool,
-    mut sink: Option<&mut dyn crate::progress::ProgressSink>,
-) -> Result<SaveReport> {
+/// `git commit`: the one atrain git command. Ensures git-lfs is configured
+/// for this repo, runs preflight, stages pending archive data (shards +
+/// catalogs + `.gitattributes` — never a blanket `git add -A`, so unrelated
+/// files stay untouched), and commits with `message` or lets git open the
+/// editor. Pull/push are plain git commands, not wrapped here.
+pub fn git_commit_cmd(repo: &Repo, message: Option<&str>) -> Result<CommitReport> {
     let _guard = LockGuard::acquire(repo)?;
 
-    // 1. Scan → stage fragments (incremental; cursors only advance on success).
-    // The sink is reborrowed for each stage in turn (scan, then seal).
-    let scanned = match sink.as_mut() {
-        Some(sink) => pipeline::run_with_progress(repo, None, Some(&mut **sink))?,
-        None => pipeline::run_with_progress(repo, None, None)?,
-    };
+    // Collect the paths to stage: the whole shard dir (picks up new and
+    // modified shards, and removals), the catalogs, and .gitattributes.
+    let mut to_add: Vec<String> = Vec::new();
+    let shard_dir = repo.shard_dir();
+    if shard_dir.is_dir() {
+        to_add.push(repo_path(repo, &shard_dir)?);
+    }
+    let mut catalogs = vec![repo.index_path(), repo.sessions_path()];
+    if let Ok(path) = repo.annotations_path() {
+        catalogs.push(path);
+    }
+    for path in catalogs {
+        if path.exists() {
+            to_add.push(repo_path(repo, &path)?);
+        }
+    }
+    let gitattributes = repo.root.join(".gitattributes");
+    if gitattributes.exists() {
+        to_add.push(".gitattributes".into());
+    }
 
-    // 2. Seal staged fragments into shards + append catalog lines.
-    let sealed = match sink.as_mut() {
-        Some(sink) => seal::seal_staged_with_progress(repo, None, false, Some(&mut **sink))?,
-        None => seal::seal_staged_with_progress(repo, None, false, None)?,
-    };
+    // Nothing to stage at all (fresh repo, no archive data yet): no-op.
+    if to_add.is_empty() {
+        return Ok(CommitReport::default());
+    }
 
-    // Nothing new staged → nothing to commit.
-    if sealed.shards.is_empty() && scanned.new_sessions == 0 {
-        // Still run preflight on existing shards so drift is surfaced.
-        preflight(repo).ok();
-        return Ok(SaveReport {
-            scanned,
-            sealed: sealed.clone(),
+    // LFS: install the repo-local filter config and pre-push hook so shards
+    // go through the LFS filter on commit and plain `git push` uploads them.
+    ensure_lfs(repo)?;
+
+    // Preflight: shard caps, no SQLite/temp files where they could be staged.
+    preflight(repo)?;
+
+    let mut cmd = Command::new("git");
+    cmd.arg("-C")
+        .arg(&repo.root)
+        .arg("add")
+        .args(&to_add)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let out = cmd.output()?;
+    if !out.status.success() {
+        return Err(Error::Git(format!(
+            "git add failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        )));
+    }
+
+    // Nothing staged (paths unchanged since the last commit) ⇒ no-op, not
+    // an error.
+    let staged = Command::new("git")
+        .arg("-C")
+        .arg(&repo.root)
+        .args(["diff", "--cached", "--quiet"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if staged {
+        return Ok(CommitReport {
             committed: false,
             commit: String::new(),
-            pushed: false,
-            no_op: true,
+            staged: to_add,
+            lfs_installed: true,
         });
     }
 
-    // 3. Preflight: shard sizes, LFS tracking, .gitattributes.
-    preflight(repo)?;
-
-    // 4. Commit shards + catalogs + .gitattributes.
-    let mut to_add: Vec<String> = Vec::new();
-    for shard in &sealed.shards {
-        to_add.push(shard.path.clone());
-    }
-    if repo.index_path().exists() {
-        to_add.push(repo_path(repo, &repo.index_path())?);
-    }
-    if repo.sessions_path().exists() {
-        to_add.push(repo_path(repo, &repo.sessions_path())?);
-    }
-    let gitattributes = repo.root.join(".gitattributes");
-    if gitattributes.exists() {
-        to_add.push(".gitattributes".into());
-    }
-    let commit = if to_add.is_empty() {
-        String::new()
+    // Commit: with `-m` when a message is given; otherwise inherit the
+    // terminal so git can open $EDITOR (the lock is held while editing —
+    // fine for a single-writer archive).
+    let mut cmd = Command::new("git");
+    cmd.arg("-C").arg(&repo.root).arg("commit");
+    if let Some(msg) = message {
+        cmd.arg("-m").arg(msg);
+        let out = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).output()?;
+        if !out.status.success() {
+            return Err(Error::Git(format!(
+                "git commit failed: {}",
+                String::from_utf8_lossy(&out.stderr)
+            )));
+        }
     } else {
-        save::git_commit(repo, &to_add)?
-    };
-    let committed = !commit.is_empty();
-
-    // 5. Optional push (single writer; no force).
-    let mut pushed = false;
-    if push && committed {
-        pushed = git_push(repo)?;
+        let status = cmd.status()?;
+        if !status.success() {
+            return Err(Error::Git("git commit failed (editor exited non-zero)".into()));
+        }
     }
 
-    Ok(SaveReport {
-        scanned,
-        sealed,
-        committed,
-        commit,
-        pushed,
-        no_op: !committed,
-    })
-}
-
-/// `git commit`: stage and commit pending shards/catalogs/.gitattributes.
-pub fn git_commit_cmd(repo: &Repo) -> Result<CommitReport> {
-    let _guard = LockGuard::acquire(repo)?;
-    preflight(repo)?;
-
-    let mut to_add: Vec<String> = Vec::new();
-    if repo.index_path().exists() {
-        to_add.push(repo_path(repo, &repo.index_path())?);
-    }
-    if repo.sessions_path().exists() {
-        to_add.push(repo_path(repo, &repo.sessions_path())?);
-    }
-    let gitattributes = repo.root.join(".gitattributes");
-    if gitattributes.exists() {
-        to_add.push(".gitattributes".into());
-    }
-
-    let commit = if to_add.is_empty() {
-        String::new()
-    } else {
-        save::git_commit(repo, &to_add)?
-    };
     Ok(CommitReport {
-        committed: !commit.is_empty(),
-        commit,
+        committed: true,
+        commit: head_commit(repo)?,
+        staged: to_add,
+        lfs_installed: true,
     })
 }
 
-/// `git sync`: single-writer pull (fetch + rebase) then push.
-pub fn git_sync(repo: &Repo) -> Result<SyncReport> {
-    let _guard = LockGuard::acquire(repo)?;
-    let remote = first_remote(repo)?;
-    let branch = current_branch(repo)?;
-
-    let mut fetched = false;
-    let mut rebased = false;
-    let mut pushed = false;
-    let mut commit = String::new();
-
-    if let Some((name, _url)) = remote {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(&repo.root)
-            .arg("fetch")
-            .arg(&name)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| Error::Git(format!("git fetch failed: {e}")))?;
-        fetched = out.status.success();
-
-        // Single writer: rebase onto remote, fast-forward if possible.
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(&repo.root)
-            .args(["pull", "--rebase", &name, &branch])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| Error::Git(format!("git pull failed: {e}")))?;
-        rebased = out.status.success();
-
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(&repo.root)
-            .args(["push", &name, &branch])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| Error::Git(format!("git push failed: {e}")))?;
-        pushed = out.status.success();
-
-        // Read the resulting HEAD commit for the report (no remote case
-        // already set it above).
-        commit = head_commit(repo)?;
+/// Ensure git-lfs is configured for this repo: `git lfs install --local`
+/// writes the filter/clean/smudge config and the pre-push hook. Idempotent.
+/// Fails with install instructions when git-lfs is missing.
+fn ensure_lfs(repo: &Repo) -> Result<()> {
+    let available = Command::new("git")
+        .args(["lfs", "version"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !available {
+        return Err(Error::Git(
+            "git-lfs is not installed or not in PATH; install git-lfs before committing shards (https://git-lfs.com)".into(),
+        ));
     }
-
-    Ok(SyncReport {
-        fetched,
-        rebased,
-        pushed,
-        commit,
-    })
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(&repo.root)
+        .args(["lfs", "install", "--local"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()?;
+    if !out.status.success() {
+        return Err(Error::Git(format!(
+            "git lfs install --local failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        )));
+    }
+    Ok(())
 }
 
 /// `git check`: preflight before any mutating operation.
@@ -340,58 +291,6 @@ pub fn git_check(repo: &Repo) -> Result<CheckReport> {
     Ok(CheckReport { ok, checks })
 }
 
-/// First configured remote (name, url).
-fn first_remote(repo: &Repo) -> Result<Option<(String, String)>> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(&repo.root)
-        .arg("remote")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|e| Error::Git(format!("git remote failed: {e}")))?;
-    if !out.status.success() || out.stdout.is_empty() {
-        return Ok(None);
-    }
-    let name = {
-        let text = String::from_utf8_lossy(&out.stdout);
-        text.trim().lines().next().unwrap_or("").trim().to_string()
-    };
-    if name.is_empty() {
-        return Ok(None);
-    }
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(&repo.root)
-        .arg("remote")
-        .arg("get-url")
-        .arg(&name)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|e| Error::Git(format!("git remote get-url failed: {e}")))?;
-    if !out.status.success() {
-        return Ok(None);
-    }
-    let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    Ok(Some((name.to_string(), url)))
-}
-
-fn current_branch(repo: &Repo) -> Result<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(&repo.root)
-        .args(["rev-parse", "--abbrev-ref", "HEAD"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|e| Error::Git(format!("git rev-parse failed: {e}")))?;
-    if !out.status.success() {
-        return Err(Error::Git("cannot determine current branch".into()));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
 fn head_commit(repo: &Repo) -> Result<String> {
     let out = Command::new("git")
         .arg("-C")
@@ -405,23 +304,6 @@ fn head_commit(repo: &Repo) -> Result<String> {
         return Ok(String::new());
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
-fn git_push(repo: &Repo) -> Result<bool> {
-    let remote = first_remote(repo)?;
-    let branch = current_branch(repo)?;
-    let Some((name, _)) = remote else {
-        return Ok(false);
-    };
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(&repo.root)
-        .args(["push", &name, &branch])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|e| Error::Git(format!("git push failed: {e}")))?;
-    Ok(out.status.success())
 }
 
 /// Repo-relative path for a repo-absolute path.
@@ -469,16 +351,17 @@ mod tests {
     }
 
     #[test]
-    fn git_save_noop_when_nothing_staged() {
+    fn git_commit_noop_when_nothing_pending() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
         std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
         let repo = Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
-        let report = git_save(&repo, false).unwrap();
-        assert!(report.no_op);
+        // No archive data at all: no-op before any git command runs.
+        let report = git_commit_cmd(&repo, Some("unused")).unwrap();
         assert!(!report.committed);
-        assert!(!report.pushed);
+        assert!(report.commit.is_empty());
+        assert!(report.staged.is_empty());
     }
 
     #[test]

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Git automation — atrain docs</title>
-  <meta name="description" content="Save, sync, preflight checks, hooks, cron, and Git LFS.">
+  <meta name="description" content="Commit, preflight checks, hooks, cron, and Git LFS.">
   <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/git-automation.html">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Git automation — atrain docs">
-  <meta property="og:description" content="Save, sync, preflight checks, hooks, cron, and Git LFS.">
+  <meta property="og:description" content="Commit, preflight checks, hooks, cron, and Git LFS.">
   <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/git-automation.html">
   <meta property="og:site_name" content="atrain">
   <meta name="twitter:card" content="summary">
@@ -137,7 +137,7 @@
         <header class="page-header">
           <p class="eyebrow">User guide</p>
           <h1>Git automation</h1>
-          <p class="page-lede">Save, sync, preflight checks, hooks, cron, and Git LFS.</p>
+          <p class="page-lede">Commit, preflight checks, hooks, cron, and Git LFS.</p>
         </header>
 <p>The archive is designed for a <strong>single writer</strong> — one machine, one cron job, or one
 person — pushing to a Git remote. Git is the synchronization mechanism; there is no
@@ -152,22 +152,11 @@ sync server and no real-time multi-writer merge.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>atrain git save</code></td>
-<td>Scan the configured pi source → seal staged sessions → commit shards/catalogs
-locally. On a terminal, stderr shows a live progress line for the scan and seal
-stages (suppressed when piped or with <code>--json</code>).</td>
-</tr>
-<tr>
-<td><code>atrain git save --push</code></td>
-<td>Same, then push to the configured remote</td>
-</tr>
-<tr>
-<td><code>atrain git sync</code></td>
-<td>Fetch + rebase pull, then push committed changes</td>
-</tr>
-<tr>
 <td><code>atrain git commit</code></td>
-<td>Commit pending shards/catalogs without scanning or sealing</td>
+<td>The one atrain git command: installs the git-lfs repo config
+(idempotent), runs preflight, stages pending shards/catalogs/<code>.gitattributes</code>,
+and commits. With <code>-m</code> the message is used; without it, git opens the
+editor. Nothing pending ⇒ no commit.</td>
 </tr>
 <tr>
 <td><code>atrain git check</code></td>
@@ -183,27 +172,27 @@ stages (suppressed when piped or with <code>--json</code>).</td>
 </tr>
 </tbody>
 </table>
-<p>A <code>save</code> with nothing new is a no-op: no seal, no commit, no LFS upload.</p>
+<p>Ingest stays explicit — <code>atrain scan</code> and <code>atrain seal</code> are separate
+commands with clear boundaries — and pull/push are plain git commands that
+atrain deliberately does not wrap.</p>
 <h2 id="git-automation--typical-loop">Typical loop</h2>
 <div class="highlight"><pre><span></span><code><span class="c1"># On the writer machine</span>
-atrain<span class="w"> </span>git<span class="w"> </span>save
-atrain<span class="w"> </span>git<span class="w"> </span>sync
+atrain scan
+atrain seal
+atrain git commit -m <span class="s2">"atrain: seal"</span>
+git push
 </code></pre></div>
 
-<p>Or in one step:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save<span class="w"> </span>--push
-</code></pre></div>
-
-<p><code>save --push</code> commits and pushes; it does not pull first. If the remote may have
-changed, run <code>atrain git sync</code> (which pulls with rebase before pushing) or use
-<code>save</code> followed by <code>sync</code>.</p>
+<p><code>git push</code> is plain git; the git-lfs pre-push hook (installed by
+<code>atrain init --git-lfs</code> or <code>atrain git commit</code>) uploads LFS objects
+automatically. To pull from another machine, use plain <code>git pull --rebase</code>.</p>
 <h2 id="git-automation--cron-example">Cron example</h2>
 <p>Run the writer every six hours:</p>
-<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain git save --quiet &amp;&amp; /home/me/.cargo/bin/atrain git sync --quiet; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain scan --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain git commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
 </code></pre></div>
 
 <p>Keep the log outside the archive repository, or add it to <code>.gitignore</code>. The repository
-CI includes a <code>cron-save-sync</code> job that exercises this loop against a scratch repo and
+CI includes a <code>cron-archive-loop</code> job that exercises this loop against a scratch repo and
 a <code>file://</code> remote, with no network access.</p>
 <h2 id="git-automation--preflight-checks">Preflight checks</h2>
 <p>Before mutating the archive, atrain checks:</p>
@@ -219,7 +208,7 @@ a <code>file://</code> remote, with no network access.</p>
 </code></pre></div>
 
 <p>A failing check exits non-zero and prints the reason. Fix the reported issue, then
-re-run. <code>atrain git save</code> runs the same checks before committing.</p>
+re-run. <code>atrain git commit</code> runs the same checks before committing.</p>
 <h2 id="git-automation--hooks">Hooks</h2>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
 </code></pre></div>
@@ -233,7 +222,10 @@ re-run. <code>atrain git save</code> runs the same checks before committing.</p>
 atrain-managed hooks. Existing user hooks are left alone.</p>
 <h2 id="git-automation--git-lfs">Git LFS</h2>
 <p>Sealed shards and media packs are stored in Git LFS. <code>atrain init --git-lfs</code> runs
-<code>git lfs install</code> and tracks:</p>
+<code>git lfs install</code> and tracks:
+<code>atrain git commit</code> also (re)installs the repo-local LFS config
+(<code>git lfs install --local</code>, idempotent) before committing, so shards always go
+through the LFS filter even in repos set up before LFS was enabled.</p>
 <div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
 /atrain/media/**/*.pack.zst
 </code></pre></div>

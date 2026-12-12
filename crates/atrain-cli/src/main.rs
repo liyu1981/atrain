@@ -211,18 +211,18 @@ enum Command {
 }
 
 /// Git automation subcommands (P6-1).
+///
+/// Scan and seal stay separate, explicit commands; pull/push are plain git.
+/// `commit` is the one atrain git command: LFS-aware, stages pending
+/// shards/catalogs/.gitattributes, then commits.
 #[derive(Subcommand, Debug, Clone)]
 enum GitAction {
-    /// Scan → seal → commit (cron-friendly; no-op produces no commit).
-    Save {
-        /// Push committed changes to the configured remote after committing.
-        #[arg(long)]
-        push: bool,
+    /// Commit pending shards/catalogs/.gitattributes (LFS-aware).
+    Commit {
+        /// Commit message; without it, git opens the editor.
+        #[arg(short = 'm', long = "message")]
+        message: Option<String>,
     },
-    /// Commit pending shards/catalogs/.gitattributes.
-    Commit,
-    /// Single-writer sync: fetch + rebase pull, then push.
-    Sync,
     /// Preflight checks before mutating operations.
     Check,
     /// Install atrain-managed git hooks (idempotent).
@@ -483,19 +483,9 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
         Command::Git { action } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             match action {
-                GitAction::Save { push } => {
-                    let data = commands::git_save(&repo, *push, cli.json)?;
-                    emit(cli, "git-save", data, vec![]);
-                    Ok(())
-                }
-                GitAction::Commit => {
-                    let data = commands::git_commit_cmd(&repo, cli.json)?;
+                GitAction::Commit { message } => {
+                    let data = commands::git_commit_cmd(&repo, message.as_deref(), cli.json)?;
                     emit(cli, "git-commit", data, vec![]);
-                    Ok(())
-                }
-                GitAction::Sync => {
-                    let data = commands::git_sync(&repo, cli.json)?;
-                    emit(cli, "git-sync", data, vec![]);
                     Ok(())
                 }
                 GitAction::Check => {

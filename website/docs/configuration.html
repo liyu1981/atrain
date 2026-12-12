@@ -260,10 +260,10 @@ See <a href="scanning-real-sessions.html">Scanning real sessions</a> for the cur
 
 <ul>
 <li><code>lfs</code> — expect Git LFS for shards and media packs.</li>
-<li><code>auto_push</code> — reserved for automatic push behavior; the explicit commands are
-  <code>atrain git save --push</code> and <code>atrain git sync</code>.</li>
-<li><code>commit_prefix</code> — the documented commit message prefix (the built-in save message
-  currently uses <code>atrain:</code>).</li>
+<li><code>auto_push</code> — reserved for future automatic push behavior; atrain never pushes
+  today. Publishing is a plain <code>git push</code>.</li>
+<li><code>commit_prefix</code> — the documented commit message prefix (advisory;
+  <code>atrain git commit</code> uses the message you give with <code>-m</code> or in the editor).</li>
 </ul>
 <h2 id="configuration--environment-and-flags">Environment and flags</h2>
 <table>
