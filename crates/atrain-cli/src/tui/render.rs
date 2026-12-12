@@ -875,6 +875,26 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                     content_lines.push(Line::from(
                         truncate(&kind_head, content_w.saturating_sub(2)),
                     ));
+                    // Tool-call payload: show what the tool would do
+                    // (e.g. the bash command), pretty-printed and wrapped.
+                    if p.kind == "tool_call" {
+                        if let Some(args) = p
+                            .tool_args_json
+                            .as_deref()
+                            .filter(|s| !s.trim().is_empty())
+                        {
+                            let rendered = serde_json::from_str::<serde_json::Value>(args)
+                                .ok()
+                                .and_then(|v| serde_json::to_string_pretty(&v).ok())
+                                .unwrap_or_else(|| args.to_string());
+                            for piece in wrap_text(&rendered, content_w.saturating_sub(6)) {
+                                content_lines.push(Line::from(meta(
+                                    format!("      {piece}"),
+                                    no_color,
+                                )));
+                            }
+                        }
+                    }
                     if let Some(t) = &p.text {
                         if !t.is_empty() {
                             for piece in wrap_text(t, content_w.saturating_sub(6)) {
@@ -1872,6 +1892,39 @@ mod tests {
             !right.lines().any(|l| l.contains("word") && l.contains('…')),
             "{right}"
         );
+    }
+
+    #[test]
+    fn tool_call_parts_show_their_payload() {
+        let mut app = seeded_app();
+        let mut d = manual_detail();
+        // A tool_call part: the drawer must show its args (e.g. the bash
+        // command), pretty-printed and wrapped.
+        d.parts.get_mut("m0").unwrap()[0] = atrain_core::listing::PartRow {
+            id: "p0".into(),
+            message_id: "m0".into(),
+            seq: 0,
+            kind: "tool_call".into(),
+            text: None,
+            tool_name: Some("bash".into()),
+            tool_args_json: Some(r#"{"command":"git status --short"}"#.into()),
+            is_error: None,
+            chunked: false,
+        };
+        app.detail = Some(d);
+        let buf = render_app(&app, false);
+        let right: String = (3..22)
+            .map(|y| {
+                let row: String = (16..80)
+                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
+                    .collect();
+                format!("{row}\n")
+            })
+            .collect();
+        assert!(right.contains("tool_call: bash"), "{right}");
+        // The payload is rendered (pretty-printed JSON spans lines).
+        assert!(right.contains("\"command\""), "{right}");
+        assert!(right.contains("git status --short"), "{right}");
     }
 
     #[test]
