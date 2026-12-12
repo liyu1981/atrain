@@ -864,43 +864,60 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         if d.expanded.contains(&m.id) {
             if let Some(parts) = d.cached_parts(d.selected) {
                 for p in parts {
-                    let kind_head = match p.kind.as_str() {
-                        "tool_call" => format!(
-                            "   ⚙ tool_call: {}",
-                            p.tool_name.as_deref().unwrap_or("?")
-                        ),
-                        "tool_result" => "   ⮐ tool_result".to_string(),
-                        _ => "   ✎ part".to_string(),
+                    let is_call = p.kind == "tool_call";
+                    // Tool results are stored as text parts carrying the
+                    // tool_call_id/tool_name of the call they answer.
+                    let is_result =
+                        !is_call && (p.kind == "tool_result" || p.tool_call_id.is_some());
+                    let err = if p.is_error == Some(true) { " (error)" } else { "" };
+                    let kind_head = if is_call {
+                        format!(
+                            "   ⚙ tool_call: {}{}",
+                            p.tool_name.as_deref().unwrap_or("?"),
+                            err
+                        )
+                    } else if is_result {
+                        format!(
+                            "   ⮐ tool_result: {}{}",
+                            p.tool_name.as_deref().unwrap_or("?"),
+                            err
+                        )
+                    } else {
+                        "   ✎ part".to_string()
                     };
                     content_lines.push(Line::from(
                         truncate(&kind_head, content_w.saturating_sub(2)),
                     ));
-                    // Tool-call payload: show what the tool would do
-                    // (e.g. the bash command), pretty-printed and wrapped.
-                    if p.kind == "tool_call" {
-                        if let Some(args) = p
-                            .tool_args_json
+                    // Tool payload: show what the tool actually ran (e.g.
+                    // the bash command), pretty-printed and wrapped. A
+                    // result shows the args of the call it answers.
+                    let args = if is_call {
+                        p.tool_args_json.as_deref().filter(|s| !s.trim().is_empty())
+                    } else if is_result {
+                        p.tool_call_id
                             .as_deref()
+                            .and_then(|id| d.tool_calls.get(id))
+                            .and_then(|c| c.tool_args_json.as_deref())
                             .filter(|s| !s.trim().is_empty())
-                        {
-                            let rendered = serde_json::from_str::<serde_json::Value>(args)
-                                .ok()
-                                .and_then(|v| serde_json::to_string_pretty(&v).ok())
-                                .unwrap_or_else(|| args.to_string());
-                            for piece in wrap_text(&rendered, content_w.saturating_sub(6)) {
-                                content_lines.push(Line::from(meta(
-                                    format!("      {piece}"),
-                                    no_color,
-                                )));
-                            }
+                    } else {
+                        None
+                    };
+                    if let Some(args) = args {
+                        let rendered = serde_json::from_str::<serde_json::Value>(args)
+                            .ok()
+                            .and_then(|v| serde_json::to_string_pretty(&v).ok())
+                            .unwrap_or_else(|| args.to_string());
+                        for piece in wrap_text(&rendered, content_w.saturating_sub(6)) {
+                            content_lines.push(meta(format!("      {piece}"), no_color));
                         }
                     }
                     if let Some(t) = &p.text {
                         if !t.is_empty() {
                             for piece in wrap_text(t, content_w.saturating_sub(6)) {
-                                content_lines.push(Line::from(Span::raw(
-                                    truncate(&format!("      {piece}"), content_w),
-                                )));
+                                content_lines.push(Line::from(Span::raw(truncate(
+                                    &format!("      {piece}"),
+                                    content_w,
+                                ))));
                             }
                         }
                     }
@@ -1814,6 +1831,7 @@ mod tests {
             message_id: "m0".into(),
             seq: 0,
             kind: "text".into(),
+            tool_call_id: None,
             text: Some("drawer content here".into()),
             tool_name: None,
             tool_args_json: None,
@@ -1831,6 +1849,7 @@ mod tests {
             offset: 0,
             messages: vec![msg],
             parts,
+            tool_calls: std::collections::HashMap::new(),
             selected: 0,
             msg_scroll: 0,
             expanded,
@@ -1905,6 +1924,7 @@ mod tests {
             message_id: "m0".into(),
             seq: 0,
             kind: "tool_call".into(),
+            tool_call_id: None,
             text: None,
             tool_name: Some("bash".into()),
             tool_args_json: Some(r#"{"command":"git status --short"}"#.into()),
@@ -1925,6 +1945,55 @@ mod tests {
         // The payload is rendered (pretty-printed JSON spans lines).
         assert!(right.contains("\"command\""), "{right}");
         assert!(right.contains("git status --short"), "{right}");
+    }
+
+    #[test]
+    fn tool_result_parts_show_the_call_they_answer() {
+        let mut app = seeded_app();
+        let mut d = manual_detail();
+        // A tool-result part (text kind + tool_call_id link) with the
+        // matching call cached: the drawer names the tool and shows its
+        // args (e.g. the bash command).
+        d.parts.get_mut("m0").unwrap()[0] = atrain_core::listing::PartRow {
+            id: "p0".into(),
+            message_id: "m0".into(),
+            seq: 0,
+            kind: "text".into(),
+            tool_call_id: Some("call_1".into()),
+            text: Some("---LOG--- ...".into()),
+            tool_name: Some("bash".into()),
+            tool_args_json: None,
+            is_error: None,
+            chunked: false,
+        };
+        d.tool_calls.insert(
+            "call_1".into(),
+            atrain_core::listing::PartRow {
+                id: "call-part".into(),
+                message_id: "m-1".into(),
+                seq: 0,
+                kind: "tool_call".into(),
+                tool_call_id: Some("call_1".into()),
+                text: None,
+                tool_name: Some("bash".into()),
+                tool_args_json: Some(r#"{"command":"git log --oneline"}"#.into()),
+                is_error: None,
+                chunked: false,
+            },
+        );
+        app.detail = Some(d);
+        let buf = render_app(&app, false);
+        let right: String = (3..22)
+            .map(|y| {
+                let row: String = (16..80)
+                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
+                    .collect();
+                format!("{row}\n")
+            })
+            .collect();
+        assert!(right.contains("tool_result: bash"), "{right}");
+        assert!(right.contains("\"command\""), "{right}");
+        assert!(right.contains("git log --oneline"), "{right}");
     }
 
     #[test]

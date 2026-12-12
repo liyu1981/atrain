@@ -38,6 +38,10 @@ pub struct DetailState {
     pub messages: Vec<MessageRow>,
     /// Parts cache keyed by message id (loaded on demand).
     pub parts: HashMap<String, Vec<PartRow>>,
+    /// Tool-call parts referenced by cached parts (keyed by tool_call_id):
+    /// tool results carry the id of the call they answer, so the drawer
+    /// can show what a result came from.
+    pub tool_calls: HashMap<String, PartRow>,
     /// Selected message index within the page (top panel selection).
     pub selected: usize,
     /// Scroll offset within the top message-list panel (for scrollbar).
@@ -62,6 +66,7 @@ impl DetailState {
             offset: 0,
             messages: Vec::new(),
             parts: HashMap::new(),
+            tool_calls: HashMap::new(),
             selected: 0,
             msg_scroll: 0,
             expanded: HashSet::new(),
@@ -102,6 +107,17 @@ impl DetailState {
             let parts =
                 atrain_core::listing::message_parts(conn, &msg.id, usize::MAX).unwrap_or_default();
             self.parts.insert(msg.id.clone(), parts);
+            // Tool results reference their tool call by id: preload those
+            // calls so the drawer can show what a result came from.
+            let ids: Vec<String> = self.parts[&msg.id]
+                .iter()
+                .filter_map(|p| p.tool_call_id.clone())
+                .collect();
+            for id in ids {
+                if let Ok(Some(call)) = atrain_core::listing::tool_call_by_id(conn, &id) {
+                    self.tool_calls.entry(id).or_insert(call);
+                }
+            }
         }
         self.parts.get(&msg.id).map(Vec::as_slice).unwrap_or(&[])
     }
@@ -293,6 +309,7 @@ mod tests {
             offset: 0,
             messages: vec![msg("m0", 0), msg("m1", 1)],
             parts: HashMap::new(),
+            tool_calls: HashMap::new(),
             selected: 0,
             msg_scroll: 0,
             expanded: HashSet::new(),
@@ -323,6 +340,7 @@ mod tests {
             offset: 0,
             messages: vec![msg("m", 0)],
             parts: HashMap::new(),
+            tool_calls: HashMap::new(),
             selected: 0,
             msg_scroll: 0,
             expanded: HashSet::new(),
@@ -350,6 +368,7 @@ mod tests {
             offset: 0,
             messages: (0..n).map(|i| msg(&format!("m{i}"), i as i64)).collect(),
             parts: HashMap::new(),
+            tool_calls: HashMap::new(),
             selected: 0,
             msg_scroll: 0,
             expanded: HashSet::new(),

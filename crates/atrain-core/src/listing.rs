@@ -535,6 +535,86 @@ mod tests {
         assert_eq!(parts[0].text.as_ref().unwrap().chars().count(), 101); // 100 + ellipsis
         assert!(!parts[0].chunked);
     }
+
+    #[test]
+    fn tool_call_by_id_finds_the_call_a_result_answers() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let sid = "tc-s";
+        let base = 1_761_984_000_000i64;
+        use crate::model::{PartKind, PartRecord};
+        let records = vec![
+            Record::Session(session(sid, base, "pi", "model-a", "tc")),
+            Record::Message(message(sid, 0, base)),      // assistant: the call
+            Record::Message(message(sid, 1, base + 1)), // tool_result message
+            Record::Part(PartRecord {
+                v: RECORD_VERSION,
+                id: format!("{sid}-m0-p0"),
+                message_id: format!("{sid}-m0"),
+                session_id: sid.into(),
+                seq: 0,
+                kind: PartKind::ToolCall,
+                text: None,
+                media_id: None,
+                tool_call_id: Some("call_1".into()),
+                tool_name: Some("bash".into()),
+                arguments: Some(serde_json::json!({"command": "git status"})),
+                is_error: None,
+                duration_ms: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            }),
+            Record::Part(PartRecord {
+                v: RECORD_VERSION,
+                id: format!("{sid}-m1-p0"),
+                message_id: format!("{sid}-m1"),
+                session_id: sid.into(),
+                seq: 0,
+                kind: PartKind::ToolResult,
+                text: Some("ok".into()),
+                media_id: None,
+                tool_call_id: Some("call_1".into()),
+                tool_name: Some("bash".into()),
+                arguments: None,
+                is_error: None,
+                duration_ms: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            }),
+        ];
+        let written = archive::write_shard(
+            &repo,
+            "00000000",
+            &[SessionFragment {
+                session_id: sid.into(),
+                records,
+            }],
+        )
+        .unwrap();
+        catalog::append_entries(
+            &repo.index_path(),
+            &[catalog::ShardIndexEntry::from_written(&written[0])],
+        )
+        .unwrap();
+        QueryDb::rebuild(&repo).unwrap();
+        let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
+        // The result part exposes the link ...
+        let result_parts = message_parts(&conn, &format!("{sid}-m1"), 100).unwrap();
+        assert_eq!(result_parts[0].tool_call_id.as_deref(), Some("call_1"));
+        // ... and the call can be fetched by that id (full args).
+        let call = tool_call_by_id(&conn, "call_1").unwrap().unwrap();
+        assert_eq!(call.message_id, format!("{sid}-m0"));
+        assert_eq!(call.tool_name.as_deref(), Some("bash"));
+        assert!(
+            call.tool_args_json
+                .as_deref()
+                .unwrap()
+                .contains("git status")
+        );
+        // Unknown ids are None, not an error.
+        assert!(tool_call_by_id(&conn, "nope").unwrap().is_none());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -564,6 +644,9 @@ pub struct PartRow {
     pub message_id: String,
     pub seq: i64,
     pub kind: String,
+    /// The tool call this part references (tool results carry it; the
+    /// matching `tool_call` part holds the name and args).
+    pub tool_call_id: Option<String>,
     /// `None` when the part's text was chunked out (see `chunked`).
     pub text: Option<String>,
     pub tool_name: Option<String>,
@@ -614,47 +697,68 @@ pub fn session_messages(
 /// characters (None when the whole payload is chunked out of the part).
 pub fn message_parts(conn: &Connection, message_id: &str, max_text: usize) -> Result<Vec<PartRow>> {
     let mut stmt = conn
-        .prepare(
-            "SELECT id, message_id, seq, kind, text, tool_name,
-                    tool_args_json, is_error, metadata_json
-             FROM parts WHERE message_id = ? ORDER BY seq",
-        )
+        .prepare(&format!("{PART_COLS} WHERE message_id = ? ORDER BY seq"))
         .map_err(rusqlite_err)?;
     let rows = stmt
-        .query_map(rusqlite::params![message_id], |r| {
-            let text: Option<String> = r.get(4)?;
-            let metadata_json: Option<String> = r.get(8)?;
-            let chunked = metadata_json
-                .as_deref()
-                .and_then(|m| serde_json::from_str::<serde_json::Value>(m).ok())
-                .and_then(|m| m.get("chunked").and_then(|c| c.as_bool()))
-                .unwrap_or(false);
-            let truncated = text.map(|t| {
-                if t.chars().count() > max_text {
-                    let cut: String = t.chars().take(max_text).collect();
-                    format!("{cut}…")
-                } else {
-                    t
-                }
-            });
-            Ok(PartRow {
-                id: r.get(0)?,
-                message_id: r.get(1)?,
-                seq: r.get(2)?,
-                kind: r.get(3)?,
-                text: truncated,
-                tool_name: r.get(5)?,
-                tool_args_json: r.get(6)?,
-                is_error: r.get::<_, Option<i64>>(7)?.map(|b| b != 0),
-                chunked,
-            })
-        })
+        .query_map(rusqlite::params![message_id], |r| part_row(r, max_text))
         .map_err(rusqlite_err)?;
     let mut out = Vec::new();
     for row in rows {
         out.push(row.map_err(rusqlite_err)?);
     }
     Ok(out)
+}
+
+/// Column list shared by the `parts` queries (see [`part_row`]).
+const PART_COLS: &str = "SELECT id, message_id, seq, kind, tool_call_id, text, tool_name,\
+                         tool_args_json, is_error, metadata_json FROM parts";
+
+/// Map one `parts` row (column order per [`PART_COLS`]); text is truncated
+/// to `max_text` characters.
+fn part_row(r: &rusqlite::Row<'_>, max_text: usize) -> rusqlite::Result<PartRow> {
+    let text: Option<String> = r.get(5)?;
+    let metadata_json: Option<String> = r.get(9)?;
+    let chunked = metadata_json
+        .as_deref()
+        .and_then(|m| serde_json::from_str::<serde_json::Value>(m).ok())
+        .and_then(|m| m.get("chunked").and_then(|c| c.as_bool()))
+        .unwrap_or(false);
+    let truncated = text.map(|t| {
+        if t.chars().count() > max_text {
+            let cut: String = t.chars().take(max_text).collect();
+            format!("{cut}…")
+        } else {
+            t
+        }
+    });
+    Ok(PartRow {
+        id: r.get(0)?,
+        message_id: r.get(1)?,
+        seq: r.get(2)?,
+        kind: r.get(3)?,
+        tool_call_id: r.get(4)?,
+        text: truncated,
+        tool_name: r.get(6)?,
+        tool_args_json: r.get(7)?,
+        is_error: r.get::<_, Option<i64>>(8)?.map(|b| b != 0),
+        chunked,
+    })
+}
+
+/// The `tool_call` part a part references by `tool_call_id` (tool results
+/// carry the id of the call they answer), full text. `None` when no such
+/// call is in the archive.
+pub fn tool_call_by_id(conn: &Connection, tool_call_id: &str) -> Result<Option<PartRow>> {
+    let mut stmt = conn
+        .prepare(&format!("{PART_COLS} WHERE tool_call_id = ? LIMIT 1"))
+        .map_err(rusqlite_err)?;
+    let mut rows = stmt
+        .query(rusqlite::params![tool_call_id])
+        .map_err(rusqlite_err)?;
+    match rows.next().map_err(rusqlite_err)? {
+        Some(row) => Ok(Some(part_row(row, usize::MAX).map_err(rusqlite_err)?)),
+        None => Ok(None),
+    }
 }
 
 /// Message count of one session (for pagination bounds).

@@ -304,6 +304,7 @@ mod tests {
             offset: 0,
             messages: msgs,
             parts: std::collections::HashMap::new(),
+            tool_calls: std::collections::HashMap::new(),
             selected: 0,
             msg_scroll: 0,
             expanded: std::collections::HashSet::new(),
