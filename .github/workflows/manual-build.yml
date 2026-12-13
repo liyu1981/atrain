@@ -1,0 +1,14 @@
+# Manual build of the Linux arm64 binary only, via the shared build workflow.
+# Tarballs land in the run's artifacts (Actions page → Summary → Artifacts);
+# nothing is attached to a release.
+name: Manual build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      targets: >-
+        [{"os": "ubuntu-24.04-arm", "target": "aarch64-unknown-linux-gnu"}]
