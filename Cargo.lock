@@ -132,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "atrain-cli"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "assert_cmd",
  "atrain-core",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "atrain-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",

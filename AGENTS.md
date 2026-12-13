@@ -9,3 +9,5 @@
 - Do not make follow-up, cleanup, or "while I'm here" commits without a new request.
 - Do not amend, rebase, push, or rewrite history unless the user explicitly asks for
   that as well.
+- When asked to commit, **always include any changes to `TODO.md`** in that commit,
+  even if they are the user's own edits and unrelated to the code change being committed.
