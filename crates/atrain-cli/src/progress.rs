@@ -1,9 +1,11 @@
 //! stderr progress rendering for long-running CLI operations.
 //!
-//! On a TTY a single self-updating line (`scan: 12/134 (9%) — file.jsonl`)
-//! is written to stderr and cleared when the operation finishes. When output
-//! is redirected, or `--quiet`/`--json` is passed, progress is suppressed so
-//! it never pollutes piped/JSON output.
+//! On a TTY a single self-updating line prefixed with a Braille-dot spinner
+//! glyph (`⠹ scan: 12/134 (9%) — file.jsonl`) is written to stderr and
+//! cleared when the operation finishes. The glyph advances with every
+//! progress update, so scan/seal/verify/rebuild all animate through the
+//! shared renderer. When output is redirected, or `--quiet`/`--json` is
+//! passed, progress is suppressed so it never pollutes piped/JSON output.
 //!
 //! The renderer is generic over the writer so it can be unit-tested without
 //! a real terminal.
@@ -11,6 +13,10 @@
 use std::io::{IsTerminal, Write};
 
 use atrain_core::progress::{Progress, ProgressSink};
+
+/// Braille-dot spinner frames, cycled in order — one frame per progress
+/// update (the classic `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` animation).
+const SPINNER_FRAMES: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// Renders progress updates as a single self-updating line.
 pub struct ProgressWriter<W: Write> {
@@ -21,6 +27,8 @@ pub struct ProgressWriter<W: Write> {
     /// Display width of the last line written (for clearing on finish).
     last_len: usize,
     started: bool,
+    /// Index of the next Braille spinner frame.
+    frame: usize,
 }
 
 impl<W: Write> ProgressWriter<W> {
@@ -30,12 +38,16 @@ impl<W: Write> ProgressWriter<W> {
             width: width.max(1),
             last_len: 0,
             started: false,
+            frame: 0,
         }
     }
 
-    /// Render one update, overwriting the previous line in place.
+    /// Render one update, overwriting the previous line in place. The
+    /// spinner glyph advances with each update.
     pub fn render(&mut self, p: &Progress) {
-        let line = format!("{}: {} — {}", p.op, p.counter(), p.item);
+        let glyph = SPINNER_FRAMES[self.frame % SPINNER_FRAMES.len()];
+        self.frame += 1;
+        let line = format!("{glyph} {}: {} — {}", p.op, p.counter(), p.item);
         let pad = (self.width as usize).saturating_sub(line.chars().count());
         let padded = format!("{line}{}", " ".repeat(pad));
         // `\r` returns to column 0; no trailing newline keeps it on one line.
@@ -94,9 +106,10 @@ mod tests {
             w.finish();
         }
         let s = String::from_utf8(buf).unwrap();
-        // Each update is prefixed with \r and contains the counter.
-        assert!(s.contains("\rscan: 1/2 (50%)"));
-        assert!(s.contains("\rscan: 2/2 (100%)"));
+        // Each update is prefixed with \r and a spinner glyph, and contains
+        // the counter; the glyph advances with every update.
+        assert!(s.contains("\r⠋ scan: 1/2 (50%)"));
+        assert!(s.contains("\r⠙ scan: 2/2 (100%)"));
         // finish() clears the line (carriage returns + spaces).
         assert!(s.ends_with("\r"));
         // No trailing newline was ever emitted (single-line updater).
@@ -111,6 +124,23 @@ mod tests {
         w.finish();
         let s = String::from_utf8(buf).unwrap();
         assert!(s.contains("scan: 7 —"));
+    }
+
+    #[test]
+    fn spinner_frames_cycle_with_each_update() {
+        let mut buf: Vec<u8> = Vec::new();
+        let mut w = ProgressWriter::new(&mut buf, 60);
+        for i in 0..12 {
+            w.render(&prog(i, None));
+        }
+        let s = String::from_utf8(buf).unwrap();
+        // The first ten updates use the ten distinct frames in order; the
+        // eleventh wraps around to the first frame again.
+        for (i, frame) in SPINNER_FRAMES.iter().enumerate() {
+            assert!(s.contains(&format!("\r{frame} scan: {i} —")));
+        }
+        assert!(s.contains(&format!("\r{} scan: 10 —", SPINNER_FRAMES[0])));
+        assert!(s.contains(&format!("\r{} scan: 11 —", SPINNER_FRAMES[1])));
     }
 
     #[test]
