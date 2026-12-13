@@ -11,7 +11,9 @@
 use rusqlite::Connection;
 
 use crate::error::{Error, Result};
+use crate::model::{MessageRecord, Record};
 use crate::query::{QUERY_SCHEMA_VERSION, rusqlite_err};
+use crate::staging::StagingStore;
 
 /// One search result row.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -30,6 +32,9 @@ pub struct SearchHit {
     pub snippet: String,
     /// BM25 rank (lower is better).
     pub rank: f64,
+    /// True for hits scanned from staged fragments (not yet sealed);
+    /// query-DB hits are always `false`.
+    pub staged: bool,
 }
 
 /// Search request: an FTS5 match expression plus optional filters.
@@ -137,6 +142,7 @@ pub fn search(conn: &Connection, req: &SearchRequest) -> Result<Vec<SearchHit>> 
                     timestamp: r.get(8)?,
                     snippet: r.get(9)?,
                     rank: r.get(10)?,
+                    staged: false,
                 })
             },
         )
@@ -201,6 +207,192 @@ pub fn count_matches(conn: &Connection, req: &SearchRequest) -> Result<u64> {
         )
         .map_err(rusqlite_err)?;
     Ok(n as u64)
+}
+
+/// Search staged (not yet sealed) sessions by scanning their fragments.
+///
+/// FTS syntax is unavailable here, so a query matches when every
+/// whitespace-separated token (quotes stripped, a trailing `*` ignored) is a
+/// case-insensitive substring of a part's text or tool name; `*` (or a query
+/// without tokens) matches every part that has text or a tool name. The
+/// request's filters apply just like in [`search`]. Hits come back in
+/// fragment order (session started_at, then record order) and are marked
+/// `staged = true`.
+pub fn search_staged(store: &StagingStore, req: &SearchRequest) -> Result<Vec<SearchHit>> {
+    if req.query.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let match_all = req.query.trim() == "*";
+    let tokens: Vec<String> = req
+        .query
+        .split_whitespace()
+        .map(|t| t.trim_matches('"').trim_end_matches('*').to_lowercase())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let mut out = Vec::new();
+    for frag in store.list_fragments()? {
+        let Some(Record::Session(s)) = frag.records.first() else {
+            continue;
+        };
+        if req
+            .source_kind
+            .as_deref()
+            .is_some_and(|kind| kind != s.source_kind)
+        {
+            continue;
+        }
+        if req
+            .session_id
+            .as_deref()
+            .is_some_and(|sid| sid != frag.session_id)
+        {
+            continue;
+        }
+        // Role and timestamp come from the owning message.
+        let mut messages: std::collections::HashMap<&str, &MessageRecord> =
+            std::collections::HashMap::new();
+        for r in &frag.records {
+            if let Record::Message(m) = r {
+                messages.insert(m.id.as_str(), m);
+            }
+        }
+        for r in &frag.records {
+            let Record::Part(p) = r else {
+                continue;
+            };
+            let text = p.text.as_deref().unwrap_or("");
+            let tool = p.tool_name.as_deref().unwrap_or("");
+            if text.is_empty() && tool.is_empty() {
+                continue;
+            }
+            if req
+                .kind
+                .as_deref()
+                .is_some_and(|kind| kind != p.kind.as_str())
+            {
+                continue;
+            }
+            let msg = messages.get(p.message_id.as_str()).copied();
+            if req
+                .role
+                .as_deref()
+                .is_some_and(|role| msg.map(|m| m.role.as_str()) != Some(role))
+            {
+                continue;
+            }
+            let ts = msg.map(|m| m.timestamp);
+            // Mirror the SQL comparison semantics: a part without a message
+            // has no timestamp, so time filters exclude it.
+            if req.since.is_some() || req.until.is_some() {
+                match ts {
+                    Some(t) => {
+                        let too_old = req.since.map(|s| t < s).unwrap_or(false);
+                        let too_new = req.until.map(|u| t > u).unwrap_or(false);
+                        if too_old || too_new {
+                            continue;
+                        }
+                    }
+                    None => continue,
+                }
+            }
+            if !match_all && !tokens.is_empty() {
+                let haystack = format!("{text} {tool}").to_lowercase();
+                if !tokens.iter().all(|t| haystack.contains(t.as_str())) {
+                    continue;
+                }
+            }
+            out.push(SearchHit {
+                part_id: p.id.clone(),
+                session_id: frag.session_id.clone(),
+                session_title: s.title.clone(),
+                source_kind: Some(s.source_kind.clone()),
+                message_id: p.message_id.clone(),
+                role: msg.map(|m| m.role.clone()),
+                kind: p.kind.as_str().to_string(),
+                tool_name: p.tool_name.clone(),
+                timestamp: ts,
+                snippet: staged_snippet(text, tool, &tokens, match_all),
+                rank: 0.0,
+                staged: true,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// One-line snippet for a staged hit: a window around the first token match
+/// (or the part head when matching everything), with `…` markers on clipped
+/// edges.
+fn staged_snippet(text: &str, tool: &str, tokens: &[String], match_all: bool) -> String {
+    let source = if text.is_empty() { tool } else { text };
+    let flat: String = source
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let lower = flat.to_lowercase();
+    let pos_char = if match_all || tokens.is_empty() {
+        0
+    } else {
+        tokens
+            .iter()
+            .filter_map(|t| lower.find(t.as_str()))
+            .map(|b| lower[..b].chars().count())
+            .min()
+            .unwrap_or(0)
+    };
+    let start = pos_char.saturating_sub(24);
+    let window: String = flat.chars().skip(start).take(96).collect();
+    let mut snip = String::new();
+    if start > 0 {
+        snip.push('…');
+    }
+    snip.push_str(window.trim());
+    if start + 96 < flat.chars().count() {
+        snip.push('…');
+    }
+    snip
+}
+
+/// Search including staged sessions: ranked query-DB hits first, then staged
+/// fragment hits, paginated as one list — `offset`/`limit` span both sources
+/// (staged hits start where the DB results end).
+pub fn search_with_staged(
+    conn: &Connection,
+    store: &StagingStore,
+    req: &SearchRequest,
+) -> Result<Vec<SearchHit>> {
+    if req.query.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let limit = req.limit.unwrap_or(DEFAULT_LIMIT).min(MAX_LIMIT);
+    let offset = req.offset.unwrap_or(0);
+    let db_total = count_matches(conn, req)?;
+    let mut out = Vec::new();
+    if offset < db_total {
+        let mut db_req = req.clone();
+        db_req.limit = Some(limit.min(db_total - offset));
+        db_req.offset = Some(offset);
+        out.extend(search(conn, &db_req)?);
+    }
+    if (out.len() as u64) < limit {
+        let staged = search_staged(store, req)?;
+        let staged_start = offset.saturating_sub(db_total) as usize;
+        let want = (limit - out.len() as u64) as usize;
+        out.extend(staged.into_iter().skip(staged_start).take(want));
+    }
+    Ok(out)
+}
+
+/// Count query-DB and staged matches together (for pagination UIs).
+pub fn count_matches_with_staged(
+    conn: &Connection,
+    store: &StagingStore,
+    req: &SearchRequest,
+) -> Result<u64> {
+    if req.query.trim().is_empty() {
+        return Ok(0);
+    }
+    Ok(count_matches(conn, req)? + search_staged(store, req)?.len() as u64)
 }
 
 #[cfg(test)]
@@ -511,5 +703,120 @@ mod tests {
             .unwrap()
         };
         assert_eq!(before, after);
+    }
+
+    fn staged_store(repo: &Repo, frags: Vec<SessionFragment>) -> StagingStore {
+        let store = StagingStore::new(repo).unwrap();
+        for f in &frags {
+            store.write_fragment(f).unwrap();
+        }
+        store
+    }
+
+    #[test]
+    fn staged_search_finds_part_text_and_marks_hits() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let store = staged_store(
+            &repo,
+            vec![
+                fragment(
+                    "g1",
+                    100,
+                    "pi",
+                    "the parser hit a parse error on line 9",
+                    Some("bash"),
+                ),
+                fragment("g2", 200, "pig", "unrelated content about gardening", None),
+            ],
+        );
+        // Case-insensitive substring match; hits are marked staged.
+        let hits = search_staged(
+            &store,
+            &SearchRequest {
+                query: "PARSE error".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].session_id, "g1");
+        assert!(hits[0].staged);
+        assert_eq!(hits[0].role.as_deref(), Some("assistant"));
+        assert_eq!(hits[0].message_id, "g1-m0");
+        assert_eq!(hits[0].source_kind.as_deref(), Some("pi"));
+        assert!(hits[0].snippet.contains("parse error"));
+        // A non-matching query finds nothing.
+        let absent = search_staged(
+            &store,
+            &SearchRequest {
+                query: "absent".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(absent.is_empty());
+        // Match-all includes text parts and tool-name parts.
+        let all = search_staged(
+            &store,
+            &SearchRequest {
+                query: "*".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(all.len(), 3); // g1: text + bash tool; g2: text
+        // The source filter applies.
+        let pig = search_staged(
+            &store,
+            &SearchRequest {
+                query: "*".into(),
+                source_kind: Some("pig".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(pig.len(), 1);
+        assert_eq!(pig[0].session_id, "g2");
+    }
+
+    #[test]
+    fn staged_search_concatenates_after_db_hits() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (repo, _) = seeded_repo(&tmp);
+        let store = staged_store(
+            &repo,
+            vec![fragment("g1", 300, "pig", "another parse error here", None)],
+        );
+        let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
+        let req = SearchRequest {
+            query: "parse error".into(),
+            limit: Some(10),
+            ..Default::default()
+        };
+        let hits = search_with_staged(&conn, &store, &req).unwrap();
+        // DB hits come first (ranked), then the staged hit.
+        assert_eq!(hits.len(), 2);
+        assert!(!hits[0].staged);
+        assert_eq!(hits[0].session_id, "s1");
+        assert!(hits[1].staged);
+        assert_eq!(hits[1].session_id, "g1");
+        assert_eq!(count_matches_with_staged(&conn, &store, &req).unwrap(), 2);
+        // Pagination spans both sources: limit 1 at offset 1 is the staged hit.
+        let page = search_with_staged(
+            &conn,
+            &store,
+            &SearchRequest {
+                query: "parse error".into(),
+                limit: Some(1),
+                offset: Some(1),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page.len(), 1);
+        assert!(page[0].staged);
+        assert_eq!(page[0].session_id, "g1");
     }
 }

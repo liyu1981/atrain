@@ -4,12 +4,14 @@
 //! parts are loaded lazily per message (cached, full text — the drawer
 //! wraps it instead of truncating). Collapsible parts, a canonical
 //! inspector (raw metadata JSON of the selected message) and a line scroll
-//! offset are included. All data comes from the query layer.
+//! offset are included. Sealed sessions read from the query layer; staged
+//! (not yet sealed) sessions read from their staging fragment instead.
 
 use std::collections::{HashMap, HashSet};
 
 use atrain_core::listing::{MessageRow, PartRow};
 use atrain_core::query::QueryConnection;
+use atrain_core::staging::{SessionFragment, StagingStore};
 
 /// Messages loaded per page.
 pub const PAGE: i64 = 25;
@@ -55,6 +57,11 @@ pub struct DetailState {
     /// Which panel has focus: 0 = message list, 1 = content panel.
     pub panel_focus: usize,
     pub error: Option<String>,
+    /// True when the session is staged-only (read from the fragment, not
+    /// the query DB).
+    pub staged: bool,
+    /// The staging fragment backing a staged session (None otherwise).
+    pub fragment: Option<SessionFragment>,
 }
 
 impl DetailState {
@@ -74,14 +81,82 @@ impl DetailState {
             content_scroll: 0,
             panel_focus: 0,
             error: None,
+            staged: false,
+            fragment: None,
         };
         st.total = atrain_core::listing::session_message_count(conn, session_id).unwrap_or(0);
-        st.reload_page(conn);
+        st.reload_page(Some(conn));
         st
     }
 
-    /// Re-fetch the current page of messages.
-    pub fn reload_page(&mut self, conn: &QueryConnection) {
+    /// Open a staged (not yet sealed) session: messages and parts come from
+    /// the staging fragment instead of the query DB.
+    pub fn open_staged(
+        store: &StagingStore,
+        session_id: &str,
+        title: Option<String>,
+    ) -> Result<DetailState, atrain_core::Error> {
+        let Some(fragment) = store.read_fragment(session_id)? else {
+            return Err(atrain_core::Error::Config(format!(
+                "session {session_id} is not staged"
+            )));
+        };
+        let messages = atrain_core::listing::fragment_message_rows(&fragment);
+        let total = messages.len() as u64;
+        Ok(DetailState {
+            session_id: session_id.into(),
+            title,
+            total,
+            offset: 0,
+            messages,
+            parts: HashMap::new(),
+            tool_calls: HashMap::new(),
+            selected: 0,
+            msg_scroll: 0,
+            expanded: HashSet::new(),
+            canonical: None,
+            content_scroll: 0,
+            panel_focus: 0,
+            error: None,
+            staged: true,
+            fragment: Some(fragment),
+        })
+    }
+
+    /// Seq of a message in this session (staged sessions only: from the
+    /// fragment). Used to page the drawer to a search hit's message.
+    pub fn message_seq(&self, msg_id: &str) -> Option<i64> {
+        if !self.staged {
+            return None;
+        }
+        self.fragment.as_ref().and_then(|f| {
+            atrain_core::listing::fragment_message_rows(f)
+                .into_iter()
+                .find(|m| m.id == msg_id)
+                .map(|m| m.seq)
+        })
+    }
+
+    /// Re-fetch the current page of messages. Staged sessions page their
+    /// fragment in memory; sealed sessions need the query DB connection.
+    pub fn reload_page(&mut self, conn: Option<&QueryConnection>) {
+        if self.staged {
+            let all = match &self.fragment {
+                Some(f) => atrain_core::listing::fragment_message_rows(f),
+                None => Vec::new(),
+            };
+            self.total = all.len() as u64;
+            let start = self.offset.max(0) as usize;
+            self.messages = all.into_iter().skip(start).take(PAGE as usize).collect();
+            self.selected = self.selected.min(self.messages.len().saturating_sub(1));
+            self.msg_scroll = 0;
+            self.error = None;
+            return;
+        }
+        let Some(conn) = conn else {
+            self.error = Some("query db unavailable".into());
+            return;
+        };
         match atrain_core::listing::session_messages(conn, &self.session_id, self.offset, PAGE) {
             Ok(msgs) => {
                 self.messages = msgs;
@@ -97,15 +172,24 @@ impl DetailState {
     }
 
     /// Ensure parts for message index `i` are loaded; returns them.
-    pub fn parts_for(&mut self, conn: &QueryConnection, i: usize) -> &[PartRow] {
+    /// Staged sessions read parts from their fragment (no DB needed).
+    pub fn parts_for(&mut self, conn: Option<&QueryConnection>, i: usize) -> &[PartRow] {
         let Some(msg) = self.messages.get(i) else {
             return &[];
         };
         if !self.parts.contains_key(&msg.id) {
             // Full text: the drawer wraps part text to its width instead of
             // truncating it to a preview.
-            let parts =
-                atrain_core::listing::message_parts(conn, &msg.id, usize::MAX).unwrap_or_default();
+            let parts = if self.staged {
+                self.fragment
+                    .as_ref()
+                    .map(|f| atrain_core::listing::fragment_part_rows(f, &msg.id, usize::MAX))
+                    .unwrap_or_default()
+            } else if let Some(conn) = conn {
+                atrain_core::listing::message_parts(conn, &msg.id, usize::MAX).unwrap_or_default()
+            } else {
+                Vec::new()
+            };
             self.parts.insert(msg.id.clone(), parts);
             // Tool results reference their tool call by id: preload those
             // calls so the drawer can show what a result came from.
@@ -114,7 +198,14 @@ impl DetailState {
                 .filter_map(|p| p.tool_call_id.clone())
                 .collect();
             for id in ids {
-                if let Ok(Some(call)) = atrain_core::listing::tool_call_by_id(conn, &id) {
+                let call = if self.staged {
+                    self.fragment
+                        .as_ref()
+                        .and_then(|f| atrain_core::listing::fragment_tool_call(f, &id))
+                } else {
+                    conn.and_then(|c| atrain_core::listing::tool_call_by_id(c, &id).ok().flatten())
+                };
+                if let Some(call) = call {
                     self.tool_calls.entry(id).or_insert(call);
                 }
             }
@@ -335,6 +426,8 @@ mod tests {
             content_scroll: 0,
             panel_focus: 0,
             error: None,
+            staged: false,
+            fragment: None,
         };
         st.toggle_expand(0);
         assert!(st.expanded.contains("m0"));
@@ -366,6 +459,8 @@ mod tests {
             content_scroll: 0,
             panel_focus: 0,
             error: None,
+            staged: false,
+            fragment: None,
         };
         st.next_page();
         st.next_page();
@@ -394,6 +489,8 @@ mod tests {
             content_scroll: 0,
             panel_focus: 0,
             error: None,
+            staged: false,
+            fragment: None,
         }
     }
 
@@ -483,5 +580,110 @@ mod tests {
         st.toggle_canonical(0);
         st.page_focused(false, 10);
         assert_eq!(st.content_scroll, 10);
+    }
+
+    #[test]
+    fn open_staged_reads_messages_and_parts_from_the_fragment() {
+        use atrain_core::config::Repo;
+        use atrain_core::model::{
+            MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord,
+        };
+        use atrain_core::staging::{SessionFragment, StagingStore};
+        use serde_json::Map;
+
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let repo = Repo::open(tmp.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+        let store = StagingStore::new(&repo).unwrap();
+        let frag = SessionFragment {
+            session_id: "g1".into(),
+            records: vec![
+                Record::Session(SessionRecord {
+                    v: RECORD_VERSION,
+                    id: "g1".into(),
+                    source_id: "src".into(),
+                    source_kind: "pig".into(),
+                    project_id: None,
+                    external_id: None,
+                    parent_session_id: None,
+                    root_session_id: None,
+                    title: Some("Staged session".into()),
+                    cwd: Some("/home/dev/proj".into()),
+                    agent: None,
+                    model_provider: Some("example".into()),
+                    model_id: Some("model-a".into()),
+                    started_at: 100,
+                    ended_at: None,
+                    tokens: None,
+                    cost: None,
+                    raw_path: None,
+                    raw_hash: None,
+                    metadata: Map::new(),
+                    extra: Map::new(),
+                }),
+                Record::Message(MessageRecord {
+                    v: RECORD_VERSION,
+                    id: "g1-m0".into(),
+                    session_id: "g1".into(),
+                    external_id: None,
+                    seq: 0,
+                    parent_id: None,
+                    role: "user".into(),
+                    timestamp: 100,
+                    model_provider: None,
+                    model_id: None,
+                    stop_reason: None,
+                    duration_ms: None,
+                    tokens: None,
+                    cost: None,
+                    response_id: None,
+                    metadata: Map::new(),
+                    extra: Map::new(),
+                }),
+                Record::Part(PartRecord {
+                    v: RECORD_VERSION,
+                    id: "g1-m0-p0".into(),
+                    message_id: "g1-m0".into(),
+                    session_id: "g1".into(),
+                    seq: 0,
+                    kind: PartKind::Text,
+                    text: Some("hello staged".into()),
+                    media_id: None,
+                    tool_call_id: None,
+                    tool_name: None,
+                    arguments: None,
+                    is_error: None,
+                    duration_ms: None,
+                    metadata: Map::new(),
+                    extra: Map::new(),
+                }),
+            ],
+        };
+        store.write_fragment(&frag).unwrap();
+
+        let mut st = DetailState::open_staged(&store, "g1", Some("t".into())).unwrap();
+        assert!(st.staged);
+        assert_eq!(st.total, 1);
+        assert_eq!(st.messages.len(), 1);
+        assert_eq!(st.messages[0].id, "g1-m0");
+        assert_eq!(st.messages[0].role, "user");
+        // Parts load from the fragment without a DB connection.
+        let parts = st.parts_for(None, 0);
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].text.as_deref(), Some("hello staged"));
+        // The canonical inspector works off the row.
+        st.toggle_canonical(0);
+        let c = st.canonical.clone().unwrap();
+        assert!(c.contains("\"role\": \"user\""));
+        // message_seq resolves for jump-to-hit.
+        assert_eq!(st.message_seq("g1-m0"), Some(0));
+        // A session that isn't staged is an error, not a panic.
+        assert!(DetailState::open_staged(&store, "nope", None).is_err());
     }
 }

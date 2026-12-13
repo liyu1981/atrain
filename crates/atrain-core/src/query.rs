@@ -639,6 +639,26 @@ fn insert_records(
             | Record::ShardFooter(_) => {}
         }
     }
+    // Session counts describe the session as a whole, not this shard: a
+    // session can be sealed incrementally (a later shard holds only its new
+    // records) and messages dedupe by id, so recount from the tables once
+    // the inserts landed. Otherwise applying a delta shard would shrink the
+    // session's message_count to just that shard's records.
+    let touched: std::collections::BTreeSet<&str> =
+        records.iter().filter_map(|r| r.session_id()).collect();
+    for sid in touched {
+        tx.execute(
+            "UPDATE sessions SET
+                message_count = (SELECT COUNT(*) FROM messages WHERE session_id = ?1),
+                record_count = 1
+                    + (SELECT COUNT(*) FROM messages WHERE session_id = ?1)
+                    + (SELECT COUNT(*) FROM parts WHERE session_id = ?1)
+                    + (SELECT COUNT(*) FROM session_events WHERE session_id = ?1)
+             WHERE id = ?1",
+            params![sid],
+        )
+        .map_err(rusqlite_err)?;
+    }
     Ok(duplicates)
 }
 
@@ -770,6 +790,100 @@ mod tests {
         assert_eq!(stats.sessions, 2);
         assert_eq!(stats.messages, 2);
         assert_eq!(stats.parts, 2);
+    }
+
+    #[test]
+    fn session_counts_cover_every_shard_of_a_session() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+
+        // Shard 1 seals the session whole: header + 1 message + 1 part.
+        let w1 = archive::write_shard(&repo, "00000000", &[fragment("s1", 100)]).unwrap();
+        // Shard 2 seals only the delta — what a later `seal` writes after
+        // the session grew: header + one new message + its part.
+        let mut delta = fragment("s1", 100);
+        delta.records.push(Record::Message(MessageRecord {
+            v: RECORD_VERSION,
+            id: "s1-m1".into(),
+            session_id: "s1".into(),
+            external_id: None,
+            seq: 1,
+            parent_id: None,
+            role: "assistant".into(),
+            timestamp: 150,
+            model_provider: None,
+            model_id: None,
+            stop_reason: None,
+            duration_ms: None,
+            tokens: None,
+            cost: None,
+            response_id: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        }));
+        delta.records.push(Record::Part(crate::model::PartRecord {
+            v: RECORD_VERSION,
+            id: "s1-m1-p0".into(),
+            message_id: "s1-m1".into(),
+            session_id: "s1".into(),
+            seq: 0,
+            kind: crate::model::PartKind::Text,
+            text: Some("second answer".into()),
+            media_id: None,
+            tool_call_id: None,
+            tool_name: None,
+            arguments: None,
+            is_error: None,
+            duration_ms: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        }));
+        let w2 = archive::write_shard(&repo, "00000001", &[delta]).unwrap();
+        for w in [&w1[0], &w2[0]] {
+            catalog::append_entries(
+                &repo.index_path(),
+                &[catalog::ShardIndexEntry::from_written(w)],
+            )
+            .unwrap();
+        }
+
+        let mut db = QueryDb::open(&repo.query_db_path()).unwrap();
+        for w in [&w1[0], &w2[0]] {
+            let path = repo.root.join(&w.path);
+            let report = db.apply_shard(&repo, &path, Some(&w.file_sha256)).unwrap();
+            assert_eq!(report.outcome, ApplyOutcome::Applied);
+        }
+        // The session now lives in two shards; that is reported, not hidden.
+        drop(db);
+
+        // The session row describes the whole session, not the shard that
+        // was applied last: messages dedupe by id, so the counts are the
+        // union of everything in the DB.
+        let conn = QueryDb::connect(&repo).unwrap();
+        let (messages, records): (i64, i64) = conn
+            .query_row(
+                "SELECT message_count, record_count FROM sessions WHERE id = 's1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(messages, 2, "both messages must be counted");
+        assert_eq!(records, 1 + 2 + 2, "header + 2 messages + 2 parts");
+
+        // And a rebuild reaches the same numbers.
+        drop(conn);
+        QueryDb::rebuild(&repo).unwrap();
+        let conn = QueryDb::connect(&repo).unwrap();
+        let (messages, records): (i64, i64) = conn
+            .query_row(
+                "SELECT message_count, record_count FROM sessions WHERE id = 's1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(messages, 2);
+        assert_eq!(records, 5);
     }
 
     #[test]

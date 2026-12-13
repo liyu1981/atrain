@@ -165,7 +165,7 @@ fn click_session_row(app: &mut App, row: u16) {
     }
     app.sessions.selected = idx;
     if let Some(r) = app.sessions.selected_session().cloned() {
-        app.open_detail(&r.session_id, r.title);
+        app.open_detail(&r.session_id, r.title, r.staged);
     }
 }
 
@@ -312,6 +312,8 @@ mod tests {
             content_scroll: 0,
             panel_focus: 0,
             error: None,
+            staged: false,
+            fragment: None,
         });
         // The wheel over the content panel scrolls the content.
         on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 60, 20));

@@ -241,6 +241,15 @@ pub struct FileCursor {
     pub session_id: Option<String>,
     /// UTC epoch ms when this cursor was last touched.
     pub last_seen: i64,
+    /// Records of this file's session (after the leading session record)
+    /// that are already sealed into shards. A rescan of a grown file stages
+    /// only the records past this point, so re-scanning a session that was
+    /// sealed earlier stages the incremental records instead of the whole
+    /// session again. Reset to 0 whenever the file is fully re-parsed: a
+    /// rewrite invalidates the prefix mapping, and staging everything is
+    /// always safe (it can duplicate, never drop).
+    #[serde(default)]
+    pub archived_records: u64,
 }
 
 impl CursorState {
@@ -449,11 +458,21 @@ mod tests {
                 last_offset: 10,
                 session_id: Some("s".into()),
                 last_seen: 100,
+                archived_records: 7,
             },
         );
         cursors.save(&repo).unwrap();
         let loaded = CursorState::load(&repo).unwrap();
         assert_eq!(loaded.files["/x/y.jsonl"].last_offset, 10);
+        assert_eq!(loaded.files["/x/y.jsonl"].archived_records, 7);
+
+        // Cursors written before the field existed still load: nothing of
+        // their session is considered archived, so the next scan stages the
+        // whole session again (duplicating is safe, dropping is not).
+        let legacy = r#"{"files":{"/x/y.jsonl":{"size":10,"mtime_ns":20,"inode":1,
+            "prefix_hash":"ab","last_offset":10,"session_id":"s","last_seen":100}}}"#;
+        let parsed: CursorState = serde_json::from_str(legacy).unwrap();
+        assert_eq!(parsed.files["/x/y.jsonl"].archived_records, 0);
     }
 
     #[test]

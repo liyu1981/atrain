@@ -53,7 +53,11 @@ pub struct WrittenShard {
 
 /// Deterministic UUID v5 shard ID derived from `author_hash` + session set.
 ///
-/// Same author + same sessions → same shard ID everywhere.
+/// Same author + same session content → same shard ID everywhere: sealing
+/// identical content again is refused as a duplicate instead of silently
+/// duplicating it. The content hash is part of the identity so a session
+/// that grew since the last seal (incremental staging) lands in a *new*
+/// shard rather than colliding with the one already on disk.
 pub fn next_shard_id(
     _repo: &Repo,
     author_hash: &str,
@@ -62,10 +66,10 @@ pub fn next_shard_id(
     let mut specs: Vec<(String, String)> = Vec::new();
     for frag in fragments {
         if let Some(Record::Session(s)) = frag.records.first() {
-            specs.push((s.id.clone(), s.cwd.clone().unwrap_or_default()));
+            specs.push((s.id.clone(), frag.hash()?));
         }
     }
-    // Sort by (session_id, source_root) for determinism.
+    // Sort by (session_id, content hash) for determinism.
     specs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     let uuid = crate::ids::shard_id(author_hash, &specs);
     Ok(uuid.to_string())
@@ -779,6 +783,46 @@ mod tests {
         assert_eq!(w1[0].logical_sha256, w2[0].logical_sha256);
         assert_eq!(w1[0].file_sha256, w2[0].file_sha256);
         assert_eq!(w1[0].shard_id, w2[0].shard_id);
+    }
+
+    #[test]
+    fn a_session_that_grew_seals_into_a_new_shard_id() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        let before = next_shard_id(&repo, "author", &[fragment("s1", 100, 64)]).unwrap();
+
+        // The same session with one more record (what incremental staging
+        // seals after the source file grew): the id must change, or the
+        // second seal would collide with the shard already on disk.
+        let mut grown = fragment("s1", 100, 64);
+        grown.records.push(Record::Message(MessageRecord {
+            v: RECORD_VERSION,
+            id: "s1-m1".into(),
+            session_id: "s1".into(),
+            external_id: None,
+            seq: 1,
+            parent_id: None,
+            role: "assistant".into(),
+            timestamp: 200,
+            model_provider: None,
+            model_id: None,
+            stop_reason: None,
+            duration_ms: None,
+            tokens: None,
+            cost: None,
+            response_id: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        }));
+        let after = next_shard_id(&repo, "author", &[grown]).unwrap();
+        assert_ne!(before, after);
+
+        // Identical content keeps its id, so re-sealing it is still refused
+        // as a duplicate rather than written twice.
+        assert_eq!(
+            before,
+            next_shard_id(&repo, "author", &[fragment("s1", 100, 64)]).unwrap()
+        );
     }
 
     #[test]

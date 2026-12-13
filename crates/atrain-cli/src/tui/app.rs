@@ -243,7 +243,13 @@ impl App {
             }
         }
         if let Some(conn) = self.query_conn.as_ref() {
-            self.sessions.reload(conn);
+            // Staged sessions ride along with the DB listing; the staging
+            // store is optional (a broken staging dir only drops them).
+            let store = self
+                .repo
+                .as_ref()
+                .and_then(|repo| atrain_core::staging::StagingStore::new(repo).ok());
+            self.sessions.reload(conn, store.as_ref());
         }
     }
 
@@ -562,7 +568,11 @@ impl App {
             self.reload_sessions();
         }
         if let Some(conn) = self.query_conn.as_ref() {
-            self.search.run(conn);
+            let store = self
+                .repo
+                .as_ref()
+                .and_then(|repo| atrain_core::staging::StagingStore::new(repo).ok());
+            self.search.run(conn, store.as_ref());
         }
     }
 
@@ -600,18 +610,25 @@ impl App {
                 if let Some(hit) = self.search.selected_hit().cloned() {
                     let title = hit.session_title.clone();
                     let msg_id = hit.message_id.clone();
-                    // Locate the message's seq to page the detail view.
-                    let seq = self
-                        .query_conn
-                        .as_ref()
-                        .and_then(|conn| atrain_core::listing::message_seq(conn, &msg_id).ok())
-                        .unwrap_or(0);
-                    self.open_detail(&hit.session_id, title);
-                    if let (Some(d), Some(conn)) = (self.detail.as_mut(), self.query_conn.as_ref())
-                    {
+                    let staged = hit.staged;
+                    self.open_detail(&hit.session_id, title, staged);
+                    if let Some(d) = self.detail.as_mut() {
+                        // Locate the message's seq to page the detail view:
+                        // staged hits resolve against the fragment, sealed
+                        // hits against the query DB.
+                        let seq = if staged {
+                            d.message_seq(&msg_id).unwrap_or(0)
+                        } else {
+                            self.query_conn
+                                .as_ref()
+                                .and_then(|conn| {
+                                    atrain_core::listing::message_seq(conn, &msg_id).ok()
+                                })
+                                .unwrap_or(0)
+                        };
                         d.offset =
                             (seq / crate::tui::detail::PAGE).max(0) * crate::tui::detail::PAGE;
-                        d.reload_page(conn);
+                        d.reload_page(self.query_conn.as_ref());
                         if let Some(i) =
                             crate::tui::search::locate_message_in_page(&d.messages, &msg_id)
                         {
@@ -638,9 +655,24 @@ impl App {
 
     /// Open the session drawer for a session (P5-4). The drawer overlays
     /// whatever view is active; the view itself does not change.
-    pub fn open_detail(&mut self, session_id: &str, title: Option<String>) {
+    pub fn open_detail(&mut self, session_id: &str, title: Option<String>, staged: bool) {
         if self.query_conn.is_none() {
             self.reload_sessions(); // ensures the connection exists
+        }
+        if staged {
+            // Staged sessions read straight from their fragment; the query
+            // DB does not know them yet.
+            let Some(repo) = self.repo.clone() else {
+                self.status = "no repo open; cannot open staged session".into();
+                return;
+            };
+            match atrain_core::staging::StagingStore::new(&repo)
+                .and_then(|store| DetailState::open_staged(&store, session_id, title))
+            {
+                Ok(d) => self.detail = Some(d),
+                Err(e) => self.status = format!("cannot open staged session: {e}"),
+            }
+            return;
         }
         match self.query_conn.as_ref() {
             Some(conn) => self.detail = Some(DetailState::open(conn, session_id, title)),
@@ -683,11 +715,11 @@ impl App {
             }
             KeyCode::Char(' ') | KeyCode::Enter => {
                 if let Some(i) = self.detail.as_ref().map(|d| d.selected) {
-                    // Ensure parts loaded before toggling expansion (needs
-                    // the query DB; selection still works without it).
-                    if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut())
-                    {
-                        d.parts_for(conn, i);
+                    // Ensure parts loaded before toggling expansion (staged
+                    // sessions read from their fragment; sealed ones need
+                    // the query DB).
+                    if let Some(d) = self.detail.as_mut() {
+                        d.parts_for(self.query_conn.as_ref(), i);
                     }
                     self.detail_as_mut().toggle_expand(i);
                 }
@@ -700,15 +732,15 @@ impl App {
             }
             KeyCode::Char('n') => {
                 self.detail_as_mut().next_page();
-                if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
-                    d.reload_page(conn);
+                if let Some(d) = self.detail.as_mut() {
+                    d.reload_page(self.query_conn.as_ref());
                 }
                 self.scroll_detail_to_selection();
             }
             KeyCode::Char('p') => {
                 self.detail_as_mut().prev_page();
-                if let (Some(conn), Some(d)) = (self.query_conn.as_ref(), self.detail.as_mut()) {
-                    d.reload_page(conn);
+                if let Some(d) = self.detail.as_mut() {
+                    d.reload_page(self.query_conn.as_ref());
                 }
                 self.scroll_detail_to_selection();
             }
@@ -750,6 +782,8 @@ impl App {
             content_scroll: 0,
             panel_focus: 0,
             error: Some("no session open".into()),
+            staged: false,
+            fragment: None,
         })
     }
 
@@ -781,7 +815,7 @@ impl App {
             }
             KeyCode::Enter => {
                 if let Some(row) = self.sessions.selected_session().cloned() {
-                    self.open_detail(&row.session_id, row.title.clone());
+                    self.open_detail(&row.session_id, row.title.clone(), row.staged);
                 }
             }
             _ => {}
@@ -958,10 +992,11 @@ fn execute_action(
         ConfirmAction::Scan => atrain_core::pipeline::run_with_progress(repo, None, sink)
             .map(|report| {
                 format!(
-                    "scan: {} discovered, {} staged new, {} appended, {} skipped, {} outside repo",
+                    "scan: {} discovered, {} staged new, {} appended ({} incremental), {} skipped, {} outside repo",
                     report.discovered,
                     report.new_sessions,
                     report.appended,
+                    report.incremental,
                     report.skipped,
                     report.outside_repo
                 )
@@ -1105,6 +1140,8 @@ mod tests {
             panel_focus: 0,
             content_scroll: 0,
             error: None,
+            staged: false,
+            fragment: None,
         }
     }
 

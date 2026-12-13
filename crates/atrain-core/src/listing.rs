@@ -9,7 +9,9 @@
 use rusqlite::Connection;
 
 use crate::error::{Error, Result};
+use crate::model::{PartKind, Record};
 use crate::query::rusqlite_err;
+use crate::staging::{SessionFragment, StagingStore};
 
 /// One listed session row (query DB projection).
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -27,6 +29,9 @@ pub struct SessionRow {
     pub cost_usd: Option<String>,
     pub message_count: u64,
     pub record_count: u64,
+    /// True when the session is only staged (`.atrain/staging/`), not yet
+    /// sealed; query-DB rows are always `false`.
+    pub staged: bool,
 }
 
 /// Sort order for listings.
@@ -191,6 +196,7 @@ pub fn list_sessions(conn: &Connection, req: &ListRequest) -> Result<Vec<Session
                     cost_usd: r.get(10)?,
                     message_count: r.get::<_, i64>(11)? as u64,
                     record_count: r.get::<_, i64>(12)? as u64,
+                    staged: false,
                 })
             },
         )
@@ -200,6 +206,96 @@ pub fn list_sessions(conn: &Connection, req: &ListRequest) -> Result<Vec<Session
         out.push(row.map_err(rusqlite_err)?);
     }
     Ok(out)
+}
+
+/// Session rows for everything currently staged (scanned but not yet
+/// sealed), each marked `staged = true`. Ordered like
+/// [`StagingStore::list_fragments`]: started_at, then session id.
+pub fn staged_session_rows(store: &StagingStore) -> Result<Vec<SessionRow>> {
+    let mut out = Vec::new();
+    for frag in store.list_fragments()? {
+        let Some(Record::Session(s)) = frag.records.first() else {
+            continue;
+        };
+        let message_count = frag
+            .records
+            .iter()
+            .filter(|r| matches!(r, Record::Message(_)))
+            .count() as u64;
+        out.push(SessionRow {
+            session_id: s.id.clone(),
+            source_kind: s.source_kind.clone(),
+            project_id: s.project_id.clone(),
+            title: s.title.clone(),
+            cwd: s.cwd.clone(),
+            agent: s.agent.clone(),
+            model_provider: s.model_provider.clone(),
+            model_id: s.model_id.clone(),
+            started_at: s.started_at,
+            ended_at: s.ended_at,
+            cost_usd: s.cost.clone(),
+            message_count,
+            record_count: frag.record_count() as u64,
+            staged: true,
+        });
+    }
+    Ok(out)
+}
+
+/// Whether an in-memory row passes a [`SessionFilter`]: the in-memory mirror
+/// of the SQL WHERE clause (see `push_filters`), for staged rows that never
+/// touch the query DB.
+pub fn row_matches_filter(row: &SessionRow, filter: &SessionFilter) -> bool {
+    // Each predicate rejects the row when the filter is set and the row
+    // does not match (flat form: no nested `if`, which clippy collapses).
+    if filter
+        .source_kind
+        .as_deref()
+        .is_some_and(|kind| kind != row.source_kind)
+    {
+        return false;
+    }
+    if filter
+        .project_id
+        .as_deref()
+        .is_some_and(|p| row.project_id.as_deref() != Some(p))
+    {
+        return false;
+    }
+    if filter
+        .model_id
+        .as_deref()
+        .is_some_and(|m| row.model_id.as_deref() != Some(m))
+    {
+        return false;
+    }
+    if filter
+        .model_provider
+        .as_deref()
+        .is_some_and(|p| row.model_provider.as_deref() != Some(p))
+    {
+        return false;
+    }
+    if filter.since.is_some_and(|since| row.started_at < since) {
+        return false;
+    }
+    if filter.until.is_some_and(|until| row.started_at > until) {
+        return false;
+    }
+    if filter.title_contains.as_deref().is_some_and(|needle| {
+        !row.title
+            .as_deref()
+            .unwrap_or("")
+            .to_lowercase()
+            .contains(needle.to_lowercase().as_str())
+    }) {
+        return false;
+    }
+    match filter.has_messages {
+        Some(true) => row.message_count > 0,
+        Some(false) => row.message_count == 0,
+        None => true,
+    }
 }
 
 /// Count sessions matching a filter (no pagination).
@@ -615,6 +711,183 @@ mod tests {
         // Unknown ids are None, not an error.
         assert!(tool_call_by_id(&conn, "nope").unwrap().is_none());
     }
+
+    #[test]
+    fn staged_session_rows_carry_fields_and_the_staged_flag() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let store = StagingStore::new(&repo).unwrap();
+        // Written out of order on purpose: list order is
+        // (started_at, session_id), not write order.
+        store
+            .write_fragment(&fragment("g-new", 900, "pig", "model-b", "Staged newest"))
+            .unwrap();
+        store
+            .write_fragment(&fragment("g-old", 100, "pi", "model-a", "Staged oldest"))
+            .unwrap();
+        let rows = staged_session_rows(&store).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].session_id, "g-old");
+        assert!(rows[0].staged);
+        assert_eq!(rows[0].source_kind, "pi");
+        assert_eq!(rows[0].model_id.as_deref(), Some("model-a"));
+        assert_eq!(rows[0].title.as_deref(), Some("Staged oldest"));
+        assert_eq!(rows[0].started_at, 100);
+        assert_eq!(rows[0].message_count, 1);
+        assert_eq!(rows[1].session_id, "g-new");
+        assert!(rows[1].staged);
+    }
+
+    #[test]
+    fn row_matches_filter_mirrors_the_sql_predicates() {
+        let row = SessionRow {
+            session_id: "x".into(),
+            source_kind: "pig".into(),
+            project_id: Some("proj-1".into()),
+            title: Some("Refactor the Parser".into()),
+            cwd: None,
+            agent: None,
+            model_provider: Some("example".into()),
+            model_id: Some("model-a".into()),
+            started_at: 500,
+            ended_at: None,
+            cost_usd: None,
+            message_count: 3,
+            record_count: 10,
+            staged: true,
+        };
+        let f = |filter: SessionFilter| row_matches_filter(&row, &filter);
+        assert!(f(SessionFilter::default()));
+        assert!(f(SessionFilter {
+            source_kind: Some("pig".into()),
+            ..Default::default()
+        }));
+        assert!(!f(SessionFilter {
+            source_kind: Some("pi".into()),
+            ..Default::default()
+        }));
+        assert!(f(SessionFilter {
+            project_id: Some("proj-1".into()),
+            ..Default::default()
+        }));
+        assert!(!f(SessionFilter {
+            project_id: Some("proj-2".into()),
+            ..Default::default()
+        }));
+        assert!(f(SessionFilter {
+            model_id: Some("model-a".into()),
+            ..Default::default()
+        }));
+        assert!(f(SessionFilter {
+            model_provider: Some("example".into()),
+            ..Default::default()
+        }));
+        assert!(f(SessionFilter {
+            since: Some(500),
+            until: Some(500),
+            ..Default::default()
+        }));
+        assert!(!f(SessionFilter {
+            since: Some(501),
+            ..Default::default()
+        }));
+        assert!(!f(SessionFilter {
+            until: Some(499),
+            ..Default::default()
+        }));
+        // Title matching is case-insensitive, like SQL LIKE.
+        assert!(f(SessionFilter {
+            title_contains: Some("PARSER".into()),
+            ..Default::default()
+        }));
+        assert!(!f(SessionFilter {
+            title_contains: Some("parserr".into()),
+            ..Default::default()
+        }));
+        assert!(f(SessionFilter {
+            has_messages: Some(true),
+            ..Default::default()
+        }));
+        assert!(!f(SessionFilter {
+            has_messages: Some(false),
+            ..Default::default()
+        }));
+    }
+
+    #[test]
+    fn fragment_rows_mirror_the_db_row_shapes() {
+        let sid = "g1";
+        let mut metadata = Map::new();
+        metadata.insert("chunked".into(), serde_json::Value::Bool(true));
+        let frag = SessionFragment {
+            session_id: sid.into(),
+            records: vec![
+                Record::Session(session(sid, 100, "pi", "model-a", "Staged")),
+                Record::Message(message(sid, 0, 100)),
+                Record::Message(message(sid, 1, 110)),
+                Record::Part(crate::model::PartRecord {
+                    v: RECORD_VERSION,
+                    id: format!("{sid}-m0-p0"),
+                    message_id: format!("{sid}-m0"),
+                    session_id: sid.into(),
+                    seq: 0,
+                    kind: PartKind::ToolCall,
+                    text: Some("ls -la".into()),
+                    media_id: None,
+                    tool_call_id: Some("call_1".into()),
+                    tool_name: Some("bash".into()),
+                    arguments: None,
+                    is_error: None,
+                    duration_ms: None,
+                    metadata: Map::new(),
+                    extra: Map::new(),
+                }),
+                Record::Part(crate::model::PartRecord {
+                    v: RECORD_VERSION,
+                    id: format!("{sid}-m0-p1"),
+                    message_id: format!("{sid}-m0"),
+                    session_id: sid.into(),
+                    seq: 1,
+                    kind: PartKind::ToolResult,
+                    text: None,
+                    media_id: None,
+                    tool_call_id: Some("call_1".into()),
+                    tool_name: Some("bash".into()),
+                    arguments: None,
+                    is_error: Some(false),
+                    duration_ms: None,
+                    metadata,
+                    extra: Map::new(),
+                }),
+            ],
+        };
+        // Messages: oldest first, by seq.
+        let msgs = fragment_message_rows(&frag);
+        assert_eq!(msgs.len(), 2);
+        assert_eq!(msgs[0].id, format!("{sid}-m0"));
+        assert_eq!(msgs[0].seq, 0);
+        assert_eq!(msgs[1].seq, 1);
+        assert!(msgs.iter().all(|m| m.session_id == sid));
+        // Parts of the first message, in order; the chunked result part
+        // keeps its flag and None text.
+        let parts = fragment_part_rows(&frag, &msgs[0].id, usize::MAX);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].kind, "tool_call");
+        assert_eq!(parts[0].text.as_deref(), Some("ls -la"));
+        assert!(!parts[0].chunked);
+        assert_eq!(parts[1].kind, "tool_result");
+        assert!(parts[1].chunked);
+        assert!(parts[1].text.is_none());
+        // Text truncation mirrors message_parts.
+        let cut = fragment_part_rows(&frag, &msgs[0].id, 2);
+        assert_eq!(cut[0].text.as_deref(), Some("ls…"));
+        // tool_call resolution prefers the real call part.
+        let call = fragment_tool_call(&frag, "call_1").unwrap();
+        assert_eq!(call.kind, "tool_call");
+        assert_eq!(call.tool_name.as_deref(), Some("bash"));
+        assert!(fragment_tool_call(&frag, "nope").is_none());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -759,6 +1032,113 @@ pub fn tool_call_by_id(conn: &Connection, tool_call_id: &str) -> Result<Option<P
         Some(row) => Ok(Some(part_row(row, usize::MAX).map_err(rusqlite_err)?)),
         None => Ok(None),
     }
+}
+
+/// All messages of a staged fragment as rows, oldest first (by `seq`) —
+/// the in-memory counterpart of [`session_messages`] for sessions that are
+/// staged but not yet sealed.
+pub fn fragment_message_rows(fragment: &SessionFragment) -> Vec<MessageRow> {
+    let mut rows: Vec<MessageRow> = fragment
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            Record::Message(m) => Some(MessageRow {
+                id: m.id.clone(),
+                session_id: m.session_id.clone(),
+                seq: m.seq as i64,
+                role: m.role.clone(),
+                timestamp: m.timestamp,
+                model_id: m.model_id.clone(),
+                input_tokens: m.tokens.as_ref().and_then(|t| t.input).map(|v| v as i64),
+                output_tokens: m.tokens.as_ref().and_then(|t| t.output).map(|v| v as i64),
+                cost_usd: m.cost.clone(),
+                metadata_json: if m.metadata.is_empty() {
+                    None
+                } else {
+                    serde_json::to_string(&m.metadata).ok()
+                },
+            }),
+            _ => None,
+        })
+        .collect();
+    rows.sort_by_key(|r| r.seq);
+    rows
+}
+
+/// Parts of one message of a staged fragment, in part order; text is
+/// truncated to `max_text` characters exactly like [`message_parts`].
+pub fn fragment_part_rows(
+    fragment: &SessionFragment,
+    message_id: &str,
+    max_text: usize,
+) -> Vec<PartRow> {
+    let mut rows: Vec<PartRow> = fragment
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            Record::Part(p) if p.message_id == message_id => {
+                let chunked = p
+                    .metadata
+                    .get("chunked")
+                    .and_then(|c| c.as_bool())
+                    .unwrap_or(false);
+                let text = p.text.as_ref().map(|t| {
+                    if t.chars().count() > max_text {
+                        let cut: String = t.chars().take(max_text).collect();
+                        format!("{cut}…")
+                    } else {
+                        t.clone()
+                    }
+                });
+                Some(PartRow {
+                    id: p.id.clone(),
+                    message_id: p.message_id.clone(),
+                    seq: p.seq as i64,
+                    kind: p.kind.as_str().to_string(),
+                    tool_call_id: p.tool_call_id.clone(),
+                    text,
+                    tool_name: p.tool_name.clone(),
+                    tool_args_json: p.arguments.as_ref().map(|a| a.to_string()),
+                    is_error: p.is_error,
+                    chunked,
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    rows.sort_by_key(|r| r.seq);
+    rows
+}
+
+/// The `tool_call` part a staged fragment references by `tool_call_id`
+/// (tool results carry it), full text. Prefers a real `tool_call` part;
+/// `None` when the fragment holds no such call.
+pub fn fragment_tool_call(fragment: &SessionFragment, tool_call_id: &str) -> Option<PartRow> {
+    let matches: Vec<&crate::model::PartRecord> = fragment
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            Record::Part(p) if p.tool_call_id.as_deref() == Some(tool_call_id) => Some(p),
+            _ => None,
+        })
+        .collect();
+    let p = matches
+        .iter()
+        .find(|p| p.kind == PartKind::ToolCall)
+        .or(matches.first())
+        .copied()?;
+    Some(PartRow {
+        id: p.id.clone(),
+        message_id: p.message_id.clone(),
+        seq: p.seq as i64,
+        kind: p.kind.as_str().to_string(),
+        tool_call_id: p.tool_call_id.clone(),
+        text: p.text.clone(),
+        tool_name: p.tool_name.clone(),
+        tool_args_json: p.arguments.as_ref().map(|a| a.to_string()),
+        is_error: p.is_error,
+        chunked: false,
+    })
 }
 
 /// Message count of one session (for pagination bounds).

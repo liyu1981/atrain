@@ -413,6 +413,18 @@ fn meta(text: impl Into<String>, no_color: bool) -> Line<'static> {
     }
 }
 
+/// The `STAGED` tag on a session card: bold so it reads as a label rather
+/// than part of the title, yellow so it stands out from the card chrome.
+/// Bold survives mono mode; the color does not.
+fn staged_tag(no_color: bool) -> Style {
+    let style = Style::default().add_modifier(Modifier::BOLD);
+    if no_color {
+        style
+    } else {
+        style.fg(Color::Yellow)
+    }
+}
+
 fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     if app.repo.is_none() {
         card_lines(
@@ -664,10 +676,24 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         let active = n == st.selected;
         let short_id = &row.session_id[..12.min(row.session_id.len())];
         let title = row.title.as_deref().unwrap_or(&row.session_id);
-        let title = truncate(
-            &format!("{} [{}] {title}", if active { "▸" } else { " " }, short_id),
-            card_area.width.saturating_sub(4) as usize,
+        // The identity line leads with the selection marker and, while the
+        // session's newer records are not sealed yet, a bold STAGED tag in
+        // front of the id. Tag and id always keep their width; the title is
+        // what yields when the card is narrow.
+        let marker = if active { "▸ " } else { "  " };
+        let head = format!(
+            "{}{}[{short_id}] ",
+            marker,
+            if row.staged { "STAGED " } else { "" }
         );
+        let width = card_area.width.saturating_sub(4) as usize;
+        let shown_title = truncate(title, width.saturating_sub(head.chars().count()));
+        let mut spans = vec![Span::raw(marker)];
+        if row.staged {
+            spans.push(Span::styled("STAGED ", staged_tag(no_color)));
+        }
+        spans.push(Span::raw(format!("[{short_id}] {shown_title}")));
+        let title_line = Line::from(spans);
         let model = row.model_id.as_deref().unwrap_or("-");
         let line2 = truncate(
             &format!(
@@ -687,11 +713,7 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             ),
             inner_width(card_area),
         );
-        let lines = vec![
-            Line::from(title),
-            meta(line2, no_color),
-            meta(line3, no_color),
-        ];
+        let lines = vec![title_line, meta(line2, no_color), meta(line3, no_color)];
         card_lines(frame, card_area, "", lines, active, no_color);
     }
 }
@@ -729,8 +751,9 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let content_w = inner_width(area);
     let head = truncate(
         &format!(
-            "{} · {} message(s) · page {} [n/p] · Tab panel · j/k · PgUp/PgDn · space expand · c canonical · Esc close",
+            "{}{} · {} message(s) · page {} [n/p] · Tab panel · j/k · PgUp/PgDn · space expand · c canonical · Esc close",
             d.session_id,
+            if d.staged { " (staged)" } else { "" },
             d.total,
             (d.offset / crate::tui::detail::PAGE) + 1,
         ),
@@ -1144,7 +1167,7 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         let active = n == st.selected;
         let title = truncate(
             &format!(
-                "{}{} [{}] {}{}",
+                "{}{} [{}] {}{}{}",
                 if active { "▸ " } else { "  " },
                 hit.session_title.as_deref().unwrap_or(&hit.session_id),
                 hit.source_kind.as_deref().unwrap_or("?"),
@@ -1153,6 +1176,7 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                     .as_ref()
                     .map(|t| format!(":{t}"))
                     .unwrap_or_default(),
+                if hit.staged { " · staged" } else { "" },
             ),
             card_area.width.saturating_sub(4) as usize,
         );
@@ -1863,6 +1887,8 @@ mod tests {
             content_scroll: 0,
             panel_focus: 0,
             error: None,
+            staged: false,
+            fragment: None,
         }
     }
 

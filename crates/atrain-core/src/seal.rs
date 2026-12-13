@@ -17,7 +17,7 @@ use serde::Serialize;
 use crate::archive;
 use crate::catalog::{self, SessionCatalogEntry, ShardIndexEntry};
 use crate::config::{Repo, SealSection};
-use crate::staging::{SessionFragment, StagingStore};
+use crate::staging::{CursorState, SessionFragment, StagingStore};
 
 /// One planned shard: the whole-session fragments it will contain, in order.
 #[derive(Debug, Clone, PartialEq)]
@@ -183,6 +183,10 @@ pub fn seal_staged_with_progress(
 
     let author_hash = repo.author_hash_for_committer();
     let mut report = SealReport::default();
+    // (session id, records sealed) — after the shards are written the scan
+    // cursors learn how much of each source file is archived, so the next
+    // scan of a grown file stages only the incremental records.
+    let mut sealed: Vec<(String, usize)> = Vec::new();
     let total = planned.len() as u64;
     for (idx, shard) in planned.iter().enumerate() {
         if let Some(sink) = sink.as_deref_mut() {
@@ -208,6 +212,7 @@ pub fn seal_staged_with_progress(
             catalog::append_entries(&repo.sessions_path(), &session_entries)?;
             for f in &frag_subset {
                 store.remove_fragment(&f.session_id)?;
+                sealed.push((f.session_id.clone(), f.record_count()));
             }
             report.sessions_sealed += w.session_count;
             report.uncompressed_bytes += w.uncompressed_bytes;
@@ -215,7 +220,35 @@ pub fn seal_staged_with_progress(
             report.shards.push(w.clone());
         }
     }
+    mark_archived(repo, &sealed)?;
     Ok(report)
+}
+
+/// Fold the just-sealed records into the scan cursors: each file's cursor
+/// tracks how many of its session's records (after the leading session
+/// record) already live in shards, which is what lets a later scan stage
+/// only the incremental part of a grown file. Files without a cursor simply
+/// stage everything again on their next scan — duplicating is safe, losing
+/// records is not.
+fn mark_archived(repo: &Repo, sealed: &[(String, usize)]) -> crate::Result<()> {
+    if sealed.is_empty() {
+        return Ok(());
+    }
+    let mut cursors = CursorState::load(repo)?;
+    let mut changed = false;
+    for cursor in cursors.files.values_mut() {
+        let Some(sid) = cursor.session_id.as_deref() else {
+            continue;
+        };
+        if let Some((_, count)) = sealed.iter().find(|(id, _)| id == sid) {
+            cursor.archived_records += count.saturating_sub(1) as u64;
+            changed = true;
+        }
+    }
+    if changed {
+        cursors.save(repo)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -398,6 +431,59 @@ mod tests {
         assert_eq!(store.stats().unwrap().sessions, 0);
         let again = seal_staged(&repo, None, false).unwrap();
         assert!(again.shards.is_empty());
+    }
+
+    #[test]
+    fn seal_records_what_it_archived_in_the_scan_cursors() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+
+        // The cursor `scan` writes for the source file that staged s1:
+        // nothing of it is archived yet.
+        let mut cursors = CursorState::default();
+        cursors.files.insert(
+            "/src/s1.jsonl".into(),
+            crate::staging::FileCursor {
+                size: 10,
+                mtime_ns: 20,
+                inode: 1,
+                prefix_hash: "ab".into(),
+                last_offset: 10,
+                session_id: Some("s1".into()),
+                last_seen: 100,
+                archived_records: 0,
+            },
+        );
+        cursors.save(&repo).unwrap();
+
+        let store = crate::staging::StagingStore::new(&repo).unwrap();
+        let frag = fragment("s1", 100, 32);
+        let records = frag.records.len();
+        assert!(records > 1);
+        store.write_fragment(&frag).unwrap();
+
+        seal_staged(&repo, None, false).unwrap();
+
+        let cursors = CursorState::load(&repo).unwrap();
+        let cursor = &cursors.files["/src/s1.jsonl"];
+        // Every fragment keeps its leading session record, so only the
+        // records after it count as archived — that is exactly where the
+        // next scan of a grown file starts staging from.
+        assert_eq!(cursor.archived_records, (records - 1) as u64);
+
+        // A dry run archives nothing.
+        let mut cursors = CursorState::load(&repo).unwrap();
+        cursors
+            .files
+            .get_mut("/src/s1.jsonl")
+            .unwrap()
+            .archived_records = 0;
+        cursors.save(&repo).unwrap();
+        store.write_fragment(&frag).unwrap();
+        seal_staged(&repo, None, true).unwrap();
+        let cursors = CursorState::load(&repo).unwrap();
+        assert_eq!(cursors.files["/src/s1.jsonl"].archived_records, 0);
     }
 
     #[test]

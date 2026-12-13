@@ -185,6 +185,8 @@ fn manual_detail() -> atrain_cli::tui::detail::DetailState {
         panel_focus: 0,
         content_scroll: 0,
         error: None,
+        staged: false,
+        fragment: None,
     }
 }
 

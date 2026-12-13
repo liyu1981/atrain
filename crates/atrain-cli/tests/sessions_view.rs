@@ -339,7 +339,7 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     let mut app = atrain_cli::tui::App::new();
     app.open_repo(dir.path().to_path_buf());
     let view_before = app.view;
-    app.open_detail(sid, Some("detail session".into()));
+    app.open_detail(sid, Some("detail session".into()), false);
     // The drawer opens over the current view; it does not switch views.
     assert_eq!(app.view, view_before);
     assert!(app.detail.is_some());
@@ -525,6 +525,174 @@ fn search_view_runs_and_jumps_to_detail_row() {
     assert_eq!(d.session_id, "s-b");
     let sel = &d.messages[d.selected];
     assert_eq!(sel.id, "s-b-m2", "selected row is the hit's message");
+}
+
+#[test]
+fn staged_sessions_show_in_browse_search_and_detail() {
+    use crossterm::event::KeyCode;
+
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+    std::fs::write(
+        dir.path().join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
+    let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
+    repo.ensure_local_dirs().unwrap();
+    let base = 1_761_984_000_000i64;
+
+    fn session_rec(id: &str, started: i64, title: &str) -> Record {
+        Record::Session(SessionRecord {
+            v: RECORD_VERSION,
+            id: id.into(),
+            source_id: "src".into(),
+            source_kind: "pig".into(),
+            project_id: None,
+            external_id: None,
+            parent_session_id: None,
+            root_session_id: None,
+            title: Some(title.into()),
+            cwd: None,
+            agent: None,
+            model_provider: Some("example".into()),
+            model_id: Some("model-a".into()),
+            started_at: started,
+            ended_at: None,
+            tokens: None,
+            cost: None,
+            raw_path: None,
+            raw_hash: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        })
+    }
+    fn msg_rec(sid: &str, seq: u64, ts: i64) -> Record {
+        Record::Message(MessageRecord {
+            v: RECORD_VERSION,
+            id: format!("{sid}-m{seq}"),
+            session_id: sid.into(),
+            external_id: None,
+            seq,
+            parent_id: None,
+            role: "user".into(),
+            timestamp: ts,
+            model_provider: None,
+            model_id: None,
+            stop_reason: None,
+            duration_ms: None,
+            tokens: None,
+            cost: None,
+            response_id: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        })
+    }
+    fn text_part(sid: &str, msg: &str, text: &str) -> Record {
+        Record::Part(PartRecord {
+            v: RECORD_VERSION,
+            id: format!("{msg}-p0"),
+            message_id: msg.into(),
+            session_id: sid.into(),
+            seq: 0,
+            kind: PartKind::Text,
+            text: Some(text.into()),
+            media_id: None,
+            tool_call_id: None,
+            tool_name: None,
+            arguments: None,
+            is_error: None,
+            duration_ms: None,
+            metadata: Map::new(),
+            extra: Map::new(),
+        })
+    }
+
+    // Sealed session (shard + rebuilt DB).
+    let sealed = SessionFragment {
+        session_id: "s-sealed".into(),
+        records: vec![
+            session_rec("s-sealed", base, "Sealed session"),
+            msg_rec("s-sealed", 0, base),
+            text_part("s-sealed", "s-sealed-m0", "sealed content"),
+        ],
+    };
+    let written = atrain_core::archive::write_shard(&repo, "00000000", &[sealed]).unwrap();
+    let entries: Vec<_> = written
+        .iter()
+        .map(atrain_core::catalog::ShardIndexEntry::from_written)
+        .collect();
+    atrain_core::catalog::append_entries(&repo.index_path(), &entries).unwrap();
+    atrain_core::query::QueryDb::rebuild(&repo).unwrap();
+
+    // Staged session: scanned into staging, not sealed.
+    let store = atrain_core::staging::StagingStore::new(&repo).unwrap();
+    store
+        .write_fragment(&SessionFragment {
+            session_id: "g-staged".into(),
+            records: vec![
+                session_rec("g-staged", base + 10, "Staged session"),
+                msg_rec("g-staged", 0, base + 10),
+                text_part("g-staged", "g-staged-m0", "needles and haystacks"),
+            ],
+        })
+        .unwrap();
+
+    let mut app = atrain_cli::tui::App::new();
+    app.open_repo(dir.path().to_path_buf());
+    let key = |code| crossterm::event::KeyEvent::new(code, crossterm::event::KeyModifiers::NONE);
+    app.on_key(key(KeyCode::Char('s')));
+    assert_eq!(app.view, atrain_cli::tui::View::Sessions);
+
+    // Browse: the staged session lists alongside the sealed one, newest
+    // first, and is marked.
+    let ids: Vec<String> = app
+        .sessions
+        .rows
+        .iter()
+        .map(|r| r.session_id.clone())
+        .collect();
+    assert_eq!(ids, vec!["g-staged".to_string(), "s-sealed".to_string()]);
+    assert!(app.sessions.rows[0].staged);
+    assert!(!app.sessions.rows[1].staged);
+    assert_eq!(app.sessions.total, 2);
+    let out = render_rows(&app);
+    // The tag sits in front of the id, so a pending session is unmistakable.
+    assert!(out.contains("STAGED [g-staged]"), "{out}");
+
+    // The drawer opens from the fragment; parts load without a DB row.
+    app.on_key(key(KeyCode::Enter));
+    let d = app.detail.as_ref().unwrap();
+    assert!(d.staged);
+    assert_eq!(d.session_id, "g-staged");
+    assert_eq!(d.total, 1);
+    let parts = app
+        .detail
+        .as_mut()
+        .unwrap()
+        .parts_for(app.query_conn.as_ref(), 0);
+    assert_eq!(parts.len(), 1);
+    assert_eq!(parts[0].text.as_deref(), Some("needles and haystacks"));
+    app.on_key(key(KeyCode::Esc)); // close the drawer
+    assert!(app.detail.is_none());
+
+    // Search finds the staged text; the hit is marked and jumps to the row.
+    app.on_key(key(KeyCode::Char('f')));
+    assert_eq!(app.view, atrain_cli::tui::View::Search);
+    for c in "needles".chars() {
+        app.on_key(key(KeyCode::Char(c)));
+    }
+    app.on_key(key(KeyCode::Enter));
+    assert_eq!(app.search.hits.len(), 1);
+    assert_eq!(app.search.hits[0].session_id, "g-staged");
+    assert!(app.search.hits[0].staged);
+    let out = render_rows(&app);
+    assert!(out.contains("staged"), "{out}");
+    app.on_key(key(KeyCode::Enter));
+    let d = app.detail.as_ref().unwrap();
+    assert!(d.staged);
+    assert_eq!(d.session_id, "g-staged");
+    assert_eq!(d.messages[d.selected].id, "g-staged-m0");
 }
 
 /// Copy session fixtures into `dest` (preserving the relative layout),

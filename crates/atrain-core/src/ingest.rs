@@ -142,6 +142,7 @@ pub fn cursor_for(
         last_offset,
         session_id,
         last_seen: now_epoch_ms(),
+        archived_records: 0,
     }
 }
 

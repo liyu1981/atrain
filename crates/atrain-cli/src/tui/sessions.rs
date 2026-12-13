@@ -1,11 +1,14 @@
 //! Sessions list view state (P5-3).
 //!
-//! Data comes only from the query layer (`listing::list_sessions`), never
-//! from shard scans. Pagination is SQL LIMIT/OFFSET; the fuzzy filter runs
+//! Data comes from the query layer (`listing::list_sessions`) plus the
+//! staging store for sessions that are scanned but not yet sealed; staged
+//! rows are merged into the first page and marked `staged`. Never from
+//! shard scans. Pagination is SQL LIMIT/OFFSET; the fuzzy filter runs
 //! client-side over the loaded page so typing stays instant while the
 //! 10k-row list never loads fully.
 
 use atrain_core::listing::{SessionFilter, SessionRow, SortOrder};
+use atrain_core::staging::StagingStore;
 
 /// How many rows to fetch per page.
 pub const PAGE_SIZE: usize = 20;
@@ -60,9 +63,36 @@ impl Default for SessionsState {
 
 const SOURCES: [&str; 3] = ["pi", "pig", "opencode"];
 
+/// Sort a merged page in memory like the SQL ORDER BY (staged rows never
+/// pass through SQL). Ties break on session id for a stable display.
+fn sort_rows(rows: &mut [SessionRow], sort: SortOrder) {
+    use std::cmp::Ordering;
+    rows.sort_by(|a, b| {
+        match sort {
+            SortOrder::StartedDesc => b.started_at.cmp(&a.started_at),
+            SortOrder::StartedAsc => a.started_at.cmp(&b.started_at),
+            SortOrder::TitleAsc => match (&a.title, &b.title) {
+                (None, Some(_)) => Ordering::Greater,
+                (Some(_), None) => Ordering::Less,
+                (None, None) => Ordering::Equal,
+                (Some(x), Some(y)) => x.cmp(y),
+            },
+        }
+        .then_with(|| a.session_id.cmp(&b.session_id))
+    });
+}
+
 impl SessionsState {
-    /// Re-run the SQL listing for the current filter/sort/offset.
-    pub fn reload(&mut self, conn: &atrain_core::query::QueryConnection) {
+    /// Re-run the SQL listing for the current filter/sort/offset, merging in
+    /// staged (not yet sealed) sessions on the first page. Staged rows are
+    /// few, never in the query DB, and filtered in memory with the same
+    /// predicates; the merged page is re-sorted so the current sort stays
+    /// coherent.
+    pub fn reload(
+        &mut self,
+        conn: &atrain_core::query::QueryConnection,
+        store: Option<&StagingStore>,
+    ) {
         self.filter.source_kind = match self.source_cycle {
             0 => None,
             i => Some(SOURCES[(i - 1) % SOURCES.len()].to_string()),
@@ -74,9 +104,20 @@ impl SessionsState {
             offset: self.offset,
         };
         match atrain_core::listing::list_sessions(conn, &req) {
-            Ok(rows) => {
+            Ok(mut rows) => {
+                let staged_rows: Vec<SessionRow> = store
+                    .map(|s| atrain_core::listing::staged_session_rows(s).unwrap_or_default())
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|r| atrain_core::listing::row_matches_filter(r, &self.filter))
+                    .collect();
                 self.total = atrain_core::listing::count_sessions(conn, &self.filter)
-                    .unwrap_or(rows.len() as u64);
+                    .unwrap_or(rows.len() as u64)
+                    + staged_rows.len() as u64;
+                if self.offset == 0 && !staged_rows.is_empty() {
+                    rows.extend(staged_rows);
+                    sort_rows(&mut rows, self.sort);
+                }
                 self.rows = rows;
                 self.selected = self.selected.min(self.rows.len().saturating_sub(1));
                 self.error = None;
@@ -181,6 +222,7 @@ mod tests {
             cost_usd: None,
             message_count: 0,
             record_count: 0,
+            staged: false,
         };
         let mut st = SessionsState {
             rows: vec![mk("alpha"), mk("beta"), mk("gamma")],
@@ -229,6 +271,7 @@ mod tests {
             cost_usd: None,
             message_count: 0,
             record_count: 0,
+            staged: false,
         };
         let mut st = SessionsState {
             rows: vec![mk("a"), mk("b"), mk("c")],
@@ -259,5 +302,104 @@ mod tests {
         st.cycle_source();
         st.cycle_source(); // wraps to all
         assert_eq!(st.source_cycle, 0);
+    }
+
+    #[test]
+    fn reload_merges_staged_sessions_into_the_first_page() {
+        use atrain_core::config::Repo;
+        use atrain_core::model::{RECORD_VERSION, Record, SessionRecord};
+        use atrain_core::query::QueryDb;
+        use atrain_core::staging::{SessionFragment, StagingStore};
+        use serde_json::Map;
+
+        fn session_rec(id: &str, started: i64, kind: &str, title: &str) -> Record {
+            Record::Session(SessionRecord {
+                v: RECORD_VERSION,
+                id: id.into(),
+                source_id: "src".into(),
+                source_kind: kind.into(),
+                project_id: None,
+                external_id: None,
+                parent_session_id: None,
+                root_session_id: None,
+                title: Some(title.into()),
+                cwd: None,
+                agent: None,
+                model_provider: None,
+                model_id: None,
+                started_at: started,
+                ended_at: None,
+                tokens: None,
+                cost: None,
+                raw_path: None,
+                raw_hash: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            })
+        }
+
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain").join("shards").join("00000000")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let repo = Repo::open(tmp.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+
+        // Sealed session (shard + rebuilt DB) and staged session (fragment).
+        let written = atrain_core::archive::write_shard(
+            &repo,
+            "00000000",
+            &[atrain_core::staging::SessionFragment {
+                session_id: "s-sealed".into(),
+                records: vec![session_rec("s-sealed", 200, "pi", "Sealed")],
+            }],
+        )
+        .unwrap();
+        atrain_core::catalog::append_entries(
+            &repo.index_path(),
+            &[atrain_core::catalog::ShardIndexEntry::from_written(
+                &written[0],
+            )],
+        )
+        .unwrap();
+        QueryDb::rebuild(&repo).unwrap();
+        // Connect after the rebuild: rebuild deletes and recreates the DB
+        // file, so a connection opened earlier would see the stale file.
+        let conn = QueryDb::connect(&repo).unwrap();
+
+        let store = StagingStore::new(&repo).unwrap();
+        store
+            .write_fragment(&SessionFragment {
+                session_id: "g-new".into(),
+                records: vec![session_rec("g-new", 900, "pig", "Staged")],
+            })
+            .unwrap();
+
+        let mut st = SessionsState::default();
+        st.reload(&conn, Some(&store));
+        assert!(st.error.is_none(), "{:?}", st.error);
+        assert_eq!(st.total, 2);
+        // Newest first; the staged row is merged and marked.
+        assert_eq!(st.rows.len(), 2);
+        assert_eq!(st.rows[0].session_id, "g-new");
+        assert!(st.rows[0].staged);
+        assert_eq!(st.rows[1].session_id, "s-sealed");
+        assert!(!st.rows[1].staged);
+
+        // The source cycle filters staged rows too.
+        st.source_cycle = 1; // pi only
+        st.reload(&conn, Some(&store));
+        assert_eq!(st.rows.len(), 1);
+        assert_eq!(st.rows[0].session_id, "s-sealed");
+        assert_eq!(st.total, 1);
+
+        // Without a staging store the list is DB-only (unchanged behavior).
+        st.source_cycle = 0;
+        st.reload(&conn, None);
+        assert_eq!(st.rows.len(), 1);
+        assert_eq!(st.total, 1);
     }
 }

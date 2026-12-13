@@ -2,10 +2,13 @@
 //!
 //! Runs FTS queries through `atrain_core::search` (query layer only),
 //! paginates hits, and jumps to the correct detail row on Enter: the hit's
-//! message is located in the detail timeline and selected.
+//! message is located in the detail timeline and selected. Sealed sessions
+//! come from the query DB; staged (not yet sealed) sessions are matched
+//! against their fragments and appended after the DB hits.
 
 use atrain_core::query::QueryConnection;
 use atrain_core::search::{SearchHit, SearchRequest};
+use atrain_core::staging::StagingStore;
 
 /// Hits per page in the results list.
 pub const PAGE: u64 = 20;
@@ -22,8 +25,9 @@ pub struct SearchState {
 }
 
 impl SearchState {
-    /// Run the query (empty query = match-all browse).
-    pub fn run(&mut self, conn: &QueryConnection) {
+    /// Run the query (empty query = match-all browse). Staged sessions are
+    /// matched against their fragments and appended after the DB hits.
+    pub fn run(&mut self, conn: &QueryConnection, store: Option<&StagingStore>) {
         let req = SearchRequest {
             query: if self.query.trim().is_empty() {
                 "*".into()
@@ -34,16 +38,23 @@ impl SearchState {
             offset: Some(self.offset),
             ..Default::default()
         };
-        match atrain_core::search::search(conn, &req) {
+        let result = match store {
+            Some(store) => atrain_core::search::search_with_staged(conn, store, &req),
+            None => atrain_core::search::search(conn, &req),
+        };
+        match result {
             Ok(hits) => {
-                self.total = atrain_core::search::count_matches(
-                    conn,
-                    &SearchRequest {
-                        query: req.query.clone(),
-                        ..Default::default()
-                    },
-                )
-                .unwrap_or(0);
+                let count_req = SearchRequest {
+                    query: req.query.clone(),
+                    ..Default::default()
+                };
+                self.total = match store {
+                    Some(store) => {
+                        atrain_core::search::count_matches_with_staged(conn, store, &count_req)
+                            .unwrap_or(0)
+                    }
+                    None => atrain_core::search::count_matches(conn, &count_req).unwrap_or(0),
+                };
                 self.hits = hits;
                 self.selected = self.selected.min(self.hits.len().saturating_sub(1));
                 self.error = None;

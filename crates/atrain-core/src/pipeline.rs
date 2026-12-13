@@ -26,6 +26,9 @@ pub struct IngestReport {
     pub outside_repo: usize,
     /// Files that failed to parse (skipped, scan continues).
     pub errors: usize,
+    /// Sessions staged incrementally: the file only grew since the last
+    /// scan, so just the records not already sealed were staged.
+    pub incremental: usize,
 }
 
 /// Only this repo's folder is archived: a session is in scope when its
@@ -184,12 +187,19 @@ pub fn run_with_progress(
                     if !in_repo_scope(&frag, &repo.root) {
                         report.outside_repo += 1;
                         let offset = ingest::complete_prefix_end(path, 0)?;
-                        let c = ingest::cursor_for(
+                        let mut c = ingest::cursor_for(
                             d,
                             ingest::prefix_hash(path)?,
                             offset,
                             Some(frag.session_id.clone()),
                         );
+                        // Out of scope, not unsealed: keep whatever of this
+                        // session is already archived for when it comes back.
+                        c.archived_records = cursors
+                            .files
+                            .get(&key)
+                            .map(|prev| prev.archived_records)
+                            .unwrap_or(0);
                         cursors.files.insert(key, c);
                         continue;
                     }
@@ -198,14 +208,43 @@ pub fn run_with_progress(
                         redact_record(r);
                     }
                     let session_id = frag.session_id.clone();
+                    // Incremental staging: when the file only grew since the
+                    // last scan, `archived_records` says how much of this
+                    // session already lives in shards, so only the delta is
+                    // staged (the leading session record is always kept so
+                    // the fragment stays self-describing). A full reparse
+                    // resets the counter: after a rewrite the prefix mapping
+                    // cannot be trusted, and restaging everything may
+                    // duplicate records but never drops any.
+                    let archived = match action {
+                        ScanAction::Append { .. } => cursors
+                            .files
+                            .get(&key)
+                            .map(|prev| prev.archived_records)
+                            .unwrap_or(0),
+                        _ => 0,
+                    };
+                    let skip = usize::try_from(archived)
+                        .ok()
+                        .filter(|n| *n > 0 && *n < frag.records.len())
+                        .map(|n| n + 1)
+                        .unwrap_or(0);
+                    if skip > 0 {
+                        let mut kept = Vec::with_capacity(frag.records.len() - skip + 1);
+                        kept.push(frag.records[0].clone());
+                        kept.extend_from_slice(&frag.records[skip..]);
+                        frag.records = kept;
+                        report.incremental += 1;
+                    }
                     store.write_fragment(&frag)?;
                     let offset = ingest::complete_prefix_end(path, 0)?;
-                    let c = ingest::cursor_for(
+                    let mut c = ingest::cursor_for(
                         d,
                         ingest::prefix_hash(path)?,
                         offset,
                         Some(session_id.clone()),
                     );
+                    c.archived_records = if skip > 0 { archived } else { 0 };
                     cursors.files.insert(key, c);
                     if seen_sessions.insert(session_id) {
                         report.new_sessions += 1;
@@ -406,6 +445,150 @@ mod tests {
             }
         }
         assert!(found, "appended message not present in staged fragments");
+    }
+
+    #[test]
+    fn ingest_stages_only_the_incremental_records_after_a_seal() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        let sess = tmp.path().join("sessions");
+        scoped_fixtures(&fixture_root(), &sess, &repo_root);
+        let manifest_toml = format!(
+            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            serde_json::to_string(&sess.display().to_string()).unwrap()
+        );
+        std::fs::create_dir_all(&repo_root).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+
+        let external_id = "11111111-1111-4111-8111-111111111111";
+        let record_id = |r: &crate::model::Record| -> Option<String> {
+            use crate::model::Record;
+            match r {
+                Record::Session(s) => Some(s.id.clone()),
+                Record::Message(m) => Some(m.id.clone()),
+                Record::Part(p) => Some(p.id.clone()),
+                _ => None,
+            }
+        };
+
+        // First pass: a fresh parse stages each session in full.
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.re_parsed, 3);
+        assert_eq!(r1.incremental, 0);
+        let store = StagingStore::new(&repo).unwrap();
+        // The archive id is derived from the source root, so resolve
+        // session-01 by its external id rather than hardcoding it.
+        let sid = store
+            .list_fragments()
+            .unwrap()
+            .iter()
+            .find(|f| {
+                f.records.first().and_then(|r| match r {
+                    crate::model::Record::Session(s) => s.external_id.as_deref(),
+                    _ => None,
+                }) == Some(external_id)
+            })
+            .map(|f| f.session_id.clone())
+            .expect("session-01 staged");
+        let full = store.read_fragment(&sid).unwrap().expect("staged");
+        let sealed_ids: Vec<String> = full.records.iter().filter_map(record_id).collect();
+        assert!(sealed_ids.len() > 2, "fixture should hold several records");
+
+        // Seal: staging empties into a shard and the cursors learn how much
+        // of each session now lives in the archive.
+        let seal = crate::seal::seal_staged(&repo, None, false).unwrap();
+        assert!(seal.sessions_sealed >= 3, "{seal:?}");
+        assert!(store.list_fragments().unwrap().is_empty());
+        let cursors = crate::staging::CursorState::load(&repo).unwrap();
+        let archived: u64 = cursors.files.values().map(|c| c.archived_records).sum();
+        assert!(archived > 0, "seal must record what it archived");
+
+        // The file grows: only the new records are staged this time.
+        let target = sess.join("example-project").join("session-01.jsonl");
+        let extra = serde_json::json!({
+            "type": "message",
+            "id": "e9999",
+            "parentId": "e0003",
+            "timestamp": "2026-11-01T02:00:00.000Z",
+            "message": {
+                "role": "user",
+                "content": [{"type": "text", "text": "appended message"}]
+            }
+        });
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&target)
+            .unwrap();
+        f.write_all(format!("{extra}\n").as_bytes()).unwrap();
+        drop(f);
+
+        let r2 = run(&repo, None).unwrap();
+        assert_eq!(r2.appended, 1, "{r2:?}");
+        assert_eq!(
+            r2.incremental, 1,
+            "expected one incremental session: {r2:?}"
+        );
+
+        // The fragment holds the leading session record plus exactly the
+        // appended message and its text part — not the whole session again.
+        let delta = store.read_fragment(&sid).unwrap().expect("re-staged");
+        assert!(matches!(
+            delta.records.first(),
+            Some(crate::model::Record::Session(_))
+        ));
+        let delta_ids: Vec<String> = delta.records.iter().filter_map(record_id).collect();
+        assert_eq!(
+            delta.records.len(),
+            3,
+            "session + message + part: {delta_ids:?}"
+        );
+        assert!(
+            delta.records.iter().any(|r| matches!(
+                r,
+                crate::model::Record::Part(p) if p.text.as_deref() == Some("appended message")
+            )),
+            "appended message missing: {delta_ids:?}"
+        );
+        // Nothing that was sealed is staged again — except the session
+        // record, which every fragment carries so it stays self-describing.
+        let sealed_body: Vec<String> = full
+            .records
+            .iter()
+            .filter(|r| !matches!(r, crate::model::Record::Session(_)))
+            .filter_map(record_id)
+            .collect();
+        assert!(!sealed_body.is_empty());
+        for id in &sealed_body {
+            assert!(
+                !delta_ids.contains(id),
+                "sealed record {id} was staged again"
+            );
+        }
+
+        // The delta seals cleanly into its own shard: a session that grew
+        // must not collide with the shard that already holds it.
+        let seal2 = crate::seal::seal_staged(&repo, None, false).unwrap();
+        assert_eq!(seal2.sessions_sealed, 1, "{seal2:?}");
+        assert_ne!(seal2.shards[0].shard_id, seal.shards[0].shard_id);
+        assert!(store.list_fragments().unwrap().is_empty());
+
+        // A rewrite of the file invalidates the prefix mapping: everything
+        // is staged again rather than risk dropping a changed record.
+        let text = std::fs::read_to_string(&target).unwrap();
+        std::fs::write(&target, text.replace("appended message", "rewritten")).unwrap();
+        let r3 = run(&repo, None).unwrap();
+        assert!(r3.re_parsed >= 1, "{r3:?}");
+        assert_eq!(
+            r3.incremental, 0,
+            "a reparse must not claim a delta: {r3:?}"
+        );
+        let restaged = store.read_fragment(&sid).unwrap().unwrap();
+        assert!(
+            restaged.records.len() > delta.records.len(),
+            "a reparse stages the whole session again"
+        );
     }
 
     #[test]

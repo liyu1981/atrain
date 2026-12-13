@@ -48,12 +48,13 @@ pub fn part_id(message_id: Uuid, seq: u64, kind: &str) -> Uuid {
 
 /// `shard_id = uuidv5("atrain/shard", author_hash + ":" + sorted session specs)`.
 ///
-/// Sessions are sorted by (session_id, source_root) and joined with `|` so the
-/// same author + same sessions always produce the same UUID v5.
+/// A spec is (session_id, content hash); specs are joined with `|` so the
+/// same author + same content always produce the same UUID v5, while a
+/// session that gained records produces a different one.
 pub fn shard_id(author_hash: &str, sessions: &[(String, String)]) -> Uuid {
     let mut specs: Vec<String> = sessions
         .iter()
-        .map(|(id, root)| format!("{id}:{root}"))
+        .map(|(id, detail)| format!("{id}:{detail}"))
         .collect();
     specs.sort();
     v5("atrain/shard", &format!("{author_hash}:{}", specs.join("|")))
