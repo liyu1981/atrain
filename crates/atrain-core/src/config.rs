@@ -470,6 +470,11 @@ impl Repo {
         self.root.join(&self.manifest.archive.shard_dir)
     }
 
+    /// `<root>/atrain/atrain.toml` — the manifest itself.
+    pub fn manifest_path(&self) -> PathBuf {
+        self.root.join("atrain").join("atrain.toml")
+    }
+
     pub fn index_path(&self) -> PathBuf {
         self.root.join(&self.manifest.archive.index_file)
     }
@@ -573,6 +578,83 @@ fn canonicalize_or_abs(p: &Path) -> Result<PathBuf> {
     }
 }
 
+/// The project's own metadata, read from the manifest files in `root`.
+/// A freshly created `atrain.toml` uses it for its `[project]` block so a
+/// new archive describes its project instead of atrain itself.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ProjectMeta {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub license: Option<String>,
+}
+
+/// Read `package.json`, `pyproject.toml` and `Cargo.toml` — the project's
+/// description of itself. Each file fills the fields it has; later files
+/// only fill what is still missing. Purely local: no network, no host API.
+pub fn project_meta(root: &Path) -> ProjectMeta {
+    let mut meta = ProjectMeta::default();
+
+    if let Ok(text) = std::fs::read_to_string(root.join("package.json"))
+        && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text)
+    {
+        take_str(&mut meta.name, v.get("name").and_then(|x| x.as_str()));
+        take_str(
+            &mut meta.description,
+            v.get("description").and_then(|x| x.as_str()),
+        );
+        take_str(&mut meta.license, v.get("license").and_then(|x| x.as_str()));
+    }
+
+    for (file, sections) in [
+        (
+            "pyproject.toml",
+            &[&["project"][..], &["tool", "poetry"][..]][..],
+        ),
+        ("Cargo.toml", &[&["package"][..]][..]),
+    ] {
+        let Ok(text) = std::fs::read_to_string(root.join(file)) else {
+            continue;
+        };
+        let Ok(value) = text.parse::<toml::Value>() else {
+            continue;
+        };
+        for path in sections {
+            let Some(table) = toml_section(&value, path) else {
+                continue;
+            };
+            take_str(&mut meta.name, table.get("name").and_then(|x| x.as_str()));
+            take_str(
+                &mut meta.description,
+                table.get("description").and_then(|x| x.as_str()),
+            );
+            take_str(
+                &mut meta.license,
+                table.get("license").and_then(|x| x.as_str()),
+            );
+        }
+    }
+    meta
+}
+
+/// Fill `slot` once, ignoring empty values.
+fn take_str(slot: &mut Option<String>, value: Option<&str>) {
+    if slot.is_none()
+        && let Some(v) = value
+        && !v.trim().is_empty()
+    {
+        *slot = Some(v.trim().to_string());
+    }
+}
+
+/// Walk a dotted table path (`["tool", "poetry"]`) through a TOML value.
+fn toml_section<'a>(value: &'a toml::Value, path: &[&str]) -> Option<&'a toml::Value> {
+    let mut current = value;
+    for segment in path {
+        current = current.get(*segment)?;
+    }
+    Some(current)
+}
+
 /// Ensure `<root>/.gitignore` ignores `/.atrain/`, appending the rule (plus
 /// transient SQLite patterns) when missing. Idempotent; returns whether the
 /// file changed.
@@ -671,5 +753,76 @@ manifest_version = 1
         let tmp = tempfile::tempdir().unwrap();
         let err = Repo::open(tmp.path()).unwrap_err();
         assert!(matches!(err, Error::NotInitialized(_)));
+    }
+
+    #[test]
+    fn project_meta_reads_the_projects_own_manifests() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        // Nothing to read: every field stays unset.
+        assert_eq!(project_meta(root), ProjectMeta::default());
+
+        std::fs::write(
+            root.join("package.json"),
+            r#"{"name":"suwu","description":"A terminal thing","license":"MIT"}"#,
+        )
+        .unwrap();
+        let meta = project_meta(root);
+        assert_eq!(meta.name.as_deref(), Some("suwu"));
+        assert_eq!(meta.description.as_deref(), Some("A terminal thing"));
+        assert_eq!(meta.license.as_deref(), Some("MIT"));
+    }
+
+    #[test]
+    fn project_meta_falls_back_across_manifest_formats() {
+        // Rust: [package] in Cargo.toml.
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join("Cargo.toml"),
+            "[package]\nname = \"atrain\"\ndescription = \"Agent Trajectory Index\"\nlicense = \"MIT\"\n",
+        )
+        .unwrap();
+        let meta = project_meta(tmp.path());
+        assert_eq!(meta.name.as_deref(), Some("atrain"));
+        assert_eq!(meta.description.as_deref(), Some("Agent Trajectory Index"));
+        assert_eq!(meta.license.as_deref(), Some("MIT"));
+
+        // Python: [project], with [tool.poetry] as the older fallback.
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join("pyproject.toml"),
+            "[project]\nname = \"suwu\"\ndescription = \"A terminal thing\"\n",
+        )
+        .unwrap();
+        let meta = project_meta(tmp.path());
+        assert_eq!(meta.name.as_deref(), Some("suwu"));
+        assert_eq!(meta.description.as_deref(), Some("A terminal thing"));
+        assert!(meta.license.is_none());
+
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join("pyproject.toml"),
+            "[tool.poetry]\nname = \"old-name\"\ndescription = \"old desc\"\n",
+        )
+        .unwrap();
+        let meta = project_meta(tmp.path());
+        assert_eq!(meta.name.as_deref(), Some("old-name"));
+        assert_eq!(meta.description.as_deref(), Some("old desc"));
+    }
+
+    #[test]
+    fn project_meta_ignores_non_string_and_empty_values() {
+        let tmp = tempfile::tempdir().unwrap();
+        // PEP 639 spells license as a table, not a string: skip it rather
+        // than write garbage into the manifest.
+        std::fs::write(
+            tmp.path().join("pyproject.toml"),
+            "[project]\nname = \"x\"\ndescription = \"\"\nlicense = {text = \"MIT\"}\n",
+        )
+        .unwrap();
+        let meta = project_meta(tmp.path());
+        assert_eq!(meta.name.as_deref(), Some("x"));
+        assert!(meta.description.is_none(), "empty string is not a value");
+        assert!(meta.license.is_none(), "a table is not a license string");
     }
 }

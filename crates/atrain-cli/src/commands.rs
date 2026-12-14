@@ -118,6 +118,26 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
 
     let author_hash = atrain_core::config::Repo::author_hash(&author_name, &author_email);
 
+    // The [project] block describes this folder's project, not atrain. The
+    // name and repository come from the branch's upstream remote when it
+    // tracks one (otherwise from the local project); description and
+    // license come from the project's own manifest files.
+    let upstream = upstream_remote(&root).and_then(|remote| remote_url(&root, &remote));
+    let project = atrain_core::config::project_meta(&root);
+    let project_name = upstream
+        .as_deref()
+        .and_then(repo_name_from_url)
+        .or_else(|| project.name.clone())
+        .unwrap_or_else(|| local_folder_name(&root));
+    let project_repository = upstream
+        .clone()
+        .or_else(|| git_origin_url(&root))
+        .unwrap_or_default();
+    let p_name = toml_string(&project_name);
+    let p_description = toml_string(project.description.as_deref().unwrap_or(""));
+    let p_repository = toml_string(&project_repository);
+    let p_license = toml_string(project.license.as_deref().unwrap_or(""));
+
     let manifest_dir = root.join("atrain");
     let manifest_path = manifest_dir.join("atrain.toml");
     if !manifest_path.exists() {
@@ -132,10 +152,10 @@ email = "{author_email}"
 hash = "{author_hash}"
 
 [project]
-name = "atrain"
-description = "Agent Trajectory Index"
-repository = "https://github.com/atrain/atrain"
-license = "MIT"
+name = {p_name}
+description = {p_description}
+repository = {p_repository}
+license = {p_license}
 
 [tool]
 schema_version = 1
@@ -254,16 +274,131 @@ commit_prefix = "atrain: "
         }
     }
 
+    // What this archive is and who its current author is, read back from
+    // the manifest so a human or an agent sees it without opening the file
+    // (and so a re-init reports what is actually recorded, not what would
+    // have been written).
+    let project = &repo.manifest.project;
+    let (cur_name, cur_email, cur_hash) = repo.committer_identity();
+
     if !quiet && !json_mode {
         println!("initialized atrain archive at {}", root.display());
         for c in &created {
             println!("  created {c}");
         }
+        println!(
+            "  project: {}",
+            project
+                .name
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .unwrap_or("-")
+        );
+        for (label, value) in [
+            ("description", project.description.as_deref()),
+            ("repository", project.repository.as_deref()),
+            ("license", project.license.as_deref()),
+        ] {
+            if let Some(v) = value.filter(|s| !s.is_empty()) {
+                println!("  {label}: {v}");
+            }
+        }
+        println!("  author: {cur_name} <{cur_email}> ({cur_hash})");
         for w in &warnings {
             eprintln!("warning: {w}");
         }
     }
-    Ok(json!({"root": root.display().to_string(), "created": created, "warnings": warnings}))
+
+    Ok(json!({
+        "root": root.display().to_string(),
+        "created": created,
+        "project": {
+            "name": project.name.clone().unwrap_or_default(),
+            "description": project.description.clone().unwrap_or_default(),
+            "repository": project.repository.clone().unwrap_or_default(),
+            "license": project.license.clone().unwrap_or_default(),
+        },
+        "author": {"name": cur_name, "email": cur_email, "hash": cur_hash},
+        "warnings": warnings,
+    }))
+}
+
+/// The remote the current branch tracks (`origin/master` → `origin`), or
+/// `None` when the branch has no upstream or `root` is not a git worktree.
+fn upstream_remote(root: &Path) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .current_dir(root)
+        .args([
+            "rev-parse",
+            "--abbrev-ref",
+            "--symbolic-full-name",
+            "@{upstream}",
+        ])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let full = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let remote = full.split('/').next()?.to_string();
+    (!remote.is_empty() && remote != full).then_some(remote)
+}
+
+/// A remote's URL as a browsable link: ssh remotes become https and a
+/// trailing `.git` is dropped. `None` when the remote does not exist.
+fn remote_url(root: &Path, remote: &str) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .current_dir(root)
+        .args(["remote", "get-url", remote])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if url.is_empty() {
+        return None;
+    }
+    Some(normalize_remote_url(&url))
+}
+
+/// The `origin` remote's URL (see [`remote_url`]).
+fn git_origin_url(root: &Path) -> Option<String> {
+    remote_url(root, "origin")
+}
+
+/// The repository's own name from its URL: `…/owner/suwu` → `suwu`.
+fn repo_name_from_url(url: &str) -> Option<String> {
+    let name = url.trim_end_matches('/').rsplit('/').next()?;
+    let name = name.trim_end_matches(".git");
+    (!name.is_empty() && !name.contains(':')).then(|| name.to_string())
+}
+
+/// The folder the archive lives in — the local project's name of last
+/// resort when neither a remote nor a project manifest provides one.
+fn local_folder_name(root: &Path) -> String {
+    root.file_name()
+        .map(|n| n.to_string_lossy().trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "project".into())
+}
+
+/// Quote a value as a TOML basic string: JSON string escapes are a valid
+/// subset, so a description containing quotes or newlines cannot break the
+/// manifest.
+fn toml_string(value: &str) -> String {
+    serde_json::to_string(value).unwrap_or_else(|_| format!("\"{value}\""))
+}
+
+/// `git@host:owner/repo.git` → `https://host/owner/repo`; any other remote
+/// only loses its `.git` suffix.
+fn normalize_remote_url(url: &str) -> String {
+    if let Some(rest) = url.strip_prefix("git@")
+        && let Some((host, path)) = rest.split_once(':')
+    {
+        return format!("https://{host}/{}", path.trim_end_matches(".git"));
+    }
+    url.trim_end_matches(".git").to_string()
 }
 
 /// Scan configured sources into staging (ingest pipeline).
@@ -1128,4 +1263,48 @@ pub fn annotations_list(
         }
     }
     Ok(json!({ "annotations": items, "shown": items.len() }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remote_urls_become_browsable_links() {
+        assert_eq!(
+            normalize_remote_url("git@github.com:liyu1981/suwu-dev.git"),
+            "https://github.com/liyu1981/suwu-dev"
+        );
+        assert_eq!(
+            normalize_remote_url("https://github.com/atrain/atrain.git"),
+            "https://github.com/atrain/atrain"
+        );
+        assert_eq!(
+            normalize_remote_url("https://example.com/x"),
+            "https://example.com/x"
+        );
+    }
+
+    #[test]
+    fn repo_names_come_from_remote_urls() {
+        assert_eq!(
+            repo_name_from_url("https://github.com/liyu1981/suwu"),
+            Some("suwu".into())
+        );
+        // An unnormalised scp-style URL still yields the repository name.
+        assert_eq!(
+            repo_name_from_url("git@github.com:liyu1981/suwu.git"),
+            Some("suwu".into())
+        );
+        // A bare host:repo with no path is not a project name.
+        assert_eq!(repo_name_from_url("git@host:repo"), None);
+        assert_eq!(repo_name_from_url(""), None);
+    }
+
+    #[test]
+    fn manifest_strings_survive_quotes_and_newlines() {
+        assert_eq!(toml_string("plain"), "\"plain\"");
+        assert_eq!(toml_string("say \"hi\"\nnext"), "\"say \\\"hi\\\"\\nnext\"");
+        assert_eq!(toml_string(""), "\"\"");
+    }
 }

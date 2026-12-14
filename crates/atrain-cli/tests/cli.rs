@@ -49,6 +49,151 @@ fn init_creates_manifest_dirs_and_catalogs() {
 }
 
 #[test]
+fn init_writes_the_projects_own_identity() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("suwu-dev");
+    std::fs::create_dir_all(&root).unwrap();
+    // A project with its own name and its own origin remote.
+    std::process::Command::new("git")
+        .arg("init")
+        .arg(&root)
+        .output()
+        .unwrap();
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    git(&["config", "user.email", "test@test.test"]);
+    git(&["config", "user.name", "test"]);
+    git(&[
+        "remote",
+        "add",
+        "origin",
+        "git@github.com:liyu1981/suwu-dev.git",
+    ]);
+
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+
+    let manifest = std::fs::read_to_string(root.join("atrain").join("atrain.toml")).unwrap();
+    assert!(manifest.contains("name = \"suwu-dev\""), "{manifest}");
+    assert!(
+        manifest.contains("repository = \"https://github.com/liyu1981/suwu-dev\""),
+        "{manifest}"
+    );
+    // It must not describe atrain's own project.
+    assert!(!manifest.contains("github.com/atrain/atrain"), "{manifest}");
+    assert!(!manifest.contains("Agent Trajectory Index"), "{manifest}");
+}
+
+#[test]
+fn init_prints_project_and_author() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("suwu-dev");
+    std::fs::create_dir_all(&root).unwrap();
+    std::process::Command::new("git")
+        .arg("init")
+        .arg(&root)
+        .output()
+        .unwrap();
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    git(&["config", "user.email", "liyu1981@gmail.com"]);
+    git(&["config", "user.name", "Yu Li"]);
+
+    // Human output ends with the project and the current author.
+    let out = atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let out = String::from_utf8_lossy(&out);
+    assert!(out.contains("project: suwu-dev"), "{out}");
+    assert!(
+        out.contains("author: Yu Li <liyu1981@gmail.com> ("),
+        "{out}"
+    );
+
+    // The JSON envelope carries the same facts for agents, on a re-init
+    // too (the values are read back from the manifest, not recomputed).
+    let v = run_json(&["--repo", root.to_str().unwrap(), "--json", "init"]);
+    let data = &v["data"];
+    assert_eq!(data["project"]["name"], "suwu-dev");
+    assert_eq!(data["project"]["description"], "");
+    assert_eq!(data["author"]["name"], "Yu Li");
+    assert_eq!(data["author"]["email"], "liyu1981@gmail.com");
+    assert!(!data["author"]["hash"].as_str().unwrap().is_empty(), "{v}");
+}
+
+#[test]
+fn init_takes_identity_from_the_tracking_remote() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("suwu-dev");
+    std::fs::create_dir_all(&root).unwrap();
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    std::process::Command::new("git")
+        .arg("init")
+        .arg(&root)
+        .output()
+        .unwrap();
+    git(&["config", "user.email", "test@test.test"]);
+    git(&["config", "user.name", "test"]);
+    git(&["commit", "--allow-empty", "-m", "init"]);
+    git(&[
+        "remote",
+        "add",
+        "origin",
+        "git@github.com:liyu1981/suwu.git",
+    ]);
+    // Make master track origin/master without touching the network.
+    git(&["update-ref", "refs/remotes/origin/master", "HEAD"]);
+    git(&["branch", "--set-upstream-to=origin/master"]);
+    // …and let the project describe itself.
+    std::fs::write(
+        root.join("package.json"),
+        r#"{"name":"suwu","description":"A terminal thing","license":"MIT"}"#,
+    )
+    .unwrap();
+
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+
+    let manifest = std::fs::read_to_string(root.join("atrain").join("atrain.toml")).unwrap();
+    // Upstream wins over the folder name; the rest comes from the project.
+    assert!(manifest.contains("name = \"suwu\""), "{manifest}");
+    assert!(
+        manifest.contains("description = \"A terminal thing\""),
+        "{manifest}"
+    );
+    assert!(manifest.contains("license = \"MIT\""), "{manifest}");
+    assert!(
+        manifest.contains("repository = \"https://github.com/liyu1981/suwu\""),
+        "{manifest}"
+    );
+    assert!(!manifest.contains("github.com/atrain/atrain"), "{manifest}");
+}
+
+#[test]
 fn init_is_idempotent() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().to_str().unwrap();

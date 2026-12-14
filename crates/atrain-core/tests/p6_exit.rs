@@ -145,6 +145,48 @@ fn git_check_fails_without_gitattributes() {
 }
 
 /// Seal the staged fixtures, then commit with a message; returns the report.
+#[test]
+fn git_commit_takes_the_manifest_media_and_gitignore() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = init_git_repo(dir.path());
+    // What `atrain init` leaves behind for the archive to be committed with:
+    // the manifest, the media packs and the ignore rules it appended.
+    std::fs::create_dir_all(dir.path().join("atrain/media")).unwrap();
+    std::fs::write(dir.path().join("atrain/media/pack.pack.zst"), b"blob").unwrap();
+
+    stage_two_sessions(&repo);
+    let report = seal_and_commit(&repo, "test: archive setup");
+    assert!(report.committed, "{report:?}");
+    for want in ["atrain/atrain.toml", "atrain/media", ".gitignore"] {
+        assert!(
+            report.staged.iter().any(|p| p == want),
+            "{want} not staged: {:?}",
+            report.staged
+        );
+    }
+
+    // …and they are actually tracked afterwards.
+    let ls = Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .args([
+            "ls-files",
+            "atrain/atrain.toml",
+            "atrain/media",
+            ".gitignore",
+        ])
+        .output()
+        .unwrap();
+    let tracked = String::from_utf8_lossy(&ls.stdout).to_string();
+    for want in [
+        "atrain/atrain.toml",
+        "atrain/media/pack.pack.zst",
+        ".gitignore",
+    ] {
+        assert!(tracked.contains(want), "{want} not tracked: {tracked}");
+    }
+}
+
 fn seal_and_commit(repo: &Repo, message: &str) -> atrain_core::git::CommitReport {
     atrain_core::seal::seal_staged(repo, None, false).unwrap();
     git_commit_cmd(repo, Some(message)).unwrap()

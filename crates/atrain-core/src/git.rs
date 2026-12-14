@@ -1,7 +1,9 @@
 //! Git automation for the single-writer archive (Phase 6, P6-1).
 //!
 //! `git commit` = the one atrain git command: LFS-aware, stages pending
-//! shards/catalogs/.gitattributes, commits with `-m` or the git editor.
+//! archive data (shards, catalogs, manifest, media, `.gitattributes`, and
+//! `.gitignore` while its pending change is atrain's own), commits with
+//! `-m` or the git editor.
 //! Pull and push are plain git commands and are deliberately not wrapped.
 //! Scan and seal stay separate, explicit commands (`atrain scan`,
 //! `atrain seal`); the archive loop composes them:
@@ -87,18 +89,36 @@ impl Drop for LockGuard {
 
 /// `git commit`: the one atrain git command. Ensures git-lfs is configured
 /// for this repo, runs preflight, stages pending archive data (shards +
-/// catalogs + `.gitattributes` — never a blanket `git add -A`, so unrelated
-/// files stay untouched), and commits with `message` or lets git open the
-/// editor. Pull/push are plain git commands, not wrapped here.
+/// catalogs + manifest + media + `.gitattributes`, and `.gitignore` while
+/// its pending change is atrain's own — never a blanket `git add -A`, so
+/// unrelated files stay untouched), and commits with `message` or lets git
+/// open the editor. Pull/push are plain git commands, not wrapped here.
 pub fn git_commit_cmd(repo: &Repo, message: Option<&str>) -> Result<CommitReport> {
     let _guard = LockGuard::acquire(repo)?;
 
-    // Collect the paths to stage: the whole shard dir (picks up new and
-    // modified shards, and removals), the catalogs, and .gitattributes.
+    // A git worktree is required — say so plainly instead of failing later
+    // behind an opaque LFS error.
+    let inside = Command::new("git")
+        .arg("-C")
+        .arg(&repo.root)
+        .args(["rev-parse", "--is-inside-work-tree"])
+        .output()
+        .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "true")
+        .unwrap_or(false);
+    if !inside {
+        return Err(Error::Git(format!(
+            "{} is not a git worktree; run `git init` first",
+            repo.root.display()
+        )));
+    }
+
+    // Collect the paths to stage: the shard dir (new, modified and removed
+    // shards), the catalogs, the files `atrain init` creates, and
+    // .gitattributes.
     let mut to_add: Vec<String> = Vec::new();
     let shard_dir = repo.shard_dir();
     if shard_dir.is_dir() {
-        to_add.push(repo_path(repo, &shard_dir)?);
+        push_staged(&mut to_add, repo_path(repo, &shard_dir)?);
     }
     let mut catalogs = vec![repo.index_path(), repo.sessions_path()];
     if let Ok(path) = repo.annotations_path() {
@@ -106,12 +126,29 @@ pub fn git_commit_cmd(repo: &Repo, message: Option<&str>) -> Result<CommitReport
     }
     for path in catalogs {
         if path.exists() {
-            to_add.push(repo_path(repo, &path)?);
+            push_staged(&mut to_add, repo_path(repo, &path)?);
         }
+    }
+    // The manifest and the media packs: archive data that only a blanket
+    // `git add -A` used to pick up, so a fresh `atrain init` could not be
+    // committed with the archive it defines.
+    let manifest = repo.manifest_path();
+    if manifest.exists() {
+        push_staged(&mut to_add, repo_path(repo, &manifest)?);
+    }
+    let media_dir = repo.media_dir();
+    if media_dir.is_dir() {
+        push_staged(&mut to_add, repo_path(repo, &media_dir)?);
     }
     let gitattributes = repo.root.join(".gitattributes");
     if gitattributes.exists() {
-        to_add.push(".gitattributes".into());
+        push_staged(&mut to_add, ".gitattributes".into());
+    }
+    // `.gitignore`: `atrain init` appends the `.atrain/` block. Stage it
+    // only while every pending change in it is atrain's own, so the commit
+    // never sweeps unrelated ignore rules the project edited.
+    if gitignore_pending_is_atrain_only(&repo.root) {
+        push_staged(&mut to_add, ".gitignore".into());
     }
 
     // Nothing to stage at all (fresh repo, no archive data yet): no-op.
@@ -319,6 +356,71 @@ fn repo_path(repo: &Repo, path: &std::path::Path) -> Result<String> {
         })
 }
 
+/// Add `path` to the staging list unless an entry already covers it, so a
+/// directory absorbs the paths beneath it instead of listing them twice.
+fn push_staged(to_add: &mut Vec<String>, path: String) {
+    if to_add
+        .iter()
+        .any(|e| path == *e || path.starts_with(&format!("{e}/")))
+    {
+        return;
+    }
+    to_add.push(path);
+}
+
+/// True when the pending `.gitignore` changes are only the rules atrain
+/// itself manages (the block `config::ensure_gitignore_rule` appends).
+/// Unrelated ignore rules the project edited stay unstaged for the user.
+fn gitignore_pending_is_atrain_only(root: &std::path::Path) -> bool {
+    let path = root.join(".gitignore");
+    if !path.exists() {
+        return false;
+    }
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(args)
+            .output()
+            .ok()
+    };
+    // Untracked: stage it only when atrain is all that is in it.
+    let tracked = git(&["ls-files", "--error-unmatch", "--", ".gitignore"])
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !tracked {
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        return text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .all(atrain_gitignore_line);
+    }
+    // Tracked: inspect the pending diff (staged and unstaged).
+    let Some(out) = git(&["diff", "HEAD", "--", ".gitignore"]) else {
+        return false;
+    };
+    let patch = String::from_utf8_lossy(&out.stdout);
+    let changed: Vec<&str> = patch
+        .lines()
+        .filter(|l| {
+            (l.starts_with('+') || l.starts_with('-'))
+                && !l.starts_with("+++")
+                && !l.starts_with("---")
+        })
+        .map(|l| l[1..].trim())
+        .collect();
+    !changed.is_empty() && changed.iter().all(|l| atrain_gitignore_line(l))
+}
+
+/// One of the lines `config::ensure_gitignore_rule` writes.
+fn atrain_gitignore_line(line: &str) -> bool {
+    matches!(
+        line,
+        "" | "# atrain local state" | "/.atrain/" | ".atrain/" | "*.db-wal" | "*.db-shm"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,6 +441,42 @@ mod tests {
     }
 
     #[test]
+    fn gitignore_is_staged_only_while_pending_changes_are_atrains() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        Command::new("git").arg("init").arg(root).output().unwrap();
+        let git = |args: &[&str]| {
+            Command::new("git")
+                .arg("-C")
+                .arg(root)
+                .args(args)
+                .output()
+                .unwrap()
+        };
+        git(&["config", "user.email", "test@test.test"]);
+        git(&["config", "user.name", "test"]);
+
+        // A project's own ignore rules, committed.
+        let path = root.join(".gitignore");
+        std::fs::write(&path, "target/\n").unwrap();
+        git(&["add", ".gitignore"]);
+        git(&["commit", "-m", "base"]);
+        assert!(!gitignore_pending_is_atrain_only(root), "nothing pending");
+
+        // atrain's own block: safe to take.
+        let mut text = std::fs::read_to_string(&path).unwrap();
+        text.push_str("\n# atrain local state\n/.atrain/\n*.db-wal\n*.db-shm\n");
+        std::fs::write(&path, text).unwrap();
+        assert!(gitignore_pending_is_atrain_only(root));
+
+        // An unrelated rule pending next to it: left for the user.
+        let mut text = std::fs::read_to_string(&path).unwrap();
+        text.push_str("build/\n");
+        std::fs::write(&path, text).unwrap();
+        assert!(!gitignore_pending_is_atrain_only(root));
+    }
+
+    #[test]
     fn git_check_reports_lock_and_lfs() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
@@ -353,15 +491,53 @@ mod tests {
     #[test]
     fn git_commit_noop_when_nothing_pending() {
         let dir = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            Command::new("git")
+                .arg("-C")
+                .arg(dir.path())
+                .args(args)
+                .output()
+                .unwrap()
+        };
+        Command::new("git").arg("init").arg(dir.path()).output().unwrap();
+        git(&["config", "user.email", "test@test.test"]);
+        git(&["config", "user.name", "test"]);
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        // Opening the repo writes the `.atrain/` ignore rule, so commit the
+        // manifest and that rule together: nothing is left afterwards.
         let repo = Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
-        // No archive data at all: no-op before any git command runs.
+        git(&["add", "atrain/atrain.toml", ".gitignore"]);
+        git(&["commit", "-m", "base"]);
+
         let report = git_commit_cmd(&repo, Some("unused")).unwrap();
         assert!(!report.committed);
         assert!(report.commit.is_empty());
-        assert!(report.staged.is_empty());
+    }
+
+    #[test]
+    fn git_commit_requires_a_git_worktree() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let repo = Repo::open(dir.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+        // The manifest is archive data, so this gets past "nothing to stage"
+        // and must report the missing worktree rather than an LFS error.
+        let err = git_commit_cmd(&repo, Some("x")).unwrap_err();
+        assert!(
+            matches!(&err, Error::Git(m) if m.contains("git init")),
+            "{err}"
+        );
     }
 
     #[test]
