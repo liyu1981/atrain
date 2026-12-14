@@ -6,9 +6,15 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+default = ["native"]
+# Native-only: SQLite query layer + secret scanner. The wasm build uses the
+# pure decode/archive/model modules only.
+native = ["dep:rusqlite", "dep:kingfisher-scanner"]
+
 [dependencies]
 blake3 = "1"
-kingfisher-scanner = { version = "5", default-features = false }
+kingfisher-scanner = { version = "5", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -16,7 +22,7 @@ toml = "0.8"
 time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
 uuid = { version = "1", features = ["v4", "v5"] }
 zstd = "0.13"
-rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
+rusqlite = { version = "0.43.0", features = ["bundled", "backup"], optional = true }
 walkdir = "2"
 base64 = "0.22"
 regex = "1"
@@ -30,3 +36,6 @@ proptest = "1"
 name = "perf"
 harness = false
 path = "benches/perf.rs"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { version = "1", features = ["v4", "v5", "js"] }

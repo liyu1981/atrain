@@ -1,0 +1,21 @@
+[package]
+name = "atrain-wasm"
+description = "WASM bindings exposing atrain's pure shard decode/projection logic to the web viewer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+atrain-core = { path = "../atrain-core", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "0.2.130"
+
+[dev-dependencies]
+atrain-core = { path = "../atrain-core", default-features = false, features = ["native"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+tempfile = "3"
