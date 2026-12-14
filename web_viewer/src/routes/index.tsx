@@ -6,6 +6,7 @@ import { onlineAtom, repoInputAtom } from '~/app/atoms';
 import { evictRepo } from '~/app/archive';
 import { parseRepoInput } from '~/github/github';
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
+import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
 import { formatTimestamp } from '~/utils/format';
 
@@ -20,11 +21,15 @@ function Home() {
   const [online] = useAtom(onlineAtom);
   const [error, setError] = useState<string | null>(null);
   const [clientReady, setClientReady] = useState(false);
-  useEffect(() => setClientReady(true), []);
+  const [opfsOk, setOpfsOk] = useState(true);
+  useEffect(() => {
+    setClientReady(true);
+    setOpfsOk(isOpfsAvailable());
+  }, []);
 
   const repos = useQuery({
     queryKey: ['local-repos'],
-    enabled: clientReady,
+    enabled: clientReady && opfsOk,
     queryFn: () => RepoStore.list(),
   });
 
@@ -79,6 +84,19 @@ function Home() {
           <p className="mt-2 text-sm text-amber-600">
             You are offline. Only repos cached in OPFS can be opened.
           </p>
+        ) : null}
+        {clientReady && !opfsOk ? (
+          <div className="mt-3 rounded-xl border border-amber-400/50 bg-amber-500/10 p-3 text-sm">
+            <p className="font-medium">OPFS is unavailable in this browser context.</p>
+            <p className="mt-1 text-xs">
+              The app stores archives in the Origin Private File System, which browsers only
+              expose in a secure context. Open the app via <code className="atrain-mono">https://</code>{' '}
+              or <code className="atrain-mono">http://localhost</code> — a LAN IP over plain
+              http (e.g. <code className="atrain-mono">http://192.168.x.x:5173</code>) is not
+              secure, so <code className="atrain-mono">navigator.storage</code> is undefined
+              there.
+            </p>
+          </div>
         ) : null}
         <p className="atrain-muted mt-3 text-xs">
           Try <code className="atrain-mono">liyu1981/atrain</code> (the atrain repo itself).

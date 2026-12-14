@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
+    "dev": "if command -v oj >/dev/null 2>&1; then oj dev; else vite dev; fi",
+    "build": "if command -v oj >/dev/null 2>&1; then oj build; else vite build; fi",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

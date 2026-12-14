@@ -2,7 +2,32 @@
 // window on GitHub Pages). All paths are relative to the `atrain-web/` root.
 const ROOT_DIR = 'atrain-web';
 
+export class OpfsUnavailableError extends Error {
+  constructor() {
+    super(
+      'OPFS is not available in this browser context. The Origin Private File System ' +
+        '(navigator.storage.getDirectory) is only exposed in secure contexts: use ' +
+        'https:// or http://localhost (a LAN IP over http is not a secure context).',
+    );
+    this.name = 'OpfsUnavailableError';
+  }
+}
+
+/** True when the browser exposes OPFS (secure context: https or localhost). */
+export function isOpfsAvailable(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.storage !== 'undefined' &&
+    typeof navigator.storage.getDirectory === 'function'
+  );
+}
+
+function requireOpfs(): void {
+  if (!isOpfsAvailable()) throw new OpfsUnavailableError();
+}
+
 export async function getWebRoot(create = true): Promise<FileSystemDirectoryHandle> {
+  requireOpfs();
   const origin = await navigator.storage.getDirectory();
   return origin.getDirectoryHandle(ROOT_DIR, { create });
 }
@@ -110,6 +135,7 @@ export async function estimateStorage(): Promise<{
   quota?: number;
   persisted: boolean;
 }> {
+  if (!isOpfsAvailable()) return { persisted: false };
   let usage: number | undefined;
   let quota: number | undefined;
   try {
@@ -130,6 +156,7 @@ export async function estimateStorage(): Promise<{
 
 /** Ask the browser to make storage persistent (best effort). */
 export async function requestPersistence(): Promise<boolean> {
+  if (!isOpfsAvailable()) return false;
   try {
     return await navigator.storage.persist();
   } catch {
