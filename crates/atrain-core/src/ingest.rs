@@ -191,6 +191,7 @@ mod tests {
                 size: meta.len(),
                 mtime_ns: meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
                 inode: meta.ino(),
+                legacy: false,
             }
         }
         #[cfg(not(unix))]
@@ -202,6 +203,7 @@ mod tests {
                 size: 0,
                 mtime_ns: 0,
                 inode: 0,
+                legacy: false,
             }
         }
     }

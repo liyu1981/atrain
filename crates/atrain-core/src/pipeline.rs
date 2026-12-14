@@ -168,8 +168,10 @@ pub fn run_with_progress(
             done += 1;
             // Discovery-time scope skip: a foreign encoded project directory
             // can never hold this repo's sessions — skip before parsing so
-            // foreign files never warn or cost parse time.
-            if in_foreign_project_dir(path, adapter.root(), &repo.root) {
+            // foreign files never warn or cost parse time. Legacy sessions
+            // (declared via `extra_roots`) are adopted even from foreign
+            // directories, so they bypass this skip.
+            if !d.legacy && in_foreign_project_dir(path, adapter.root(), &repo.root) {
                 report.outside_repo += 1;
                 continue;
             }
@@ -190,10 +192,13 @@ pub fn run_with_progress(
                             continue;
                         }
                     };
-                    // Scope: only this repo's folder is archived. An
-                    // out-of-scope file still advances its cursor (later
-                    // scans skip it) but is never staged.
-                    if !in_repo_scope(&frag, &repo.root) {
+                    // Scope: only this repo's folder is archived — unless
+                    // the session was discovered under a declared
+                    // `extra_roots` entry, which adopts it regardless of
+                    // cwd (legacy stores). An out-of-scope file still
+                    // advances its cursor (later scans skip it) but is
+                    // never staged.
+                    if !d.legacy && !in_repo_scope(&frag, &repo.root) {
                         report.outside_repo += 1;
                         let offset = ingest::complete_prefix_end(path, 0)?;
                         let mut c = ingest::cursor_for(
@@ -833,5 +838,70 @@ mod tests {
         assert_eq!(frags.len(), 1);
         assert!(!crate::media::MediaPackWriter::index_path(&repo).exists());
         assert!(!repo.media_dir().join("media.index.jsonl").exists());
+    }
+
+    #[test]
+    fn extra_roots_adopt_sessions_from_foreign_project_dirs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        let sess = tmp.path().join("sessions");
+        std::fs::create_dir_all(&sess).unwrap();
+        // A foreign encoded project dir whose session carries a foreign cwd.
+        let foreign = sess.join("--home-dev-elsewhere--");
+        std::fs::create_dir_all(&foreign).unwrap();
+        write_session(
+            &foreign.join("old.jsonl"),
+            "eeeeeeee-0000-0000-0000-000000000000",
+            "/home/dev/elsewhere",
+        );
+        std::fs::create_dir_all(&repo_root).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        let toml_path = repo_root.join("atrain").join("atrain.toml");
+        let base = format!(
+            "manifest_version = 1\n[sources.pi]\nroot = {}\n",
+            serde_json::to_string(&sess.display().to_string()).unwrap()
+        );
+
+        // Without extra_roots the foreign session is skipped.
+        std::fs::write(
+            &toml_path,
+            format!("{base}[sources.pig]\nenabled = false\n"),
+        )
+        .unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.outside_repo, 1, "{r1:?}");
+        assert!(StagingStore::new(&repo)
+            .unwrap()
+            .list_fragments()
+            .unwrap()
+            .is_empty());
+
+        // Declaring that dir as an extra root adopts the session despite the
+        // foreign cwd. The cursor is reset first because run 1's scope skip
+        // already advanced it (the documented post-config-change step).
+        std::fs::write(
+            &toml_path,
+            format!(
+                "{base}extra_roots = [{}]\n[sources.pig]\nenabled = false\n",
+                serde_json::to_string(&foreign.display().to_string()).unwrap()
+            ),
+        )
+        .unwrap();
+        crate::staging::CursorState::default().save(&repo).unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+        let r2 = run(&repo, None).unwrap();
+        assert_eq!(r2.outside_repo, 0, "{r2:?}");
+        assert_eq!(r2.re_parsed, 1, "{r2:?}");
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 1);
+        // The staged session carries the parser-derived id for this source
+        // root + external id (the foreign cwd did not block adoption).
+        let src_id = crate::adapter::PiAdapter::new(crate::adapter::SourceKind::Pi, sess.clone())
+            .source_id();
+        assert_eq!(
+            frags[0].session_id,
+            crate::ids::session_id(src_id, "eeeeeeee-0000-0000-0000-000000000000").to_string()
+        );
     }
 }

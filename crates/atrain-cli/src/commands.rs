@@ -197,6 +197,9 @@ fts = "local"
 [sources.pi]
 enabled = true
 root = "~/.pi/agent/sessions"
+# extra_roots = []  # legacy session stores adopted into this repo regardless
+                    # of cwd (e.g. a pre-rename project dir); picked up on
+                    # the next scan automatically
 
 [sources.pig]
 enabled = true

@@ -290,6 +290,12 @@ pub struct SourceToggle {
     pub enabled: bool,
     #[serde(default)]
     pub root: Option<String>,
+    /// Additional session-store roots (or subdirectories of `root`) whose
+    /// sessions are adopted into this repo regardless of their cwd: legacy
+    /// stores such as a project's pre-rename session directory. Point them
+    /// at the specific legacy directory, not a whole shared store.
+    #[serde(default)]
+    pub extra_roots: Vec<String>,
 }
 
 // A missing `[sources.<kind>]` section means "use the well-known default
@@ -299,6 +305,7 @@ impl Default for SourceToggle {
         Self {
             enabled: true,
             root: None,
+            extra_roots: Vec::new(),
         }
     }
 }
@@ -728,6 +735,25 @@ mod tests {
         assert_eq!(archive.record_codec, "jsonl");
         assert_eq!(archive.zstd_level, 9);
         assert_eq!(archive.zstd_long, 27);
+    }
+
+    #[test]
+    fn source_extra_roots_parse_and_default_empty() {
+        let m: Manifest = toml::from_str(&minimal_manifest()).unwrap();
+        assert!(m.sources.pi.extra_roots.is_empty());
+        let m: Manifest = toml::from_str(
+            r#"
+manifest_version = 1
+[sources.pi]
+enabled = true
+root = "/x"
+extra_roots = ["/legacy/a", "~/legacy/b"]
+"#,
+        )
+        .unwrap();
+        assert_eq!(m.sources.pi.extra_roots, vec!["/legacy/a", "~/legacy/b"]);
+        // Other kinds keep their empty default.
+        assert!(m.sources.pig.extra_roots.is_empty());
     }
 
     #[test]

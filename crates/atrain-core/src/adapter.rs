@@ -67,6 +67,10 @@ pub struct DiscoveredSession {
     pub size: u64,
     pub mtime_ns: u128,
     pub inode: u64,
+    /// Found under a declared `[sources.<kind>].extra_roots` entry: adopted
+    /// into this repo regardless of the session's cwd (legacy session
+    /// stores, e.g. a project's pre-rename session directory).
+    pub legacy: bool,
 }
 
 /// Read-only source adapter.
@@ -89,11 +93,23 @@ pub trait SourceAdapter {
 pub struct PiAdapter {
     kind: SourceKind,
     root: PathBuf,
+    extra_roots: Vec<PathBuf>,
 }
 
 impl PiAdapter {
     pub fn new(kind: SourceKind, root: PathBuf) -> Self {
-        Self { kind, root }
+        Self {
+            kind,
+            root,
+            extra_roots: Vec::new(),
+        }
+    }
+
+    /// Declare additional roots whose sessions are adopted into the repo
+    /// regardless of cwd (legacy session stores).
+    pub fn with_extra_roots(mut self, extra_roots: Vec<PathBuf>) -> Self {
+        self.extra_roots = extra_roots;
+        self
     }
 
     /// Default on-disk location for a kind, with `~` expanded.
@@ -123,7 +139,14 @@ impl PiAdapter {
                 Some(r) => expand_tilde(r),
                 None => Self::default_root(kind),
             };
-            out.push(Box::new(PiAdapter::new(kind, root)));
+            let extra_roots = toggle
+                .extra_roots
+                .iter()
+                .map(|r| expand_tilde(r))
+                .collect();
+            out.push(Box::new(
+                PiAdapter::new(kind, root).with_extra_roots(extra_roots),
+            ));
         }
         // opencode is Phase 3; enabled flag is parsed but has no adapter yet.
         Ok(out)
@@ -140,46 +163,65 @@ impl SourceAdapter for PiAdapter {
     }
 
     fn discover(&self) -> Result<Vec<DiscoveredSession>> {
-        if !self.root.is_dir() {
-            return Ok(Vec::new());
-        }
-        let mut out = Vec::new();
-        for entry in WalkDir::new(&self.root).follow_links(false) {
-            let entry = entry.map_err(|e| Error::Io(std::io::Error::other(e)))?;
-            if !entry.file_type().is_file() {
+        // The main root plus every declared extra root; sessions found under
+        // an extra root are marked `legacy` (adopted regardless of cwd).
+        let roots: Vec<(&PathBuf, bool)> = std::iter::once((&self.root, false))
+            .chain(self.extra_roots.iter().map(|r| (r, true)))
+            .collect();
+        let mut by_path: std::collections::BTreeMap<PathBuf, DiscoveredSession> =
+            std::collections::BTreeMap::new();
+        for (root, legacy) in roots {
+            if !root.is_dir() {
                 continue;
             }
-            if entry.path().extension().and_then(|e| e.to_str()) != Some("jsonl") {
-                continue;
+            for entry in WalkDir::new(root).follow_links(false) {
+                let entry = entry.map_err(|e| Error::Io(std::io::Error::other(e)))?;
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+                if entry.path().extension().and_then(|e| e.to_str()) != Some("jsonl") {
+                    continue;
+                }
+                let meta = entry.metadata().map_err(|e| {
+                    Error::Io(std::io::Error::other(format!(
+                        "stat {}: {e}",
+                        entry.path().display()
+                    )))
+                })?;
+                #[cfg(unix)]
+                let (size, mtime_ns, inode) = {
+                    use std::os::unix::fs::MetadataExt;
+                    (
+                        meta.len(),
+                        meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
+                        meta.ino(),
+                    )
+                };
+                #[cfg(not(unix))]
+                let (size, mtime_ns, inode) = (meta.len(), 0u128, 0u64);
+                // A file reachable through both the main root and an extra
+                // root is discovered once, with the legacy tag winning.
+                match by_path.entry(entry.path().to_path_buf()) {
+                    std::collections::btree_map::Entry::Occupied(mut e) => {
+                        if legacy {
+                            e.get_mut().legacy = true;
+                        }
+                    }
+                    std::collections::btree_map::Entry::Vacant(e) => {
+                        e.insert(DiscoveredSession {
+                            path: entry.path().to_path_buf(),
+                            source_kind: self.kind,
+                            size,
+                            mtime_ns,
+                            inode,
+                            legacy,
+                        });
+                    }
+                }
             }
-            let meta = entry.metadata().map_err(|e| {
-                Error::Io(std::io::Error::other(format!(
-                    "stat {}: {e}",
-                    entry.path().display()
-                )))
-            })?;
-            #[cfg(unix)]
-            let (size, mtime_ns, inode) = {
-                use std::os::unix::fs::MetadataExt;
-                (
-                    meta.len(),
-                    meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
-                    meta.ino(),
-                )
-            };
-            #[cfg(not(unix))]
-            let (size, mtime_ns, inode) = (meta.len(), 0u128, 0u64);
-            out.push(DiscoveredSession {
-                path: entry.path().to_path_buf(),
-                source_kind: self.kind,
-                size,
-                mtime_ns,
-                inode,
-            });
         }
-        // Deterministic order: by path.
-        out.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(out)
+        // Deterministic order: by path (BTreeMap keys already sorted).
+        Ok(by_path.into_values().collect())
     }
 
     fn read_session(&self, d: &DiscoveredSession) -> Result<(SessionFragment, MediaBlobs)> {
@@ -270,6 +312,71 @@ mod tests {
     }
 
     #[test]
+    fn extra_roots_mark_legacy_sessions_and_dedup() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        touch(&root.join("--proj--/a.jsonl"));
+
+        // An extra root inside the main root: the file is discovered once
+        // and carries the legacy tag; the main-root file does not.
+        let legacy_dir = root.join("--old--");
+        touch(&legacy_dir.join("b.jsonl"));
+        let adapter =
+            PiAdapter::new(SourceKind::Pi, root.clone()).with_extra_roots(vec![legacy_dir.clone()]);
+        let found = adapter.discover().unwrap();
+        assert_eq!(found.len(), 2);
+        assert!(
+            !found
+                .iter()
+                .find(|d| d.path.ends_with("a.jsonl"))
+                .unwrap()
+                .legacy
+        );
+        assert!(
+            found
+                .iter()
+                .find(|d| d.path.ends_with("b.jsonl"))
+                .unwrap()
+                .legacy
+        );
+
+        // A legacy root outside the main root is scanned as well.
+        let other = tmp.path().join("backup-sessions");
+        touch(&other.join("c.jsonl"));
+        let adapter =
+            PiAdapter::new(SourceKind::Pi, root.clone()).with_extra_roots(vec![other.clone()]);
+        let found = adapter.discover().unwrap();
+        assert_eq!(found.len(), 3);
+        assert!(
+            found
+                .iter()
+                .find(|d| d.path.ends_with("c.jsonl"))
+                .unwrap()
+                .legacy
+        );
+
+        // The manifest's extra_roots reach the adapter too: sessions under
+        // the declared root come back tagged legacy.
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            format!(
+                "manifest_version = 1\n[sources.pi]\nroot = {}\nextra_roots = [{}]\n[sources.pig]\nenabled = false\n",
+                serde_json::to_string(&root.display().to_string()).unwrap(),
+                serde_json::to_string(&other.display().to_string()).unwrap()
+            ),
+        )
+        .unwrap();
+        let repo = crate::config::Repo::open(tmp.path()).unwrap();
+        let found = PiAdapter::from_manifest(&repo)
+            .unwrap()[0]
+            .discover()
+            .unwrap();
+        assert_eq!(found.len(), 3);
+        assert!(found.iter().filter(|d| d.legacy).count() == 1);
+    }
+
+    #[test]
     fn from_manifest_respects_enabled_and_roots() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
@@ -277,7 +384,7 @@ mod tests {
         std::fs::write(
             root.join("atrain").join("atrain.toml"),
             "manifest_version = 1\n\
-             [sources.pi]\nenabled = true\nroot = \"/custom/pi\"\n\
+             [sources.pi]\nenabled = true\nroot = \"/custom/pi\"\nextra_roots = [\"/legacy/pi\"]\n\
              [sources.pig]\nenabled = false\n",
         )
         .unwrap();
@@ -285,6 +392,9 @@ mod tests {
         let adapters = PiAdapter::from_manifest(&repo).unwrap();
         assert_eq!(adapters.len(), 1);
         assert_eq!(adapters[0].kind(), SourceKind::Pi);
+        // Discovery against the custom (nonexistent) root is empty, proving
+        // the manifest root was used rather than the default.
+        assert!(adapters[0].discover().unwrap().is_empty());
         // Discovery against the custom (nonexistent) root is empty, proving
         // the manifest root was used rather than the default.
         assert!(adapters[0].discover().unwrap().is_empty());

@@ -852,6 +852,8 @@ fts = "local"
 [sources.pi]
 enabled = true
 root = "~/.pi/agent/sessions"
+extra_roots = []          # legacy session stores adopted into this repo
+                          # regardless of cwd (e.g. a pre-rename project dir)
 
 [sources.pig]
 enabled = true
@@ -886,6 +888,12 @@ Rules:
 - `atrain init` writes the manifest, `.gitattributes`, `.gitignore`, the empty catalogs,
   and the local staging/query directories. `--git-lfs` runs `git lfs install` and tracks
   `atrain/shards/` and `atrain/media/`.
+- `[sources.<kind>].extra_roots` declares additional session-store roots (or subdirectories
+  of `root`) whose sessions are adopted into this repo regardless of their cwd — for legacy
+  stores such as a project's pre-rename session directory. Point them at the specific legacy
+  directory, not a whole shared store. Files skipped by the foreign-directory prefilter carry
+  no cursor and are picked up on the next scan; if a file was instead skipped by the scope
+  check (cursor already advanced), run `atrain cursors reset` once.
 
 ---
 
