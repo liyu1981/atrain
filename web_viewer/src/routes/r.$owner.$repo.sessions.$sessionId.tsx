@@ -1,0 +1,372 @@
+// Right pane of the session viewer: tabbed header (messages / events / meta).
+// The messages tab is itself a master-detail split: message list | message body.
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { useDbQuery } from '~/app/hooks';
+import { useArchiveContext } from '~/app/context';
+import { getSession, type MessageRow, type PartRecordRow } from '~/db/queries';
+import { parseSessionSearch, type SessionTab } from '~/app/sessionSearch';
+import {
+  formatDuration,
+  formatNumber,
+  formatTimestamp,
+  formatUsd,
+  safeJsonParse,
+  shortId,
+} from '~/utils/format';
+import { Button, Glass } from '~/components/Glass';
+import { LoadingPanel, ErrorPanel } from '~/components/States';
+import { PartView, type PartData } from '~/components/PartView';
+
+export const Route = createFileRoute('/r/$owner/$repo/sessions/$sessionId')({
+  component: SessionDetailPane,
+});
+
+const TAB_LABEL: Record<SessionTab, string> = {
+  messages: 'Messages',
+  events: 'Events',
+  meta: 'Session',
+};
+
+/** One-line preview of a message for the message list. */
+function messagePreview(m: MessageRow & { parts: PartRecordRow[] }): string {
+  for (const p of m.parts) {
+    if (p.kind === 'tool_call' && p.tool_name) return `→ ${p.tool_name}`;
+    if (p.text) {
+      const flat = p.text.replace(/\s+/g, ' ').trim();
+      if (flat) return flat.length > 120 ? `${flat.slice(0, 120)}…` : flat;
+    }
+  }
+  return m.parts.length ? `${m.parts.length} part(s)` : '(no parts)';
+}
+
+function SessionDetailPane() {
+  const { owner, repo, sessionId } = Route.useParams();
+  const search = parseSessionSearch(Route.useSearch() as Record<string, unknown>);
+  const navigate = useNavigate();
+  const { archive } = useArchiveContext();
+  const [selected, setSelected] = useState(0);
+
+  const q = useDbQuery(`session:${sessionId}`, (db) => getSession(db, sessionId));
+  const messages = useMemo(() => q.data?.messages ?? [], [q.data]);
+
+  useEffect(() => setSelected(0), [sessionId]);
+
+  const setTab = (tab: SessionTab) =>
+    navigate({
+      to: '/r/$owner/$repo/sessions/$sessionId',
+      params: { owner, repo, sessionId },
+      search: (prev) => ({ ...parseSessionSearch(prev as Record<string, unknown>), tab }),
+    });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      // The session list pane owns j/k while it has focus.
+      if (target?.closest('[data-pane="sessions"]')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (search.tab !== 'messages') return;
+      const step = (dir: 1 | -1) => {
+        setSelected((s) => {
+          const next = Math.max(0, Math.min(messages.length - 1, s + dir));
+          document.getElementById(`message-row-${next}`)?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+      };
+      if (e.key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        step(1);
+      } else if (e.key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        step(-1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [messages.length, search.tab]);
+
+  if (q.isLoading) return <LoadingPanel label="Loading session…" />;
+  if (q.error) return <ErrorPanel error={q.error} />;
+  if (!q.data) {
+    return (
+      <Glass className="atrain-panel atrain-glass min-h-0 flex-1 p-4">
+        <p>Session not found in this archive.</p>
+        <Link
+          to="/r/$owner/$repo/sessions"
+          params={{ owner, repo }}
+          search={(prev) => parseSessionSearch(prev as Record<string, unknown>)}
+          className="mt-2 inline-block text-sm underline"
+        >
+          ← Back to sessions
+        </Link>
+      </Glass>
+    );
+  }
+
+  const { session, events } = q.data;
+  const message = messages[selected] ?? null;
+
+  return (
+    <Glass
+      data-pane="content"
+      className="atrain-panel atrain-glass flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+    >
+      {/* Session header + tab strip */}
+      <div
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
+        style={{ borderColor: 'var(--atrain-border)' }}
+      >
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-semibold">
+            {session.title || <span className="atrain-muted">(untitled session)</span>}
+          </h2>
+          <div className="atrain-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300">
+              {session.source_kind}
+            </span>
+            {session.model_id ? (
+              <span className="atrain-mono">
+                {session.model_provider ? `${session.model_provider} / ` : ''}
+                {session.model_id}
+              </span>
+            ) : null}
+            <span className="atrain-mono">{formatTimestamp(session.started_at)}</span>
+            <span className="atrain-mono">
+              {formatDuration(session.started_at, session.ended_at)}
+            </span>
+            <span className="atrain-mono">{formatNumber(session.message_count)} msgs</span>
+            {session.cost_usd ? (
+              <span className="atrain-mono">{formatUsd(Number(session.cost_usd))}</span>
+            ) : null}
+          </div>
+        </div>
+        <Link
+          to="/r/$owner/$repo/search"
+          params={{ owner, repo }}
+          search={{ ref: search.ref, q: '', source: '', role: '', kind: '', page: 0 }}
+          className="shrink-0 text-xs underline"
+        >
+          Search archive
+        </Link>
+      </div>
+
+      <div
+        className="flex shrink-0 items-center gap-1 border-b px-2 py-1"
+        style={{ borderColor: 'var(--atrain-border)' }}
+        role="tablist"
+        aria-label="Session views"
+      >
+        {(Object.keys(TAB_LABEL) as SessionTab[]).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={search.tab === t}
+            onClick={() => setTab(t)}
+            className={`rounded-full px-3 py-1 text-xs transition ${
+              search.tab === t ? 'bg-emerald-500/20 font-medium' : 'atrain-muted hover:opacity-80'
+            }`}
+          >
+            {TAB_LABEL[t]}
+            {t === 'events' ? ` (${events.length})` : ''}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {search.tab === 'messages' ? (
+        <div className="atrain-inner-split min-h-0 p-3">
+          <div
+            data-pane="messages"
+            className="atrain-pane min-h-0 rounded-xl border"
+            style={{ borderColor: 'var(--atrain-border)' }}
+          >
+            <div className="atrain-muted shrink-0 px-2 py-1 text-[10px]">
+              {formatNumber(messages.length)} messages · j/k move
+            </div>
+            <div className="atrain-pane-scroll atrain-scroll flex flex-col gap-1 px-1 pb-1">
+              {messages.length === 0 ? (
+                <p className="atrain-muted p-2 text-sm">No messages in this session.</p>
+              ) : (
+                messages.map((m, idx) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    id={`message-row-${idx}`}
+                    onClick={() => setSelected(idx)}
+                    onMouseEnter={() => setSelected(idx)}
+                    className="rounded-lg border px-2 py-1.5 text-left transition"
+                    style={{
+                      borderColor:
+                        idx === selected ? 'rgba(16,185,129,0.6)' : 'var(--atrain-border)',
+                      background: idx === selected ? 'rgba(16,185,129,0.12)' : undefined,
+                    }}
+                  >
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-medium uppercase ${
+                          m.role === 'assistant'
+                            ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                            : m.role === 'user'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-black/10 dark:bg-white/10'
+                        }`}
+                      >
+                        {m.role}
+                      </span>
+                      <span className="atrain-muted atrain-mono">#{m.seq}</span>
+                      <span className="atrain-muted atrain-mono">
+                        {formatTimestamp(m.timestamp)}
+                      </span>
+                      {m.total_tokens != null ? (
+                        <span className="atrain-muted atrain-mono">
+                          {formatNumber(m.total_tokens)} tok
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="atrain-muted mt-0.5 line-clamp-2 text-xs">
+                      {messagePreview(m)}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div
+            className="atrain-pane min-h-0 rounded-xl border"
+            style={{ borderColor: 'var(--atrain-border)' }}
+          >
+            <div className="atrain-pane-scroll atrain-scroll flex flex-col gap-2 p-3">
+              {!message ? (
+                <p className="atrain-muted text-sm">Select a message.</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-medium uppercase">{message.role}</span>
+                    <span className="atrain-muted atrain-mono">#{message.seq}</span>
+                    <span className="atrain-muted atrain-mono">
+                      {formatTimestamp(message.timestamp)}
+                    </span>
+                    {message.model_id ? (
+                      <span className="atrain-muted atrain-mono">{message.model_id}</span>
+                    ) : null}
+                    {message.duration_ms != null ? (
+                      <span className="atrain-muted atrain-mono">
+                        {formatDuration(0, message.duration_ms)}
+                      </span>
+                    ) : null}
+                    {message.total_tokens != null ? (
+                      <span className="atrain-muted atrain-mono">
+                        {formatNumber(message.total_tokens)} tok
+                      </span>
+                    ) : null}
+                    {message.cost_usd ? (
+                      <span className="atrain-muted atrain-mono">
+                        {formatUsd(Number(message.cost_usd))}
+                      </span>
+                    ) : null}
+                    {message.stop_reason ? (
+                      <span className="atrain-muted atrain-mono">{message.stop_reason}</span>
+                    ) : null}
+                  </div>
+                  {message.parts.length === 0 ? (
+                    <p className="atrain-muted text-xs">(no parts recorded)</p>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {message.parts.map((p) => (
+                        <PartView key={p.id} part={p as PartData} />
+                      ))}
+                    </div>
+                  )}
+                  {message.metadata_json ? (
+                    <details className="text-xs">
+                      <summary className="atrain-muted cursor-pointer">message metadata</summary>
+                      <pre className="atrain-mono mt-1 overflow-auto whitespace-pre-wrap">
+                        {JSON.stringify(safeJsonParse(message.metadata_json), null, 2)}
+                      </pre>
+                    </details>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : search.tab === 'events' ? (
+        <div className="atrain-pane-scroll atrain-scroll min-h-0 flex-1 p-3">
+          {events.length === 0 ? (
+            <p className="atrain-muted text-sm">No session events recorded.</p>
+          ) : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {events.map((e) => (
+                <li
+                  key={e.id}
+                  className="rounded-xl border p-2"
+                  style={{ borderColor: 'var(--atrain-border)' }}
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="atrain-mono font-medium">{e.type}</span>
+                    <span className="atrain-muted atrain-mono">seq {e.seq}</span>
+                    <span className="atrain-muted atrain-mono">{formatTimestamp(e.timestamp)}</span>
+                  </div>
+                  <pre className="atrain-mono mt-1 overflow-auto text-xs whitespace-pre-wrap">
+                    {JSON.stringify(safeJsonParse(e.data_json), null, 2)}
+                  </pre>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <div className="atrain-pane-scroll atrain-scroll min-h-0 flex-1 p-3">
+          <dl className="atrain-muted atrain-mono grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+            <dt>id</dt>
+            <dd className="break-all">{session.id}</dd>
+            <dt>shard</dt>
+            <dd>{session.shard_id.slice(0, 8)}</dd>
+            <dt>hash</dt>
+            <dd>{shortId(session.session_hash, 12)}</dd>
+            <dt>title</dt>
+            <dd className="break-all">{session.title ?? '—'}</dd>
+            <dt>cwd</dt>
+            <dd className="break-all">{session.cwd ?? '—'}</dd>
+            <dt>agent</dt>
+            <dd>{session.agent ?? '—'}</dd>
+            <dt>project</dt>
+            <dd>{session.project_id ?? '—'}</dd>
+            <dt>source</dt>
+            <dd>{session.source_kind}</dd>
+            <dt>model</dt>
+            <dd>
+              {session.model_provider ? `${session.model_provider} / ` : ''}
+              {session.model_id ?? '—'}
+            </dd>
+            <dt>started</dt>
+            <dd>{formatTimestamp(session.started_at)}</dd>
+            <dt>ended</dt>
+            <dd>{session.ended_at ? formatTimestamp(session.ended_at) : '—'}</dd>
+            <dt>duration</dt>
+            <dd>{formatDuration(session.started_at, session.ended_at)}</dd>
+            <dt>messages</dt>
+            <dd>{formatNumber(session.message_count)}</dd>
+            <dt>records</dt>
+            <dd>{formatNumber(session.record_count)}</dd>
+            <dt>cost</dt>
+            <dd>{session.cost_usd ? formatUsd(Number(session.cost_usd)) : '—'}</dd>
+            {session.tokens_json
+              ? Object.entries(safeJsonParse(session.tokens_json) as Record<string, unknown>).map(
+                  ([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt>{k}</dt>
+                      <dd>{String(v)}</dd>
+                    </div>
+                  ),
+                )
+              : null}
+          </dl>
+        </div>
+      )}
+    </Glass>
+  );
+}

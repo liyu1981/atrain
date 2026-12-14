@@ -190,14 +190,14 @@ function SearchView() {
                     <span className="truncate font-medium">{h.session_title}</span>
                   ) : null}
                   <a
-                    href={`/r/${owner}/${repo}/s/${h.session_id}?ref=${encodeURIComponent(sp.ref)}`}
+                    href={`/r/${owner}/${repo}/sessions/${h.session_id}?ref=${encodeURIComponent(sp.ref)}`}
                     className="underline"
                     onClick={(e) => {
                       e.preventDefault();
                       navigate({
-                        to: '/r/$owner/$repo/s/$sessionId',
+                        to: '/r/$owner/$repo/sessions/$sessionId',
                         params: { owner, repo, sessionId: h.session_id },
-                        search: { ref: sp.ref },
+                        search: { ref: sp.ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' },
                       });
                     }}
                   >

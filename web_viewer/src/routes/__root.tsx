@@ -81,7 +81,7 @@ function RootLayout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
-          <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-4 p-4 sm:p-6">
+          <div className="atrain-shell mx-auto flex min-h-screen flex-col gap-4 p-4 sm:p-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
               <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                 <span

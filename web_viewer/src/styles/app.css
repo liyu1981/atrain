@@ -2,22 +2,37 @@
 
 :root {
   color-scheme: light dark;
-  --atrain-bg: radial-gradient(1200px 800px at 15% -10%, #dbeafe 0%, transparent 55%),
-    radial-gradient(1000px 700px at 110% 0%, #fae8ff 0%, transparent 50%), #f4f6fb;
+  --atrain-bg: #f8fafc;
   --atrain-fg: #0f172a;
   --atrain-muted: #526077;
   --atrain-card: rgba(255, 255, 255, 0.62);
   --atrain-border: rgba(15, 23, 42, 0.1);
+  --atrain-max-w: 1680px;
+  /* Hero backdrop (mirrors the website hero's accent glows). Spread across the
+     viewport: corners plus mid-edge and centre washes so no area is flat. */
+  --atrain-glow-a: rgba(37, 99, 235, 0.45); /* blue, top-left */
+  --atrain-glow-b: rgba(13, 148, 136, 0.38); /* teal, bottom-right */
+  --atrain-glow-c: rgba(124, 58, 237, 0.3); /* violet, top-right */
+  --atrain-glow-d: rgba(219, 39, 119, 0.22); /* pink, mid-left */
+  --atrain-glow-e: rgba(2, 132, 199, 0.26); /* sky, centre-bottom */
+  --atrain-glow-f: rgba(13, 148, 136, 0.2); /* teal, centre-top */
+  --atrain-glow-g: rgba(99, 102, 241, 0.18); /* indigo, centre (kept soft: content sits on it) */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --atrain-bg: radial-gradient(1200px 800px at 15% -10%, #1e3a8a 0%, transparent 55%),
-      radial-gradient(1000px 700px at 110% 0%, #6b21a8 0%, transparent 50%), #070b14;
+    --atrain-bg: #080c14;
     --atrain-fg: #e5edff;
     --atrain-muted: #93a4c0;
     --atrain-card: rgba(15, 23, 42, 0.58);
     --atrain-border: rgba(226, 232, 240, 0.12);
+    --atrain-glow-a: rgba(59, 130, 246, 0.55);
+    --atrain-glow-b: rgba(20, 184, 166, 0.42);
+    --atrain-glow-c: rgba(139, 92, 246, 0.4);
+    --atrain-glow-d: rgba(236, 72, 153, 0.26);
+    --atrain-glow-e: rgba(14, 165, 233, 0.3);
+    --atrain-glow-f: rgba(45, 212, 191, 0.22);
+    --atrain-glow-g: rgba(129, 140, 248, 0.22);
   }
 }
 
@@ -29,9 +44,34 @@ body {
 body {
   background: var(--atrain-bg);
   background-attachment: fixed;
+  position: relative;
   color: var(--atrain-fg);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Fixed hero backdrop: soft accent glows matching the website landing hero
+   (no grid overlay). Sits behind all content via z-index: -1. The gradients
+   are smooth on their own — no filter: blur(), which would wash the colours
+   out against the edge padding. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(
+      1200px 900px at 0% 0%,
+      var(--atrain-glow-a) 0%,
+      transparent 60%
+    ),
+    radial-gradient(1100px 850px at 100% 100%, var(--atrain-glow-b) 0%, transparent 60%),
+    radial-gradient(900px 700px at 95% -10%, var(--atrain-glow-c) 0%, transparent 55%),
+    radial-gradient(900px 800px at -5% 55%, var(--atrain-glow-d) 0%, transparent 60%),
+    radial-gradient(1000px 750px at 55% 110%, var(--atrain-glow-e) 0%, transparent 60%),
+    radial-gradient(950px 700px at 45% -15%, var(--atrain-glow-f) 0%, transparent 60%),
+    radial-gradient(1200px 900px at 60% 45%, var(--atrain-glow-g) 0%, transparent 65%);
+  background-repeat: no-repeat;
 }
 
 /* Fallback styling when the browser can't do backdrop-filter or the user
@@ -54,6 +94,75 @@ body {
   *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body::before {
+    display: none;
+  }
+}
+
+/* Page shell: wide enough for a two-column (list + detail) layout. */
+.atrain-shell {
+  width: 100%;
+  max-width: var(--atrain-max-w);
+}
+
+/* Two-pane session viewer: sessions on the left, session content on the right.
+   Both columns fill the viewport height and scroll independently. */
+.atrain-split {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  height: calc(100vh - 15rem);
+  min-height: 30rem;
+}
+
+@media (min-width: 1024px) {
+  .atrain-split {
+    grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr);
+  }
+}
+
+/* Inner master/detail split (message list | message content). */
+.atrain-inner-split {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+
+@media (min-width: 1280px) {
+  .atrain-inner-split {
+    grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr);
+  }
+}
+
+.atrain-pane {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.atrain-pane-scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Stack the panes on narrow screens; each scrolls on its own. */
+@media (max-width: 1023px) {
+  .atrain-split {
+    height: auto;
+    min-height: 0;
+  }
+  .atrain-pane-scroll {
+    max-height: 70vh;
+  }
+}
+@media (max-width: 1279px) {
+  .atrain-inner-split .atrain-pane-scroll {
+    max-height: 45vh;
   }
 }
 

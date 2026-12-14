@@ -59,7 +59,7 @@ function Dashboard() {
           <Link
             to="/r/$owner/$repo/sessions"
             params={{ owner: archive.owner, repo: archive.repo }}
-            search={{ ref: archive.ref, source: '', project: '', agent: '', provider: '', page: 0 }}
+            search={{ ref: archive.ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' }}
             className="text-sm underline"
           >
             Browse sessions →

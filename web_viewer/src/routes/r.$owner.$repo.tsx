@@ -112,7 +112,7 @@ function ArchiveLayout() {
         navigate({
           to: '/r/$owner/$repo/sessions',
           params: { owner, repo },
-          search: { ref, source: '', project: '', agent: '', provider: '', page: 0 },
+          search: { ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' },
         });
       if (e.key === '3')
         navigate({
@@ -187,7 +187,7 @@ function ArchiveLayout() {
       navigate({
         to: '/r/$owner/$repo/sessions',
         params: { owner, repo },
-        search: { ref, source: '', project: '', agent: '', provider: '', page: 0 },
+        search: { ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' },
       });
     if (tab === 'search')
       navigate({
