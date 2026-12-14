@@ -19,7 +19,7 @@ use atrain_core::progress::ProgressSink;
 use atrain_core::pipeline;
 use atrain_core::query::QueryDb;
 use atrain_core::seal::{self, SealReport};
-use atrain_core::staging::{SessionFragment, StagingStore};
+use atrain_core::staging::{CursorState, SessionFragment, StagingStore};
 use atrain_core::util::epoch_ms_to_rfc3339;
 
 const DEFAULT_GITATTRIBUTES: &str = include_str!("../../../.gitattributes");
@@ -414,7 +414,7 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
     }
     if !quiet && !json_mode {
         println!(
-            "scanned {} file(s): {} skipped, {} re-parsed, {} appended, {} incremental, {} new session(s), {} outside repo, {} errors",
+            "scanned {} file(s): {} skipped, {} re-parsed, {} appended, {} incremental, {} new session(s), {} outside repo, {} media blob(s), {} errors",
             report.discovered,
             report.skipped,
             report.re_parsed,
@@ -422,6 +422,7 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
             report.incremental,
             report.new_sessions,
             report.outside_repo,
+            report.media_blobs,
             report.errors
         );
     }
@@ -433,8 +434,35 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
         "incremental": report.incremental,
         "new_sessions": report.new_sessions,
         "outside_repo": report.outside_repo,
+        "media_blobs": report.media_blobs,
         "errors": report.errors,
     }))
+}
+
+/// Reset scan cursors so the next `scan` fully re-parses and re-stages the
+/// source files (useful after a fix like media packing landed after the
+/// first scan: re-staging a sealed session duplicates its records in new
+/// shards, which is safe — dropping records is not).
+pub fn cursors_reset(
+    repo: &Repo,
+    path_filter: Option<&str>,
+    quiet: bool,
+    json_mode: bool,
+) -> Result<Value> {
+    let mut cursors = CursorState::load(repo)?;
+    let removed = cursors.reset(path_filter);
+    cursors.save(repo)?;
+    if !quiet && !json_mode {
+        match path_filter {
+            Some(p) => println!(
+                "reset {removed} cursor(s) matching {p:?}; run `atrain scan` (then `atrain seal`) to re-archive them"
+            ),
+            None => println!(
+                "reset all {removed} cursor(s); run `atrain scan` (then `atrain seal`) to re-archive them"
+            ),
+        }
+    }
+    Ok(json!({ "removed": removed }))
 }
 
 pub fn stage_synthetics(repo: &Repo, sessions: u64, quiet: bool, json_mode: bool) -> Result<Value> {
@@ -612,9 +640,21 @@ pub fn seal(
     }
     if report.shards.is_empty() && !dry_run {
         if !quiet && !json_mode {
-            println!("nothing to seal");
+            if report.duplicate_sessions > 0 {
+                println!(
+                    "nothing to seal: {} session(s) already archived identically",
+                    report.duplicate_sessions
+                );
+            } else {
+                println!("nothing to seal");
+            }
         }
-        return Ok(json!({"sealed": 0, "sessions": 0, "dry_run": false}));
+        return Ok(json!({
+            "sealed": 0,
+            "sessions": 0,
+            "duplicates": report.duplicate_sessions,
+            "dry_run": false
+        }));
     }
     if !quiet && !json_mode {
         for w in &report.shards {
@@ -626,17 +666,25 @@ pub fn seal(
                 if dry_run { ", planned" } else { "" }
             );
         }
-        println!(
+        print!(
             "sealed {} session(s) into {} shard(s), {} uncompressed / {} compressed bytes",
             report.sessions_sealed,
             report.shards.len(),
             report.uncompressed_bytes,
             report.compressed_bytes
         );
+        if report.duplicate_sessions > 0 {
+            print!(
+                ", {} duplicate session(s) skipped (already archived)",
+                report.duplicate_sessions
+            );
+        }
+        println!();
     }
     Ok(json!({
         "sealed": if dry_run { 0 } else { report.shards.len() },
         "sessions": report.sessions_sealed,
+        "duplicates": report.duplicate_sessions,
         "uncompressed_bytes": report.uncompressed_bytes,
         "compressed_bytes": report.compressed_bytes,
         "dry_run": dry_run,

@@ -22,6 +22,21 @@ use crate::config::Repo;
 use crate::error::{Error, Result};
 use crate::model::Record;
 
+/// One media blob discovered during ingest: decoded content plus its media
+/// type.
+///
+/// Blobs travel from the parser to the pipeline, which packs them into the
+/// `media/` packs. They are deliberately **not** part of the staged
+/// fragment: shards only ever carry the content-addressed `media_ref`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MediaBlob {
+    pub media_type: String,
+    pub bytes: Vec<u8>,
+}
+
+/// Media blobs by id (blake3 hex), deduplicated.
+pub type MediaBlobs = BTreeMap<String, MediaBlob>;
+
 /// One staged session: the `session` record plus ordered child records.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionFragment {
@@ -281,6 +296,21 @@ impl CursorState {
         std::fs::rename(&tmp, &path)?;
         Ok(())
     }
+
+    /// Drop tracked cursors: all files when `path_filter` is `None`,
+    /// otherwise only those whose source path contains the filter
+    /// substring. Returns the number of cursors removed. The next scan
+    /// fully re-parses (and re-stages) every dropped file; re-staging a
+    /// sealed session duplicates its records in a new shard, which is
+    /// safe — dropping records is not.
+    pub fn reset(&mut self, path_filter: Option<&str>) -> usize {
+        let before = self.files.len();
+        match path_filter {
+            None => self.files.clear(),
+            Some(sub) => self.files.retain(|k, _| !k.contains(sub)),
+        }
+        before - self.files.len()
+    }
 }
 
 /// Single-writer lock under `<repo_root>/.atrain/locks/<name>.lock`
@@ -473,6 +503,42 @@ mod tests {
             "prefix_hash":"ab","last_offset":10,"session_id":"s","last_seen":100}}}"#;
         let parsed: CursorState = serde_json::from_str(legacy).unwrap();
         assert_eq!(parsed.files["/x/y.jsonl"].archived_records, 0);
+    }
+
+    #[test]
+    fn cursor_reset_drops_all_or_only_matching_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        let mut cursors = CursorState::load(&repo).unwrap();
+        for path in ["/x/a.jsonl", "/x/img/b.jsonl", "/y/c.jsonl"] {
+            cursors.files.insert(
+                path.into(),
+                FileCursor {
+                    size: 1,
+                    mtime_ns: 1,
+                    inode: 1,
+                    prefix_hash: "h".into(),
+                    last_offset: 1,
+                    session_id: None,
+                    last_seen: 0,
+                    archived_records: 0,
+                },
+            );
+        }
+        cursors.save(&repo).unwrap();
+
+        // Substring filter: only the matching cursor goes.
+        let mut cursors = CursorState::load(&repo).unwrap();
+        assert_eq!(cursors.reset(Some("img")), 1);
+        assert!(!cursors.files.contains_key("/x/img/b.jsonl"));
+        assert_eq!(cursors.files.len(), 2);
+        cursors.save(&repo).unwrap();
+
+        // Full reset: everything goes, and it persists.
+        let mut cursors = CursorState::load(&repo).unwrap();
+        assert_eq!(cursors.reset(None), 2);
+        cursors.save(&repo).unwrap();
+        assert!(CursorState::load(&repo).unwrap().files.is_empty());
     }
 
     #[test]

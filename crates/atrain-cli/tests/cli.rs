@@ -416,3 +416,46 @@ fn stats_command_reports_archive_totals() {
     assert!(data["uncompressed_bytes"].as_u64().unwrap() > 0);
     assert!(data["compressed_bytes"].as_u64().unwrap() > 0);
 }
+
+#[test]
+fn cursors_reset_drops_tracked_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    atrain(&["--repo", root.to_str().unwrap(), "init"]).assert().success();
+
+    // Cursor state tracking two source files: one with images, one without.
+    let cursors_path = root.join(".atrain").join("staging").join("cursors.json");
+    let cursor = || {
+        serde_json::json!({
+            "size": 1,
+            "mtime_ns": 1,
+            "inode": 1,
+            "prefix_hash": "h",
+            "last_offset": 1,
+            "session_id": null,
+            "last_seen": 0
+        })
+    };
+    let state = serde_json::json!({
+        "files": {
+            "/x/a.jsonl": cursor(),
+            "/x/img/b.jsonl": cursor(),
+        }
+    });
+    std::fs::write(&cursors_path, serde_json::to_string(&state).unwrap()).unwrap();
+
+    // Filtered reset: only the matching cursor goes.
+    let env = run_json(&[
+        "--repo", root.to_str().unwrap(), "--json", "cursors", "reset", "--path", "img",
+    ]);
+    assert_eq!(env["data"]["removed"], serde_json::json!(1));
+    let text = std::fs::read_to_string(&cursors_path).unwrap();
+    assert!(text.contains("/x/a.jsonl"));
+    assert!(!text.contains("/x/img/b.jsonl"));
+
+    // Full reset: everything goes.
+    let env = run_json(&["--repo", root.to_str().unwrap(), "--json", "cursors", "reset"]);
+    assert_eq!(env["data"]["removed"], serde_json::json!(1));
+    let text = std::fs::read_to_string(&cursors_path).unwrap();
+    assert!(!text.contains("/x/a.jsonl"));
+}

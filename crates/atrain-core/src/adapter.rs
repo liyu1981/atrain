@@ -14,7 +14,7 @@ use walkdir::WalkDir;
 use crate::config::Repo;
 use crate::error::{Error, Result};
 use crate::ids;
-use crate::staging::SessionFragment;
+use crate::staging::{MediaBlobs, SessionFragment};
 use crate::util::expand_tilde;
 
 /// Source families atrain knows how to read.
@@ -77,9 +77,10 @@ pub trait SourceAdapter {
     /// Enumerate session files. A missing root yields an empty list, not an
     /// error (the source may simply not exist on this machine).
     fn discover(&self) -> Result<Vec<DiscoveredSession>>;
-    /// Parse one discovered session into canonical records. Adapters never
-    /// write shards, query tables, or Git objects.
-    fn read_session(&self, d: &DiscoveredSession) -> Result<SessionFragment>;
+    /// Parse one discovered session into canonical records plus its decoded
+    /// media blobs (media id -> bytes) for the media pack writer. Adapters
+    /// never write shards, query tables, or Git objects.
+    fn read_session(&self, d: &DiscoveredSession) -> Result<(SessionFragment, MediaBlobs)>;
 }
 
 /// Adapter for the pi/PiG v3 JSONL format. Both sources share one parser;
@@ -181,9 +182,10 @@ impl SourceAdapter for PiAdapter {
         Ok(out)
     }
 
-    fn read_session(&self, d: &DiscoveredSession) -> Result<SessionFragment> {
+    fn read_session(&self, d: &DiscoveredSession) -> Result<(SessionFragment, MediaBlobs)> {
         let parser = crate::pi::PiParser::new(self.source_id(), self.kind);
-        parser.parse_file(&d.path)
+        let parsed = parser.parse_file(&d.path)?;
+        Ok((parsed.fragment, parsed.media))
     }
 }
 

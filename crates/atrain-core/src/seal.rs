@@ -120,6 +120,9 @@ pub struct SealReport {
     pub uncompressed_bytes: u64,
     pub compressed_bytes: u64,
     pub dry_run: bool,
+    /// Staged sessions dropped because a byte-identical session is already
+    /// archived (e.g. after `cursors reset` re-staged sealed sessions).
+    pub duplicate_sessions: u64,
 }
 
 /// Seal staged sessions into shards, append catalog lines, and remove the
@@ -145,12 +148,39 @@ pub fn seal_staged_with_progress(
     if fragments.is_empty() {
         return Ok(SealReport::default());
     }
-    let planned = plan_shards(&fragments, &repo.manifest.seal, max_sessions);
+    // Sessions already archived byte-identically — typically after a
+    // `cursors reset` re-staged everything — are dropped instead of sealed:
+    // sealing identical content again would collide with the shard that
+    // already holds it (and duplicate catalog/query rows for nothing).
+    let archived =
+        catalog::read_entries::<SessionCatalogEntry>(&repo.sessions_path()).unwrap_or_default();
+    let mut duplicates: Vec<SessionFragment> = Vec::new();
+    let mut fresh: Vec<SessionFragment> = Vec::new();
+    for frag in fragments {
+        let hash = frag.hash()?;
+        if archived
+            .iter()
+            .any(|e| e.session_id == frag.session_id && e.session_hash == hash)
+        {
+            duplicates.push(frag);
+        } else {
+            fresh.push(frag);
+        }
+    }
+    let mut report = SealReport {
+        duplicate_sessions: duplicates.len() as u64,
+        ..SealReport::default()
+    };
+    if fresh.is_empty() {
+        if !dry_run {
+            drop_duplicates(repo, &store, &duplicates)?;
+        }
+        report.dry_run = dry_run;
+        return Ok(report);
+    }
+    let planned = plan_shards(&fresh, &repo.manifest.seal, max_sessions);
     if dry_run {
-        let mut report = SealReport {
-            dry_run: true,
-            ..SealReport::default()
-        };
+        report.dry_run = true;
         for shard in &planned {
             report.sessions_sealed += shard.fragments.len() as u64;
             report.uncompressed_bytes += shard.uncompressed_bytes;
@@ -182,7 +212,6 @@ pub fn seal_staged_with_progress(
     }
 
     let author_hash = repo.author_hash_for_committer();
-    let mut report = SealReport::default();
     // (session id, records sealed) — after the shards are written the scan
     // cursors learn how much of each source file is archived, so the next
     // scan of a grown file stages only the incremental records.
@@ -220,8 +249,30 @@ pub fn seal_staged_with_progress(
             report.shards.push(w.clone());
         }
     }
+    // Byte-identical duplicates never reached a shard: drop them from
+    // staging and let the cursors remember they are already archived.
+    drop_duplicates(repo, &store, &duplicates)?;
     mark_archived(repo, &sealed)?;
     Ok(report)
+}
+
+/// Remove duplicate staged fragments and record them as archived so the
+/// cursors do not stage them again on the next scan.
+fn drop_duplicates(
+    repo: &Repo,
+    store: &StagingStore,
+    duplicates: &[SessionFragment],
+) -> crate::Result<()> {
+    if duplicates.is_empty() {
+        return Ok(());
+    }
+    let mut sealed = Vec::with_capacity(duplicates.len());
+    for frag in duplicates {
+        store.remove_fragment(&frag.session_id)?;
+        sealed.push((frag.session_id.clone(), frag.record_count()));
+    }
+    mark_archived(repo, &sealed)?;
+    Ok(())
 }
 
 /// Fold the just-sealed records into the scan cursors: each file's cursor
@@ -255,6 +306,7 @@ fn mark_archived(repo: &Repo, sealed: &[(String, usize)]) -> crate::Result<()> {
 mod tests {
     use super::*;
     use crate::model::{RECORD_VERSION, Record, SessionRecord};
+    use crate::staging::FileCursor;
     use serde_json::Map;
 
     fn fragment(id: &str, started: i64, payload_bytes: usize) -> SessionFragment {
@@ -314,6 +366,60 @@ mod tests {
             session_id: id.into(),
             records,
         }
+    }
+
+    #[test]
+    fn resealing_identical_content_is_skipped_not_fatal() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let repo = Repo::open(tmp.path()).unwrap();
+        let store = StagingStore::new(&repo).unwrap();
+        let frag = fragment("dup-1", 1_761_984_000_000, 64);
+        store.write_fragment(&frag).unwrap();
+
+        let r1 = seal_staged(&repo, None, false).unwrap();
+        assert_eq!(r1.sessions_sealed, 1, "{r1:?}");
+        assert_eq!(r1.duplicate_sessions, 0);
+
+        // Re-stage the identical content (what `cursors reset` + a re-scan
+        // produces for an unchanged session): it must be skipped instead of
+        // colliding with the shard that already holds it.
+        store.write_fragment(&frag).unwrap();
+        let r2 = seal_staged(&repo, None, false).unwrap();
+        assert_eq!(r2.sessions_sealed, 0, "{r2:?}");
+        assert_eq!(r2.duplicate_sessions, 1, "{r2:?}");
+        assert!(store.list_fragments().unwrap().is_empty());
+
+        // A source cursor for the session learns it is archived, even
+        // though no shard was written this time.
+        let mut cursors = CursorState::load(&repo).unwrap();
+        cursors.files.insert(
+            "/src/dup.jsonl".into(),
+            FileCursor {
+                size: 1,
+                mtime_ns: 1,
+                inode: 1,
+                prefix_hash: "h".into(),
+                last_offset: 1,
+                session_id: Some("dup-1".into()),
+                last_seen: 0,
+                archived_records: 0,
+            },
+        );
+        cursors.save(&repo).unwrap();
+        store.write_fragment(&frag).unwrap();
+        let r3 = seal_staged(&repo, None, false).unwrap();
+        assert_eq!(r3.duplicate_sessions, 1, "{r3:?}");
+        let cursors = CursorState::load(&repo).unwrap();
+        assert!(
+            cursors.files["/src/dup.jsonl"].archived_records > 0,
+            "duplicate seal must still mark the session archived"
+        );
     }
 
     fn tiny_policy(trigger: u64) -> SealSection {

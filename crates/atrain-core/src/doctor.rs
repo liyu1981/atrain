@@ -119,6 +119,65 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
         }
     }
 
+    // Media refs in sealed shards resolve to media packs. Refs without a
+    // packed blob are dangling: the image bytes were never archived (or the
+    // packs/index were lost) and the images are unrecoverable from shards.
+    match crate::media::MediaPolicy::from_store_images(&repo.manifest.media.store_images) {
+        Err(e) => push("media refs", false, e.to_string()),
+        Ok(crate::media::MediaPolicy::None) => push(
+            "media refs",
+            true,
+            "media storage disabled ([media].store_images = \"none\")".into(),
+        ),
+        Ok(crate::media::MediaPolicy::Separate) => {
+            if let Some(index) = &index {
+                let mut refs: std::collections::BTreeSet<String> = Default::default();
+                let mut unreadable = 0;
+                for e in index {
+                    match crate::archive::read_shard(repo, &repo.root.join(&e.path)) {
+                        Ok((records, _)) => {
+                            for r in &records {
+                                if let crate::model::Record::MediaRef(m) = r {
+                                    refs.insert(m.id.clone());
+                                }
+                            }
+                        }
+                        Err(_) => unreadable += 1,
+                    }
+                }
+                let media_index = crate::media::MediaIndex::load(
+                    &crate::media::MediaPackWriter::index_path(repo),
+                )?;
+                let missing = refs
+                    .iter()
+                    .filter(|id| media_index.get(id).is_none())
+                    .count();
+                if refs.is_empty() && unreadable == 0 {
+                    push("media refs", true, "no media references in shards".into());
+                } else if missing == 0 {
+                    push(
+                        "media refs",
+                        true,
+                        format!("{} ref(s), all present in media index", refs.len()),
+                    );
+                } else {
+                    push(
+                        "media refs",
+                        false,
+                        format!(
+                            "{missing} of {} media ref(s) missing from media.index.jsonl — \
+                             image bytes were never archived or the packs were lost; \
+                             run `atrain cursors reset` then `atrain scan` + `atrain seal` \
+                             to re-archive them",
+                            refs.len()
+                        ),
+                    );
+                    warnings.push("dangling media refs: those images cannot be recovered".into());
+                }
+            }
+        }
+    }
+
     // Query DB staleness.
     if repo.query_db_path().exists() {
         let db = QueryDb::open(&repo.query_db_path())?;
@@ -325,6 +384,84 @@ mod tests {
         // Idempotent.
         let (files, bytes) = prune_cache(&repo).unwrap();
         assert_eq!((files, bytes), (0, 0));
+    }
+
+    #[test]
+    fn doctor_flags_dangling_media_refs() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        let repo = crate::config::Repo::open(dir.path()).unwrap();
+        repo.ensure_local_dirs().unwrap();
+
+        // Stage a session whose only body record is a media_ref, then seal.
+        let sid = "eeeeeeee-0000-0000-0000-000000000000";
+        let blob = [1u8, 2, 3, 4];
+        let frag = crate::staging::SessionFragment {
+            session_id: sid.into(),
+            records: vec![
+                crate::model::Record::Session(crate::model::SessionRecord {
+                    v: crate::model::RECORD_VERSION,
+                    id: sid.into(),
+                    source_id: "src".into(),
+                    source_kind: "pi".into(),
+                    project_id: None,
+                    external_id: None,
+                    parent_session_id: None,
+                    root_session_id: None,
+                    title: Some("img session".into()),
+                    cwd: Some("/home/dev/proj".into()),
+                    agent: None,
+                    model_provider: None,
+                    model_id: None,
+                    started_at: 1_793_109_792_000,
+                    ended_at: Some(1_793_109_793_000),
+                    tokens: None,
+                    cost: None,
+                    raw_path: None,
+                    raw_hash: None,
+                    metadata: serde_json::Map::new(),
+                    extra: serde_json::Map::new(),
+                }),
+                crate::model::Record::MediaRef(crate::model::MediaRefRecord {
+                    v: crate::model::RECORD_VERSION,
+                    id: crate::ids::media_id(&blob),
+                    media_type: "image/png".into(),
+                    raw_size: blob.len() as u64,
+                    metadata: serde_json::Map::new(),
+                    extra: serde_json::Map::new(),
+                }),
+            ],
+        };
+        crate::staging::StagingStore::new(&repo)
+            .unwrap()
+            .write_fragment(&frag)
+            .unwrap();
+        crate::seal::seal_staged(&repo, None, false).unwrap();
+
+        // The shard references a blob no pack holds: dangling.
+        let report = run(&repo, false).unwrap();
+        let c = report
+            .checks
+            .iter()
+            .find(|c| c.name == "media refs")
+            .unwrap();
+        assert!(!c.ok, "{c:?}");
+        assert!(c.detail.contains("missing from media.index.jsonl"), "{c:?}");
+
+        // Archive the blob: the check goes quiet.
+        let mut w =
+            crate::media::MediaPackWriter::new(&repo, crate::media::MediaPolicy::Separate).unwrap();
+        w.add_blob("image/png", &blob).unwrap();
+        w.finish().unwrap();
+        let report = run(&repo, false).unwrap();
+        let c = report
+            .checks
+            .iter()
+            .find(|c| c.name == "media refs")
+            .unwrap();
+        assert!(c.ok, "{c:?}");
+        assert!(c.detail.contains("all present"), "{c:?}");
     }
 
     #[test]

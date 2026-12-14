@@ -196,6 +196,11 @@ enum Command {
     },
     /// Repair the archive: drop corrupt/missing shards and rebuild the query DB.
     Repair,
+    /// Reset scan cursors so sources are re-scanned in full.
+    Cursors {
+        #[command(subcommand)]
+        action: CursorsAction,
+    },
     /// Start the interactive terminal user interface.
     Tui {
         /// Repository root (default: current git worktree root).
@@ -207,6 +212,19 @@ enum Command {
         /// Print the keybinding reference and exit (no terminal needed).
         #[arg(long)]
         print_keys: bool,
+    },
+}
+
+/// Cursor maintenance subcommands.
+#[derive(Subcommand, Debug, Clone)]
+enum CursorsAction {
+    /// Drop cursors so the next `scan` fully re-parses and re-stages the
+    /// source files (e.g. to re-archive media after a parser fix).
+    Reset {
+        /// Only reset cursors whose source path contains this substring
+        /// (omitted: reset every tracked cursor).
+        #[arg(long)]
+        path: Option<String>,
     },
 }
 
@@ -285,6 +303,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Annotations { .. } => "annotations",
         Command::Git { .. } => "git",
         Command::Repair => "repair",
+        Command::Cursors { .. } => "cursors",
         Command::Tui { .. } => "tui",
     }
 }
@@ -509,6 +528,17 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::repair(&repo, cli.json)?;
             emit(cli, "repair", data, vec![]);
+            Ok(())
+        }
+        Command::Cursors { action } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            match action {
+                CursorsAction::Reset { path } => {
+                    let data =
+                        commands::cursors_reset(&repo, path.as_deref(), cli.quiet, cli.json)?;
+                    emit(cli, "cursors reset", data, vec![]);
+                }
+            }
             Ok(())
         }
         Command::Tui {

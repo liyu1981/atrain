@@ -9,6 +9,7 @@ use crate::adapter::{DiscoveredSession, PiAdapter, SourceAdapter};
 use crate::config::Repo;
 use crate::error::Result;
 use crate::ingest::{self, ScanAction};
+use crate::media::{MediaPackWriter, MediaPolicy};
 use crate::progress::ProgressSink;
 use crate::redact::redact_record;
 use crate::staging::{CursorState, SessionFragment, StagingStore};
@@ -29,6 +30,9 @@ pub struct IngestReport {
     /// Sessions staged incrementally: the file only grew since the last
     /// scan, so just the records not already sealed were staged.
     pub incremental: usize,
+    /// Media blobs newly stored in `media/` packs during this run (dedup
+    /// hits excluded). Always 0 when `[media].store_images = "none"`.
+    pub media_blobs: usize,
 }
 
 /// Only this repo's folder is archived: a session is in scope when its
@@ -130,6 +134,14 @@ pub fn run_with_progress(
     }
 
     let store = StagingStore::new(repo)?;
+    // Media packs: image bytes only exist while the parser holds them, so
+    // they are archived here at scan time (the staged fragment and the
+    // shards only ever carry content-addressed `media_ref` records).
+    let media_policy = MediaPolicy::from_store_images(&repo.manifest.media.store_images)?;
+    let mut media_writer = match media_policy {
+        MediaPolicy::None => None,
+        MediaPolicy::Separate => Some(MediaPackWriter::new(repo, media_policy)?),
+    };
     let mut cursors = CursorState::load(repo)?;
     let mut report = IngestReport {
         discovered: total as usize,
@@ -170,14 +182,11 @@ pub fn run_with_progress(
                     // delta is a P3 optimisation; correctness first.)
                     // A single bad file must not abort the whole scan —
                     // report it as an error and keep going.
-                    let mut frag = match adapter.read_session(d) {
+                    let (mut frag, media) = match adapter.read_session(d) {
                         Ok(f) => f,
                         Err(e) => {
                             report.errors += 1;
-                            eprintln!(
-                                "warning: skipping {}: {e}",
-                                path.display()
-                            );
+                            eprintln!("warning: skipping {}: {e}", path.display());
                             continue;
                         }
                     };
@@ -236,6 +245,14 @@ pub fn run_with_progress(
                         frag.records = kept;
                         report.incremental += 1;
                     }
+                    // Archive the decoded image bytes before staging: the
+                    // media index dedups by content hash, so re-parsed and
+                    // appended sessions never store a blob twice.
+                    if let Some(w) = media_writer.as_mut() {
+                        for blob in media.values() {
+                            w.add_blob(&blob.media_type, &blob.bytes)?;
+                        }
+                    }
                     store.write_fragment(&frag)?;
                     let offset = ingest::complete_prefix_end(path, 0)?;
                     let mut c = ingest::cursor_for(
@@ -259,6 +276,13 @@ pub fn run_with_progress(
         }
     }
 
+    // Persist media packs and the index before the cursors advance: if
+    // this fails, the next scan re-parses the sources and the media index
+    // dedups what already made it to disk.
+    if let Some(w) = media_writer {
+        report.media_blobs = w.stored();
+        w.finish()?;
+    }
     cursors.save(repo)?;
     Ok(report)
 }
@@ -693,5 +717,121 @@ mod tests {
         assert_eq!(r1.outside_repo, 1);
         let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
         assert_eq!(frags.len(), 2);
+    }
+
+    /// Write a v3 session file: header plus one message with a single image
+    /// part carrying `data` (raw or data-URL base64).
+    fn write_image_session(path: &std::path::Path, id: &str, cwd: &str, data: &str) {
+        let header = format!(
+            "{{\"type\":\"session\",\"version\":3,\"id\":\"{id}\",\"timestamp\":\"2026-11-01T10:00:00.000Z\",\"cwd\":\"{cwd}\"}}\n"
+        );
+        let msg = format!(
+            "{{\"type\":\"message\",\"id\":\"m1\",\"timestamp\":1,\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"image\",\"mediaType\":\"image/png\",\"data\":\"{data}\"}}]}}}}\n"
+        );
+        std::fs::write(path, format!("{header}{msg}")).unwrap();
+    }
+
+    /// Scan-time repo with a pi source rooted at `root` and the given
+    /// `[media]` section appended.
+    fn image_repo(repo_root: &std::path::Path, sess: &std::path::Path, media_toml: &str) -> Repo {
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(
+            repo_root.join("atrain").join("atrain.toml"),
+            format!(
+                "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n{media_toml}",
+                serde_json::to_string(&sess.display().to_string()).unwrap()
+            ),
+        )
+        .unwrap();
+        Repo::open(repo_root).unwrap()
+    }
+
+    #[test]
+    fn scan_archives_image_blobs_into_media_packs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        let sess = tmp.path().join("sessions");
+        std::fs::create_dir_all(&sess).unwrap();
+        let bytes: Vec<u8> = (0..64u32).map(|i| i as u8).collect();
+        use base64::Engine;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        write_image_session(
+            &sess.join("img.jsonl"),
+            "aaaaaaaa-0000-0000-0000-000000000000",
+            &repo_root.display().to_string(),
+            &b64,
+        );
+        let repo = image_repo(&repo_root, &sess, "");
+
+        // First scan: the image bytes are packed, not just referenced.
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.media_blobs, 1, "{r1:?}");
+        let mid = crate::ids::media_id(&bytes);
+        assert_eq!(crate::media::read_blob(&repo, &mid).unwrap(), bytes);
+        assert_eq!(crate::media::verify_media(&repo).unwrap(), 1);
+        let index =
+            crate::media::MediaIndex::load(&crate::media::MediaPackWriter::index_path(&repo))
+                .unwrap();
+        assert_eq!(index.len(), 1);
+        // The staged fragment carries only the content-addressed ref.
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert!(frags.iter().any(|f| {
+            f.records
+                .iter()
+                .any(|r| matches!(r, crate::model::Record::MediaRef(m) if m.id == mid))
+        }));
+
+        // A re-scan skips the file: nothing new is stored.
+        let r2 = run(&repo, None).unwrap();
+        assert_eq!(r2.media_blobs, 0, "{r2:?}");
+
+        // The file grows with the *same* image: incremental staging still
+        // dedups against the media index.
+        let extra = format!(
+            "{{\"type\":\"message\",\"id\":\"m2\",\"timestamp\":2,\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"image\",\"mediaType\":\"image/png\",\"data\":\"{b64}\"}}]}}}}\n"
+        );
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(sess.join("img.jsonl"))
+            .unwrap();
+        f.write_all(extra.as_bytes()).unwrap();
+        drop(f);
+        let r3 = run(&repo, None).unwrap();
+        assert_eq!(r3.appended, 1, "{r3:?}");
+        assert_eq!(r3.media_blobs, 0, "dedup: blob already indexed");
+        let index =
+            crate::media::MediaIndex::load(&crate::media::MediaPackWriter::index_path(&repo))
+                .unwrap();
+        assert_eq!(index.len(), 1);
+        assert_eq!(crate::media::verify_media(&repo).unwrap(), 1);
+    }
+
+    #[test]
+    fn scan_with_store_images_none_writes_no_packs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        let sess = tmp.path().join("sessions");
+        std::fs::create_dir_all(&sess).unwrap();
+        let bytes = [1u8, 2, 3, 4];
+        use base64::Engine;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+        write_image_session(
+            &sess.join("img.jsonl"),
+            "aaaaaaaa-0000-0000-0000-000000000000",
+            &repo_root.display().to_string(),
+            &b64,
+        );
+        let repo = image_repo(&repo_root, &sess, "[media]\nstore_images = \"none\"\n");
+
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.re_parsed, 1);
+        assert_eq!(r1.media_blobs, 0);
+        // The session still stages (with its media_ref), but no pack bytes
+        // and no index are written anywhere.
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 1);
+        assert!(!crate::media::MediaPackWriter::index_path(&repo).exists());
+        assert!(!repo.media_dir().join("media.index.jsonl").exists());
     }
 }

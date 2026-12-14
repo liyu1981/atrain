@@ -8,7 +8,9 @@
 //! Mapping rules:
 //! - `message` events become one `message` record plus ordered `part`
 //!   records (`text`, `thinking`, `tool_call`, `image`, ...); images also
-//!   produce a `media_ref` record (blob packing is Phase 3).
+//!   produce a `media_ref` record, and the decoded blob bytes travel in
+//!   [`ParsedSession::media`] so the ingest pipeline can pack them into
+//!   `media/` packs.
 //! - every other event type becomes a `session_event` record carrying the
 //!   raw payload, so unknown future types survive a round-trip.
 //! - roles are normalized (`toolResult` -> `tool_result`).
@@ -30,8 +32,17 @@ use crate::model::{
     MediaRefRecord, MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record,
     SessionEventRecord, SessionRecord, Usage,
 };
-use crate::staging::SessionFragment;
+use crate::staging::{MediaBlob, MediaBlobs, SessionFragment};
 use crate::util::{blake3_hex, rfc3339_to_epoch_ms};
+
+/// One parsed session: the staged fragment plus the decoded media blobs
+/// (media id -> bytes) the ingest pipeline packs into `media/` packs. The
+/// blobs are ingest-only data; they never enter the fragment or the shards.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParsedSession {
+    pub fragment: SessionFragment,
+    pub media: MediaBlobs,
+}
 
 /// Parser bound to one source (kind + source id).
 #[derive(Debug, Clone)]
@@ -50,21 +61,21 @@ impl PiParser {
 
     /// Parse a whole session file. A trailing line without a newline is
     /// treated as partial and skipped (the cursor never advances past it).
-    pub fn parse_file(&self, path: &Path) -> Result<SessionFragment> {
+    pub fn parse_file(&self, path: &Path) -> Result<ParsedSession> {
         let file = std::fs::File::open(path)?;
         let reader = BufReader::new(file);
-        let mut frag = self.parse_reader(reader)?;
+        let mut parsed = self.parse_reader(reader)?;
         // Record the raw source path/hash for the raw escape hatch.
-        if let Some(Record::Session(s)) = frag.records.first_mut() {
+        if let Some(Record::Session(s)) = parsed.fragment.records.first_mut() {
             s.raw_path = Some(path.display().to_string());
         }
-        Ok(frag)
+        Ok(parsed)
     }
 
     /// Parse from any buffered reader (used by both full and incremental
     /// scans). Only complete newline-terminated lines are consumed; a partial
     /// final line is left unprocessed (the cursor never advances past it).
-    pub fn parse_reader<R: BufRead>(&self, mut reader: R) -> Result<SessionFragment> {
+    pub fn parse_reader<R: BufRead>(&self, mut reader: R) -> Result<ParsedSession> {
         let mut body: Vec<(u64, Value)> = Vec::new();
 
         // Read one newline-terminated line, or None at EOF/partial line.
@@ -171,6 +182,8 @@ impl PiParser {
         let mut last_ts = started_at;
         // media_ref records already emitted (dedupe by media id).
         let mut seen_media: Vec<String> = Vec::new();
+        // Decoded image bytes for the media pack writer, by media id.
+        let mut media: MediaBlobs = MediaBlobs::new();
 
         for (line_no, event) in &body {
             let event_type = event.get("type").and_then(Value::as_str).unwrap_or("");
@@ -208,15 +221,24 @@ impl PiParser {
                         *line_no,
                     )?;
                     records.push(Record::Message(message));
-                    for (part, media) in parts {
-                        if let Some(media) = media {
-                            let mid = media.id.clone();
+                    for built in parts {
+                        if let Some(media_ref) = &built.media {
+                            let mid = media_ref.id.clone();
                             if !seen_media.contains(&mid) {
-                                seen_media.push(mid);
-                                records.push(Record::MediaRef(media));
+                                seen_media.push(mid.clone());
+                                records.push(Record::MediaRef(media_ref.clone()));
+                                if let Some(bytes) = built.bytes {
+                                    media.insert(
+                                        mid,
+                                        MediaBlob {
+                                            media_type: media_ref.media_type.clone(),
+                                            bytes,
+                                        },
+                                    );
+                                }
                             }
                         }
-                        records.push(Record::Part(part));
+                        records.push(Record::Part(built.part));
                     }
                     message_seq += 1;
                 }
@@ -274,9 +296,12 @@ impl PiParser {
 
         let mut all = vec![Record::Session(session)];
         all.extend(records);
-        Ok(SessionFragment {
-            session_id,
-            records: all,
+        Ok(ParsedSession {
+            fragment: SessionFragment {
+                session_id,
+                records: all,
+            },
+            media,
         })
     }
 }
@@ -312,9 +337,14 @@ fn normalize_role(role: &str) -> &str {
     }
 }
 
-/// A built message and its parts; an image part carries its `media_ref`
-/// alongside so the caller can emit both together.
-type BuiltParts = Vec<(PartRecord, Option<MediaRefRecord>)>;
+/// A built message part plus, for image parts, its `media_ref` record and
+/// the decoded blob bytes (handed to the media pack writer by the pipeline).
+#[derive(Debug, Clone)]
+struct BuiltPart {
+    part: PartRecord,
+    media: Option<MediaRefRecord>,
+    bytes: Option<Vec<u8>>,
+}
 
 /// Build one canonical message plus its parts.
 #[allow(clippy::too_many_arguments)]
@@ -327,7 +357,7 @@ fn build_message(
     msg: Value,
     ts: i64,
     line_no: u64,
-) -> Result<(MessageRecord, BuiltParts)> {
+) -> Result<(MessageRecord, Vec<BuiltPart>)> {
     let obj = msg
         .as_object()
         .ok_or_else(|| Error::InvalidRecord(format!("line {line_no}: message is not an object")))?;
@@ -406,30 +436,31 @@ fn build_message(
     let msg_duration = obj.get("durationMs").and_then(Value::as_i64);
 
     let parts_value = obj.get("content");
-    let mut parts: Vec<(PartRecord, Option<MediaRefRecord>)> = Vec::new();
+    let mut parts: Vec<BuiltPart> = Vec::new();
     match parts_value {
         None => {}
         Some(Value::String(s)) => {
             // Plain string content: one text part.
-            parts.push((
-                make_part(msg_uuid, session_id, 0, PartKind::Text, |p| {
+            parts.push(BuiltPart {
+                part: make_part(msg_uuid, session_id, 0, PartKind::Text, |p| {
                     p.text = Some(s.clone());
                 }),
-                None,
-            ));
+                media: None,
+                bytes: None,
+            });
         }
         Some(Value::Array(items)) => {
             for (i, item) in items.iter().enumerate() {
-                let (mut part, media) = build_part(msg_uuid, session_id, i as u64, item, line_no)?;
+                let mut built = build_part(msg_uuid, session_id, i as u64, item, line_no)?;
                 // Tool-result context lives on the parts so the query layer
                 // can join results to calls without message-level lookups.
                 if role == "tool_result" {
-                    part.tool_call_id = tool_call_id.map(str::to_string);
-                    part.tool_name = tool_name.map(str::to_string);
-                    part.is_error = is_error;
-                    part.duration_ms = msg_duration;
+                    built.part.tool_call_id = tool_call_id.map(str::to_string);
+                    built.part.tool_name = tool_name.map(str::to_string);
+                    built.part.is_error = is_error;
+                    built.part.duration_ms = msg_duration;
                 }
-                parts.push((part, media));
+                parts.push(built);
             }
         }
         Some(other) => {
@@ -476,7 +507,7 @@ fn build_part(
     part_seq: u64,
     item: &Value,
     line_no: u64,
-) -> Result<(PartRecord, Option<MediaRefRecord>)> {
+) -> Result<BuiltPart> {
     let obj = item.as_object().ok_or_else(|| {
         Error::InvalidRecord(format!("line {line_no}: content item is not an object"))
     })?;
@@ -502,14 +533,15 @@ fn build_part(
     }
 
     match kind {
-        PartKind::Text => Ok((
-            make_part(msg_uuid, session_id, part_seq, kind, |p| {
+        PartKind::Text => Ok(BuiltPart {
+            part: make_part(msg_uuid, session_id, part_seq, kind, |p| {
                 p.text = obj.get("text").and_then(Value::as_str).map(str::to_string);
             }),
-            None,
-        )),
-        PartKind::Thinking => Ok((
-            make_part(msg_uuid, session_id, part_seq, kind, |p| {
+            media: None,
+            bytes: None,
+        }),
+        PartKind::Thinking => Ok(BuiltPart {
+            part: make_part(msg_uuid, session_id, part_seq, kind, |p| {
                 p.text = obj
                     .get("thinking")
                     .and_then(Value::as_str)
@@ -519,16 +551,18 @@ fn build_part(
                         .insert("thinking_signature".into(), Value::String(sig.to_string()));
                 }
             }),
-            None,
-        )),
-        PartKind::ToolCall => Ok((
-            make_part(msg_uuid, session_id, part_seq, kind, |p| {
+            media: None,
+            bytes: None,
+        }),
+        PartKind::ToolCall => Ok(BuiltPart {
+            part: make_part(msg_uuid, session_id, part_seq, kind, |p| {
                 p.tool_call_id = obj.get("id").and_then(Value::as_str).map(str::to_string);
                 p.tool_name = obj.get("name").and_then(Value::as_str).map(str::to_string);
                 p.arguments = obj.get("arguments").cloned();
             }),
-            None,
-        )),
+            media: None,
+            bytes: None,
+        }),
         PartKind::Image => {
             // Decode base64 (raw or data URL) for the content-addressed id.
             let data = obj.get("data").and_then(Value::as_str).ok_or_else(|| {
@@ -566,12 +600,13 @@ fn build_part(
                 extra: Map::new(),
             };
             let mid = media.id.clone();
-            Ok((
-                make_part(msg_uuid, session_id, part_seq, kind, |p| {
+            Ok(BuiltPart {
+                part: make_part(msg_uuid, session_id, part_seq, kind, |p| {
                     p.media_id = Some(mid);
                 }),
-                Some(media),
-            ))
+                media: Some(media),
+                bytes: Some(bytes),
+            })
         }
         _ => {
             // ToolResult content parts and unknown kinds: keep raw fields.
@@ -583,7 +618,11 @@ fn build_part(
             let mut p = make_part(msg_uuid, session_id, part_seq, kind, |_| {});
             p.text = obj.get("text").and_then(Value::as_str).map(str::to_string);
             p.extra = part_extra;
-            Ok((p, None))
+            Ok(BuiltPart {
+                part: p,
+                media: None,
+                bytes: None,
+            })
         }
     }
 }
@@ -627,7 +666,39 @@ mod tests {
     }
 
     fn parse_fixture(rel: &str) -> SessionFragment {
-        parser().parse_file(&fixture(rel)).unwrap()
+        parser().parse_file(&fixture(rel)).unwrap().fragment
+    }
+
+    #[test]
+    fn image_bytes_travel_with_the_parsed_session() {
+        // 1x1 PNG-ish bytes, base64-encoded.
+        use base64::Engine;
+        let bytes = [0x89u8, b'P', b'N', b'G', 1, 2, 3];
+        let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+        let line = format!(
+            r#"{{"type":"message","id":"m1","timestamp":1,"message":{{"role":"user","content":[{{"type":"image","mediaType":"image/png","data":"{b64}"}}]}}}}"#
+        );
+        let header = "{\"type\":\"session\",\"version\":3,\"id\":\"s1\",\"timestamp\":\"2026-11-01T10:00:00.000Z\"}\n";
+        let parsed = parser()
+            .parse_reader(reader(format!("{header}{line}\n")))
+            .unwrap();
+        assert_eq!(parsed.media.len(), 1);
+        let (id, blob) = parsed.media.iter().next().unwrap();
+        assert_eq!(*id, blake3_hex(&bytes));
+        assert_eq!(blob.media_type, "image/png");
+        assert_eq!(blob.bytes, bytes);
+        // The fragment itself carries only the content-addressed ref.
+        let refs: Vec<&MediaRefRecord> = parsed
+            .fragment
+            .records
+            .iter()
+            .filter_map(|r| match r {
+                Record::MediaRef(m) => Some(m),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].id, *id);
     }
 
     #[test]
@@ -853,9 +924,10 @@ mod tests {
         let line = r#"{"type":"message","id":"m1","timestamp":1,"message":{"role":"assistant","content":[{"type":"image","mediaType":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="},{"type":"image","mediaType":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}]}}"#;
         let header = r#"{"type":"session","version":3,"id":"dedup-1","timestamp":"2026-11-01T10:00:00.000Z","cwd":"/tmp"}"#;
         let parser = parser();
-        let frag = parser
+        let parsed = parser
             .parse_reader(reader(format!("{header}\n{line}\n")))
             .unwrap();
+        let frag = parsed.fragment;
         let refs = frag
             .records
             .iter()

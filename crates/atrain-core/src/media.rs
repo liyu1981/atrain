@@ -131,6 +131,8 @@ pub struct MediaPackWriter<'a> {
     pack_seq: u64,
     /// Packs written so far (by relative path).
     written: Vec<String>,
+    /// Blobs newly stored this session (dedup hits not counted).
+    stored: usize,
     target_bytes: u64,
 }
 
@@ -147,8 +149,15 @@ impl<'a> MediaPackWriter<'a> {
             buffer: Vec::new(),
             pack_seq,
             written: Vec::new(),
+            stored: 0,
             target_bytes: repo.manifest.media.pack_target_bytes.max(1),
         })
+    }
+
+    /// Number of blobs newly stored during this session (dedup hits
+    /// excluded).
+    pub fn stored(&self) -> usize {
+        self.stored
     }
 
     /// Index path for this repo's media dir.
@@ -170,6 +179,7 @@ impl<'a> MediaPackWriter<'a> {
         }
         let offset = self.buffer.len() as u64;
         self.buffer.extend_from_slice(bytes);
+        self.stored += 1;
         let entry = MediaIndexEntry {
             id: id.clone(),
             media_type: media_type.to_string(),
