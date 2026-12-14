@@ -12,8 +12,8 @@ use crate::tui::app::{App, View};
 use crate::tui::detail::Panel;
 use crate::tui::render::{
     ACTIONS_OPS_TOP, BODY_TOP, DRAWER_HEADER_H, DRAWER_MSG_PANEL_H, HINT_LINE, SESSION_CARD_H,
-    SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll, drawer_rect, maintenance_sections,
-    message_card_label, sessions_cards_fit, tab_at,
+    SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll, drawer_content_width, drawer_header_line,
+    drawer_rect, maintenance_sections, message_card_label, sessions_cards_fit, tab_at,
 };
 
 /// Handle one mouse event. Returns false when the app should quit.
@@ -63,13 +63,27 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
                 }
             }
             MouseEventKind::Down(MouseButton::Left) => {
-                // The message card's title carries a clickable pager:
-                // `[p]`/`[n]` page exactly like the keys.
-                if pager_click(app, mouse.column, mouse.row) {
+                // Clickable labels inside the drawer: the pager in the
+                // message card title, `close` in the header.
+                if pager_click(app, mouse.column, mouse.row)
+                    || header_close_click(app, mouse.column, mouse.row)
+                {
                     return !app.quit;
                 }
-                // Clicking a drawer panel focuses it; clicks elsewhere do
-                // nothing (they never reach the view underneath).
+                // Left of the drawer the view underneath is still visible:
+                // picking another session there swaps the drawer to it (a
+                // tab click switches views, which closes the drawer).
+                let inside = drawer_area(app).is_some_and(|r| {
+                    r.x <= mouse.column
+                        && mouse.column < r.right()
+                        && r.y <= mouse.row
+                        && mouse.row < r.bottom()
+                });
+                if !inside {
+                    click(app, mouse.column, mouse.row);
+                    return !app.quit;
+                }
+                // Clicking a drawer panel focuses it.
                 if let (Some(panel), Some(d)) =
                     (drawer_panel_at(app, mouse.column, mouse.row), app.detail.as_mut())
                 {
@@ -127,15 +141,10 @@ fn pager_click(app: &mut App, x: u16, y: u16) -> bool {
     let Some((total, offset)) = app.detail.as_ref().map(|d| (d.total, d.offset)) else {
         return false;
     };
-    // Same geometry as `drawer_panel_at`: the message card's top border row
-    // is the first row after the header card.
-    let body = Rect::new(
-        0,
-        BODY_TOP,
-        app.term_width,
-        app.term_height.saturating_sub(SHELL_ROWS),
-    );
-    let rect = drawer_rect(body);
+    // The message card's top border row is the first row after the header.
+    let Some(rect) = drawer_area(app) else {
+        return false;
+    };
     let title_row = rect.y + DRAWER_HEADER_H;
     if y != title_row || x < rect.x || x >= rect.right() {
         return false;
@@ -161,18 +170,25 @@ fn pager_click(app: &mut App, x: u16, y: u16) -> bool {
     }
 }
 
-/// Which drawer panel (if any) contains the terminal cell `(col, row)`.
-/// Mirrors the drawer layout in `render::render_detail` (header card, then
-/// the message-list panel, then the content panel). The drawer header and
-/// positions outside the drawer return `None`.
-fn drawer_panel_at(app: &App, col: u16, row: u16) -> Option<Panel> {
+/// The open drawer's rectangle, using the same geometry as
+/// `render::render_detail`. `None` when no drawer is open.
+fn drawer_area(app: &App) -> Option<Rect> {
+    app.detail.as_ref()?;
     let body = Rect::new(
         0,
         BODY_TOP,
         app.term_width,
         app.term_height.saturating_sub(SHELL_ROWS),
     );
-    let rect = drawer_rect(body);
+    Some(drawer_rect(body))
+}
+
+/// Which drawer panel (if any) contains the terminal cell `(col, row)`.
+/// Mirrors the drawer layout in `render::render_detail` (header card, then
+/// the message-list panel, then the content panel). The drawer header and
+/// positions outside the drawer return `None`.
+fn drawer_panel_at(app: &App, col: u16, row: u16) -> Option<Panel> {
+    let rect = drawer_area(app)?;
     if col < rect.x || row < rect.y || row >= rect.bottom() {
         return None;
     }
@@ -183,6 +199,41 @@ fn drawer_panel_at(app: &App, col: u16, row: u16) -> Option<Panel> {
         Some(Panel::Messages)
     } else {
         Some(Panel::Content)
+    }
+}
+
+/// Click on `close` in the drawer header: closes it, exactly like Esc.
+fn header_close_click(app: &mut App, x: u16, y: u16) -> bool {
+    let Some((session_id, staged, total)) = app
+        .detail
+        .as_ref()
+        .map(|d| (d.session_id.clone(), d.staged, d.total))
+    else {
+        return false;
+    };
+    let Some(rect) = drawer_area(app) else {
+        return false;
+    };
+    // The header card's single content row, between its two borders.
+    if y != rect.y + 1 || x < rect.x || x >= rect.right() {
+        return false;
+    }
+    let head = drawer_header_line(
+        &session_id,
+        staged,
+        total,
+        drawer_content_width(app.term_width),
+    );
+    let Some(i) = head.find("close") else {
+        return false; // truncated away: not visible, not clickable
+    };
+    // One cell of border + the card's horizontal padding, then the word.
+    let start = rect.x + 2 + i as u16;
+    if (start..start + "close".len() as u16).contains(&x) {
+        app.detail = None;
+        true
+    } else {
+        false
     }
 }
 
@@ -414,8 +465,8 @@ mod tests {
             mouse(MouseEventKind::Down(MouseButton::Left), 60, 8),
         );
         assert_eq!(app.detail.as_ref().unwrap().panel_focus, 0);
-        // Clicks outside the drawer do nothing — they never reach the view
-        // underneath.
+        // A click left of the drawer reaches the list underneath; with no
+        // sessions loaded nothing changes and the drawer stays open.
         on_mouse(
             &mut app,
             mouse(MouseEventKind::Down(MouseButton::Left), 10, 20),
@@ -602,5 +653,107 @@ mod tests {
             mouse(MouseEventKind::Down(MouseButton::Left), at("quit"), y),
         );
         assert!(app.quit);
+    }
+
+    fn session_row(id: &str) -> atrain_core::listing::SessionRow {
+        atrain_core::listing::SessionRow {
+            session_id: id.into(),
+            source_kind: "pi".into(),
+            project_id: None,
+            title: Some(format!("session {id}")),
+            cwd: None,
+            agent: None,
+            model_provider: None,
+            model_id: None,
+            started_at: 0,
+            ended_at: None,
+            cost_usd: None,
+            message_count: 0,
+            record_count: 0,
+            staged: false,
+        }
+    }
+
+    #[test]
+    fn clicking_close_in_the_drawer_header_closes_it() {
+        let mut app = app_with_drawer();
+        // A wide terminal: on 80 columns the header line truncates before
+        // `close`, and a word that is not visible is not clickable either.
+        app.term_width = 200;
+        let rect = drawer_area(&app).unwrap();
+        let head = drawer_header_line("s", false, 0, drawer_content_width(app.term_width));
+        let close_x = rect.x + 2 + head.find("close").unwrap() as u16;
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), close_x, rect.y + 1),
+        );
+        assert!(app.detail.is_none(), "clicking close must close the drawer");
+
+        // The header's other words are not `close`.
+        let mut app = app_with_drawer();
+        app.term_width = 200;
+        let rect = drawer_area(&app).unwrap();
+        on_mouse(
+            &mut app,
+            mouse(
+                MouseEventKind::Down(MouseButton::Left),
+                rect.x + 3,
+                rect.y + 1,
+            ),
+        );
+        assert!(app.detail.is_some(), "the session id is not a close button");
+
+        // Narrow terminal: `close` is truncated away, so there is no hit.
+        let app = app_with_drawer();
+        let head = drawer_header_line("s", false, 0, drawer_content_width(app.term_width));
+        assert!(
+            !head.contains("close"),
+            "the narrow header must not show a close that cannot be clicked"
+        );
+    }
+
+    #[test]
+    fn clicking_a_card_left_of_the_drawer_switches_sessions() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let repo = atrain_core::config::Repo::open(tmp.path()).unwrap();
+
+        let mut app = App::new();
+        app.repo = Some(repo);
+        app.view = View::Sessions;
+        app.open_detail("s1", None, false);
+        assert_eq!(app.detail.as_ref().unwrap().session_id, "s1");
+        // After the first open the query connection exists, so further
+        // opens do not re-query (which would wipe these rows).
+        app.sessions.rows = vec![session_row("s1"), session_row("s2"), session_row("s3")];
+
+        // The second card's row, left of the drawer (the drawer starts at
+        // x=36 on the default 80-column terminal).
+        let y = BODY_TOP + SESSION_TOOLBAR_H + SESSION_CARD_H + 2;
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 5, y),
+        );
+        assert_eq!(app.sessions.selected, 1);
+        assert_eq!(
+            app.detail.as_ref().unwrap().session_id,
+            "s2",
+            "the drawer must follow the click"
+        );
+
+        // The same row *inside* the drawer never reaches the list: it only
+        // focuses the drawer panel.
+        app.sessions.selected = 0;
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 50, y),
+        );
+        assert_eq!(app.sessions.selected, 0);
+        assert_eq!(app.detail.as_ref().unwrap().session_id, "s2");
     }
 }

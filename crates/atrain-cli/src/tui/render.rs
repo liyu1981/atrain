@@ -166,6 +166,34 @@ pub fn message_card_label(total: u64, offset: i64) -> String {
     format!("message (<[p] {page}/{pages} [n]>)")
 }
 
+/// The drawer header's single content line: session id, counts and key
+/// hints, truncated to `width`. Shared with the mouse hit-test so the
+/// clickable `close` targets the word that is actually drawn.
+pub fn drawer_header_line(session_id: &str, staged: bool, total: u64, width: usize) -> String {
+    truncate(
+        &format!(
+            "{session_id}{} · {total} message(s) · Tab panel · j/k · PgUp/PgDn · space expand · c canonical · Esc close",
+            if staged { " (staged)" } else { "" },
+        ),
+        width,
+    )
+}
+
+/// A line whose `words` are drawn as clickable labels: dim (plain in mono
+/// mode) around them, cyan and underlined on them.
+fn labeled_line(text: &str, words: &[&str], no_color: bool) -> Line<'static> {
+    Line::from(clickable_spans(
+        text,
+        words,
+        if no_color {
+            Style::default()
+        } else {
+            Style::default().dim()
+        },
+        clickable_style(no_color),
+    ))
+}
+
 /// The message card's title: [`message_card_label`] with `[p]`/`[n]`
 /// drawn as clickable labels.
 fn message_card_title(total: u64, offset: i64, no_color: bool) -> Line<'static> {
@@ -261,16 +289,7 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
     // Key hints. The words `help`, `refresh` and `quit` are clickable
     // (`mouse::hint_click`) and drawn as labels: render and hit-test share
     // `HINT_LINE`, so the styling cannot drift from the hit-test.
-    let hints = Line::from(clickable_spans(
-        HINT_LINE,
-        &["help", "refresh", "quit"],
-        if no_color {
-            Style::default()
-        } else {
-            Style::default().dim()
-        },
-        clickable_style(no_color),
-    ));
+    let hints = labeled_line(HINT_LINE, &["help", "refresh", "quit"], no_color);
     frame.render_widget(Paragraph::new(hints), chunks[5]);
 
     // Session drawer: Enter from the session list (or a search jump) opens
@@ -830,15 +849,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         return;
     }
     let content_w = inner_width(area);
-    let head = truncate(
-        &format!(
-            "{}{} · {} message(s) · Tab panel · j/k · PgUp/PgDn · space expand · c canonical · Esc close",
-            d.session_id,
-            if d.staged { " (staged)" } else { "" },
-            d.total,
-        ),
-        content_w,
-    );
+    let head = drawer_header_line(&d.session_id, d.staged, d.total, content_w);
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -853,7 +864,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         frame,
         rows[0],
         d.title.as_deref().unwrap_or("session"),
-        vec![meta(head, no_color)],
+        vec![labeled_line(&head, &["close"], no_color)],
         false,
         no_color,
     );
