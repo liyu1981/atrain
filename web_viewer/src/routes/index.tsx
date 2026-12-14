@@ -1,0 +1,135 @@
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAtom } from 'jotai';
+import { useEffect, useState } from 'react';
+import { onlineAtom, repoInputAtom } from '~/app/atoms';
+import { evictRepo } from '~/app/archive';
+import { parseRepoInput } from '~/github/github';
+import { RepoStore, type RepoMeta } from '~/storage/repoStore';
+import { Button, Panel, Spinner } from '~/components/Glass';
+import { formatTimestamp } from '~/utils/format';
+
+export const Route = createFileRoute('/')({
+  component: Home,
+});
+
+function Home() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [input, setInput] = useAtom(repoInputAtom);
+  const [online] = useAtom(onlineAtom);
+  const [error, setError] = useState<string | null>(null);
+  const [clientReady, setClientReady] = useState(false);
+  useEffect(() => setClientReady(true), []);
+
+  const repos = useQuery({
+    queryKey: ['local-repos'],
+    enabled: clientReady,
+    queryFn: () => RepoStore.list(),
+  });
+
+  const evict = useMutation({
+    mutationFn: async (meta: RepoMeta) => {
+      await evictRepo({ owner: meta.owner, repo: meta.repo, ref: meta.ref });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['local-repos'] }),
+  });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseRepoInput(input);
+    if (!parsed) {
+      setError('Enter a GitHub repo like owner/repo or https://github.com/owner/repo');
+      return;
+    }
+    setError(null);
+    navigate({
+      to: '/r/$owner/$repo',
+      params: { owner: parsed.owner, repo: parsed.repo },
+      search: { ref: parsed.ref },
+    });
+  };
+
+  const cached: RepoMeta[] = repos.data ?? [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Panel className="p-5">
+        <h1 className="text-xl font-semibold">Browse an atrain archive</h1>
+        <p className="atrain-muted mt-1 text-sm">
+          Point at any public GitHub repo containing an <code className="atrain-mono">atrain/</code>{' '}
+          archive folder. The archive catalogs and shards are downloaded into your browser's
+          OPFS, projected into a local SQLite database, and can then be browsed offline.
+        </p>
+        <form onSubmit={submit} className="mt-4 flex flex-wrap gap-2">
+          <input
+            aria-label="GitHub repository"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="owner/repo or https://github.com/owner/repo"
+            className="atrain-glass min-w-0 flex-1 rounded-full border px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-400/60"
+            style={{ background: 'var(--atrain-card)', borderColor: 'var(--atrain-border)' }}
+          />
+          <Button type="submit" variant="filled">
+            Open archive
+          </Button>
+        </form>
+        {error ? <p className="mt-2 text-sm text-red-500">{error}</p> : null}
+        {!online ? (
+          <p className="mt-2 text-sm text-amber-600">
+            You are offline. Only repos cached in OPFS can be opened.
+          </p>
+        ) : null}
+        <p className="atrain-muted mt-3 text-xs">
+          Try <code className="atrain-mono">liyu1981/atrain</code> (the atrain repo itself).
+        </p>
+      </Panel>
+
+      <Panel>
+        <h2 className="text-base font-semibold">Cached archives</h2>
+        {repos.isLoading ? (
+          <p className="atrain-muted mt-2 flex items-center gap-2 text-sm">
+            <Spinner /> Reading OPFS…
+          </p>
+        ) : cached.length === 0 ? (
+          <p className="atrain-muted mt-2 text-sm">
+            No cached archives yet. Open one above while online — it will stay available offline.
+          </p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2">
+            {cached.map((m) => (
+              <li
+                key={`${m.owner}/${m.repo}@${m.ref}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                style={{ borderColor: 'var(--atrain-border)' }}
+              >
+                <div className="min-w-0">
+                  <Link
+                    to="/r/$owner/$repo"
+                    params={{ owner: m.owner, repo: m.repo }}
+                    search={{ ref: m.ref }}
+                    className="font-medium underline-offset-2 hover:underline"
+                  >
+                    {m.owner}/{m.repo}
+                  </Link>
+                  <div className="atrain-muted text-xs">
+                    ref {m.ref} · last synced {formatTimestamp(m.lastSyncAt)}
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="glass"
+                  destructive
+                  loading={evict.isPending}
+                  onClick={() => evict.mutate(m)}
+                >
+                  Evict
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}
