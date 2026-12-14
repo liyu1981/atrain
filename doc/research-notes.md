@@ -283,3 +283,52 @@ Other observations:
 - `sqlite3` `.tables`, `.schema`, row counts, and sample `message`/`part` rows.
 - `cargo --version` (1.102.0), `rustc --version` (1.100.1), `git lfs version` (3.5.1),
   `sqlite3 --version` (3.45.1).
+
+---
+
+## 6. Web viewer Phase 0 spikes (2026-12-15)
+
+Spikes for `doc/web-app-plan.md` §8 (phases 0–5 implemented in `web_viewer/`).
+
+1. **wasm32 build of core logic.** `atrain-core` compiled for
+   `wasm32-unknown-unknown` after gating the SQLite/secret-scanner half behind a
+   default `native` feature (`rusqlite`, `kingfisher-scanner`, and the modules
+   that depend on them: `query`, `search`, `listing`, `annotations`, `rollup`,
+   `opencode*`, `redact`, `doctor`, `pipeline`, `repair`, `status`). The pure
+   model/canonical/archive/project modules compile cleanly; `zstd`, `blake3`,
+   `serde_json` all work. `uuid` needs its `js` feature on wasm32.
+   `crates/atrain-wasm` exposes `project_shard` (compressed shard bytes →
+   JSON rows), `decompress_shard_bytes` and `file_sha256`. A 4 MB shard
+   (~30 MB uncompressed) projects in ~0.7 s in Node.
+2. **wa-sqlite prebuilt lacks FTS5.** `wa-sqlite@1.0.0` from npm answers
+   `no such module: fts5` on `CREATE VIRTUAL TABLE ... USING fts5`. Rebuilt
+   the async build from source (upstream commit `205eed58`) with
+   `-DSQLITE_ENABLE_FTS5` via the `emscripten/emsdk` Docker image; vendored in
+   `web_viewer/vendor/wa-sqlite`. FTS5 `snippet()`/`bm25()` queries match the
+   CLI results.
+3. **OPFS without COOP/COEP.** wa-sqlite's VFS comparison shows all its OPFS
+   VFSs have no COOP/COEP requirements (they use sync access handles inside a
+   worker, not SharedArrayBuffer). The app chose the simpler header-independent
+   path: **MemoryVFS + OPFS file persistence** (write `db.exportBytes()` to
+   `query.db`, reload with `initialBytes`). This keeps writes fast, runs in
+   the window, and matches the "query DB is disposable" design. Entire DB is
+   in wasm memory while open — acceptable for the archive sizes tested
+   (68 MB DB / 4 shards).
+4. **GitHub CORS (browser-path confirmed by header checks + Node fetch).**
+   `raw.githubusercontent.com` (`*`), `media.githubusercontent.com` (`*`,
+   Range/206) and `api.github.com` (`*`, ETag exposed) are usable;
+   `codeload.github.com` is not. Bonus finding: raw and media both resolve
+   `HEAD` to the default branch, so the viewer needs **no GitHub API calls and
+   no auth** — catalogs and LFS pointers come from raw, LFS blobs from media.
+5. **Toolchain.** Vite 8.4, TypeScript 7.0.2 (`tsc --noEmit` works), TanStack
+   Start 1.170 static/SPA export, Tailwind 4.3, Glisse 1.0.2 and Jotai 3 all
+   installed and the static build + prerender succeeds.
+
+### Golden parity test
+
+`web_viewer/tests/golden.test.ts` rebuilds the archive's query DB through the
+CLI and through `atrain-wasm` + wa-sqlite, then compares all six projected
+tables (`shards`, `sessions`, `session_events`, `messages`, `parts`,
+`parts_fts`) row-for-row. Only intentional deviation: the viewer stores the
+real `shards.uncompressed_bytes` (the CLI leaves it 0); the viewer does not
+create annotation tables.

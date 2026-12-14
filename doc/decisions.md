@@ -40,3 +40,14 @@ remains ambiguous.
 - `[project].repository`, `[author].*` in `atrain.toml` (template committed in P0-3).
 - License confirmation (placeholder is MIT).
 - LFS hosting/quota decision (see deferred table).
+
+## Web viewer decisions (2026-12-15, phases 0–5)
+
+| # | Decision | Where recorded |
+|---|---|---|
+| 16 | Web viewer lives in top-level `web_viewer/`; TanStack Start static SPA on Vite 8, TypeScript 7, pnpm, Tailwind 4, Glisse, Jotai + TanStack Query. | doc/web-app-plan.md §6–7, §10 |
+| 17 | Core logic reuse: `crates/atrain-wasm` decodes zstd shards and projects query-DB rows (pure Rust, `atrain-core` with `native` feature off). SQLite lives in JS. | doc/research-notes.md §6.1 |
+| 18 | SQLite engine: wa-sqlite, vendored and rebuilt with `SQLITE_ENABLE_FTS5` (npm prebuilt lacks FTS5). Runs over MemoryVFS; the DB file is persisted to OPFS by the app. | doc/research-notes.md §6.2–6.3 |
+| 19 | GitHub access: no API/auth; `raw.githubusercontent.com` for catalogs + LFS pointers, `media.githubusercontent.com` for LFS shards, `HEAD` resolves default branch. | doc/research-notes.md §6.4 |
+| 20 | Query schema mirrored in TypeScript (`web_viewer/src/db/schema.ts`) with a golden CLI-parity test; only intentional deviation is `shards.uncompressed_bytes`. | doc/research-notes.md §6, web_viewer/tests/golden.test.ts |
+| 21 | Offline-first sync: shards cached in OPFS as source of truth, `query.db` disposable/rebuildable, Web Locks single-writer per repo across tabs. | web_viewer/src/sync, web_viewer/src/storage |

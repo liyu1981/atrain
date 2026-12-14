@@ -1,6 +1,6 @@
 # Atrain Web Viewer — Plan
 
-Status: **planning** (no code yet). Date: 2026-05-18.
+Status: **phases 0–5 implemented** in `crates/atrain-wasm` + `web_viewer/` (2026-12-15); phase 6 (Pages deploy) outstanding. Date: 2026-05-18.
 Open questions §10 answered 2026-05-18; GitHub CORS empirically verified the
 same day (§5). Decisions are recorded in §10; lock them into
 `doc/decisions.md` when Phase 0 closes.
