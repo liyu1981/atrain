@@ -43,8 +43,8 @@ pub fn save_with_progress(
         SaveReport::default()
     } else {
         let seal_report = match sink.as_mut() {
-            Some(sink) => seal::seal_staged_with_progress(repo, None, dry_run, Some(&mut **sink))?,
-            None => seal::seal_staged_with_progress(repo, None, dry_run, None)?,
+            Some(sink) => seal::seal_staged_with_progress(repo, None, dry_run, Some(&mut **sink), None)?,
+            None => seal::seal_staged_with_progress(repo, None, dry_run, None, None)?,
         };
         SaveReport {
             sealed: !seal_report.shards.is_empty(),

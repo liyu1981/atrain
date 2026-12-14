@@ -769,7 +769,7 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
     let sessions = tmp.path().join("sessions");
     scoped_fixtures(&fixtures, &sessions, &repo_root);
     let manifest = format!(
-        "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
+        "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n[sources.aaaaaaaa.opencode]\nenabled = false\n",
         serde_json::to_string(&sessions.display().to_string()).unwrap()
     );
     std::fs::create_dir_all(repo_root.join("atrain")).unwrap();

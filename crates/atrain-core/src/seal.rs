@@ -133,15 +133,18 @@ pub fn seal_staged(
     max_sessions: Option<usize>,
     dry_run: bool,
 ) -> crate::Result<SealReport> {
-    seal_staged_with_progress(repo, max_sessions, dry_run, None)
+    seal_staged_with_progress(repo, max_sessions, dry_run, None, None)
 }
 
 /// Like [`seal_staged`], but reports progress per planned shard to `sink`.
+/// When `author` is `Some`, that committer hash prefixes the shards instead
+/// of the repo's active committer (the current git user).
 pub fn seal_staged_with_progress(
     repo: &Repo,
     max_sessions: Option<usize>,
     dry_run: bool,
     mut sink: Option<&mut dyn crate::progress::ProgressSink>,
+    author: Option<&str>,
 ) -> crate::Result<SealReport> {
     let store = StagingStore::new(repo)?;
     let fragments = store.list_fragments()?;
@@ -211,7 +214,9 @@ pub fn seal_staged_with_progress(
         return Ok(report);
     }
 
-    let author_hash = repo.author_hash_for_committer();
+    let author_hash = author
+        .map(str::to_string)
+        .unwrap_or_else(|| repo.author_hash_for_committer());
     // (session id, records sealed) — after the shards are written the scan
     // cursors learn how much of each source file is archived, so the next
     // scan of a grown file stages only the incremental records.

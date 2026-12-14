@@ -849,17 +849,20 @@ staging_dir = ".atrain/staging"    # relative to repo root
 cache_dir = ".atrain/cache"        # relative to repo root
 fts = "local"
 
-[sources.pi]
+# Sources are per-committer, keyed by committer hash blake3(name|email)[:8].
+# `atrain init` registers the initializing git user; `atrain register` adds
+# other committers. There are no shared top-level sources.
+[sources.<hash>.pi]
 enabled = true
 root = "~/.pi/agent/sessions"
 extra_roots = []          # legacy session stores adopted into this repo
                           # regardless of cwd (e.g. a pre-rename project dir)
 
-[sources.pig]
+[sources.<hash>.pig]
 enabled = true
 root = "~/.pig/agent/sessions"
 
-[sources.opencode]
+[sources.<hash>.opencode]
 enabled = true
 db = "~/.local/share/opencode/opencode.db"
 snapshot = "auto"           # "auto" | "backup-api" | "copy"
@@ -888,12 +891,20 @@ Rules:
 - `atrain init` writes the manifest, `.gitattributes`, `.gitignore`, the empty catalogs,
   and the local staging/query directories. `--git-lfs` runs `git lfs install` and tracks
   `atrain/shards/` and `atrain/media/`.
-- `[sources.<kind>].extra_roots` declares additional session-store roots (or subdirectories
-  of `root`) whose sessions are adopted into this repo regardless of their cwd — for legacy
-  stores such as a project's pre-rename session directory. Point them at the specific legacy
-  directory, not a whole shared store. Files skipped by the foreign-directory prefilter carry
-  no cursor and are picked up on the next scan; if a file was instead skipped by the scope
-  check (cursor already advanced), run `atrain cursors reset` once.
+- `[sources.<hash>.<kind>].extra_roots` declares additional session-store roots (or
+  subdirectories of `root`) whose sessions are adopted into this repo regardless of their
+  cwd — for legacy stores such as a project's pre-rename session directory. Point them at
+  the specific legacy directory, not a whole shared store. Files skipped by the
+  foreign-directory prefilter carry no cursor and are picked up on the next scan; if a file
+  was instead skipped by the scope check (cursor already advanced), run
+  `atrain cursors reset` once.
+- Sources are strictly per-committer: `[sources.<hash>.<kind>]` (hash =
+  `blake3(name|email)[:8]`), with no shared top-level defaults. `atrain init` registers
+  the initializing git user with default sources; `atrain register` adds further
+  committers (idempotently, appending to `atrain.toml`). `scan`/`seal` act as the current
+  git user (`GIT_AUTHOR_*` env, else `git config user.name`/`user.email`) and fail with a
+  registration hint when that identity is not registered; `--author-hash <hash>` overrides
+  per invocation. One shared manifest can describe every committer's session stores.
 
 ---
 
@@ -907,8 +918,9 @@ Global flags: `--repo <path>`, `--index <path>`, `--query-db <path>`, `--no-auto
 | Command | Behavior |
 |---|---|
 | `atrain init` | Create manifest, LFS rules, gitignore, empty catalogs, staging dir, and an empty query DB. `--git-lfs` runs `git lfs install`/track. |
-| `atrain scan` | Incremental ingest into `<repo_root>/.atrain/staging` and local cursor state. `--source pi,pig,opencode`, `--full`, `--since <time>`, `--project <name>`, `--limit-sessions N`, `--dry-run`, `--jobs N`, `--prune-missing`, `--json`. Never commits. |
-| `atrain seal` | Seal staged sessions into one or more immutable shards, append index + session catalog lines, verify size/hash/footer. `--max-sessions N`, `--force`, `--dry-run`. |
+| `atrain scan` | Incremental ingest into `<repo_root>/.atrain/staging` and local cursor state. `--source pi,pig,opencode`, `--full`, `--since <time>`, `--project <name>`, `--limit-sessions N`, `--dry-run`, `--jobs N`, `--prune-missing`, `--author-hash <hash>`, `--json`. Never commits. |
+| `atrain register` | Register the current git user (or `--name`/`--email`) as an author with their default session sources in `atrain/atrain.toml`. Idempotent. `--pi-root`/`--pig-root` customize the store roots. |
+| `atrain seal` | Seal staged sessions into one or more immutable shards, append index + session catalog lines, verify size/hash/footer. `--max-sessions N`, `--author-hash <hash>`, `--force`, `--dry-run`. |
 | `atrain save` | Seal if a policy trigger fires (or `--seal`) and commit. `--message`, `--push`, `--dry-run`. No-op when staging is empty and nothing is uncommitted; reports staged bytes if below the seal threshold. |
 | `atrain commit` | Commit already-sealed shards/index/catalog without scanning or sealing. |
 | `atrain sync` | Fetch LFS shards, verify them, merge catalogs, apply new shards to the query DB. |

@@ -15,7 +15,7 @@ fn fixture_root() -> std::path::PathBuf {
 fn init_repo(tmp: &tempfile::TempDir, root: &std::path::Path) -> Repo {
     let repo_root = tmp.path().join("repo");
     let manifest_toml = format!(
-        "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+        "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
         serde_json::to_string(&root.display().to_string()).unwrap()
     );
     std::fs::create_dir_all(&repo_root).unwrap();

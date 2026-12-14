@@ -33,7 +33,7 @@ fn init_git_repo(dir: &std::path::Path) -> Repo {
     std::fs::create_dir_all(dir.join("atrain")).unwrap();
     std::fs::write(
         dir.join("atrain").join("atrain.toml"),
-        "manifest_version = 1\n[sources.pi]\nenabled = false\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
+        "manifest_version = 1\n[sources.aaaaaaaa.pi]\nenabled = false\n[sources.aaaaaaaa.pig]\nenabled = false\n[sources.aaaaaaaa.opencode]\nenabled = false\n",
     )
     .unwrap();
     // Mirror what `atrain init --git-lfs` creates so LFS preflight passes.
@@ -322,11 +322,11 @@ fn preflight_refuses_oversized_shard() {
 [seal]
 shard_hard_max_bytes = 100
 commit_absolute_max_bytes = 100
-[sources.pi]
+[sources.aaaaaaaa.pi]
 enabled = false
-[sources.pig]
+[sources.aaaaaaaa.pig]
 enabled = false
-[sources.opencode]
+[sources.aaaaaaaa.opencode]
 enabled = false
 ",
     )
@@ -388,11 +388,11 @@ fn preflight_refuses_sqlite_and_temp_files() {
     std::fs::write(
         dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
-[sources.pi]
+[sources.aaaaaaaa.pi]
 enabled = false
-[sources.pig]
+[sources.aaaaaaaa.pig]
 enabled = false
-[sources.opencode]
+[sources.aaaaaaaa.opencode]
 enabled = false
 ",
     )
@@ -514,11 +514,11 @@ fn rebuild_reports_duplicate_sessions_across_shards() {
     std::fs::write(
         dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
-[sources.pi]
+[sources.aaaaaaaa.pi]
 enabled = false
-[sources.pig]
+[sources.aaaaaaaa.pig]
 enabled = false
-[sources.opencode]
+[sources.aaaaaaaa.opencode]
 enabled = false
 ",
     )
@@ -803,11 +803,11 @@ fn pre_commit_hook_blocks_failing_check() {
     std::fs::write(
         dir.path().join("atrain").join("atrain.toml"),
         "manifest_version = 1
-[sources.pi]
+[sources.aaaaaaaa.pi]
 enabled = false
-[sources.pig]
+[sources.aaaaaaaa.pig]
 enabled = false
-[sources.opencode]
+[sources.aaaaaaaa.opencode]
 enabled = false
 ",
     )
@@ -951,11 +951,11 @@ fn preflight_refuses_oversized_shard_and_blocks_commit() {
 [seal]
 shard_hard_max_bytes = 100
 commit_absolute_max_bytes = 100
-[sources.pi]
+[sources.aaaaaaaa.pi]
 enabled = false
-[sources.pig]
+[sources.aaaaaaaa.pig]
 enabled = false
-[sources.opencode]
+[sources.aaaaaaaa.opencode]
 enabled = false
 ",
     )

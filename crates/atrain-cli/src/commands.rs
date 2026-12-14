@@ -194,18 +194,21 @@ staging_dir = ".atrain/staging"
 cache_dir = ".atrain/cache"
 fts = "local"
 
-[sources.pi]
+# Sources are per-committer, keyed by committer hash
+# blake3(name|email)[:8]. This archive's first committer (the git user that
+# ran init) is registered below; add other committers with `atrain register`.
+[sources.{author_hash}.pi]
 enabled = true
 root = "~/.pi/agent/sessions"
 # extra_roots = []  # legacy session stores adopted into this repo regardless
                     # of cwd (e.g. a pre-rename project dir); picked up on
                     # the next scan automatically
 
-[sources.pig]
+[sources.{author_hash}.pig]
 enabled = true
 root = "~/.pig/agent/sessions"
 
-[sources.opencode]
+[sources.{author_hash}.opencode]
 enabled = true
 db = "~/.local/share/opencode/opencode.db"
 snapshot = "auto"
@@ -282,7 +285,16 @@ commit_prefix = "atrain: "
     // (and so a re-init reports what is actually recorded, not what would
     // have been written).
     let project = &repo.manifest.project;
-    let (cur_name, cur_email, cur_hash) = repo.committer_identity();
+    let (cur_name, cur_email, cur_hash) = match repo.registered_committer() {
+        Some((n, e, h)) => (n, e, h),
+        None => match repo.git_identity() {
+            Some((n, e)) => {
+                let h = Repo::author_hash(&n, &e);
+                (n, e, h)
+            }
+            None => ("?".to_string(), "?".to_string(), "-".to_string()),
+        },
+    };
 
     if !quiet && !json_mode {
         println!("initialized atrain archive at {}", root.display());
@@ -404,13 +416,179 @@ fn normalize_remote_url(url: &str) -> String {
     url.trim_end_matches(".git").to_string()
 }
 
+/// Resolve the committer hash a scan/seal run acts as, enforcing
+/// registration: an explicit `--author-hash` must be registered, and the
+/// implicit committer is the current git user, who must be registered too.
+fn resolve_acting_committer(repo: &Repo, explicit: Option<&str>) -> Result<String> {
+    if let Some(h) = explicit {
+        let ok = h.len() == 8
+            && h.chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+        if !ok {
+            return Err(Error::Config(format!(
+                "invalid --author-hash {h:?}: expected an 8-char lowercase hex committer hash (blake3(name|email)[:8])"
+            )));
+        }
+        if !repo.knows_author_hash(h) {
+            return Err(Error::Config(format!(
+                "author hash {h} is not registered in atrain/atrain.toml; register them with `atrain register --name <name> --email <email>` (the hash is blake3(name|email)[:8])"
+            )));
+        }
+        if repo.source_set(h).is_none() {
+            eprintln!(
+                "warning: author {h} has no [sources.{h}.*] section; scans will find nothing — run `atrain register` to add their sources"
+            );
+        }
+        return Ok(h.to_string());
+    }
+    match repo.git_identity() {
+        Some((name, email)) => {
+            let hash = Repo::author_hash(&name, &email);
+            if !repo.knows_author_hash(&hash) {
+                return Err(Error::Config(format!(
+                    "git identity \"{name} <{email}>\" (hash {hash}) is not registered in atrain/atrain.toml; run `atrain register` to register it with session sources"
+                )));
+            }
+            if repo.source_set(&hash).is_none() {
+                eprintln!(
+                    "warning: \"{name} <{email}>\" ({hash}) is registered but has no [sources.{hash}.*] section; scans will find nothing — run `atrain register` to add their sources"
+                );
+            }
+            Ok(hash)
+        }
+        None => Err(Error::Config(
+            "could not resolve a git identity (set git config user.name/user.email, or pass --author-hash); register the committer with `atrain register --name <name> --email <email>`"
+                .into(),
+        )),
+    }
+}
+
+/// Register the current git user (or an explicit `--name`/`--email`) as an
+/// author in `atrain/atrain.toml`, together with their default session
+/// sources. Idempotent: pieces already present are left alone.
+pub fn register(
+    repo: &Repo,
+    name: Option<&str>,
+    email: Option<&str>,
+    pi_root: Option<&str>,
+    pig_root: Option<&str>,
+    quiet: bool,
+    json_mode: bool,
+) -> Result<Value> {
+    let git = repo.git_identity();
+    let name = name
+        .map(str::to_string)
+        .or_else(|| git.as_ref().map(|(n, _)| n.clone()))
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            Error::Config(
+                "cannot register: no git identity found; pass --name/--email or set git config user.name/user.email".into(),
+            )
+        })?;
+    let email = email
+        .map(str::to_string)
+        .or_else(|| git.as_ref().map(|(_, e)| e.clone()))
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            Error::Config(
+                "cannot register: no git email found; pass --email or set git config user.email".into(),
+            )
+        })?;
+    let hash = Repo::author_hash(&name, &email);
+
+    let path = repo.manifest_path();
+    let has_author = repo.manifest.authors.iter().any(|a| a.hash == hash);
+    let set = repo.manifest.sources.get(&hash);
+    let has_pi = set
+        .and_then(|s| s.pi.as_ref())
+        .is_some()
+        || text_has_section(&std::fs::read_to_string(&path)?, &format!("[sources.{hash}.pi]"));
+    let has_pig = set
+        .and_then(|s| s.pig.as_ref())
+        .is_some()
+        || text_has_section(&std::fs::read_to_string(&path)?, &format!("[sources.{hash}.pig]"));
+
+    if has_author && has_pi && has_pig {
+        if !quiet && !json_mode {
+            println!("\"{name} <{email}>\" ({hash}) is already registered with sources");
+        }
+        return Ok(json!({
+            "name": name,
+            "email": email,
+            "hash": hash,
+            "added": [],
+            "already_registered": true,
+        }));
+    }
+
+    // Append the missing pieces as text so the rest of the manifest (and any
+    // comments) survive untouched; both `[[authors]]` and table headers are
+    // valid at end-of-file.
+    let mut text = std::fs::read_to_string(&path)?;
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    let mut added: Vec<String> = Vec::new();
+    if !has_author {
+        text.push_str(&format!(
+            "\n[[authors]]\nname = {}\nemail = {}\nhash = \"{hash}\"\n",
+            toml_string(&name),
+            toml_string(&email)
+        ));
+        added.push("author".into());
+    }
+    if !has_pi {
+        let root = pi_root
+            .map(|r| format!("root = {}", toml_string(r)))
+            .unwrap_or_else(|| "root = \"~/.pi/agent/sessions\"".into());
+        text.push_str(&format!("\n[sources.{hash}.pi]\nenabled = true\n{root}\n"));
+        added.push("sources.pi".into());
+    }
+    if !has_pig {
+        let root = pig_root
+            .map(|r| format!("root = {}", toml_string(r)))
+            .unwrap_or_else(|| "root = \"~/.pig/agent/sessions\"".into());
+        text.push_str(&format!("\n[sources.{hash}.pig]\nenabled = true\n{root}\n"));
+        added.push("sources.pig".into());
+    }
+    std::fs::write(&path, text)?;
+    // The result must still parse as a valid manifest.
+    config::load_manifest(&path)?;
+
+    if !quiet && !json_mode {
+        println!("registered \"{name} <{email}>\" ({hash}) in {}", path.display());
+        for a in &added {
+            println!("  added {a}");
+        }
+    }
+    Ok(json!({
+        "name": name,
+        "email": email,
+        "hash": hash,
+        "added": added,
+        "already_registered": false,
+    }))
+}
+
+fn text_has_section(text: &str, header: &str) -> bool {
+    text.lines()
+        .any(|l| l.trim() == header || l.trim().starts_with(&format!("{header}.")))
+}
+
 /// Scan configured sources into staging (ingest pipeline).
-pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
+pub fn scan(
+    repo: &Repo,
+    author_hash: Option<&str>,
+    quiet: bool,
+    json_mode: bool,
+) -> Result<Value> {
+    let acting = resolve_acting_committer(repo, author_hash)?;
     let mut progress = crate::progress::stderr_progress(quiet, json_mode);
     let report: pipeline::IngestReport = pipeline::run_with_progress(
         repo,
         None,
         progress.as_mut().map(|p| p as &mut dyn ProgressSink),
+        Some(&acting),
     )?;
     if let Some(p) = progress.as_mut() {
         p.finish();
@@ -439,6 +617,7 @@ pub fn scan(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value> {
         "outside_repo": report.outside_repo,
         "media_blobs": report.media_blobs,
         "errors": report.errors,
+        "author_hash": report.author_hash,
     }))
 }
 
@@ -628,15 +807,18 @@ pub fn seal(
     repo: &Repo,
     max_sessions: Option<usize>,
     dry_run: bool,
+    author_hash: Option<&str>,
     quiet: bool,
     json_mode: bool,
 ) -> Result<Value> {
+    let acting = resolve_acting_committer(repo, author_hash)?;
     let mut progress = crate::progress::stderr_progress(quiet, json_mode);
     let report: SealReport = seal::seal_staged_with_progress(
         repo,
         max_sessions,
         dry_run,
         progress.as_mut().map(|p| p as &mut dyn ProgressSink),
+        Some(&acting),
     )?;
     if let Some(p) = progress.as_mut() {
         p.finish();

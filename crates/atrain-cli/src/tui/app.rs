@@ -966,7 +966,7 @@ fn execute_action(
                 .map_err(|e| format!("rebuild failed: {e}"))
         }
         ConfirmAction::Verify => verify_action(repo, sink),
-        ConfirmAction::Scan => atrain_core::pipeline::run_with_progress(repo, None, sink)
+        ConfirmAction::Scan => atrain_core::pipeline::run_with_progress(repo, None, sink, None)
             .map(|report| {
                 format!(
                     "scan: {} discovered, {} staged new, {} appended ({} incremental), {} skipped, {} outside repo",
@@ -980,7 +980,7 @@ fn execute_action(
             })
             .map_err(|e| format!("scan failed: {e}")),
         ConfirmAction::Seal => {
-            atrain_core::seal::seal_staged_with_progress(repo, None, false, sink)
+            atrain_core::seal::seal_staged_with_progress(repo, None, false, sink, None)
                 .map(|report| {
                     format!(
                         "sealed {} session(s) into {} shard(s): {} -> {} bytes",

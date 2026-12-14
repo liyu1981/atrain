@@ -33,6 +33,9 @@ pub struct IngestReport {
     /// Media blobs newly stored in `media/` packs during this run (dedup
     /// hits excluded). Always 0 when `[media].store_images = "none"`.
     pub media_blobs: usize,
+    /// The committer hash whose `[sources.<hash>.*]` configuration drove
+    /// this scan (the git user, or the explicit `--author-hash`).
+    pub author_hash: String,
 }
 
 /// Only this repo's folder is archived: a session is in scope when its
@@ -108,21 +111,41 @@ fn in_foreign_project_dir(
     true
 }
 
-/// Drive one ingest pass over the configured pi/PiG source roots.
+/// Drive one ingest pass over the configured pi/PiG source roots, as the
+/// repo's registered committer (the current git user).
 pub fn run(repo: &Repo, max_files: Option<usize>) -> Result<IngestReport> {
-    run_with_progress(repo, max_files, None)
+    run_with_progress(repo, max_files, None, None)
 }
 
-/// Like [`run`], but reports progress per discovered file to `sink`.
+/// Like [`run`], but reports progress per discovered file to `sink`. When
+/// `author` is `Some`, that committer hash's `[sources.<hash>.*]` set drives
+/// the scan. When `None`, the registered committer (current git user) does;
+/// a repo with exactly one committer's sources configured and no registered
+/// committer falls back to that set (library/TUI convenience — the CLI
+/// enforces registration with a helpful error).
 pub fn run_with_progress(
     repo: &Repo,
     max_files: Option<usize>,
     mut sink: Option<&mut dyn ProgressSink>,
+    author: Option<&str>,
 ) -> Result<IngestReport> {
-    // Every enabled source (pi, pig), not just pi.
-    let adapters = PiAdapter::from_manifest(repo)?;
+    // Every enabled source (pi, pig) for the acting committer, not just pi.
+    let author_hash = match author {
+        Some(h) => h.to_string(),
+        None => match repo.registered_committer() {
+            Some((_, _, h)) => h,
+            None if repo.manifest.sources.len() == 1 => {
+                repo.manifest.sources.keys().next().unwrap().clone()
+            }
+            None => String::new(),
+        },
+    };
+    let adapters = PiAdapter::from_manifest_for_author(repo, &author_hash)?;
     if adapters.is_empty() {
-        return Ok(IngestReport::default());
+        return Ok(IngestReport {
+            author_hash,
+            ..Default::default()
+        });
     }
     let limit = max_files.unwrap_or(usize::MAX);
     let mut sources: Vec<(Box<dyn SourceAdapter>, Vec<DiscoveredSession>)> = Vec::new();
@@ -145,6 +168,7 @@ pub fn run_with_progress(
     let mut cursors = CursorState::load(repo)?;
     let mut report = IngestReport {
         discovered: total as usize,
+        author_hash,
         ..Default::default()
     };
     let mut seen_sessions: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
@@ -370,7 +394,7 @@ mod tests {
         let sess = tmp.path().join("sessions");
         scoped_fixtures(&fixture_root(), &sess, &repo_root);
         let manifest_toml = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
@@ -427,7 +451,7 @@ mod tests {
         let sess = tmp.path().join("sessions");
         scoped_fixtures(&fixture_root(), &sess, &repo_root);
         let manifest_toml = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
@@ -483,7 +507,7 @@ mod tests {
         let sess = tmp.path().join("sessions");
         scoped_fixtures(&fixture_root(), &sess, &repo_root);
         let manifest_toml = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
@@ -650,7 +674,7 @@ mod tests {
             &format!("{}2", repo_root.display()),
         );
         let manifest_toml = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
@@ -708,7 +732,7 @@ mod tests {
         );
 
         let manifest_toml = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n",
+            "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
         std::fs::create_dir_all(&repo_root).unwrap();
@@ -743,7 +767,7 @@ mod tests {
         std::fs::write(
             repo_root.join("atrain").join("atrain.toml"),
             format!(
-                "manifest_version = 1\n[sources.pi]\nroot = {}\n[sources.pig]\nenabled = false\n{media_toml}",
+                "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n{media_toml}",
                 serde_json::to_string(&sess.display().to_string()).unwrap()
             ),
         )
@@ -841,6 +865,50 @@ mod tests {
     }
 
     #[test]
+    fn scan_as_author_uses_that_committer_sources() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        let default_root = tmp.path().join("default-sessions");
+        let alt_root = tmp.path().join("alt-sessions");
+        std::fs::create_dir_all(&default_root).unwrap();
+        std::fs::create_dir_all(&alt_root).unwrap();
+        // The alt committer's root holds one session scoped to this repo.
+        write_session(
+            &alt_root.join("alt.jsonl"),
+            "aaaaaaaa-0000-0000-0000-000000000000",
+            &repo_root.display().to_string(),
+        );
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(
+            repo_root.join("atrain").join("atrain.toml"),
+            format!(
+                "manifest_version = 1\n\
+                 [sources.aaaaaaaa.pi]\nenabled = true\nroot = {}\n\
+                 [sources.aaaaaaaa.pig]\nenabled = false\n\
+                 [sources.a1b2c3d4.pi]\nenabled = true\nroot = {}\n",
+                serde_json::to_string(&default_root.display().to_string()).unwrap(),
+                serde_json::to_string(&alt_root.display().to_string()).unwrap()
+            ),
+        )
+        .unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+
+        // Implicit, with no registered committer and two source sets in the
+        // manifest: nothing is attributed, so nothing is scanned.
+        let r1 = run_with_progress(&repo, None, None, None).unwrap();
+        assert_eq!(r1.discovered, 0, "{r1:?}");
+        assert_eq!(r1.author_hash, "");
+
+        // As a1b2c3d4: that committer's root is scanned instead.
+        let r2 = run_with_progress(&repo, None, None, Some("a1b2c3d4")).unwrap();
+        assert_eq!(r2.discovered, 1, "{r2:?}");
+        assert_eq!(r2.new_sessions, 1, "{r2:?}");
+        assert_eq!(r2.author_hash, "a1b2c3d4");
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 1);
+    }
+
+    #[test]
     fn extra_roots_adopt_sessions_from_foreign_project_dirs() {
         let tmp = tempfile::tempdir().unwrap();
         let repo_root = tmp.path().join("repo");
@@ -858,14 +926,14 @@ mod tests {
         std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
         let toml_path = repo_root.join("atrain").join("atrain.toml");
         let base = format!(
-            "manifest_version = 1\n[sources.pi]\nroot = {}\n",
+            "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
 
         // Without extra_roots the foreign session is skipped.
         std::fs::write(
             &toml_path,
-            format!("{base}[sources.pig]\nenabled = false\n"),
+            format!("{base}[sources.aaaaaaaa.pig]\nenabled = false\n"),
         )
         .unwrap();
         let repo = Repo::open(&repo_root).unwrap();
@@ -883,7 +951,7 @@ mod tests {
         std::fs::write(
             &toml_path,
             format!(
-                "{base}extra_roots = [{}]\n[sources.pig]\nenabled = false\n",
+                "{base}extra_roots = [{}]\n[sources.aaaaaaaa.pig]\nenabled = false\n",
                 serde_json::to_string(&foreign.display().to_string()).unwrap()
             ),
         )

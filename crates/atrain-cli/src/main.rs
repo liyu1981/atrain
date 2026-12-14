@@ -41,7 +41,28 @@ enum Command {
         git_lfs: bool,
     },
     /// Scan configured sources into staging (ingest pipeline).
-    Scan,
+    Scan {
+        /// Act as this committer (8-char hash): use its
+        /// `[sources.<hash>.*]` configuration. Default: the current git user.
+        #[arg(long, value_name = "HASH")]
+        author_hash: Option<String>,
+    },
+    /// Register the current git user (or --name/--email) as an author with
+    /// their session sources in atrain/atrain.toml.
+    Register {
+        /// Author name (default: git user.name).
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+        /// Author email (default: git user.email).
+        #[arg(long, value_name = "EMAIL")]
+        email: Option<String>,
+        /// pi session store root (default: ~/.pi/agent/sessions).
+        #[arg(long, value_name = "PATH")]
+        pi_root: Option<String>,
+        /// pig session store root (default: ~/.pig/agent/sessions).
+        #[arg(long, value_name = "PATH")]
+        pig_root: Option<String>,
+    },
     /// Stage synthetic sessions into staging (dev/test aid; real ingest is P2).
     #[command(hide = true)]
     StageSynthetics {
@@ -57,6 +78,10 @@ enum Command {
         /// Plan only; write nothing.
         #[arg(long)]
         dry_run: bool,
+        /// Prefix shards as this committer (8-char hash). Default: the
+        /// current git user.
+        #[arg(long, value_name = "HASH")]
+        author_hash: Option<String>,
     },
     /// Report staged vs sealed state, catalogs, and query DB health.
     Status,
@@ -286,7 +311,8 @@ fn run(cli: Cli) -> i32 {
 fn command_name(cmd: &Command) -> &'static str {
     match cmd {
         Command::Init { .. } => "init",
-        Command::Scan => "scan",
+        Command::Scan { .. } => "scan",
+        Command::Register { .. } => "register",
         Command::StageSynthetics { .. } => "stage-synthetics",
         Command::Seal { .. } => "seal",
         Command::Status => "status",
@@ -315,10 +341,29 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             emit(cli, "init", data, vec![]);
             Ok(())
         }
-        Command::Scan => {
+        Command::Scan { author_hash } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::scan(&repo, cli.quiet, cli.json)?;
+            let data = commands::scan(&repo, author_hash.as_deref(), cli.quiet, cli.json)?;
             emit(cli, "scan", data, vec![]);
+            Ok(())
+        }
+        Command::Register {
+            name,
+            email,
+            pi_root,
+            pig_root,
+        } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::register(
+                &repo,
+                name.as_deref(),
+                email.as_deref(),
+                pi_root.as_deref(),
+                pig_root.as_deref(),
+                cli.quiet,
+                cli.json,
+            )?;
+            emit(cli, "register", data, vec![]);
             Ok(())
         }
         Command::StageSynthetics { sessions } => {
@@ -335,9 +380,11 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
         Command::Seal {
             max_sessions,
             dry_run,
+            author_hash,
         } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::seal(&repo, *max_sessions, *dry_run, cli.quiet, cli.json)?;
+            let data =
+                commands::seal(&repo, *max_sessions, *dry_run, author_hash.as_deref(), cli.quiet, cli.json)?;
             emit(cli, "seal", data, vec![]);
             Ok(())
         }

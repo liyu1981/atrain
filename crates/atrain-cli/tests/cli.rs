@@ -221,6 +221,109 @@ fn commands_before_init_fail_with_exit_code_2() {
     assert!(v["errors"][0].as_str().unwrap().contains("atrain init"));
 }
 
+#[test]
+fn scan_author_hash_selects_the_acting_committer() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+    // init registered the current git user; `register` is idempotent and
+    // reports that committer's hash.
+    let v = run_json(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "register",
+    ]);
+    let hash = v["data"]["hash"].as_str().unwrap().to_string();
+    assert_eq!(hash.len(), 8);
+    // Disable every source so the scan never touches the real ~/.pi or
+    // ~/.pig stores.
+    let manifest = root.join("atrain").join("atrain.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, text.replace("enabled = true", "enabled = false")).unwrap();
+
+    let v = run_json(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "scan",
+        "--author-hash",
+        &hash,
+    ]);
+    assert_eq!(v["data"]["author_hash"], Value::String(hash.clone().into()));
+    assert_eq!(v["data"]["discovered"], Value::Number(0.into()));
+
+    // A malformed hash is rejected outright.
+    atrain(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "scan",
+        "--author-hash",
+        "ZZ",
+    ])
+    .assert()
+    .failure();
+    // An unregistered (well-formed) hash is rejected with a registration hint.
+    let out = atrain(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "scan",
+        "--author-hash",
+        "deadbeef",
+    ])
+    .assert()
+    .failure()
+    .get_output()
+    .stderr
+    .clone();
+    let err = String::from_utf8_lossy(&out).to_string();
+    assert!(err.contains("atrain register"), "{err}");
+}
+
+#[test]
+fn register_adds_author_and_sources_idempotently() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+    // Register a second committer with an explicit identity.
+    let v = run_json(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "register",
+        "--name",
+        "Test Person",
+        "--email",
+        "test@example.com",
+    ]);
+    assert_eq!(v["data"]["already_registered"], Value::Bool(false));
+    let hash = v["data"]["hash"].as_str().unwrap().to_string();
+    let text = std::fs::read_to_string(root.join("atrain").join("atrain.toml")).unwrap();
+    assert!(text.contains("Test Person"));
+    assert!(text.contains(&format!("[sources.{hash}.pi]")));
+    assert!(text.contains(&format!("[sources.{hash}.pig]")));
+    // Idempotent: a second register changes nothing and reports so.
+    let v2 = run_json(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "register",
+        "--name",
+        "Test Person",
+        "--email",
+        "test@example.com",
+    ]);
+    assert_eq!(v2["data"]["already_registered"], Value::Bool(true));
+    // The manifest still parses and the repo stays healthy.
+    atrain(&["--repo", root.to_str().unwrap(), "status"])
+        .assert()
+        .success();
+}
+
 /// P1 gate: stage synthetics -> seal -> verify -> query rebuild -> ls -> show.
 #[test]
 fn synthetic_end_to_end() {

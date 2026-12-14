@@ -33,7 +33,7 @@ fn make_repo(dir: &std::path::Path) -> Repo {
     std::fs::create_dir_all(dir.join("atrain")).unwrap();
     std::fs::write(
         dir.join("atrain").join("atrain.toml"),
-        "manifest_version = 1\n[sources.pi]\nenabled = false\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n",
+        "manifest_version = 1\n[sources.aaaaaaaa.pi]\nenabled = false\n[sources.aaaaaaaa.pig]\nenabled = false\n[sources.aaaaaaaa.opencode]\nenabled = false\n",
     )
     .unwrap();
     std::fs::write(dir.join(".gitignore"), "/.atrain/\n").unwrap();

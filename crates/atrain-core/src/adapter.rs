@@ -122,16 +122,38 @@ impl PiAdapter {
         expand_tilde(rel)
     }
 
-    /// Build the adapters enabled in `atrain/atrain.toml`, in stable order (pi,
-    /// pig). Roots come from `[sources.<kind>].root` when set, otherwise the
-    /// default location for the kind.
+    /// Build the enabled adapters in stable order (pi, pig) for the repo's
+    /// registered committer (the current git user). Empty when no committer
+    /// is registered or they have no sources; the CLI layer enforces
+    /// registration with a helpful error before it gets here.
     pub fn from_manifest(repo: &Repo) -> Result<Vec<Box<dyn SourceAdapter>>> {
-        let sources = &repo.manifest.sources;
+        let Some((_, _, hash)) = repo.registered_committer() else {
+            return Ok(Vec::new());
+        };
+        Self::from_manifest_for_author(repo, &hash)
+    }
+
+    /// Build the adapters from one committer's `[sources.<hash>.*]` set (the
+    /// CLI's `--author-hash`). An unregistered hash yields no adapters.
+    pub fn from_manifest_for_author(
+        repo: &Repo,
+        author_hash: &str,
+    ) -> Result<Vec<Box<dyn SourceAdapter>>> {
+        let Some(set) = repo.source_set(author_hash) else {
+            return Ok(Vec::new());
+        };
+        Self::from_sources(set)
+    }
+
+    fn from_sources(set: &crate::config::SourceSet) -> Result<Vec<Box<dyn SourceAdapter>>> {
         let mut out: Vec<Box<dyn SourceAdapter>> = Vec::new();
         for (kind, toggle) in [
-            (SourceKind::Pi, &sources.pi),
-            (SourceKind::Pig, &sources.pig),
+            (SourceKind::Pi, set.pi.as_ref()),
+            (SourceKind::Pig, set.pig.as_ref()),
         ] {
+            let Some(toggle) = toggle else {
+                continue;
+            };
             if !toggle.enabled {
                 continue;
             }
@@ -361,19 +383,58 @@ mod tests {
         std::fs::write(
             tmp.path().join("atrain").join("atrain.toml"),
             format!(
-                "manifest_version = 1\n[sources.pi]\nroot = {}\nextra_roots = [{}]\n[sources.pig]\nenabled = false\n",
+                "manifest_version = 1\n[sources.a1b2c3d4.pi]\nroot = {}\nextra_roots = [{}]\n[sources.a1b2c3d4.pig]\nenabled = false\n",
                 serde_json::to_string(&root.display().to_string()).unwrap(),
                 serde_json::to_string(&other.display().to_string()).unwrap()
             ),
         )
         .unwrap();
         let repo = crate::config::Repo::open(tmp.path()).unwrap();
-        let found = PiAdapter::from_manifest(&repo)
+        let found = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4")
             .unwrap()[0]
             .discover()
             .unwrap();
         assert_eq!(found.len(), 3);
         assert!(found.iter().filter(|d| d.legacy).count() == 1);
+    }
+
+    #[test]
+    fn from_manifest_for_author_selects_committer_roots() {
+        let tmp = tempfile::tempdir().unwrap();
+        let one_root = tmp.path().join("one-pi");
+        let two_root = tmp.path().join("two-pi");
+        touch(&one_root.join("a.jsonl"));
+        touch(&two_root.join("b.jsonl"));
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            format!(
+                "manifest_version = 1\n\
+                 [sources.a1b2c3d4.pi]\nenabled = true\nroot = {}\n\
+                 [sources.bbbbbbbb.pi]\nenabled = true\nroot = {}\n",
+                serde_json::to_string(&one_root.display().to_string()).unwrap(),
+                serde_json::to_string(&two_root.display().to_string()).unwrap()
+            ),
+        )
+        .unwrap();
+        let repo = crate::config::Repo::open(tmp.path()).unwrap();
+        // Each committer discovers only their own root.
+        let found = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4")
+            .unwrap()[0]
+            .discover()
+            .unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(found[0].path.ends_with("a.jsonl"));
+        let found = PiAdapter::from_manifest_for_author(&repo, "bbbbbbbb")
+            .unwrap()[0]
+            .discover()
+            .unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(found[0].path.ends_with("b.jsonl"));
+        // An unregistered committer gets no adapters at all.
+        assert!(PiAdapter::from_manifest_for_author(&repo, "cccccccc")
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -384,17 +445,14 @@ mod tests {
         std::fs::write(
             root.join("atrain").join("atrain.toml"),
             "manifest_version = 1\n\
-             [sources.pi]\nenabled = true\nroot = \"/custom/pi\"\nextra_roots = [\"/legacy/pi\"]\n\
-             [sources.pig]\nenabled = false\n",
+             [sources.a1b2c3d4.pi]\nenabled = true\nroot = \"/custom/pi\"\nextra_roots = [\"/legacy/pi\"]\n\
+             [sources.a1b2c3d4.pig]\nenabled = false\n",
         )
         .unwrap();
         let repo = crate::config::Repo::open(root).unwrap();
-        let adapters = PiAdapter::from_manifest(&repo).unwrap();
+        let adapters = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4").unwrap();
         assert_eq!(adapters.len(), 1);
         assert_eq!(adapters[0].kind(), SourceKind::Pi);
-        // Discovery against the custom (nonexistent) root is empty, proving
-        // the manifest root was used rather than the default.
-        assert!(adapters[0].discover().unwrap().is_empty());
         // Discovery against the custom (nonexistent) root is empty, proving
         // the manifest root was used rather than the default.
         assert!(adapters[0].discover().unwrap().is_empty());
@@ -404,10 +462,14 @@ mod tests {
     fn from_manifest_defaults_when_root_omitted() {
         let tmp = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
-        std::fs::write(tmp.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n[sources.a1b2c3d4.pi]\nenabled = true\n[sources.a1b2c3d4.pig]\nenabled = true\n",
+        )
+        .unwrap();
         let repo = crate::config::Repo::open(tmp.path()).unwrap();
-        let adapters = PiAdapter::from_manifest(&repo).unwrap();
-        // Both pi and pig default to enabled.
+        let adapters = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4").unwrap();
+        // Both pi and pig fall back to their default locations.
         assert_eq!(adapters.len(), 2);
         assert_eq!(adapters[0].kind(), SourceKind::Pi);
         assert_eq!(adapters[1].kind(), SourceKind::Pig);

@@ -5,6 +5,7 @@
 //! current Git worktree root. Commands that need local state fail with a
 //! clear error rather than falling back to `$HOME`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -30,8 +31,12 @@ pub struct Manifest {
     pub media: MediaSection,
     #[serde(default)]
     pub query: QuerySection,
+    /// Per-committer source sets keyed by committer hash
+    /// (`blake3(name|email)[:8]`): `[sources.<hash>.pi]` etc. There are no
+    /// shared defaults — every source belongs to a registered committer.
+    /// Keys are validated at load time to be 8-char lowercase hex.
     #[serde(default)]
-    pub sources: SourcesSection,
+    pub sources: BTreeMap<String, SourceSet>,
     #[serde(default)]
     pub privacy: PrivacySection,
     #[serde(default)]
@@ -272,15 +277,18 @@ fn default_fts() -> String {
     "local".into()
 }
 
+/// One committer's source configuration (`[sources.<hash>.*]`). Each kind
+/// is optional: an absent kind simply has no source for this committer.
+/// Add committers (and their sources) with `atrain register`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SourcesSection {
+pub struct SourceSet {
     #[serde(default)]
-    pub pi: SourceToggle,
+    pub pi: Option<SourceToggle>,
     #[serde(default)]
-    pub pig: SourceToggle,
+    pub pig: Option<SourceToggle>,
     #[serde(default)]
-    pub opencode: OpencodeSource,
+    pub opencode: Option<OpencodeSource>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -503,52 +511,85 @@ impl Repo {
             .to_string()
     }
 
-    /// Resolve the committer identity from git config, matched against
-    /// `[[authors]]` in `atrain/atrain.toml`.
-    ///
-    /// Returns `(name, email, hash)` where `hash` is the pre-computed
-    /// `blake3(name|email)[:8]` from the matching author entry, or computed
-    /// on the fly if no entry matches.
-    pub fn committer_identity(&self) -> (String, String, String) {
-        let git_name = std::env::var("GIT_AUTHOR_NAME")
+    /// The current git identity: `GIT_AUTHOR_NAME`/`GIT_COMMITTER_NAME` (and
+    /// the matching email env vars) first, then this repo's
+    /// `git config user.name`/`user.email`. `None` when nothing is set.
+    pub fn git_identity(&self) -> Option<(String, String)> {
+        let name = std::env::var("GIT_AUTHOR_NAME")
             .or_else(|_| std::env::var("GIT_COMMITTER_NAME"))
-            .unwrap_or_default();
-        let git_email = std::env::var("GIT_AUTHOR_EMAIL")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .or_else(|| self.git_config("user.name"))?;
+        let email = std::env::var("GIT_AUTHOR_EMAIL")
             .or_else(|_| std::env::var("GIT_COMMITTER_EMAIL"))
-            .unwrap_or_default();
-
-        // Try to match git identity against a registered author.
-        for a in &self.manifest.authors {
-            if a.name == git_name && a.email == git_email {
-                return (a.name.clone(), a.email.clone(), a.hash.clone());
-            }
-        }
-
-        // Fall back to first registered author.
-        if let Some(a) = self.manifest.authors.first() {
-            return (a.name.clone(), a.email.clone(), a.hash.clone());
-        }
-
-        // No authors registered: compute hash from git/env identity or defaults.
-        let name = if !git_name.is_empty() {
-            git_name
-        } else {
-            "atrain".into()
-        };
-        let email = if !git_email.is_empty() {
-            git_email
-        } else {
-            "atrain@localhost".into()
-        };
-        let hash = Self::author_hash(&name, &email);
-        (name, email, hash)
+            .ok()
+            .filter(|s| !s.is_empty())
+            .or_else(|| self.git_config("user.email"))?;
+        Some((name, email))
     }
 
-    /// Convenience: `author_hash` for the committer identity resolved from
-    /// this repo's manifest/git config.
+    /// The `[[authors]]` entry matching the current git identity, as
+    /// `(name, email, hash)`. `None` when no git identity exists or it is not
+    /// registered — the caller should tell the user to run `atrain register`.
+    pub fn registered_committer(&self) -> Option<(String, String, String)> {
+        let (name, email) = self.git_identity()?;
+        self.manifest
+            .authors
+            .iter()
+            .find(|a| a.name == name && a.email == email)
+            .map(|a| (a.name.clone(), a.email.clone(), a.hash.clone()))
+    }
+
+    /// `git config --get <key>` in this repo's directory, when set and
+    /// non-empty.
+    pub fn git_config(&self, key: &str) -> Option<String> {
+        let out = std::process::Command::new("git")
+            .args(["config", "--get", key])
+            .current_dir(&self.root)
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if s.is_empty() {
+            None
+        } else {
+            Some(s)
+        }
+    }
+
+    /// One committer's registered source set (`[sources.<hash>.*]`), if any.
+    pub fn source_set(&self, author_hash: &str) -> Option<&SourceSet> {
+        self.manifest.sources.get(author_hash)
+    }
+
+    /// True when `hash` names a registered `[[authors]]` entry or has its
+    /// own `[sources.<hash>]` section.
+    pub fn knows_author_hash(&self, hash: &str) -> bool {
+        self.manifest
+            .authors
+            .iter()
+            .any(|a| a.hash == hash)
+            || self.manifest.sources.contains_key(hash)
+    }
+
+    /// The committer hash to attribute archive writes to when no explicit
+    /// override is given: the registered committer (current git user), else
+    /// the first registered author, else the git identity's computed hash,
+    /// else the `atrain` default. CLI commands enforce registration before
+    /// they get here; this order only matters for library/test callers.
     pub fn author_hash_for_committer(&self) -> String {
-        let (_, _, hash) = self.committer_identity();
-        hash
+        if let Some((_, _, hash)) = self.registered_committer() {
+            return hash;
+        }
+        if let Some(a) = self.manifest.authors.first() {
+            return a.hash.clone();
+        }
+        if let Some((name, email)) = self.git_identity() {
+            return Self::author_hash(&name, &email);
+        }
+        Self::author_hash("atrain", "atrain@localhost")
     }
 
     /// Read the per-checkout instance ID, creating `.atrain/instance.toml`
@@ -691,7 +732,23 @@ pub fn load_manifest(path: &Path) -> Result<Manifest> {
     let manifest: Manifest = toml::from_str(&text)
         .map_err(|e| Error::Config(format!("invalid {}: {e}", path.display())))?;
     validate_local_paths(&manifest)?;
+    validate_sources(&manifest)?;
     Ok(manifest)
+}
+
+fn validate_sources(m: &Manifest) -> Result<()> {
+    for key in m.sources.keys() {
+        let ok = key.len() == 8
+            && key
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+        if !ok {
+            return Err(Error::Config(format!(
+                "invalid [sources.{key}] key: expected an 8-char lowercase committer hash (blake3(name|email)[:8]); register committers with `atrain register`"
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn validate_local_paths(m: &Manifest) -> Result<()> {
@@ -738,22 +795,74 @@ mod tests {
     }
 
     #[test]
+    fn per_committer_sources_are_isolated() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            r#"manifest_version = 1
+[sources.a1b2c3d4.pi]
+enabled = true
+root = "/alt/pi"
+[sources.a1b2c3d4.pig]
+enabled = true
+root = "/alt/pig"
+[sources.bbbbbbbb.pig]
+enabled = true
+"#,
+        )
+        .unwrap();
+        let repo = Repo::open(tmp.path()).unwrap();
+        // Each committer sees only their own set; absent kinds stay None
+        // (there are no shared defaults).
+        let s = repo.source_set("a1b2c3d4").unwrap();
+        assert_eq!(s.pi.as_ref().unwrap().root.as_deref(), Some("/alt/pi"));
+        assert!(s.pig.as_ref().unwrap().enabled);
+        assert_eq!(s.pig.as_ref().unwrap().root.as_deref(), Some("/alt/pig"));
+        assert!(repo.source_set("00000000").is_none());
+        let s = repo.source_set("bbbbbbbb").unwrap();
+        assert!(s.pi.is_none());
+        assert!(s.pig.as_ref().unwrap().enabled);
+        assert!(repo.knows_author_hash("a1b2c3d4"));
+        assert!(repo.knows_author_hash("bbbbbbbb"));
+        assert!(!repo.knows_author_hash("11111111"));
+        // No [[authors]] entries: nobody is a registered committer.
+        assert!(repo.registered_committer().is_none());
+    }
+
+    #[test]
+    fn invalid_committer_source_key_is_rejected() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n[sources.pizza.pi]\nenabled = true\n",
+        )
+        .unwrap();
+        let err = load_manifest(&tmp.path().join("atrain").join("atrain.toml"))
+            .err()
+            .expect("non-hex committer key must fail");
+        assert!(err.to_string().contains("committer hash"), "{err}");
+    }
+
+    #[test]
     fn source_extra_roots_parse_and_default_empty() {
         let m: Manifest = toml::from_str(&minimal_manifest()).unwrap();
-        assert!(m.sources.pi.extra_roots.is_empty());
+        assert!(m.sources.is_empty());
         let m: Manifest = toml::from_str(
             r#"
 manifest_version = 1
-[sources.pi]
+[sources.a1b2c3d4.pi]
 enabled = true
 root = "/x"
 extra_roots = ["/legacy/a", "~/legacy/b"]
 "#,
         )
         .unwrap();
-        assert_eq!(m.sources.pi.extra_roots, vec!["/legacy/a", "~/legacy/b"]);
-        // Other kinds keep their empty default.
-        assert!(m.sources.pig.extra_roots.is_empty());
+        let pi = m.sources["a1b2c3d4"].pi.as_ref().unwrap();
+        assert_eq!(pi.extra_roots, vec!["/legacy/a", "~/legacy/b"]);
+        // Absent kinds stay None — no implicit defaults.
+        assert!(m.sources["a1b2c3d4"].pig.is_none());
     }
 
     #[test]
