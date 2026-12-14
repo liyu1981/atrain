@@ -166,6 +166,17 @@ pub fn message_card_label(total: u64, offset: i64) -> String {
     format!("message (<[p] {page}/{pages} [n]>)")
 }
 
+/// The message card's title: [`message_card_label`] with `[p]`/`[n]`
+/// drawn as clickable labels.
+fn message_card_title(total: u64, offset: i64, no_color: bool) -> Line<'static> {
+    Line::from(clickable_spans(
+        &message_card_label(total, offset),
+        &["[p]", "[n]"],
+        Style::default(),
+        clickable_style(no_color),
+    ))
+}
+
 /// True when colors should be suppressed (`NO_COLOR` env, no-color flag).
 pub fn colors_disabled(no_color: bool) -> bool {
     no_color
@@ -221,13 +232,8 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
         chunks[2],
     );
 
-    // Body: help overlay wins. It is a full-frame modal so the (long) key
-    // table is never clipped by the shell rows.
-    if app.help_open {
-        render_help(frame, frame.area(), no_color);
-    } else {
-        render_body(frame, chunks[3], app, no_color);
-    }
+    // Body: the key help renders last, as a popup over everything.
+    render_body(frame, chunks[3], app, no_color);
 
     // Status line. A running operation's progress takes precedence over
     // the idle status (the confirmation prompt wins over everything).
@@ -252,12 +258,19 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
         chunks[4],
     );
 
-    // Key hints.
-    let hints = if no_color {
-        Line::from(" ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ")
-    } else {
-        Line::from(" ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ".dim())
-    };
+    // Key hints. The words `help`, `refresh` and `quit` are clickable
+    // (`mouse::hint_click`) and drawn as labels: render and hit-test share
+    // `HINT_LINE`, so the styling cannot drift from the hit-test.
+    let hints = Line::from(clickable_spans(
+        HINT_LINE,
+        &["help", "refresh", "quit"],
+        if no_color {
+            Style::default()
+        } else {
+            Style::default().dim()
+        },
+        clickable_style(no_color),
+    ));
     frame.render_widget(Paragraph::new(hints), chunks[5]);
 
     // Session drawer: Enter from the session list (or a search jump) opens
@@ -275,6 +288,12 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
         && !toast.expired()
     {
         render_toast(frame, area, toast, no_color);
+    }
+
+    // Key help: a centered popup dialog, rendered last so it sits above
+    // the body, the drawer and toasts alike.
+    if app.help_open {
+        render_help(frame, frame.area(), no_color);
     }
 }
 
@@ -361,6 +380,14 @@ fn render_tabs(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 /// A rounded-border card block. `active` marks the selected/highlighted
 /// card (cyan border + bold title; reversed in no-color mode).
 fn card(title: &str, active: bool, no_color: bool) -> Block<'static> {
+    card_line(Line::from(title.to_string()), active, no_color)
+}
+
+/// Like [`card`], but the title is a pre-styled line: clickable labels
+/// (`[p]`, `help`, …) colour and underline their own spans. The one-cell
+/// padding around the title is added here — the mouse hit-tests rely on
+/// it, so there must be exactly one place that adds it.
+fn card_line(title: Line<'static>, active: bool, no_color: bool) -> Block<'static> {
     let border = if active {
         if no_color {
             Style::default().add_modifier(Modifier::REVERSED)
@@ -383,13 +410,54 @@ fn card(title: &str, active: bool, no_color: bool) -> Block<'static> {
     } else {
         Style::default()
     };
+    let mut spans = vec![Span::raw(" ")];
+    spans.extend(title.spans);
+    spans.push(Span::raw(" "));
     Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(border)
         .padding(Padding::horizontal(1))
-        .title(format!(" {title} "))
+        .title(Line::from(spans))
         .title_style(title_style)
+}
+
+/// How a clickable label is drawn: cyan and underlined. Underlining alone
+/// when colors are off — it is a text attribute, not a color, so mono
+/// terminals keep the affordance.
+fn clickable_style(no_color: bool) -> Style {
+    let style = Style::default().add_modifier(Modifier::UNDERLINED);
+    if no_color { style } else { style.cyan() }
+}
+
+/// Split `text` at every occurrence of `words`, styling the words with
+/// `accent` and the rest with `base`. The rendered text is byte-for-byte
+/// `text`, so the mouse hit-test (which searches the plain string) stays
+/// in sync with what is drawn.
+fn clickable_spans(text: &str, words: &[&str], base: Style, accent: Style) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        // The earliest remaining word wins.
+        let next = words
+            .iter()
+            .filter_map(|w| rest.find(w).map(|i| (i, *w)))
+            .min_by_key(|(i, _)| *i);
+        match next {
+            Some((i, word)) => {
+                if i > 0 {
+                    spans.push(Span::styled(rest[..i].to_string(), base));
+                }
+                spans.push(Span::styled(word.to_string(), accent));
+                rest = &rest[i + word.len()..];
+            }
+            None => {
+                spans.push(Span::styled(rest.to_string(), base));
+                break;
+            }
+        }
+    }
+    spans
 }
 
 /// Usable content width inside a card (borders + horizontal padding).
@@ -864,8 +932,8 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
     // The pager lives on the message card (and is clickable — see
     // `mouse::pager_click`), so the header can stay about the session.
-    let msg_block = card(
-        &message_card_label(d.total, d.offset),
+    let msg_block = card_line(
+        message_card_title(d.total, d.offset, no_color),
         d.panel_focus == 0,
         no_color,
     );
@@ -1599,13 +1667,21 @@ fn render_maintenance(frame: &mut Frame, area: Rect, app: &App, no_color: bool) 
     }
 }
 
+/// The bottom hint line. Render and mouse hit-test share it, so clicking
+/// `help`, `refresh` or `quit` targets exactly the words that are drawn.
+pub const HINT_LINE: &str =
+    " ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ";
+
+/// The key help as a centered popup dialog, sized to its content and
+/// clamped to the screen. Rendered last in [`draw`] so it overlays the
+/// body, the drawer and toasts instead of replacing them.
 fn render_help(frame: &mut Frame, area: Rect, no_color: bool) {
     let mut lines: Vec<Line> = vec![Line::from(Span::styled(
         "Keys",
         if no_color {
-            Style::default()
-        } else {
             Style::default().add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().cyan().add_modifier(Modifier::BOLD)
         },
     ))];
     for (keys, description) in KEY_HELP {
@@ -1615,10 +1691,37 @@ fn render_help(frame: &mut Frame, area: Rect, no_color: bool) {
         ]));
     }
     lines.push(Line::from("press any of ? h Esc to close"));
-    frame.render_widget(
-        Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title(" help ")),
-        area,
+
+    // Size to the content, clamped to the screen: a small terminal gets a
+    // truncated dialog rather than one drawn off-screen.
+    let text_w = lines.iter().map(|l| l.width()).max().unwrap_or(0) as u16;
+    let width = (text_w + 4).min(area.width); // borders + horizontal padding
+    let height = (lines.len() as u16 + 2).min(area.height);
+    let rect = Rect::new(
+        area.x + area.width.saturating_sub(width) / 2,
+        area.y + area.height.saturating_sub(height) / 2,
+        width,
+        height,
     );
+    frame.render_widget(Clear, rect);
+    let border = if no_color {
+        Style::default().add_modifier(Modifier::REVERSED)
+    } else {
+        Style::default().cyan()
+    };
+    let title_style = if no_color {
+        Style::default().add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().cyan().add_modifier(Modifier::BOLD)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(border)
+        .padding(Padding::horizontal(1))
+        .title(" help ")
+        .title_style(title_style);
+    frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 // Note: render_help is called with the full frame area (modal).
 
@@ -2137,5 +2240,50 @@ mod tests {
         let (doctor_h, _, ops_top) = maintenance_sections(&st, 19);
         assert_eq!(doctor_h, 19 - MAINTENANCE_OPS_H);
         assert_eq!(ops_top, doctor_h);
+    }
+
+    #[test]
+    fn clickable_labels_split_and_style_the_words() {
+        // The rendered text is byte-for-byte the input, so the mouse
+        // hit-test — which searches the plain string — stays in sync.
+        let spans = clickable_spans(
+            "a help b refresh",
+            &["help", "refresh"],
+            Style::default(),
+            Style::default().cyan(),
+        );
+        let text: String = spans.iter().map(|s| s.content.to_string()).collect();
+        assert_eq!(text, "a help b refresh");
+        assert_eq!(spans.len(), 4);
+        assert!(spans[0].style.fg.is_none(), "plain text must not be styled");
+        assert_eq!(spans[1].content, "help");
+        assert!(spans[1].style.fg.is_some(), "the label must be coloured");
+        assert_eq!(spans[3].content, "refresh");
+        assert!(spans[3].style.fg.is_some());
+
+        // The message card title keeps the exact label text for the
+        // hit-test and marks [p]/[n] as clickable.
+        let title = message_card_title(60, 0, false);
+        let text: String = title.spans.iter().map(|s| s.content.to_string()).collect();
+        assert_eq!(text, message_card_label(60, 0));
+        assert_eq!(title.spans[1].content, "[p]");
+        assert!(
+            title.spans[1]
+                .style
+                .add_modifier
+                .contains(Modifier::UNDERLINED),
+            "[p] must be underlined"
+        );
+
+        // Mono mode keeps the underline (a text attribute) and drops the
+        // colour.
+        let mono = message_card_title(60, 0, true);
+        assert!(
+            mono.spans[1]
+                .style
+                .add_modifier
+                .contains(Modifier::UNDERLINED)
+        );
+        assert!(mono.spans[1].style.fg.is_none());
     }
 }

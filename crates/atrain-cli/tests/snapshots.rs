@@ -5,20 +5,24 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend};
 
 use atrain_cli::tui::app::{App, View};
-use atrain_cli::tui::render::draw;
+use atrain_cli::tui::render::{HINT_LINE, draw};
 
 fn press(app: &mut App, code: KeyCode) {
     app.on_key(crossterm::event::KeyEvent::new(code, KeyModifiers::NONE));
 }
 
 fn snap(app: &App) -> String {
-    let backend = TestBackend::new(80, 24);
+    snap_sized(app, 80, 24)
+}
+
+fn snap_sized(app: &App, width: u16, height: u16) -> String {
+    let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal.draw(|f| draw(f, app, false)).unwrap();
     let buf = terminal.backend().buffer().clone();
     let mut out = String::new();
-    for y in 0..24_u16 {
-        for x in 0..80_u16 {
+    for y in 0..height {
+        for x in 0..width {
             out.push_str(buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "));
         }
         out.push('\n');
@@ -104,6 +108,33 @@ fn snapshot_maintenance() {
 }
 
 #[test]
+fn clickable_labels_are_styled() {
+    use ratatui::style::{Color, Modifier};
+
+    let app = seeded_app();
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal.draw(|f| draw(f, &app, false)).unwrap();
+    let buf = terminal.backend().buffer();
+
+    // The hint line's `help` is drawn as a clickable label: cyan and
+    // underlined, while the plain text around it is not.
+    let y = 23;
+    let x = HINT_LINE.find("help").unwrap() as u16;
+    let label = buf.cell((x, y)).unwrap();
+    assert!(
+        label.style().add_modifier.contains(Modifier::UNDERLINED),
+        "help must be underlined"
+    );
+    assert_eq!(label.style().fg, Some(Color::Cyan), "help must be cyan");
+    let plain = buf.cell((x - 1, y)).unwrap();
+    assert!(
+        !plain.style().add_modifier.contains(Modifier::UNDERLINED),
+        "the text around the label must stay plain"
+    );
+}
+
+#[test]
 fn snapshot_help_overlay() {
     let mut app = seeded_app();
     press(&mut app, KeyCode::Char('?'));
@@ -115,6 +146,16 @@ fn snapshot_help_overlay() {
         let first = keys.split(' ').next().unwrap();
         assert!(s.contains(first), "help missing {keys}");
     }
+    // On a screen tall enough for the table it is a popup dialog: the
+    // shell around it — title bar and bottom hint line — stays visible.
+    // (A 24-row terminal clamps the dialog to the screen; every key wins
+    // over the surrounding chrome there.)
+    let tall = snap_sized(&app, 80, 40);
+    assert!(tall.contains("atrain ·"), "title bar hidden by help");
+    assert!(
+        tall.contains("? help · Tab or 1-6 views"),
+        "hint line hidden by help"
+    );
 }
 
 #[test]

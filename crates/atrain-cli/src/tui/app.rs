@@ -424,6 +424,14 @@ impl App {
             return !self.quit;
         }
 
+        // `?` opens the help overlay from any view — with the drawer open
+        // too — because the bottom hint line promises it. Typing inputs
+        // keep the character for their query/filter.
+        if !search_typing && matches!(key.code, KeyCode::Char('?') | KeyCode::Char('h')) {
+            self.help_open = true;
+            return !self.quit;
+        }
+
         // `q` quits from any view. The search input owns printable keys
         // while it is typing (there `q` goes into the query); the sessions
         // filter already returned above, and the help overlay/confirm
@@ -431,6 +439,16 @@ impl App {
         if key.code == KeyCode::Char('q') && !search_typing {
             self.quit = true;
             return false;
+        }
+
+        // `r` refreshes from any view — the hint line advertises it as a
+        // global key, not a dashboard-only one.
+        if key.code == KeyCode::Char('r') && !search_typing {
+            self.refresh();
+            if self.view == View::Stats {
+                self.refresh_quiet();
+            }
+            return !self.quit;
         }
 
         // The session drawer overlays whatever view is open and owns the
@@ -463,13 +481,6 @@ impl App {
                     self.quit = true;
                 } else {
                     self.view = View::Dashboard;
-                }
-            }
-            KeyCode::Char('?') | KeyCode::Char('h') => self.help_open = true,
-            KeyCode::Char('r') => {
-                self.refresh();
-                if self.view == View::Stats {
-                    self.refresh_quiet();
                 }
             }
             _ => {}
@@ -1272,6 +1283,38 @@ mod tests {
         assert_eq!(app.view, View::Dashboard);
         assert!(app.on_key(key(KeyCode::Esc)));
         assert!(!app.help_open);
+    }
+
+    #[test]
+    fn help_opens_from_every_view_and_the_drawer() {
+        // Every view answers `?` — the bottom hint line promises it.
+        for view in [
+            View::Dashboard,
+            View::Sessions,
+            View::Search,
+            View::Actions,
+            View::Stats,
+            View::Maintenance,
+        ] {
+            let mut app = App::new();
+            app.view = view;
+            assert!(app.on_key(key(KeyCode::Char('?'))), "{view:?}");
+            assert!(app.help_open, "{view:?}");
+        }
+
+        // …including with the session drawer open.
+        let mut app = App::new();
+        app.detail = Some(manual_detail(3));
+        assert!(app.on_key(key(KeyCode::Char('?'))));
+        assert!(app.help_open);
+
+        // A typing input keeps `?` for its query instead of opening help.
+        let mut app = App::new();
+        app.view = View::Search;
+        app.search.inputting = true;
+        assert!(app.on_key(key(KeyCode::Char('?'))));
+        assert!(!app.help_open);
+        assert!(app.search.query.contains('?'));
     }
 
     #[test]

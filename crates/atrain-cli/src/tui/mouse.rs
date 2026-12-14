@@ -11,7 +11,7 @@ use ratatui::layout::Rect;
 use crate::tui::app::{App, View};
 use crate::tui::detail::Panel;
 use crate::tui::render::{
-    ACTIONS_OPS_TOP, BODY_TOP, DRAWER_HEADER_H, DRAWER_MSG_PANEL_H, SESSION_CARD_H,
+    ACTIONS_OPS_TOP, BODY_TOP, DRAWER_HEADER_H, DRAWER_MSG_PANEL_H, HINT_LINE, SESSION_CARD_H,
     SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll, drawer_rect, maintenance_sections,
     message_card_label, sessions_cards_fit, tab_at,
 };
@@ -21,6 +21,13 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
     // Confirmation prompts, the help overlay, and a running operation own
     // the keyboard; ignore the mouse while any of them is active.
     if app.confirm.is_some() || app.help_open || app.running.is_some() {
+        return !app.quit;
+    }
+    // The bottom hint line is always clickable — it sits below the body,
+    // so it never overlaps the drawer, and its words promise actions.
+    if mouse.kind == MouseEventKind::Down(MouseButton::Left)
+        && hint_click(app, mouse.column, mouse.row)
+    {
         return !app.quit;
     }
     // The session drawer overlays the view and owns the mouse while open:
@@ -87,6 +94,31 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
 
 fn press(app: &mut App, code: KeyCode) {
     let _ = app.on_key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+/// Click on `help`, `refresh` or `quit` in the bottom hint line. Returns
+/// true when the click was consumed.
+fn hint_click(app: &mut App, x: u16, y: u16) -> bool {
+    // The hint line is the last row of the six-chunk shell layout.
+    if y != app.term_height.saturating_sub(1) {
+        return false;
+    }
+    let hit = |word: &str| {
+        HINT_LINE.find(word).is_some_and(|i| {
+            let start = i as u16; // the line starts at column 0
+            (start..start + word.len() as u16).contains(&x)
+        })
+    };
+    if hit("help") {
+        app.help_open = true;
+    } else if hit("refresh") {
+        app.refresh();
+    } else if hit("quit") {
+        app.quit = true;
+    } else {
+        return false;
+    }
+    true
 }
 
 /// Click on `[p]` or `[n]` in the message card's title: page the drawer
@@ -488,5 +520,87 @@ mod tests {
             ),
         );
         assert_eq!(app.detail.as_ref().unwrap().offset, 0);
+    }
+
+    /// A bare app with the drawer open (no DB, no messages needed).
+    fn app_with_drawer() -> App {
+        let mut app = App::new();
+        app.detail = Some(crate::tui::detail::DetailState {
+            session_id: "s".into(),
+            title: None,
+            total: 0,
+            offset: 0,
+            messages: Vec::new(),
+            parts: std::collections::HashMap::new(),
+            tool_calls: std::collections::HashMap::new(),
+            selected: 0,
+            msg_scroll: 0,
+            expanded: std::collections::HashSet::new(),
+            canonical: None,
+            content_scroll: 0,
+            panel_focus: 0,
+            error: None,
+            staged: false,
+            fragment: None,
+        });
+        app
+    }
+
+    #[test]
+    fn hint_line_words_are_clickable() {
+        // The hint line is the last row of the six-chunk shell layout.
+        let y = 23;
+        let at = |word: &str| (HINT_LINE.find(word).unwrap() as u16) + 1;
+
+        // `help` opens the overlay.
+        let mut app = App::new();
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), at("help"), y),
+        );
+        assert!(app.help_open);
+
+        // `refresh` refreshes (the status line changes either way).
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let mut app = App::new();
+        app.status = "ready".into();
+        app.repo = Some(atrain_core::config::Repo::open(tmp.path()).unwrap());
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), at("refresh"), y),
+        );
+        assert_ne!(app.status, "ready", "refresh did not run");
+
+        // `quit` quits.
+        let mut app = App::new();
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), at("quit"), y),
+        );
+        assert!(app.quit);
+
+        // A click on the same row outside those words is not consumed.
+        let mut app = App::new();
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 0, y),
+        );
+        assert!(!app.help_open);
+        assert!(!app.quit);
+
+        // The hint line stays clickable with the drawer open — it sits
+        // below the body, so the drawer never covers it.
+        let mut app = app_with_drawer();
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), at("quit"), y),
+        );
+        assert!(app.quit);
     }
 }
