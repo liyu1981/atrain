@@ -153,6 +153,19 @@ pub fn drawer_visible_lines(height: u16) -> usize {
     height.saturating_sub(SHELL_ROWS).saturating_sub(5) as usize
 }
 
+/// The message card's title: `message (<[p] 1/19 [n]>)`. The page count
+/// lives with the messages rather than the drawer header, and `[p]`/`[n]`
+/// are clickable (`mouse::pager_click`), so both build the same string.
+pub fn message_card_label(total: u64, offset: i64) -> String {
+    let pages = total.div_ceil(crate::tui::detail::PAGE as u64);
+    let page = if pages == 0 {
+        0
+    } else {
+        (offset / crate::tui::detail::PAGE) + 1
+    };
+    format!("message (<[p] {page}/{pages} [n]>)")
+}
+
 /// True when colors should be suppressed (`NO_COLOR` env, no-color flag).
 pub fn colors_disabled(no_color: bool) -> bool {
     no_color
@@ -751,11 +764,10 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let content_w = inner_width(area);
     let head = truncate(
         &format!(
-            "{}{} · {} message(s) · page {} [n/p] · Tab panel · j/k · PgUp/PgDn · space expand · c canonical · Esc close",
+            "{}{} · {} message(s) · Tab panel · j/k · PgUp/PgDn · space expand · c canonical · Esc close",
             d.session_id,
             if d.staged { " (staged)" } else { "" },
             d.total,
-            (d.offset / crate::tui::detail::PAGE) + 1,
         ),
         content_w,
     );
@@ -850,7 +862,13 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         }
     }
 
-    let msg_block = card("messages", d.panel_focus == 0, no_color);
+    // The pager lives on the message card (and is clickable — see
+    // `mouse::pager_click`), so the header can stay about the session.
+    let msg_block = card(
+        &message_card_label(d.total, d.offset),
+        d.panel_focus == 0,
+        no_color,
+    );
     frame.render_widget(
         Paragraph::new(msg_lines).block(msg_block),
         rows[1],

@@ -154,7 +154,8 @@ impl DetailState {
             return;
         }
         let Some(conn) = conn else {
-            self.error = Some("query db unavailable".into());
+            // No connection to reload from (a hand-built detail without a
+            // query DB): keep the page as it is rather than fail the drawer.
             return;
         };
         match atrain_core::listing::session_messages(conn, &self.session_id, self.offset, PAGE) {

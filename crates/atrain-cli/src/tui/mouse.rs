@@ -13,7 +13,7 @@ use crate::tui::detail::Panel;
 use crate::tui::render::{
     ACTIONS_OPS_TOP, BODY_TOP, DRAWER_HEADER_H, DRAWER_MSG_PANEL_H, SESSION_CARD_H,
     SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll, drawer_rect, maintenance_sections,
-    sessions_cards_fit, tab_at,
+    message_card_label, sessions_cards_fit, tab_at,
 };
 
 /// Handle one mouse event. Returns false when the app should quit.
@@ -56,6 +56,11 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
                 }
             }
             MouseEventKind::Down(MouseButton::Left) => {
+                // The message card's title carries a clickable pager:
+                // `[p]`/`[n]` page exactly like the keys.
+                if pager_click(app, mouse.column, mouse.row) {
+                    return !app.quit;
+                }
                 // Clicking a drawer panel focuses it; clicks elsewhere do
                 // nothing (they never reach the view underneath).
                 if let (Some(panel), Some(d)) =
@@ -82,6 +87,46 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
 
 fn press(app: &mut App, code: KeyCode) {
     let _ = app.on_key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+/// Click on `[p]` or `[n]` in the message card's title: page the drawer
+/// exactly like the keys. Returns true when the click was consumed.
+fn pager_click(app: &mut App, x: u16, y: u16) -> bool {
+    let Some((total, offset)) = app.detail.as_ref().map(|d| (d.total, d.offset)) else {
+        return false;
+    };
+    // Same geometry as `drawer_panel_at`: the message card's top border row
+    // is the first row after the header card.
+    let body = Rect::new(
+        0,
+        BODY_TOP,
+        app.term_width,
+        app.term_height.saturating_sub(SHELL_ROWS),
+    );
+    let rect = drawer_rect(body);
+    let title_row = rect.y + DRAWER_HEADER_H;
+    if y != title_row || x < rect.x || x >= rect.right() {
+        return false;
+    }
+    // The title text starts one cell past the top-left corner, plus the
+    // space `card()` puts around titles.
+    let label = message_card_label(total, offset);
+    let base = rect.x + 2;
+    let hit = |needle: &str| {
+        label.find(needle).is_some_and(|i| {
+            let start = base + i as u16;
+            (start..start + needle.len() as u16).contains(&x)
+        })
+    };
+    if hit("[p]") {
+        press(app, KeyCode::Char('p'));
+        true
+    } else if hit("[n]") {
+        press(app, KeyCode::Char('n'));
+        true
+    } else {
+        false
+    }
 }
 
 /// Which drawer panel (if any) contains the terminal cell `(col, row)`.
@@ -345,5 +390,103 @@ mod tests {
         );
         assert_eq!(app.view, View::Sessions);
         assert!(app.detail.is_some());
+    }
+
+    #[test]
+    fn clicking_the_message_pager_pages_the_drawer() {
+        use atrain_core::listing::MessageRow;
+        let msgs: Vec<MessageRow> = (0..20)
+            .map(|i| MessageRow {
+                id: format!("m{i}"),
+                session_id: "s".into(),
+                seq: i,
+                role: "user".into(),
+                timestamp: 0,
+                model_id: None,
+                input_tokens: None,
+                output_tokens: None,
+                cost_usd: None,
+                metadata_json: None,
+            })
+            .collect();
+        let mut app = App::new();
+        app.view = View::Sessions;
+        app.term_width = 120;
+        app.term_height = 40;
+        app.detail = Some(crate::tui::detail::DetailState {
+            session_id: "s".into(),
+            title: None,
+            total: 60, // 3 pages of 25
+            offset: 0,
+            messages: msgs,
+            parts: std::collections::HashMap::new(),
+            tool_calls: std::collections::HashMap::new(),
+            selected: 0,
+            msg_scroll: 0,
+            expanded: std::collections::HashSet::new(),
+            canonical: None,
+            content_scroll: 0,
+            panel_focus: 0,
+            error: None,
+            staged: false,
+            fragment: None,
+        });
+
+        // Geometry of the message card's title row and the pager in it.
+        let body = Rect::new(
+            0,
+            BODY_TOP,
+            app.term_width,
+            app.term_height.saturating_sub(SHELL_ROWS),
+        );
+        let rect = drawer_rect(body);
+        let title_row = rect.y + DRAWER_HEADER_H;
+        let label = message_card_label(60, 0);
+        let base = rect.x + 2; // corner + the space card() puts around titles
+        let p_x = base + label.find("[p]").unwrap() as u16;
+        let n_x = base + label.find("[n]").unwrap() as u16;
+
+        // Focus the content panel first, so paging is proven independent of
+        // which panel has focus.
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), 60, 20),
+        );
+        assert_eq!(app.detail.as_ref().unwrap().panel_focus, 1);
+
+        // [n] pages forward, [p] pages back — exactly like the keys.
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), n_x + 1, title_row),
+        );
+        assert_eq!(app.detail.as_ref().unwrap().offset, 25);
+        on_mouse(
+            &mut app,
+            mouse(MouseEventKind::Down(MouseButton::Left), p_x + 1, title_row),
+        );
+        assert_eq!(app.detail.as_ref().unwrap().offset, 0);
+
+        // The title row outside the pager focuses the message panel, like
+        // any other click on that card.
+        on_mouse(
+            &mut app,
+            mouse(
+                MouseEventKind::Down(MouseButton::Left),
+                rect.x + 1,
+                title_row,
+            ),
+        );
+        assert_eq!(app.detail.as_ref().unwrap().panel_focus, 0);
+
+        // Off the title row the pager never fires.
+        on_mouse(
+            &mut app,
+            mouse(
+                MouseEventKind::Down(MouseButton::Left),
+                n_x + 1,
+                title_row + 1,
+            ),
+        );
+        assert_eq!(app.detail.as_ref().unwrap().offset, 0);
     }
 }

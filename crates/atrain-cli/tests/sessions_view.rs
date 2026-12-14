@@ -347,6 +347,10 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     assert_eq!(d.total, 60);
     assert_eq!(d.messages.len(), 25); // one page, not all 60
     assert!(d.parts.is_empty(), "parts load lazily, not eagerly");
+    // The paging readout lives on the message card: 60 messages / 25 per
+    // page = 3 pages, starting on page 1.
+    let out = render_rows(&app);
+    assert!(out.contains("message (<[p] 1/3 [n]>)"), "{out}");
 
     // Expand message 0: parts load for it only.
     app.on_key(crossterm::event::KeyEvent::new(
@@ -382,6 +386,8 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
         crossterm::event::KeyModifiers::NONE,
     ));
     assert_eq!(app.detail.as_ref().unwrap().offset, 25);
+    let out = render_rows(&app);
+    assert!(out.contains("message (<[p] 2/3 [n]>)"), "{out}");
 
     // Esc closes the drawer; the view underneath is unchanged.
     app.on_key(crossterm::event::KeyEvent::new(
