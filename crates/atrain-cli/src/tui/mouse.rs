@@ -15,6 +15,7 @@ use crate::tui::render::{
     SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll, drawer_content_width, drawer_header_line,
     drawer_rect, maintenance_sections, message_card_label, sessions_cards_fit, tab_at,
 };
+use crate::tui::util::column_at;
 
 /// Handle one mouse event. Returns false when the app should quit.
 pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
@@ -119,8 +120,9 @@ fn hint_click(app: &mut App, x: u16, y: u16) -> bool {
     }
     let hit = |word: &str| {
         HINT_LINE.find(word).is_some_and(|i| {
-            let start = i as u16; // the line starts at column 0
-            (start..start + word.len() as u16).contains(&x)
+            // Byte offset → column: `·` is two bytes but one cell.
+            let start = column_at(HINT_LINE, i) as u16;
+            (start..start + word.chars().count() as u16).contains(&x)
         })
     };
     if hit("help") {
@@ -155,8 +157,8 @@ fn pager_click(app: &mut App, x: u16, y: u16) -> bool {
     let base = rect.x + 2;
     let hit = |needle: &str| {
         label.find(needle).is_some_and(|i| {
-            let start = base + i as u16;
-            (start..start + needle.len() as u16).contains(&x)
+            let start = base + column_at(&label, i) as u16;
+            (start..start + needle.chars().count() as u16).contains(&x)
         })
     };
     if hit("[p]") {
@@ -227,9 +229,10 @@ fn header_close_click(app: &mut App, x: u16, y: u16) -> bool {
     let Some(i) = head.find("close") else {
         return false; // truncated away: not visible, not clickable
     };
-    // One cell of border + the card's horizontal padding, then the word.
-    let start = rect.x + 2 + i as u16;
-    if (start..start + "close".len() as u16).contains(&x) {
+    // One cell of border + the card's horizontal padding, then the word —
+    // in columns, not bytes (`·` before `close` is seven cells of drift).
+    let start = rect.x + 2 + column_at(&head, i) as u16;
+    if (start..start + "close".chars().count() as u16).contains(&x) {
         app.detail = None;
         true
     } else {
@@ -515,7 +518,9 @@ mod tests {
             fragment: None,
         });
 
-        // Geometry of the message card's title row and the pager in it.
+        // The title row and the pager cells, read back from the rendered
+        // buffer so the click lands on the drawn glyphs (not on a byte
+        // offset of our own string).
         let body = Rect::new(
             0,
             BODY_TOP,
@@ -524,10 +529,9 @@ mod tests {
         );
         let rect = drawer_rect(body);
         let title_row = rect.y + DRAWER_HEADER_H;
-        let label = message_card_label(60, 0);
-        let base = rect.x + 2; // corner + the space card() puts around titles
-        let p_x = base + label.find("[p]").unwrap() as u16;
-        let n_x = base + label.find("[n]").unwrap() as u16;
+        // Read back from the buffer so the click lands on the drawn glyphs.
+        let p_x = drawn_in_row(&app, "[p]", 120, 40, title_row);
+        let n_x = drawn_in_row(&app, "[n]", 120, 40, title_row);
 
         // Focus the content panel first, so paging is proven independent of
         // which panel has focus.
@@ -540,12 +544,12 @@ mod tests {
         // [n] pages forward, [p] pages back — exactly like the keys.
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), n_x + 1, title_row),
+            mouse(MouseEventKind::Down(MouseButton::Left), n_x, title_row),
         );
         assert_eq!(app.detail.as_ref().unwrap().offset, 25);
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), p_x + 1, title_row),
+            mouse(MouseEventKind::Down(MouseButton::Left), p_x, title_row),
         );
         assert_eq!(app.detail.as_ref().unwrap().offset, 0);
 
@@ -564,11 +568,7 @@ mod tests {
         // Off the title row the pager never fires.
         on_mouse(
             &mut app,
-            mouse(
-                MouseEventKind::Down(MouseButton::Left),
-                n_x + 1,
-                title_row + 1,
-            ),
+            mouse(MouseEventKind::Down(MouseButton::Left), n_x, title_row + 1),
         );
         assert_eq!(app.detail.as_ref().unwrap().offset, 0);
     }
@@ -597,17 +597,44 @@ mod tests {
         app
     }
 
+    /// Render `app` at `width`×`height` and return the middle column of
+    /// the first `needle` drawn **on `row`** — where a user would actually
+    /// click. Deriving the position from the buffer instead of from our own
+    /// formulas is what catches byte-vs-column hit-test bugs (`·` is two
+    /// bytes but one cell, so `str::find` lands right of the label), and
+    /// restricting the search to `row` pins it to the right widget.
+    fn drawn_in_row(app: &App, needle: &str, width: u16, height: u16, row: u16) -> u16 {
+        use ratatui::{Terminal, backend::TestBackend};
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| crate::tui::render::draw(f, app, false))
+            .unwrap();
+        let buf = terminal.backend().buffer();
+        let n = needle.chars().count() as u16;
+        for x in 0..=width.saturating_sub(n) {
+            let text: String = (0..n)
+                .map(|i| buf.cell((x + i, row)).map(|c| c.symbol()).unwrap_or(" "))
+                .collect();
+            if text == needle {
+                return x + n / 2;
+            }
+        }
+        panic!("{needle:?} was not drawn on row {row} at {width}x{height}");
+    }
+
     #[test]
     fn hint_line_words_are_clickable() {
-        // The hint line is the last row of the six-chunk shell layout.
-        let y = 23;
-        let at = |word: &str| (HINT_LINE.find(word).unwrap() as u16) + 1;
-
+        // Click where each word is actually drawn: the hit-test must agree
+        // with ratatui's cells, not with byte offsets (`·` is two bytes but
+        // one cell, so `find` lands right of the label).
         // `help` opens the overlay.
         let mut app = App::new();
+        let y = app.term_height - 1;
+        let x = drawn_in_row(&app, "help", 80, 24, y);
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), at("help"), y),
+            mouse(MouseEventKind::Down(MouseButton::Left), x, y),
         );
         assert!(app.help_open);
 
@@ -622,22 +649,27 @@ mod tests {
         let mut app = App::new();
         app.status = "ready".into();
         app.repo = Some(atrain_core::config::Repo::open(tmp.path()).unwrap());
+        let y = app.term_height - 1;
+        let x = drawn_in_row(&app, "refresh", 80, 24, y);
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), at("refresh"), y),
+            mouse(MouseEventKind::Down(MouseButton::Left), x, y),
         );
         assert_ne!(app.status, "ready", "refresh did not run");
 
         // `quit` quits.
         let mut app = App::new();
+        let y = app.term_height - 1;
+        let x = drawn_in_row(&app, "quit", 80, 24, y);
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), at("quit"), y),
+            mouse(MouseEventKind::Down(MouseButton::Left), x, y),
         );
         assert!(app.quit);
 
-        // A click on the same row outside those words is not consumed.
+        // A click on the hint row outside those words is not consumed.
         let mut app = App::new();
+        let y = app.term_height - 1;
         on_mouse(
             &mut app,
             mouse(MouseEventKind::Down(MouseButton::Left), 0, y),
@@ -648,9 +680,11 @@ mod tests {
         // The hint line stays clickable with the drawer open — it sits
         // below the body, so the drawer never covers it.
         let mut app = app_with_drawer();
+        let y = app.term_height - 1;
+        let x = drawn_in_row(&app, "quit", 80, 24, y);
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), at("quit"), y),
+            mouse(MouseEventKind::Down(MouseButton::Left), x, y),
         );
         assert!(app.quit);
     }
@@ -680,18 +714,21 @@ mod tests {
         // A wide terminal: on 80 columns the header line truncates before
         // `close`, and a word that is not visible is not clickable either.
         app.term_width = 200;
+        app.term_height = 40;
+        // Click the drawn word, not a byte offset of the header string.
         let rect = drawer_area(&app).unwrap();
-        let head = drawer_header_line("s", false, 0, drawer_content_width(app.term_width));
-        let close_x = rect.x + 2 + head.find("close").unwrap() as u16;
+        let y = rect.y + 1;
+        let x = drawn_in_row(&app, "close", 200, 40, y);
         on_mouse(
             &mut app,
-            mouse(MouseEventKind::Down(MouseButton::Left), close_x, rect.y + 1),
+            mouse(MouseEventKind::Down(MouseButton::Left), x, y),
         );
         assert!(app.detail.is_none(), "clicking close must close the drawer");
 
         // The header's other words are not `close`.
         let mut app = app_with_drawer();
         app.term_width = 200;
+        app.term_height = 40;
         let rect = drawer_area(&app).unwrap();
         on_mouse(
             &mut app,

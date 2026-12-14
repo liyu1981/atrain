@@ -28,6 +28,18 @@ pub fn truncate(s: &str, width: usize) -> String {
     format!("{cut}…")
 }
 
+/// Column (cell) offset of the byte offset `byte` within `text`.
+///
+/// Ratatui advances one cell per char while `str::find` returns byte
+/// offsets — and `·` is two bytes but one cell — so a hit-test that adds
+/// a byte offset to a screen coordinate lands right of the label it is
+/// looking for (for `Esc close` that is seven cells past the word).
+pub fn column_at(text: &str, byte: usize) -> usize {
+    text.get(..byte)
+        .map(|prefix| prefix.chars().count())
+        .unwrap_or(0)
+}
+
 /// Format epoch milliseconds as `YYYY-MM-DD HH:MM` (UTC, civil-date math
 /// without a date crate).
 pub fn fmt_ts(ms: i64) -> String {
@@ -78,6 +90,19 @@ mod tests {
         assert_eq!(truncate("héllo", 4).chars().count(), 4);
         assert_eq!(truncate("abc", 0), "");
         assert_eq!(truncate("abc", 1), "…");
+    }
+
+    #[test]
+    fn column_at_counts_cells_not_bytes() {
+        // `·` is two bytes but one cell: the byte offset of `close` is 10,
+        // its column is 8.
+        let head = "a · b · close";
+        let byte = head.find("close").unwrap();
+        assert_eq!(byte, 10);
+        assert_eq!(column_at(head, byte), 8);
+        assert_eq!(column_at("plain", 3), 3);
+        // Not a char boundary: no panic, no bogus column.
+        assert_eq!(column_at("héllo", 2), 0);
     }
 
     #[test]
