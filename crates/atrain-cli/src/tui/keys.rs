@@ -8,17 +8,15 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("q / Esc", "quit from any view (q) or go back (Esc)"),
     ("Ctrl-C", "quit from anywhere"),
     ("Ctrl-Y", "copy the current screen to the clipboard"),
-    ("1 / d", "dashboard view"),
+    ("1 / d", "dashboard (stats, operations, doctor)"),
     ("2 / s", "session list"),
     ("3 / f", "search"),
-    ("4 / a", "scan / seal / save"),
-    ("5 / t", "stats & budget"),
-    ("6 / m", "maintenance"),
-    ("1-6", "jump to a view (tab-bar order)"),
+    ("4 / t", "stats & budget"),
+    ("1-4", "jump to a view (tab-bar order)"),
     ("Tab / Shift-Tab", "cycle through the tab bar"),
     (
         "mouse",
-        "click tabs and list rows · wheel moves the selection",
+        "click tabs, cards and labels · wheel moves the selection",
     ),
     ("r", "refresh current view"),
     ("(sessions)", "/ filter · j/k or ↑/↓ move · n/p pages"),
@@ -31,12 +29,12 @@ pub const KEY_HELP: &[(&str, &str)] = &[
         "(search)",
         "/ edit query · Enter run · j/k select · Enter jump",
     ),
-    ("(actions)", "j/k select · Enter ask y/N (never pushes)"),
     (
-        "(maint)",
-        "j/k select · Enter ask y/N (verify/rebuild/prune/doctor)",
+        "(dashboard)",
+        "j/k select an operation · Enter ask y/N (never pushes)",
     ),
     ("y / n", "answer a confirmation prompt"),
+    ("any key", "close the operation result dialog"),
 ];
 
 /// Render the key table as plain text (for `--print-keys`).

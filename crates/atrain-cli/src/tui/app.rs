@@ -21,22 +21,20 @@ use crate::tui::maintenance::MaintenanceState;
 use crate::tui::search::SearchState;
 use crate::tui::sessions::SessionsState;
 
-/// Top-level views. The help overlay is orthogonal (a bool on `App`).
+/// Top-level views. The help overlay and the action-result dialog are
+/// orthogonal (bools/options on `App`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum View {
-    /// Archive/staging/query status (P5-2).
+    /// Archive/staging/query status plus the doctor report and every
+    /// operation (P5-2, merged with the old Actions and Maintenance views).
     #[default]
     Dashboard,
     /// Filterable session list (P5-3).
     Sessions,
     /// FTS search (P5-5).
     Search,
-    /// Scan/seal/save control surface (P5-6).
-    Actions,
     /// Stats rollups and archive budget (P5-7).
     Stats,
-    /// Maintenance/doctor operations (P5-8).
-    Maintenance,
 }
 
 impl View {
@@ -45,30 +43,17 @@ impl View {
             View::Dashboard => "Dashboard",
             View::Sessions => "Sessions",
             View::Search => "Search",
-            View::Actions => "Scan / Seal / Save",
             View::Stats => "Stats & budget",
-            View::Maintenance => "Maintenance",
         }
     }
 
-    /// Views shown in the tab bar, in trigger-key order (1-6). The session
+    /// Views shown in the tab bar, in trigger-key order (1-4). The session
     /// drawer (opened with Enter from the session list) overlays these.
-    pub const TABS: [View; 6] = [
-        View::Dashboard,
-        View::Sessions,
-        View::Search,
-        View::Actions,
-        View::Stats,
-        View::Maintenance,
-    ];
+    pub const TABS: [View; 4] = [View::Dashboard, View::Sessions, View::Search, View::Stats];
 
     /// Compact tab-bar label.
     pub fn tab_label(self) -> &'static str {
-        match self {
-            View::Actions => "Actions",
-            View::Stats => "Stats",
-            other => other.title(),
-        }
+        self.title()
     }
 
     /// Number-key trigger for this view (1-6, tab-bar order).
@@ -86,6 +71,9 @@ pub struct App {
     pub view: View,
     /// Help overlay visibility.
     pub help_open: bool,
+    /// Result of the last confirmed operation, shown as a popup dialog —
+    /// it never parks in the status line.
+    pub action_result: Option<String>,
     /// Status/error line shown in the footer.
     pub status: String,
     /// Set when the app should quit.
@@ -177,6 +165,7 @@ impl App {
             repo_root: PathBuf::new(),
             view: View::default(),
             help_open: false,
+            action_result: None,
             status: String::new(),
             quit: false,
             confirm: None,
@@ -211,12 +200,13 @@ impl App {
                 }
             }
             View::Stats => self.refresh_quiet(),
-            View::Maintenance => {
+            View::Dashboard => {
+                // The dashboard carries the doctor report and the
+                // operations, so entering it refreshes both.
                 if let Some(repo) = self.repo.clone() {
                     self.maintenance.refresh(&repo);
                 }
             }
-            _ => {}
         }
     }
 
@@ -328,6 +318,13 @@ impl App {
             return !self.quit;
         }
 
+        // The operation-result dialog is modal: any key closes it (the
+        // result lives there instead of in the status line).
+        if self.action_result.is_some() {
+            self.action_result = None;
+            return !self.quit;
+        }
+
         // Sessions view owns printable keys while its filter input is active.
         if self.view == View::Sessions && self.sessions.inputting {
             match key.code {
@@ -399,22 +396,16 @@ impl App {
             KeyCode::F(1) => Some(View::Dashboard),
             KeyCode::F(2) => Some(View::Sessions),
             KeyCode::F(3) => Some(View::Search),
-            KeyCode::F(4) => Some(View::Actions),
-            KeyCode::F(5) => Some(View::Stats),
-            KeyCode::F(6) => Some(View::Maintenance),
+            KeyCode::F(4) => Some(View::Stats),
             code if !search_typing => match code {
                 KeyCode::Char('1') => Some(View::Dashboard),
                 KeyCode::Char('2') => Some(View::Sessions),
                 KeyCode::Char('3') => Some(View::Search),
-                KeyCode::Char('4') => Some(View::Actions),
-                KeyCode::Char('5') => Some(View::Stats),
-                KeyCode::Char('6') => Some(View::Maintenance),
+                KeyCode::Char('4') => Some(View::Stats),
                 KeyCode::Char('d') => Some(View::Dashboard),
                 KeyCode::Char('s') => Some(View::Sessions),
                 KeyCode::Char('f') => Some(View::Search),
-                KeyCode::Char('a') => Some(View::Actions),
                 KeyCode::Char('t') => Some(View::Stats),
-                KeyCode::Char('m') => Some(View::Maintenance),
                 _ => None,
             },
             _ => None,
@@ -462,12 +453,6 @@ impl App {
         if self.view == View::Sessions {
             return self.on_sessions_key(key);
         }
-        if self.view == View::Actions {
-            return self.on_actions_key(key);
-        }
-        if self.view == View::Maintenance {
-            return self.on_maintenance_key(key);
-        }
 
         match key.code {
             KeyCode::Char('q') | KeyCode::Char('c')
@@ -483,6 +468,18 @@ impl App {
                     self.view = View::Dashboard;
                 }
             }
+            // The dashboard's operations card owns j/k/Enter — the old
+            // Actions and Maintenance views merged into it.
+            KeyCode::Down | KeyCode::Char('j') if self.view == View::Dashboard => {
+                self.actions.move_sel(1);
+            }
+            KeyCode::Up | KeyCode::Char('k') if self.view == View::Dashboard => {
+                self.actions.move_sel(-1);
+            }
+            KeyCode::Enter if self.view == View::Dashboard => {
+                let (_, action) = self.actions.selected_action();
+                self.request_confirm(action);
+            }
             _ => {}
         }
         !self.quit
@@ -491,19 +488,23 @@ impl App {
     /// Cheap refresh: re-collect the status snapshot (used by `r` and on
     /// dashboard entry).
     pub fn refresh(&mut self) {
-        if let Some(repo) = &self.repo {
-            match atrain_core::status::snapshot(repo) {
-                Ok(snap) => {
-                    self.status_snapshot = Some(snap);
-                    self.errors.clear();
-                    self.status = format!("refreshed at {}", crate::tui::util::now_hhmm());
-                }
-                Err(e) => {
-                    self.errors = vec![e.to_string()];
-                    self.status = "refresh failed".into();
-                }
+        let Some(repo) = self.repo.clone() else {
+            return;
+        };
+        match atrain_core::status::snapshot(&repo) {
+            Ok(snap) => {
+                self.status_snapshot = Some(snap);
+                self.errors.clear();
+                self.status = format!("refreshed at {}", crate::tui::util::now_hhmm());
+            }
+            Err(e) => {
+                self.errors = vec![e.to_string()];
+                self.status = "refresh failed".into();
             }
         }
+        // The dashboard renders the doctor report and the media/LFS state
+        // alongside the stats, so a refresh updates those too.
+        self.maintenance.refresh(&repo);
     }
 
     /// Quiet refresh: update the snapshot without touching the status line
@@ -532,45 +533,6 @@ impl App {
         if self.repo.is_some() && self.status_snapshot.is_none() {
             self.refresh();
         }
-    }
-
-    /// Keys owned by the maintenance view (P5-8).
-    fn on_maintenance_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
-        use crate::tui::maintenance::OPS;
-        use crossterm::event::KeyCode;
-        match key.code {
-            KeyCode::Esc => self.view = View::Dashboard,
-            KeyCode::Down | KeyCode::Char('j') => {
-                let cur = self.maintenance.selected as isize + 1;
-                self.maintenance.selected = cur.clamp(0, OPS.len() as isize - 1) as usize;
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                let cur = self.maintenance.selected as isize - 1;
-                self.maintenance.selected = cur.clamp(0, OPS.len() as isize - 1) as usize;
-            }
-            KeyCode::Enter => {
-                let (_, action) = OPS[self.maintenance.selected];
-                self.request_confirm(action);
-            }
-            _ => {}
-        }
-        !self.quit
-    }
-
-    /// Keys owned by the scan/seal/save view (P5-6).
-    fn on_actions_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
-        use crossterm::event::KeyCode;
-        match key.code {
-            KeyCode::Esc => self.view = View::Dashboard,
-            KeyCode::Down | KeyCode::Char('j') => self.actions.move_sel(1),
-            KeyCode::Up | KeyCode::Char('k') => self.actions.move_sel(-1),
-            KeyCode::Enter => {
-                let (_, action) = self.actions.selected_action();
-                self.request_confirm(action);
-            }
-            _ => {}
-        }
-        !self.quit
     }
 
     /// Run the search query against the query layer.
@@ -845,18 +807,24 @@ impl App {
             return;
         };
         let (tx, rx) = mpsc::channel();
-        self.progress = None;
-        // Until the first progress update lands, show what is starting so
-        // the status line never displays a stale result.
-        self.status = match action {
-            ConfirmAction::Scan => "scan: starting…".to_string(),
-            ConfirmAction::Seal => "seal: starting…".to_string(),
-            ConfirmAction::SavePush => "save: starting…".to_string(),
-            ConfirmAction::QueryRebuild => "rebuild: starting…".to_string(),
-            ConfirmAction::Verify => "verify: starting…".to_string(),
-            ConfirmAction::DoctorFix => "doctor: running…".to_string(),
-            ConfirmAction::PruneCache => "prune: running…".to_string(),
+        // The progress dialog shows what is starting until the first real
+        // update lands; results and progress both live in dialogs, so the
+        // status line is never used for either.
+        let op = match action {
+            ConfirmAction::Scan => "scan",
+            ConfirmAction::Seal => "seal",
+            ConfirmAction::SavePush => "save",
+            ConfirmAction::QueryRebuild => "rebuild",
+            ConfirmAction::Verify => "verify",
+            ConfirmAction::DoctorFix => "doctor",
+            ConfirmAction::PruneCache => "prune",
         };
+        self.progress = Some(atrain_core::progress::Progress {
+            op,
+            item: "starting…".into(),
+            done: 0,
+            total: None,
+        });
         self.running = Some((action, rx));
         std::thread::spawn(move || {
             // Adapter shipping progress updates over the channel. Sends
@@ -892,8 +860,8 @@ impl App {
             Ok(s) => s,
             Err(e) => e,
         };
-        self.status = status.clone();
-        self.actions.last_result = Some(status.clone());
+        // The result belongs to a popup dialog, not the status line.
+        self.action_result = Some(status);
         if matches!(
             action,
             ConfirmAction::Scan | ConfirmAction::Seal | ConfirmAction::SavePush
@@ -906,11 +874,9 @@ impl App {
                 | ConfirmAction::Verify
                 | ConfirmAction::QueryRebuild
                 | ConfirmAction::PruneCache
-        ) {
-            self.maintenance.last_result = Some(status);
-            if let Some(repo) = self.repo.clone() {
-                self.maintenance.refresh(&repo);
-            }
+        ) && let Some(repo) = self.repo.clone()
+        {
+            self.maintenance.refresh(&repo);
         }
     }
 
@@ -1242,14 +1208,7 @@ mod tests {
 
     #[test]
     fn q_quits_from_every_view() {
-        for view in [
-            View::Dashboard,
-            View::Sessions,
-            View::Search,
-            View::Actions,
-            View::Stats,
-            View::Maintenance,
-        ] {
+        for view in [View::Dashboard, View::Sessions, View::Search, View::Stats] {
             let mut app = App::new();
             app.view = view;
             assert!(
@@ -1260,7 +1219,7 @@ mod tests {
         }
         // Esc still goes back instead of quitting.
         let mut app = App::new();
-        app.view = View::Actions;
+        app.view = View::Stats;
         assert!(app.on_key(key(KeyCode::Esc)));
         assert_eq!(app.view, View::Dashboard);
         assert!(!app.quit);
@@ -1288,14 +1247,7 @@ mod tests {
     #[test]
     fn help_opens_from_every_view_and_the_drawer() {
         // Every view answers `?` — the bottom hint line promises it.
-        for view in [
-            View::Dashboard,
-            View::Sessions,
-            View::Search,
-            View::Actions,
-            View::Stats,
-            View::Maintenance,
-        ] {
+        for view in [View::Dashboard, View::Sessions, View::Search, View::Stats] {
             let mut app = App::new();
             app.view = view;
             assert!(app.on_key(key(KeyCode::Char('?'))), "{view:?}");
@@ -1339,13 +1291,13 @@ mod tests {
         // Number keys still jump directly; they match the tab-bar order.
         app.on_key(key(KeyCode::Char('1')));
         assert_eq!(app.view, View::Dashboard);
-        app.on_key(key(KeyCode::Char('6')));
-        assert_eq!(app.view, View::Maintenance);
+        app.on_key(key(KeyCode::Char('4')));
+        assert_eq!(app.view, View::Stats);
         // Letters still work.
         app.on_key(key(KeyCode::Char('d')));
         assert_eq!(app.view, View::Dashboard);
         assert_eq!(View::TABS[0].tab_key(), '1');
-        assert_eq!(View::TABS[5].tab_key(), '6');
+        assert_eq!(View::TABS[3].tab_key(), '4');
     }
 
     #[test]
@@ -1390,7 +1342,11 @@ mod tests {
         }
         assert!(app.running.is_none(), "seal completed");
         assert!(app.progress.is_none());
-        assert!(app.status.contains("sealed"), "{}", app.status);
+        assert!(
+            app.action_result.as_deref().unwrap().contains("sealed"),
+            "{:?}",
+            app.action_result
+        );
     }
 
     #[test]

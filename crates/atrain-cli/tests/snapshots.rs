@@ -76,14 +76,32 @@ fn snapshot_search() {
 }
 
 #[test]
-fn snapshot_actions() {
+fn snapshot_dashboard_carries_operations_and_doctor() {
     let mut app = seeded_app();
-    press(&mut app, KeyCode::Char('a'));
-    assert_eq!(app.view, View::Actions);
-    let s = snap(&app);
-    assert!(s.contains("atrain · Scan / Seal / Save"));
+    press(&mut app, KeyCode::Char('d'));
+    assert_eq!(app.view, View::Dashboard);
+    // Tall body: the merged operations card and the doctor report both fit
+    // (they used to be the Actions and Maintenance views).
+    let s = snap_sized(&app, 80, 40);
+    assert!(s.contains("atrain · Dashboard"));
     assert!(s.contains("Staging"));
-    assert!(s.contains("Seal staged sessions into shards"));
+    assert!(
+        s.contains("Seal staged sessions into shards"),
+        "the old Actions list is on the dashboard"
+    );
+    assert!(
+        s.contains("Verify every indexed shard"),
+        "the old Maintenance list is on the dashboard"
+    );
+    assert!(s.contains("doctor"), "doctor report");
+    assert!(s.contains("operations"), "operations card");
+    // The doctor card sits above the operations card.
+    let doctor_at = s.find("doctor").unwrap();
+    let ops_at = s.find("operations (Enter").unwrap();
+    assert!(
+        doctor_at < ops_at,
+        "doctor card must render above the operations card"
+    );
 }
 
 #[test]
@@ -94,17 +112,6 @@ fn snapshot_stats() {
     let s = snap(&app);
     assert!(s.contains("atrain · Stats & budget"));
     assert!(s.contains("Storage"));
-}
-
-#[test]
-fn snapshot_maintenance() {
-    let mut app = seeded_app();
-    press(&mut app, KeyCode::Char('m'));
-    assert_eq!(app.view, View::Maintenance);
-    let s = snap(&app);
-    assert!(s.contains("atrain · Maintenance"));
-    assert!(s.contains("doctor"));
-    assert!(s.contains("operations"));
 }
 
 #[test]
@@ -153,7 +160,7 @@ fn snapshot_help_overlay() {
     let tall = snap_sized(&app, 80, 40);
     assert!(tall.contains("atrain ·"), "title bar hidden by help");
     assert!(
-        tall.contains("? help · Tab or 1-6 views"),
+        tall.contains("? help · Tab or 1-4 views"),
         "hint line hidden by help"
     );
 }
@@ -239,8 +246,7 @@ fn every_documented_key_is_bound() {
         .map(|(k, _)| *k)
         .collect();
     for required in [
-        "?", "q / Esc", "Ctrl-C", "1 / d", "2 / s", "3 / f", "4 / a", "5 / t", "6 / m", "r",
-        "y / n",
+        "?", "q / Esc", "Ctrl-C", "1 / d", "2 / s", "3 / f", "4 / t", "r", "y / n",
     ] {
         assert!(
             documented.contains(&required),
@@ -251,8 +257,7 @@ fn every_documented_key_is_bound() {
     assert!(documented.iter().any(|k| k.contains("sessions")));
     assert!(documented.iter().any(|k| k.contains("drawer")));
     assert!(documented.iter().any(|k| k.contains("search")));
-    assert!(documented.iter().any(|k| k.contains("actions")));
-    assert!(documented.iter().any(|k| k.contains("maint")));
+    assert!(documented.iter().any(|k| k.contains("dashboard")));
 }
 
 #[test]
@@ -262,9 +267,7 @@ fn every_view_reachable_by_number_and_letter_keys() {
         ('d', View::Dashboard),
         ('s', View::Sessions),
         ('f', View::Search),
-        ('a', View::Actions),
         ('t', View::Stats),
-        ('m', View::Maintenance),
     ] {
         // Leave search input mode before letter navigation (letters type the
         // query while editing — that is the intended behavior).
@@ -284,9 +287,7 @@ fn every_view_reachable_by_number_and_letter_keys() {
         (crossterm::event::KeyCode::F(1), View::Dashboard),
         (crossterm::event::KeyCode::F(2), View::Sessions),
         (crossterm::event::KeyCode::F(3), View::Search),
-        (crossterm::event::KeyCode::F(4), View::Actions),
-        (crossterm::event::KeyCode::F(5), View::Stats),
-        (crossterm::event::KeyCode::F(6), View::Maintenance),
+        (crossterm::event::KeyCode::F(4), View::Stats),
     ] {
         press(&mut app, fkey);
         assert_eq!(app.view, view);

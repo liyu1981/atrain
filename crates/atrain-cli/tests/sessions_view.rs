@@ -117,21 +117,37 @@ fn seed(dir: &std::path::Path, n: usize) {
     atrain_core::query::QueryDb::rebuild(&repo).unwrap();
 }
 
-fn render_rows(app: &atrain_cli::tui::App) -> String {
-    let backend = ratatui::backend::TestBackend::new(80, 24);
+fn render_rows_sized(app: &atrain_cli::tui::App, width: u16, height: u16) -> String {
+    let backend = ratatui::backend::TestBackend::new(width, height);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal
         .draw(|f| atrain_cli::tui::render::draw(f, app, false))
         .unwrap();
     let buf = terminal.backend().buffer().clone();
     let mut out = String::new();
-    for y in 0..24_u16 {
-        for x in 0..80_u16 {
+    for y in 0..height {
+        for x in 0..width {
             out.push_str(buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "));
         }
         out.push('\n');
     }
     out
+}
+
+fn render_rows(app: &atrain_cli::tui::App) -> String {
+    render_rows_sized(app, 80, 24)
+}
+
+/// The operation-result dialog is modal: any key closes it, so tests that
+/// run several operations must dismiss it between them.
+fn dismiss_result(app: &mut atrain_cli::tui::App) {
+    assert!(app.action_result.is_some(), "no result dialog to close");
+    // `z` is unbound: it closes the dialog and does nothing else.
+    app.on_key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Char('z'),
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    assert!(app.action_result.is_none());
 }
 
 /// Drain progress/completion messages until any running operation finishes.
@@ -762,7 +778,7 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
 
     let mut app = atrain_cli::tui::App::new();
     app.open_repo(repo_root.clone());
-    app.view = atrain_cli::tui::View::Actions;
+    app.view = atrain_cli::tui::View::Dashboard;
 
     // Scan: confirm with y.
     app.on_key(crossterm::event::KeyEvent::new(
@@ -775,7 +791,13 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
         KeyModifiers::NONE,
     ));
     wait_idle(&mut app);
-    assert!(app.status.contains("scan:"), "{}", app.status);
+    assert!(
+        app.action_result.as_deref().unwrap().contains("scan:"),
+        "{:?}",
+        app.action_result
+    );
+    // The result dialog is modal: close it before the next operation.
+    dismiss_result(&mut app);
     let snap = app.status_snapshot.clone().unwrap();
     assert!(snap.staging.sessions > 0, "fixtures staged by scan");
 
@@ -804,7 +826,12 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
         KeyModifiers::NONE,
     ));
     wait_idle(&mut app);
-    assert!(app.status.contains("sealed"), "{}", app.status);
+    assert!(
+        app.action_result.as_deref().unwrap().contains("sealed"),
+        "{:?}",
+        app.action_result
+    );
+    dismiss_result(&mut app);
     app.refresh();
     let snap = app.status_snapshot.clone().unwrap();
     assert!(snap.shards_indexed > 0);
@@ -850,7 +877,7 @@ fn stats_view_matches_cli_stats_json() {
 }
 
 #[test]
-fn maintenance_view_doctor_and_confirm_gated_ops() {
+fn dashboard_shows_doctor_and_confirm_gated_ops() {
     use crossterm::event::{KeyCode, KeyModifiers};
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
@@ -859,18 +886,26 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
     let repo_root = dir.path().join("repo");
     std::fs::create_dir_all(&repo_root).unwrap();
     std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
-    std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
-    std::fs::write(repo_root.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        repo_root.join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
 
     let mut app = atrain_cli::tui::App::new();
     app.open_repo(repo_root);
-    app.view = atrain_cli::tui::View::Maintenance;
+    // The doctor report lives on the dashboard now (the Maintenance view
+    // merged into it); opening the view refreshes it.
+    app.on_key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('d'),
+        KeyModifiers::NONE,
+    ));
     if let Some(repo) = app.repo.clone() {
         app.maintenance.refresh(&repo);
     }
 
-    // Doctor report rendered.
-    let out = render_rows(&app);
+    // Doctor report and operations rendered (tall body: both fit).
+    let out = render_rows_sized(&app, 80, 40);
     assert!(out.contains("doctor"), "{out}");
     assert!(out.contains("operations"), "{out}");
     assert!(app.maintenance.doctor.is_some());
@@ -880,7 +915,7 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
         KeyCode::Char('j'),
         KeyModifiers::NONE,
     ));
-    assert_eq!(app.maintenance.selected, 1);
+    assert_eq!(app.actions.selected, 1);
     app.on_key(crossterm::event::KeyEvent::new(
         KeyCode::Enter,
         KeyModifiers::NONE,
@@ -893,8 +928,9 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
     ));
     assert!(app.confirm.is_none());
 
-    // Confirm verify (empty repo: nothing to verify, succeeds).
-    app.maintenance.selected = 1;
+    // Confirm verify (empty repo: nothing to verify, succeeds). Verify is
+    // index 4 in the merged operation list.
+    app.actions.selected = 4;
     app.on_key(crossterm::event::KeyEvent::new(
         KeyCode::Enter,
         KeyModifiers::NONE,
@@ -904,11 +940,16 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
         KeyModifiers::NONE,
     ));
     wait_idle(&mut app);
-    assert!(app.status.contains("verified"), "{}", app.status);
-    assert!(app.maintenance.last_result.is_some());
+    assert!(
+        app.action_result.as_deref().unwrap().contains("verified"),
+        "{:?}",
+        app.action_result
+    );
+    dismiss_result(&mut app);
 
-    // Doctor-fix op runs and repairs .atrain dirs.
-    app.maintenance.selected = 0;
+    // Doctor-fix op runs and repairs .atrain dirs (index 3 in the merged
+    // operation list).
+    app.actions.selected = 3;
     app.on_key(crossterm::event::KeyEvent::new(
         KeyCode::Enter,
         KeyModifiers::NONE,
@@ -918,5 +959,9 @@ fn maintenance_view_doctor_and_confirm_gated_ops() {
         KeyModifiers::NONE,
     ));
     wait_idle(&mut app);
-    assert!(app.status.contains("doctor:"), "{}", app.status);
+    assert!(
+        app.action_result.as_deref().unwrap().contains("doctor:"),
+        "{:?}",
+        app.action_result
+    );
 }

@@ -42,13 +42,8 @@ pub const SESSION_TOOLBAR_H: u16 = 3;
 pub const SESSION_CARD_H: u16 = 5;
 pub const SEARCH_QUERY_H: u16 = 4;
 pub const SEARCH_HIT_H: u16 = 4;
-/// First body row of an operations list line (stats cards row + card
-/// border), for the actions view.
-pub const ACTIONS_OPS_TOP: u16 = 6;
-/// Height of the maintenance operations card (5 ops + borders).
-pub const MAINTENANCE_OPS_H: u16 = 7;
-/// Height of the maintenance media/LFS card.
-pub const MAINTENANCE_MEDIA_H: u16 = 3;
+/// Height of the dashboard's media/LFS card.
+pub const DASHBOARD_MEDIA_H: u16 = 3;
 
 /// Drawer geometry (shared with `tui::mouse` and the drawer key routing).
 /// Height of the drawer's header card.
@@ -102,23 +97,84 @@ pub fn card_scroll(selected: usize, cards_fit: usize) -> usize {
     selected.saturating_sub(cards_fit.saturating_sub(1))
 }
 
-/// Maintenance view layout: `(doctor_h, media_h, ops_top)` — body-relative
-/// rows. The doctor card takes whatever is left after the fixed sections;
-/// `ops_top + 1` is the first operations line (shared with mouse
-/// hit-testing).
-pub fn maintenance_sections(st: &MaintenanceState, body_height: u16) -> (u16, u16, u16) {
-    let media_h = if st.media.is_some() {
-        MAINTENANCE_MEDIA_H
+/// The dashboard's section heights for a body of `height` rows, in render
+/// order. Each section gets its full height or none: once one does not
+/// fit, the rest are dropped — a half-drawn card is worse than a missing
+/// one, and it keeps the mouse hit-test geometry predictable.
+pub struct DashboardSections {
+    pub stat1: u16,
+    pub stat2: u16,
+    pub seal: u16,
+    pub ops: u16,
+    pub doctor: u16,
+    pub media: u16,
+    pub repo: u16,
+}
+
+impl DashboardSections {
+    /// Body-relative top of the operations card (the clickable one): the
+    /// sections rendered above it.
+    pub fn ops_top(&self) -> u16 {
+        self.stat1 + self.stat2 + self.seal + self.doctor
+    }
+}
+
+/// Allocate `height` rows to the dashboard's sections in render order.
+pub fn dashboard_sections(
+    st: &MaintenanceState,
+    ops_lines: usize,
+    height: u16,
+) -> DashboardSections {
+    let doctor_need = match &st.doctor {
+        Some(report) => 2 + report.checks.len() as u16 + report.warnings.len().min(3) as u16,
+        None => 0,
+    };
+    let ops_full = ops_lines as u16 + 2;
+    let mut left = height;
+    let mut exhausted = false;
+    let stat1 = take_section(5, &mut left, &mut exhausted);
+    let stat2 = take_section(5, &mut left, &mut exhausted);
+    let seal = take_section(3, &mut left, &mut exhausted);
+    // The doctor sits above the operations card but yields to it: whenever
+    // both could fit, the doctor is clamped so the operations card keeps
+    // its full height — a card with a truncated operation list would hide
+    // operations the list claims to offer. When the operations card cannot
+    // fit at all, the doctor takes what is left instead of showing nothing.
+    let doctor = if exhausted {
+        0
+    } else if left > ops_full {
+        doctor_need.min(left - ops_full)
+    } else {
+        doctor_need.min(left)
+    };
+    left = left.saturating_sub(doctor);
+    let ops = take_section(ops_full, &mut left, &mut exhausted);
+    let media = if st.media.is_some() {
+        take_section(DASHBOARD_MEDIA_H, &mut left, &mut exhausted)
     } else {
         0
     };
-    let last_h = if st.last_result.is_some() { 1 } else { 0 };
-    let doctor_h = if st.doctor.is_some() {
-        body_height.saturating_sub(MAINTENANCE_OPS_H + media_h + last_h)
-    } else {
+    let repo = take_section(3, &mut left, &mut exhausted);
+    DashboardSections {
+        stat1,
+        stat2,
+        seal,
+        ops,
+        doctor,
+        media,
+        repo,
+    }
+}
+
+/// `want` rows, or 0 once the layout is exhausted.
+fn take_section(want: u16, left: &mut u16, exhausted: &mut bool) -> u16 {
+    if *exhausted || *left < want {
+        *exhausted = true;
         0
-    };
-    (doctor_h, media_h, doctor_h + media_h)
+    } else {
+        *left -= want;
+        want
+    }
 }
 
 /// Session drawer geometry (shared with the mouse handler).
@@ -263,20 +319,9 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
     // Body: the key help renders last, as a popup over everything.
     render_body(frame, chunks[3], app, no_color);
 
-    // Status line. A running operation's progress takes precedence over
-    // the idle status (the confirmation prompt wins over everything).
-    let status = if let Some(c) = &app.confirm {
-        format!("{} [y/N]", c.prompt)
-    } else if let Some(p) = &app.progress {
-        let bar = match p.fraction() {
-            Some(f) => {
-                let filled = (f * 10.0).round() as usize;
-                format!("[{}{}] ", "█".repeat(filled), "░".repeat(10 - filled))
-            }
-            None => String::new(),
-        };
-        format!("{bar}{}: {} — {}", p.op, p.counter(), p.item)
-    } else if app.status.is_empty() {
+    // Status line: the idle status only — the confirmation prompt and a
+    // running operation's progress are dialogs (rendered last, on top).
+    let status = if app.status.is_empty() {
         "ready".to_string()
     } else {
         app.status.clone()
@@ -313,6 +358,53 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
     // the body, the drawer and toasts alike.
     if app.help_open {
         render_help(frame, frame.area(), no_color);
+    }
+
+    // Operation result: a centered popup instead of parking it in the
+    // status line (any key or mouse event closes it).
+    if let Some(result) = &app.action_result {
+        render_result_dialog(frame, frame.area(), result, no_color);
+    }
+
+    // Confirmation and progress are dialogs too: the status line carries
+    // only the idle status.
+    if let Some(c) = &app.confirm {
+        render_centered_dialog(
+            frame,
+            frame.area(),
+            "confirm",
+            vec![
+                Line::from(truncate(
+                    &c.prompt,
+                    frame.area().width.saturating_sub(6) as usize,
+                )),
+                Line::from(""),
+                meta("[y/N] — press y to run, n to cancel", no_color),
+            ],
+            no_color,
+        );
+    } else if let Some(p) = &app.progress {
+        let bar = match p.fraction() {
+            Some(f) => {
+                let filled = (f * 10.0).round() as usize;
+                format!("[{}{}] ", "█".repeat(filled), "░".repeat(10 - filled))
+            }
+            None => String::new(),
+        };
+        render_centered_dialog(
+            frame,
+            frame.area(),
+            "working",
+            vec![
+                Line::from(truncate(
+                    &progress_line(p, &bar),
+                    frame.area().width.saturating_sub(6) as usize,
+                )),
+                Line::from(""),
+                meta("q / Esc quits — the operation stops", no_color),
+            ],
+            no_color,
+        );
     }
 }
 
@@ -545,9 +637,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         View::Dashboard => render_dashboard(frame, area, app, no_color),
         View::Sessions => render_sessions(frame, area, app, no_color),
         View::Search => render_search(frame, area, app, no_color),
-        View::Actions => render_actions(frame, area, app, no_color),
         View::Stats => render_stats(frame, area, app, no_color),
-        View::Maintenance => render_maintenance(frame, area, app, no_color),
     }
 }
 // ---------------------------------------------------------------------------
@@ -568,24 +658,26 @@ fn render_dashboard(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         );
         return;
     };
-    let rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(5), // stat row 1
-            Constraint::Length(5), // stat row 2
-            Constraint::Length(3), // seal trigger
-            Constraint::Length(3), // repo
-        ])
-        .split(area);
+    // Sections are placed manually: each gets its full height or none, so
+    // a section that does not fit never renders as a half-drawn card.
+    let sections = dashboard_sections(
+        &app.maintenance,
+        crate::tui::actions::ACTIONS.len(),
+        area.height,
+    );
+    let content_w = inner_width(area);
     let two = [Constraint::Ratio(1, 2), Constraint::Ratio(1, 2)];
+    let mut y = area.y;
     let cols1 = Layout::default()
         .direction(Direction::Horizontal)
         .constraints(two)
-        .split(rows[0]);
+        .split(Rect::new(area.x, y, area.width, sections.stat1));
+    y += sections.stat1;
     let cols2 = Layout::default()
         .direction(Direction::Horizontal)
         .constraints(two)
-        .split(rows[1]);
+        .split(Rect::new(area.x, y, area.width, sections.stat2));
+    y += sections.stat2;
 
     card_lines(
         frame,
@@ -625,7 +717,7 @@ fn render_dashboard(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         None => vec![
             Line::from("not materialized"),
             meta("open Sessions/Search, or", no_color),
-            meta("rebuild in Maintenance", no_color),
+            meta("rebuild with op 5 below", no_color),
         ],
     };
     card_lines(frame, cols2[0], "Query DB", query_lines, false, no_color);
@@ -667,7 +759,6 @@ fn render_dashboard(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         human_bytes(snap.staging.bytes),
         human_bytes(snap.seal_trigger_bytes),
     );
-    let content_w = inner_width(area);
     let bar_w = content_w
         .saturating_sub(label.chars().count() + badge.len() + 2)
         .clamp(6, 32);
@@ -686,20 +777,155 @@ fn render_dashboard(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             },
         ));
     }
+    let seal_rect = Rect::new(area.x, y, area.width, sections.seal);
+    y += sections.seal;
     card_lines(
         frame,
-        rows[2],
+        seal_rect,
         "Seal trigger",
         vec![Line::from(bar_line)],
         ready,
         no_color,
     );
 
+    // The doctor report sits above the operations card.
+    let doctor_rect = Rect::new(area.x, y, area.width, sections.doctor);
+    y += sections.doctor;
+    render_dashboard_doctor(frame, doctor_rect, app, no_color);
+    let ops_rect = Rect::new(area.x, y, area.width, sections.ops);
+    y += sections.ops;
+    render_dashboard_operations(frame, ops_rect, app, no_color);
+    let media_rect = Rect::new(area.x, y, area.width, sections.media);
+    y += sections.media;
+    render_dashboard_media(frame, media_rect, app, no_color);
+
     card_lines(
         frame,
-        rows[3],
+        Rect::new(area.x, y, area.width, sections.repo),
         "Repo",
         vec![meta(truncate(&snap.repo, content_w), no_color)],
+        false,
+        no_color,
+    );
+}
+
+/// The dashboard's operations card: every operation (the old Actions and
+/// Maintenance views merged), Enter asks y/N — nothing pushes.
+fn render_dashboard_operations(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
+    if area.is_empty() {
+        return;
+    }
+    let content_w = inner_width(area);
+    let lines: Vec<Line> = crate::tui::actions::ACTIONS
+        .iter()
+        .enumerate()
+        .map(|(i, (label, _))| {
+            let active = i == app.actions.selected;
+            let text = truncate(
+                &format!("{}{}. {label}", if active { "▸ " } else { "  " }, i),
+                content_w,
+            );
+            if active {
+                Line::from(text).style(if no_color {
+                    Style::default().add_modifier(Modifier::REVERSED)
+                } else {
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD)
+                })
+            } else {
+                Line::from(text)
+            }
+        })
+        .collect();
+    card_lines(
+        frame,
+        area,
+        "operations (Enter asks y/N — nothing pushes)",
+        lines,
+        false,
+        no_color,
+    );
+}
+
+/// The dashboard's doctor report card (was the Maintenance view's).
+fn render_dashboard_doctor(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
+    if area.is_empty() {
+        return;
+    }
+    let Some(report) = &app.maintenance.doctor else {
+        return;
+    };
+    let content_w = inner_width(area);
+    let title = if report.ok {
+        "doctor — all checks passed"
+    } else {
+        "doctor — CHECKS FAILED"
+    };
+    let warns = report.warnings.len().min(3);
+    let room = area.height.saturating_sub(2 + warns as u16) as usize;
+    let mut lines = Vec::new();
+    for c in report.checks.iter().take(room) {
+        let text = truncate(
+            &format!(
+                "  [{}] {}: {}",
+                if c.ok { "ok" } else { "FAIL" },
+                c.name,
+                c.detail
+            ),
+            content_w,
+        );
+        lines.push(if !c.ok && !no_color {
+            Line::from(text).red()
+        } else {
+            Line::from(text)
+        });
+    }
+    for warn in report.warnings.iter().take(3) {
+        let text = truncate(&format!("  ! {warn}"), content_w);
+        lines.push(if no_color {
+            Line::from(text)
+        } else {
+            Line::from(text).yellow()
+        });
+    }
+    card_lines(frame, area, title, lines, !report.ok, no_color);
+}
+
+/// The dashboard's media/LFS card (was the Maintenance view's).
+fn render_dashboard_media(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
+    if area.is_empty() {
+        return;
+    }
+    let Some(m) = &app.maintenance.media else {
+        return;
+    };
+    let content_w = inner_width(area);
+    card_lines(
+        frame,
+        area,
+        "media / lfs",
+        vec![meta(
+            truncate(
+                &format!(
+                    "{} on disk · {} index entries · git-lfs: {} · tracking: {}",
+                    human_bytes(m.media_dir_bytes),
+                    m.media_index_entries,
+                    if m.lfs_installed {
+                        "installed"
+                    } else {
+                        "MISSING"
+                    },
+                    if m.lfs_tracking_ok {
+                        "ok"
+                    } else {
+                        "not configured"
+                    },
+                ),
+                content_w,
+            ),
+            no_color,
+        )],
         false,
         no_color,
     );
@@ -1286,107 +1512,6 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     }
 }
 
-/// Actions: staging/sealed stat cards, the operations card (Enter asks
-/// y/N — nothing pushes), and the last result.
-fn render_actions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
-    let Some(snap) = &app.status_snapshot else {
-        card_lines(
-            frame,
-            area,
-            "actions",
-            vec![Line::from("no status yet — press r to refresh")],
-            false,
-            no_color,
-        );
-        return;
-    };
-    let rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(5), // stat cards
-            Constraint::Length(5), // operations card
-            Constraint::Min(0),    // last result
-        ])
-        .split(area);
-    let cols = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([Constraint::Ratio(1, 2); 2])
-        .split(rows[0]);
-    card_lines(
-        frame,
-        cols[0],
-        "Staging",
-        vec![
-            Line::from(format!("{} session(s)", snap.staging.sessions)),
-            Line::from(format!("{} record(s)", snap.staging.records)),
-            meta(human_bytes(snap.staging.bytes), no_color),
-        ],
-        false,
-        no_color,
-    );
-    card_lines(
-        frame,
-        cols[1],
-        "Sealed",
-        vec![
-            Line::from(format!("{} shard(s)", snap.shards_indexed)),
-            meta(
-                format!("{} in shard dir", human_bytes(snap.shard_dir_bytes)),
-                no_color,
-            ),
-            meta(
-                format!("{} catalog entries", snap.session_catalog_entries),
-                no_color,
-            ),
-        ],
-        false,
-        no_color,
-    );
-
-    let content_w = inner_width(area);
-    let op_lines: Vec<Line> = crate::tui::actions::ACTIONS
-        .iter()
-        .enumerate()
-        .map(|(i, (label, _))| {
-            let active = i == app.actions.selected;
-            let text = truncate(
-                &format!("{}{}. {label}", if active { "▸ " } else { "  " }, i),
-                content_w,
-            );
-            if active {
-                Line::from(text).style(if no_color {
-                    Style::default().add_modifier(Modifier::REVERSED)
-                } else {
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD)
-                })
-            } else {
-                Line::from(text)
-            }
-        })
-        .collect();
-    card_lines(
-        frame,
-        rows[1],
-        "operations (Enter asks y/N — nothing pushes)",
-        op_lines,
-        false,
-        no_color,
-    );
-
-    if let Some(r) = &app.actions.last_result {
-        card_lines(
-            frame,
-            rows[2],
-            "result",
-            vec![meta(truncate(r, content_w), no_color)],
-            false,
-            no_color,
-        );
-    }
-}
-
 /// Stats & budget: archive/storage/budget cards on top, rollup cards
 /// (source, model, tools, activity) below — same numbers as
 /// `atrain stats --json`.
@@ -1553,135 +1678,79 @@ fn render_stats(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     card_lines(frame, cols2[1], "tools & activity", right, false, no_color);
 }
 
-/// Maintenance: doctor card (dynamic height), media/LFS card, the
-/// operations card, and the last result line. Layout is shared with
-/// `tui::mouse` through `maintenance_sections`.
-fn render_maintenance(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
-    let st = &app.maintenance;
-    let (doctor_h, media_h, _ops_top) = maintenance_sections(st, area.height);
-    let content_w = inner_width(area);
-    let mut y = area.y;
-
-    if let (Some(report), true) = (&st.doctor, doctor_h > 0) {
-        let card_area = Rect::new(area.x, y, area.width, doctor_h).intersection(area);
-        let title = if report.ok {
-            "doctor — all checks passed"
-        } else {
-            "doctor — CHECKS FAILED"
-        };
-        let warns = report.warnings.len().min(3);
-        let room = doctor_h.saturating_sub(2 + warns as u16) as usize;
-        let mut lines = Vec::new();
-        for c in report.checks.iter().take(room) {
-            let text = truncate(
-                &format!(
-                    "  [{}] {}: {}",
-                    if c.ok { "ok" } else { "FAIL" },
-                    c.name,
-                    c.detail
-                ),
-                content_w,
-            );
-            lines.push(if !c.ok && !no_color {
-                Line::from(text).red()
-            } else {
-                Line::from(text)
-            });
-        }
-        for warn in report.warnings.iter().take(3) {
-            let text = truncate(&format!("  ! {warn}"), content_w);
-            lines.push(if no_color {
-                Line::from(text)
-            } else {
-                Line::from(text).yellow()
-            });
-        }
-        card_lines(frame, card_area, title, lines, !report.ok, no_color);
-        y += doctor_h;
+/// The last operation's result as a centered popup dialog. Any key or
+/// mouse event closes it (`App::action_result`), so the result never
+/// parks in the status line.
+/// The progress dialog's line: `op: starting…` before the first update
+/// lands, `bar op: 12/134 (9%) — item` once there is something to show.
+fn progress_line(p: &atrain_core::progress::Progress, bar: &str) -> String {
+    if p.total.is_none() && p.done == 0 {
+        format!("{}: {}", p.op, p.item)
+    } else {
+        format!("{bar}{}: {} — {}", p.op, p.counter(), p.item)
     }
+}
 
-    if let (Some(m), true) = (&st.media, media_h > 0) {
-        let card_area = Rect::new(area.x, y, area.width, media_h).intersection(area);
-        card_lines(
-            frame,
-            card_area,
-            "media / lfs",
-            vec![meta(
-                truncate(
-                    &format!(
-                        "{} on disk · {} index entries · git-lfs: {} · tracking: {}",
-                        human_bytes(m.media_dir_bytes),
-                        m.media_index_entries,
-                        if m.lfs_installed {
-                            "installed"
-                        } else {
-                            "MISSING"
-                        },
-                        if m.lfs_tracking_ok {
-                            "ok"
-                        } else {
-                            "not configured"
-                        },
-                    ),
-                    content_w,
-                ),
-                no_color,
-            )],
-            false,
-            no_color,
-        );
-        y += media_h;
-    }
-
-    let ops_area = Rect::new(area.x, y, area.width, MAINTENANCE_OPS_H).intersection(area);
-    let op_lines: Vec<Line> = crate::tui::maintenance::OPS
-        .iter()
-        .enumerate()
-        .map(|(i, (label, _))| {
-            let active = i == st.selected;
-            let text = truncate(
-                &format!("{}{}. {label}", if active { "▸ " } else { "  " }, i),
-                content_w,
-            );
-            if active {
-                Line::from(text).style(if no_color {
-                    Style::default().add_modifier(Modifier::REVERSED)
-                } else {
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD)
-                })
-            } else {
-                Line::from(text)
-            }
-        })
-        .collect();
-    card_lines(
-        frame,
-        ops_area,
-        "operations (Enter asks y/N — nothing pushes)",
-        op_lines,
-        false,
-        no_color,
+/// A centered popup dialog: `title` on the border, `lines` inside, sized
+/// to the content and clamped to the screen. Shared by the operation
+/// result, the confirmation prompt and the running-progress dialogs.
+fn render_centered_dialog(
+    frame: &mut Frame,
+    area: Rect,
+    title: &str,
+    lines: Vec<Line<'static>>,
+    no_color: bool,
+) {
+    let text_w = lines.iter().map(|l| l.width()).max().unwrap_or(0) as u16;
+    let width = (text_w + 4).min(area.width);
+    let height = (lines.len() as u16 + 2).min(area.height);
+    let rect = Rect::new(
+        area.x + area.width.saturating_sub(width) / 2,
+        area.y + area.height.saturating_sub(height) / 2,
+        width,
+        height,
     );
-    y += MAINTENANCE_OPS_H;
+    frame.render_widget(Clear, rect);
+    let border = if no_color {
+        Style::default().add_modifier(Modifier::REVERSED)
+    } else {
+        Style::default().cyan()
+    };
+    let title_style = if no_color {
+        Style::default().add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().cyan().add_modifier(Modifier::BOLD)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(border)
+        .padding(Padding::horizontal(1))
+        .title(format!(" {title} "))
+        .title_style(title_style);
+    frame.render_widget(Paragraph::new(lines).block(block), rect);
+}
 
-    if let Some(r) = &st.last_result {
-        let last_area = Rect::new(area.x, y, area.width, 1).intersection(area);
-        if !last_area.is_empty() {
-            let line = Line::from(truncate(&format!(" last: {r}"), area.width as usize));
-            frame.render_widget(
-                Paragraph::new(if no_color { line } else { line.dim() }),
-                last_area,
-            );
-        }
+/// The last operation's result as a centered popup dialog. Any key or
+/// mouse event closes it (`App::action_result`), so the result never
+/// parks in the status line.
+fn render_result_dialog(frame: &mut Frame, area: Rect, text: &str, no_color: bool) {
+    let mut lines: Vec<Line> = Vec::new();
+    for raw in text.lines() {
+        lines.push(Line::from(truncate(
+            raw,
+            area.width.saturating_sub(6) as usize,
+        )));
     }
+    lines.push(Line::from(""));
+    lines.push(meta("press any key to close", no_color));
+    render_centered_dialog(frame, area, "result", lines, no_color);
 }
 
 /// The bottom hint line. Render and mouse hit-test share it, so clicking
 /// `help`, `refresh` or `quit` targets exactly the words that are drawn.
 pub const HINT_LINE: &str =
-    " ? help · Tab or 1-6 views · r refresh · q quit · mouse: click + wheel ";
+    " ? help · Tab or 1-4 views · r refresh · q quit · mouse: click + wheel ";
 
 /// The key help as a centered popup dialog, sized to its content and
 /// clamped to the screen. Rendered last in [`draw`] so it overlays the
@@ -1816,13 +1885,18 @@ mod tests {
         assert!(tabs.contains("1 Dashboard"), "{tabs}");
         assert!(tabs.contains("2 Sessions"), "{tabs}");
         assert!(tabs.contains("3 Search"), "{tabs}");
-        assert!(tabs.contains("4 Actions"), "{tabs}");
-        assert!(tabs.contains("5 Stats"), "{tabs}");
-        assert!(tabs.contains("6 Maintenance"), "{tabs}");
-        // Hit-testing agrees with the drawn spans.
-        assert_eq!(tab_at(80, 1), Some(View::Dashboard));
-        assert_eq!(tab_at(80, 15), Some(View::Sessions));
-        assert_eq!(tab_at(80, 31), Some(View::Search));
+        assert!(tabs.contains("4 Stats"), "{tabs}");
+        // Hit-testing agrees with the drawn spans (byte offsets → cells:
+        // the tab separator `│` is multi-byte).
+        let col_of = |needle: &str| {
+            tabs.find(needle)
+                .map(|b| crate::tui::util::column_at(&tabs, b) as u16)
+                .unwrap_or_else(|| panic!("{needle} not in the tab bar"))
+        };
+        assert_eq!(tab_at(80, col_of("1 Dashboard")), Some(View::Dashboard));
+        assert_eq!(tab_at(80, col_of("2 Sessions")), Some(View::Sessions));
+        assert_eq!(tab_at(80, col_of("3 Search")), Some(View::Search));
+        assert_eq!(tab_at(80, col_of("4 Stats")), Some(View::Stats));
     }
 
     #[test]
@@ -1871,18 +1945,28 @@ mod tests {
     }
 
     #[test]
-    fn status_line_shows_confirmation_prompt() {
+    fn confirmation_prompt_renders_as_a_dialog() {
         let mut app = App::new();
         app.request_confirm(crate::tui::app::ConfirmAction::Seal);
         let buf = render_app(&app, false);
+        let screen: String = (0..24)
+            .map(|y| {
+                (0..80)
+                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
+                    .collect::<String>()
+            })
+            .collect();
+        assert!(screen.contains("[y/N]"), "{screen}");
+        assert!(screen.contains("confirm"), "the dialog is titled");
+        // The status line carries only the idle status now.
         let status: String = (0..80)
             .map(|x| buf.cell((x, 22)).map(|c| c.symbol()).unwrap_or(" "))
             .collect();
-        assert!(status.contains("[y/N]"));
+        assert!(!status.contains("[y/N]"), "{status}");
     }
 
     #[test]
-    fn status_line_shows_running_operation_progress() {
+    fn running_operation_progress_renders_as_a_dialog() {
         let mut app = App::new();
         app.progress = Some(atrain_core::progress::Progress {
             op: "scan",
@@ -1891,13 +1975,41 @@ mod tests {
             total: Some(2),
         });
         let buf = render_app(&app, false);
+        let screen: String = (0..24)
+            .map(|y| {
+                (0..80)
+                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "))
+                    .collect::<String>()
+            })
+            .collect();
+        assert!(screen.contains("scan: 1/2 (50%)"), "{screen}");
+        assert!(screen.contains("session-01.jsonl"), "{screen}");
+        // A progress bar is drawn when the total is known.
+        assert!(screen.contains('█') && screen.contains('░'), "{screen}");
+        assert!(screen.contains("working"), "the dialog is titled");
+        // The status line carries only the idle status now.
         let status: String = (0..80)
             .map(|x| buf.cell((x, 22)).map(|c| c.symbol()).unwrap_or(" "))
             .collect();
-        assert!(status.contains("scan: 1/2 (50%)"), "{status}");
-        assert!(status.contains("session-01.jsonl"), "{status}");
-        // A progress bar is drawn when the total is known.
-        assert!(status.contains('█') && status.contains('░'), "{status}");
+        assert!(!status.contains("scan: 1/2"), "{status}");
+    }
+
+    #[test]
+    fn progress_line_shows_starting_before_the_first_update() {
+        let p = atrain_core::progress::Progress {
+            op: "scan",
+            item: "starting…".into(),
+            done: 0,
+            total: None,
+        };
+        assert_eq!(progress_line(&p, ""), "scan: starting…");
+        let p = atrain_core::progress::Progress {
+            op: "scan",
+            item: "a.jsonl".into(),
+            done: 3,
+            total: None,
+        };
+        assert_eq!(progress_line(&p, ""), "scan: 3 — a.jsonl");
     }
 
     #[test]
@@ -2234,12 +2346,27 @@ mod tests {
     }
 
     #[test]
-    fn maintenance_ops_position_matches_mouse_geometry() {
+    fn dashboard_sections_match_mouse_geometry() {
+        let ops = crate::tui::actions::ACTIONS.len();
         let st = MaintenanceState::default();
-        // No doctor/media: ops card at the top.
-        let (doctor_h, media_h, ops_top) = maintenance_sections(&st, 19);
-        assert_eq!((doctor_h, media_h, ops_top), (0, 0, 0));
-        // With a doctor report it absorbs the leftover height.
+        // A tall body: everything but the doctor (absent) and media fits.
+        let s = dashboard_sections(&st, ops, 39);
+        assert_eq!(s.stat1, 5);
+        assert_eq!(s.stat2, 5);
+        assert_eq!(s.seal, 3);
+        assert_eq!(s.ops, ops as u16 + 2);
+        assert_eq!(s.ops_top(), 13, "stats + seal precede the ops card");
+        assert_eq!(s.doctor, 0);
+        assert_eq!(s.repo, 3);
+
+        // A tiny body runs out of rows: nothing is half-drawn, and the
+        // sections that do not fit are simply absent.
+        let s = dashboard_sections(&st, ops, 19);
+        assert_eq!(s.stat1 + s.stat2 + s.seal, 13);
+        assert_eq!(s.ops, 0, "the ops card cannot fit in the last 6 rows");
+        assert_eq!(s.repo, 0);
+
+        // A doctor report takes exactly what it needs when there is room.
         let st = MaintenanceState {
             doctor: Some(atrain_core::doctor::DoctorReport {
                 ok: true,
@@ -2248,9 +2375,14 @@ mod tests {
             }),
             ..Default::default()
         };
-        let (doctor_h, _, ops_top) = maintenance_sections(&st, 19);
-        assert_eq!(doctor_h, 19 - MAINTENANCE_OPS_H);
-        assert_eq!(ops_top, doctor_h);
+        let s = dashboard_sections(&st, ops, 39);
+        assert_eq!(s.doctor, 2, "header + footer, no checks to list");
+        assert_eq!(
+            s.ops_top(),
+            13 + s.doctor,
+            "the doctor card sits between the seal trigger and the operations"
+        );
+        assert!(s.repo > 0, "the leftover rows go to the trailing cards");
     }
 
     #[test]

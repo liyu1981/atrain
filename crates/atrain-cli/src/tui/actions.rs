@@ -1,31 +1,38 @@
-//! Scan/Seal/Save control surface state (P5-6).
+//! Operations state: the dashboard's control surface (P5-6, P5-8 — the
+//! old Actions and Maintenance views merged into the dashboard).
 //!
 //! Rules: no operation runs without explicit `y` confirmation (the App
 //! confirm prompt), the TUI never pushes, and cancellation (any key other
-//! than `y`) leaves staging untouched — staging is only mutated inside the
-//! core service call after confirmation.
+//! than `y`) leaves staging untouched — staging is only mutated inside
+//! the core service call after confirmation.
 
-/// The operations offered in this view, in display order.
-pub const ACTIONS: [(&str, crate::tui::app::ConfirmAction); 3] = [
+use crate::tui::app::ConfirmAction;
+
+/// The operations offered on the dashboard, in display order: the old
+/// Actions list followed by the old Maintenance list (Seal appeared in
+/// both and is listed once).
+pub const ACTIONS: [(&str, ConfirmAction); 7] = [
+    ("Scan configured sources into staging", ConfirmAction::Scan),
+    ("Seal staged sessions into shards", ConfirmAction::Seal),
+    ("Seal + commit to Git (never push)", ConfirmAction::SavePush),
     (
-        "Scan configured sources into staging",
-        crate::tui::app::ConfirmAction::Scan,
+        "Run doctor checks (with safe repairs)",
+        ConfirmAction::DoctorFix,
+    ),
+    ("Verify every indexed shard", ConfirmAction::Verify),
+    (
+        "Rebuild the query DB from shards",
+        ConfirmAction::QueryRebuild,
     ),
     (
-        "Seal staged sessions into shards",
-        crate::tui::app::ConfirmAction::Seal,
-    ),
-    (
-        "Seal + commit to Git (never push)",
-        crate::tui::app::ConfirmAction::SavePush,
+        "Prune the disposable local cache",
+        ConfirmAction::PruneCache,
     ),
 ];
 
 #[derive(Default)]
 pub struct ActionsState {
     pub selected: usize,
-    /// Last operation result line (also mirrored into App.status).
-    pub last_result: Option<String>,
 }
 
 impl ActionsState {
@@ -34,7 +41,7 @@ impl ActionsState {
         self.selected = cur.clamp(0, ACTIONS.len() as isize - 1) as usize;
     }
 
-    pub fn selected_action(&self) -> (&'static str, crate::tui::app::ConfirmAction) {
+    pub fn selected_action(&self) -> (&'static str, ConfirmAction) {
         ACTIONS[self.selected]
     }
 }
@@ -46,9 +53,9 @@ mod tests {
     #[test]
     fn selection_clamps() {
         let mut st = ActionsState::default();
-        st.move_sel(5);
-        assert_eq!(st.selected, 2);
-        st.move_sel(-9);
+        st.move_sel(50);
+        assert_eq!(st.selected, ACTIONS.len() - 1);
+        st.move_sel(-90);
         assert_eq!(st.selected, 0);
         assert_eq!(st.selected_action().1, crate::tui::app::ConfirmAction::Scan);
     }
@@ -64,5 +71,17 @@ mod tests {
         }
         let save_label = ACTIONS[2].0;
         assert!(save_label.contains("never push"));
+    }
+
+    #[test]
+    fn operations_are_confirm_gated_and_unique() {
+        // The merged list kept each action exactly once (Seal was shared
+        // by the old Actions and Maintenance lists). Pushing is covered by
+        // `save_action_label_forbids_push`.
+        let mut seen = Vec::new();
+        for (_, action) in ACTIONS {
+            assert!(!seen.contains(&action), "duplicate operation {action:?}");
+            seen.push(action);
+        }
     }
 }

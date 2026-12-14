@@ -163,7 +163,8 @@ atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class
 <tr>
 <td><code>d</code> / <code>1</code></td>
 <td>Dashboard</td>
-<td>Staging and query sizes, counts, seal trigger, health warnings</td>
+<td>Staging and query sizes, counts, seal trigger, health warnings, the doctor
+report, and every operation (scan, seal, save, verify, rebuild, prune)</td>
 </tr>
 <tr>
 <td><code>s</code> / <code>2</code></td>
@@ -176,19 +177,9 @@ atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class
 <td>FTS5 query with snippets; jump to the matching message</td>
 </tr>
 <tr>
-<td><code>a</code> / <code>4</code></td>
-<td>Scan / Seal / Save</td>
-<td>The three mutating operations, each confirm-gated</td>
-</tr>
-<tr>
-<td><code>t</code> / <code>5</code></td>
+<td><code>t</code> / <code>4</code></td>
 <td>Stats &amp; budget</td>
 <td>Rollups by source/model/tool, compression, projected LFS growth</td>
-</tr>
-<tr>
-<td><code>m</code> / <code>6</code></td>
-<td>Maintenance</td>
-<td>Doctor, shard verify, query rebuild, cache prune, media/LFS state</td>
 </tr>
 </tbody>
 </table>
@@ -203,33 +194,32 @@ confirms; some terminals or multiplexers must allow clipboard access, e.g. tmux'
 <code>set-clipboard</code>). <code>r</code> refreshes the current view. <code>?</code> toggles
 the in-app help overlay.</p>
 <p>A tab bar below the title shows every view with its number trigger
-(<code>1 Dashboard │ 2 Sessions │ 3 Search │ 4 Actions │ 5 Stats │ 6 Maintenance</code>).
+(<code>1 Dashboard │ 2 Sessions │ 3 Search │ 4 Stats &amp; budget</code>).
 <code>Tab</code> / <code>Shift-Tab</code> cycle through it. The mouse works too: click a tab to
 switch views, click a session row to open it, click an operation to get the
-y/N confirmation, and the scroll wheel moves the current selection.</p>
+y/N confirmation, click the words <code>help</code>, <code>refresh</code> and <code>quit</code> in the
+bottom hint line, and the scroll wheel moves the current selection.</p>
 <h2 id="terminal-ui--keymap">Keymap</h2>
 <p>The complete keymap, also printed by <code>atrain tui --print-keys</code>:</p>
 <div class="highlight"><pre><span></span><code>?            toggle this help overlay
 q / Esc      quit from any view (q) or go back (Esc)
 Ctrl-C       quit from anywhere
 Ctrl-Y       copy the current screen to the clipboard
-1 / d        dashboard view
+1 / d        dashboard (stats, operations, doctor)
 2 / s        session list
 3 / f        search
-4 / a        scan / seal / save
-5 / t        stats &amp; budget
-6 / m        maintenance
-1-6          jump to a view (tab-bar order)
+4 / t        stats &amp; budget
+1-4          jump to a view (tab-bar order)
 Tab / Shift-Tab cycle through the tab bar
-mouse        click tabs and list rows · wheel moves the selection
+mouse        click tabs, cards and labels · wheel moves the selection
 r            refresh current view
 (sessions)   / filter · j/k or ↑/↓ move · n/p pages
 (sessions)   o cycle sort · c cycle source · Enter open
 (drawer)     Enter open · j/k move · space expand · c canonical · n/p pages · Esc close
 (search)     / edit query · Enter run · j/k select · Enter jump
-(actions)    j/k select · Enter ask y/N (never pushes)
-(maint)      j/k select · Enter ask y/N (verify/rebuild/prune/doctor)
+(dashboard)  j/k select an operation · Enter ask y/N (never pushes)
 y / n        answer a confirmation prompt
+any key      close the operation result dialog
 </code></pre></div>
 
 <h2 id="terminal-ui--sessions-view">Sessions view</h2>
@@ -247,25 +237,36 @@ The timeline is virtualized: one page of messages at a time, with parts loaded l
 per message. <code>space</code> expands or collapses the selected message — expanded text is
 <strong>word-wrapped</strong> to the drawer width instead of truncated — <code>c</code> opens the canonical
 record inspector, <code>n</code>/<code>p</code> page through messages, and <code>j</code>/<code>k</code> (or the mouse wheel)
-scroll so the selection stays in view.</p>
+scroll so the selection stays in view. The header's <code>close</code> and the
+<code>message (&lt;[p] 1/19 [n]&gt;</code> pager are clickable, and clicking another session
+card on the left switches the drawer to that session.</p>
 <h2 id="terminal-ui--search-view">Search view</h2>
 <p>Type a query and press <code>Enter</code>. Results show snippets; <code>j</code>/<code>k</code> select and <code>Enter</code> opens the session drawer at
 the exact message row. FTS5 syntax applies, including quoted
 phrases and <code>"*"</code> for everything.</p>
-<h2 id="terminal-ui--scan-seal-save">Scan / Seal / Save</h2>
-<p>The actions view reports staged and sealed byte counts and offers:</p>
+<h2 id="terminal-ui--operations">Operations on the dashboard</h2>
+<p>The dashboard lists every operation in one card (the old Scan/Seal/Save and
+Maintenance views merged into it), with the staged/sealed byte counts, the seal
+trigger, the health card, the doctor report and the media/LFS state around it:</p>
 <ul>
 <li><strong>Scan</strong> — discover and stage changed source sessions.</li>
 <li><strong>Seal</strong> — pack staged sessions into shards.</li>
 <li><strong>Save</strong> — seal and commit locally.</li>
+<li><strong>Doctor</strong> — run the checks (with safe repairs).</li>
+<li><strong>Verify</strong> — check every indexed shard against its catalog hash.</li>
+<li><strong>Rebuild</strong> — re-materialize the query DB from the shards.</li>
+<li><strong>Prune</strong> — drop the disposable local cache.</li>
 </ul>
-<p>Each operation asks <code>y/N</code> first, then runs on a worker thread with per-file or
-per-shard progress in the status line; the view stays responsive and you can press
-<code>q</code> to quit at any point. Save commits locally; it does not push. Run a plain
-<code>git push</code> from a shell (or cron) to publish.</p>
-<h2 id="terminal-ui--maintenance">Maintenance</h2>
-<p>Doctor checks, shard verification, query rebuild, cache prune, and media/LFS state are
-available here. Every operation is confirm-gated and reports its result in the view.</p>
+<p><code>j</code>/<code>k</code> select an operation, <code>Enter</code> asks <code>y/N</code>; the mouse clicks it
+straight away. Every operation is confirm-gated, runs on a worker thread with
+per-file or per-shard progress shown in a centered <strong>working</strong> dialog, and the
+view stays responsive — press <code>q</code> to quit at any point. Save commits locally; it
+does not push. Run a plain <code>git push</code> from a shell (or cron) to publish.</p>
+<p>The confirmation prompt itself is a dialog too (the status line only ever shows
+the idle status), and when an operation finishes its result opens in a centered
+<strong>result dialog</strong> instead of parking in the status line; any key or a click
+closes it. The doctor report above the operations refreshes whenever the dashboard
+(or <code>r</code>) does.</p>
 <h2 id="terminal-ui--colors-and-terminals">Colors and terminals</h2>
 <p><code>NO_COLOR=1</code> or <code>--no-color</code> suppresses styling. The TUI restores raw mode and leaves
 the alternate screen on exit, including on errors, so your terminal is not left in a

@@ -11,9 +11,9 @@ use ratatui::layout::Rect;
 use crate::tui::app::{App, View};
 use crate::tui::detail::Panel;
 use crate::tui::render::{
-    ACTIONS_OPS_TOP, BODY_TOP, DRAWER_HEADER_H, DRAWER_MSG_PANEL_H, HINT_LINE, SESSION_CARD_H,
-    SESSION_TOOLBAR_H, SHELL_ROWS, TAB_ROW, card_scroll, drawer_content_width, drawer_header_line,
-    drawer_rect, maintenance_sections, message_card_label, sessions_cards_fit, tab_at,
+    BODY_TOP, DRAWER_HEADER_H, DRAWER_MSG_PANEL_H, HINT_LINE, SESSION_CARD_H, SESSION_TOOLBAR_H,
+    SHELL_ROWS, TAB_ROW, card_scroll, dashboard_sections, drawer_content_width, drawer_header_line,
+    drawer_rect, message_card_label, sessions_cards_fit, tab_at,
 };
 use crate::tui::util::column_at;
 
@@ -22,6 +22,12 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
     // Confirmation prompts, the help overlay, and a running operation own
     // the keyboard; ignore the mouse while any of them is active.
     if app.confirm.is_some() || app.help_open || app.running.is_some() {
+        return !app.quit;
+    }
+    // The operation-result dialog is modal for the mouse too: any event
+    // closes it.
+    if app.action_result.is_some() {
+        app.action_result = None;
         return !app.quit;
     }
     // The bottom hint line is always clickable — it sits below the body,
@@ -263,8 +269,7 @@ fn click(app: &mut App, x: u16, y: u16) {
     let row = y - BODY_TOP;
     match app.view {
         View::Sessions => click_session_row(app, row),
-        View::Actions => click_action(app, row),
-        View::Maintenance => click_maintenance_op(app, row),
+        View::Dashboard => click_dashboard_op(app, row),
         _ => {}
     }
 }
@@ -300,41 +305,26 @@ fn click_session_row(app: &mut App, row: u16) {
     }
 }
 
-/// Actions body: [stat cards row, operations card (border + ops…),
-/// result].
-fn click_action(app: &mut App, row: u16) {
+/// Click an operation in the dashboard's operations card: select it and
+/// ask for confirmation, exactly like Enter does. The card position comes
+/// from the same layout helper the renderer uses.
+fn click_dashboard_op(app: &mut App, row: u16) {
     if app.status_snapshot.is_none() {
         return;
     }
-    let Some(idx) = row.checked_sub(ACTIONS_OPS_TOP) else {
+    let body_h = app.term_height.saturating_sub(SHELL_ROWS);
+    let sections = dashboard_sections(&app.maintenance, crate::tui::actions::ACTIONS.len(), body_h);
+    let top = sections.ops_top();
+    // Card border, then one row per operation, then the bottom border.
+    if sections.ops == 0 || row < top + 1 || row >= top + sections.ops - 1 {
         return;
-    };
-    let idx = idx as usize;
+    }
+    let idx = (row - (top + 1)) as usize;
     if idx >= crate::tui::actions::ACTIONS.len() {
         return;
     }
     app.actions.selected = idx;
     let (_, action) = app.actions.selected_action();
-    app.request_confirm(action);
-}
-
-/// Maintenance body: [doctor card?, media card?, operations card, last
-/// result?]. The operations card position comes from the same layout
-/// helper the renderer uses.
-fn click_maintenance_op(app: &mut App, row: u16) {
-    let st = &app.maintenance;
-    let body_h = app.term_height.saturating_sub(SHELL_ROWS);
-    let (_, _, ops_top) = maintenance_sections(st, body_h);
-    // First operations line = card border row + 1.
-    let Some(idx) = row.checked_sub(ops_top + 1) else {
-        return;
-    };
-    let idx = idx as usize;
-    if idx >= crate::tui::maintenance::OPS.len() {
-        return;
-    }
-    app.maintenance.selected = idx;
-    let (_, action) = crate::tui::maintenance::OPS[idx];
     app.request_confirm(action);
 }
 
@@ -396,12 +386,12 @@ mod tests {
     #[test]
     fn wheel_routes_to_selection_keys() {
         let mut app = App::new();
-        app.view = View::Actions;
+        app.view = View::Stats;
         // No crash on views without data; the wheel just routes to the
         // up/down keys and the view stays put.
         on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 0, 5));
         on_mouse(&mut app, mouse(MouseEventKind::ScrollUp, 0, 5));
-        assert_eq!(app.view, View::Actions);
+        assert_eq!(app.view, View::Stats);
         assert_eq!(app.actions.selected, 0);
     }
 
