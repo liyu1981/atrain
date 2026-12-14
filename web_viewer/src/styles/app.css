@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --atrain-bg: radial-gradient(1200px 800px at 15% -10%, #dbeafe 0%, transparent 55%),
+    radial-gradient(1000px 700px at 110% 0%, #fae8ff 0%, transparent 50%), #f4f6fb;
+  --atrain-fg: #0f172a;
+  --atrain-muted: #526077;
+  --atrain-card: rgba(255, 255, 255, 0.62);
+  --atrain-border: rgba(15, 23, 42, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --atrain-bg: radial-gradient(1200px 800px at 15% -10%, #1e3a8a 0%, transparent 55%),
+      radial-gradient(1000px 700px at 110% 0%, #6b21a8 0%, transparent 50%), #070b14;
+    --atrain-fg: #e5edff;
+    --atrain-muted: #93a4c0;
+    --atrain-card: rgba(15, 23, 42, 0.58);
+    --atrain-border: rgba(226, 232, 240, 0.12);
+  }
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--atrain-bg);
+  background-attachment: fixed;
+  color: var(--atrain-fg);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fallback styling when the browser can't do backdrop-filter or the user
+   prefers reduced transparency. Glass surfaces degrade to solid cards. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .atrain-glass {
+    background: var(--atrain-card) !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .atrain-glass {
+    background: var(--atrain-card) !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.atrain-panel {
+  background: var(--atrain-card);
+  border: 1px solid var(--atrain-border);
+  border-radius: 18px;
+}
+
+.atrain-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.atrain-muted {
+  color: var(--atrain-muted);
+}
+
+.atrain-scroll {
+  overscroll-behavior: contain;
+}
+
+mark {
+  background: color-mix(in srgb, #f59e0b 35%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+[data-part-kind="thinking"] {
+  border-left: 3px solid #8b5cf6;
+}
+[data-part-kind="tool_call"],
+[data-part-kind="tool_result"] {
+  border-left: 3px solid #0ea5e9;
+}
+[data-part-kind="text"] {
+  border-left: 3px solid #10b981;
+}
