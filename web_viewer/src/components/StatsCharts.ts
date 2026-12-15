@@ -56,7 +56,7 @@ export interface DayRow {
 
 const BAR_RADIUS = 3;
 
-/** Sessions by source (horizontal bars: the labels read better that way). */
+/** Sessions by source (vertical bars). */
 export function useSourceStats(stats: Stats | undefined) {
   return useMemo(() => {
     if (!stats || stats.bySource.length === 0) return null;
@@ -68,15 +68,15 @@ export function useSourceStats(stats: Stats | undefined) {
       swatch: swatch(i),
     }));
     const definition = defineChart({
-      marks: [barX(rows, { x: 'sessions', y: 'label', inset: 2, radius: BAR_RADIUS, fill: (d) => d.swatch })],
+      marks: [barY(rows, { x: 'label', y: 'sessions', radius: BAR_RADIUS, fill: (d) => d.swatch })],
       scales: {
-        x: { scale: scaleLinear, nice: true, grid: true },
-        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.24) },
+        x: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.25) },
+        y: { scale: scaleLinear, nice: true, grid: true },
       },
       tooltip: {
         use: tooltip,
         items: [
-          { channel: 'y' },
+          { channel: 'x' },
           { id: 'sessions', label: 'sessions', text: (p) => formatNumber(p.datum.sessions) },
           { id: 'messages', label: 'messages', text: (p) => formatNumber(p.datum.messages) },
           { id: 'cost', label: 'cost', text: (p) => formatUsd(p.datum.cost) },
@@ -102,16 +102,16 @@ export function useModelStats(stats: Stats | undefined, limit = 10) {
         swatch: swatch(i),
       }));
     const definition = defineChart({
-      marks: [barX(rows, { x: 'sessions', y: 'label', inset: 2, radius: BAR_RADIUS, fill: (d) => d.swatch })],
+      marks: [barY(rows, { x: 'label', y: 'sessions', radius: BAR_RADIUS, fill: (d) => d.swatch })],
       scales: {
-        x: { scale: scaleLinear, nice: true, grid: true },
-        // Model names are long: no y-axis labels, colors + legend below instead.
-        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.24), axis: false },
+        // Model names are long: no x-axis labels, colors + legend below instead.
+        x: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.25), axis: false },
+        y: { scale: scaleLinear, nice: true, grid: true },
       },
       tooltip: {
         use: tooltip,
         items: [
-          { channel: 'y' },
+          { channel: 'x' },
           { id: 'sessions', label: 'sessions', text: (p) => formatNumber(p.datum.sessions) },
           { id: 'tokens', label: 'tokens', text: (p) => formatCompact(p.datum.total_tokens) },
           { id: 'cost', label: 'cost', text: (p) => formatUsd(p.datum.cost) },
