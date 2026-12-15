@@ -2049,7 +2049,7 @@ mod tests {
     fn running_operation_progress_renders_as_a_dialog() {
         let mut app = App::new();
         app.progress = Some(atrain_core::progress::Progress {
-            op: "scan",
+            op: "stage",
             item: "session-01.jsonl".into(),
             done: 1,
             total: Some(2),
@@ -2062,7 +2062,7 @@ mod tests {
                     .collect::<String>()
             })
             .collect();
-        assert!(screen.contains("scan: 1/2 (50%)"), "{screen}");
+        assert!(screen.contains("stage: 1/2 (50%)"), "{screen}");
         assert!(screen.contains("session-01.jsonl"), "{screen}");
         // A progress bar is drawn when the total is known.
         assert!(screen.contains('█') && screen.contains('░'), "{screen}");
@@ -2071,25 +2071,25 @@ mod tests {
         let status: String = (0..80)
             .map(|x| buf.cell((x, 22)).map(|c| c.symbol()).unwrap_or(" "))
             .collect();
-        assert!(!status.contains("scan: 1/2"), "{status}");
+        assert!(!status.contains("stage: 1/2"), "{status}");
     }
 
     #[test]
     fn progress_line_shows_starting_before_the_first_update() {
         let p = atrain_core::progress::Progress {
-            op: "scan",
+            op: "stage",
             item: "starting…".into(),
             done: 0,
             total: None,
         };
-        assert_eq!(progress_line(&p, ""), "scan: starting…");
+        assert_eq!(progress_line(&p, ""), "stage: starting…");
         let p = atrain_core::progress::Progress {
-            op: "scan",
+            op: "stage",
             item: "a.jsonl".into(),
             done: 3,
             total: None,
         };
-        assert_eq!(progress_line(&p, ""), "scan: 3 — a.jsonl");
+        assert_eq!(progress_line(&p, ""), "stage: 3 — a.jsonl");
     }
 
     #[test]

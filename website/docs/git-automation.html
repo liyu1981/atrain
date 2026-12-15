@@ -153,8 +153,8 @@ sync server and no real-time multi-writer merge.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>atrain git commit</code></td>
-<td>The one atrain git command: installs the git-lfs repo config
+<td><code>atrain commit</code></td>
+<td>The LFS-aware archive commit: installs the git-lfs repo config
 (idempotent), runs preflight, stages pending shards/catalogs/<code>.gitattributes</code>,
 and commits. With <code>-m</code> the message is used; without it, git opens the
 editor. Nothing pending ⇒ no commit.</td>
@@ -173,23 +173,23 @@ editor. Nothing pending ⇒ no commit.</td>
 </tr>
 </tbody>
 </table>
-<p>Ingest stays explicit — <code>atrain scan</code> and <code>atrain seal</code> are separate
+<p>Ingest stays explicit — <code>atrain stage</code> and <code>atrain seal</code> are separate
 commands with clear boundaries — and pull/push are plain git commands that
 atrain deliberately does not wrap.</p>
 <h2 id="git-automation--typical-loop">Typical loop</h2>
 <div class="highlight"><pre><span></span><code><span class="c1"># On the writer machine</span>
-atrain scan
+atrain stage
 atrain seal
-atrain git commit -m <span class="s2">"atrain: seal"</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>
 git push
 </code></pre></div>
 
 <p><code>git push</code> is plain git; the git-lfs pre-push hook (installed by
-<code>atrain init --git-lfs</code> or <code>atrain git commit</code>) uploads LFS objects
+<code>atrain init --git-lfs</code> or <code>atrain commit</code>) uploads LFS objects
 automatically. To pull from another machine, use plain <code>git pull --rebase</code>.</p>
 <h2 id="git-automation--cron-example">Cron example</h2>
 <p>Run the writer every six hours:</p>
-<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain scan --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain git commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain stage --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
 </code></pre></div>
 
 <p>Keep the log outside the archive repository, or add it to <code>.gitignore</code>. The repository
@@ -209,14 +209,16 @@ a <code>file://</code> remote, with no network access.</p>
 </code></pre></div>
 
 <p>A failing check exits non-zero and prints the reason. Fix the reported issue, then
-re-run. <code>atrain git commit</code> runs the same checks before committing.</p>
+re-run. <code>atrain commit</code> runs the same checks before committing.</p>
 <h2 id="git-automation--hooks">Hooks</h2>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
 </code></pre></div>
 
 <p>Installs:</p>
 <ul>
-<li><strong>pre-commit</strong> — blocks the commit if the atrain preflight fails;</li>
+<li><strong>pre-commit</strong> — blocks the commit if the atrain preflight
+fails, or if a shard blob (<code>.jsonl.zst</code>) would be committed outside
+Git LFS (the plain-<code>git commit</code> trap after staging);</li>
 <li><strong>pre-push</strong> — warns about archive state before a push.</li>
 </ul>
 <p>Hooks are marked with a comment so <code>atrain git hook-uninstall</code> can remove only
@@ -224,7 +226,7 @@ atrain-managed hooks. Existing user hooks are left alone.</p>
 <h2 id="git-automation--git-lfs">Git LFS</h2>
 <p>Sealed shards and media packs are stored in Git LFS. <code>atrain init --git-lfs</code> runs
 <code>git lfs install</code> and tracks:
-<code>atrain git commit</code> also (re)installs the repo-local LFS config
+<code>atrain commit</code> also (re)installs the repo-local LFS config
 (<code>git lfs install --local</code>, idempotent) before committing, so shards always go
 through the LFS filter even in repos set up before LFS was enabled.</p>
 <div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst

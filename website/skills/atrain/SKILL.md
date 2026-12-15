@@ -3,7 +3,7 @@ name: atrain
 description: >
   Record, query, and ship agent session trajectories with the atrain CLI
   (Agent Trajectory Index). Use when an agent should archive its own session
-  history (scan/seal/git), look up past sessions (ls/search/show/diff), or
+  history (stage/seal/commit), look up past sessions (ls/search/show/diff), or
   maintain an atrain archive repository (status/doctor/verify/query/repair).
 ---
 
@@ -19,8 +19,8 @@ https://github.com/liyu1981/atrain
 
 ## When to use this skill
 
-- **Archive your trajectory**: after (or during) a work session, `scan` +
-  `seal` + `git commit` to publish it into the project's archive.
+- **Archive your trajectory**: after (or during) a work session, `stage` +
+  `seal` + `atrain commit` to publish it into the project's archive.
 - **Look things up**: `ls`, `search`, `show`, `diff`, `stats`, `export` over
   the query DB (fast, local, read-only).
 - **Maintain the archive**: `status`, `doctor`, `verify`, `query rebuild`,
@@ -43,14 +43,14 @@ Run inside the archive repository (a repo with `atrain/atrain.toml`; create one
 with `atrain init` if needed).
 
 ```sh
-atrain scan     # stage new/changed sessions from configured sources
+atrain stage    # stage new/changed sessions from configured sources
 atrain seal     # seal staged sessions into immutable shards + append catalogs
-atrain git commit -m "seal session …"   # LFS-aware commit of shards/catalogs
+atrain commit -m "seal session …"   # LFS-aware commit of shards/catalogs
 ```
 
 Notes:
 
-- `scan` is incremental (cursors in repo-local state); re-running only picks up
+- `stage` is incremental (cursors in repo-local state); re-running only picks up
   new/changed session files. The live session file is copied as-is, so sealing
   mid-session captures everything up to that point.
 - `seal --dry-run` plans without writing; `--max-sessions N` caps a run.
@@ -89,14 +89,14 @@ atrain doctor --fix   # repo-local state + manifest/catalog drift
 atrain verify         # hash-check every indexed shard against catalogs
 atrain query rebuild  # rebuild the SQLite DB from all shards
 atrain repair         # drop corrupt/missing shards, rebuild DB
-atrain cursors        # reset scan cursors for a full re-scan
+atrain cursors        # reset stage cursors for a full re-stage
 ```
 
 ## Rules for agents
 
 1. **Never edit shards or catalogs by hand** — they are immutable, hash-chained
    inputs; use `seal`/`annotate`/`git` subcommands.
-2. **One writer at a time.** Pull before `scan`/`seal`, and `atrain git commit`
+2. **One writer at a time.** Pull before `stage`/`seal`, and `atrain commit`
    (not plain `git commit`) for archive paths so LFS rules apply.
 3. **Privacy**: sessions may contain secrets; the archive is redaction-aware but
    review before publishing to a public repo (see the privacy docs).

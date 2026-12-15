@@ -202,7 +202,7 @@ enabled = true
 root = "~/.pi/agent/sessions"
 # extra_roots = []  # legacy session stores adopted into this repo regardless
                     # of cwd (e.g. a pre-rename project dir); picked up on
-                    # the next scan automatically
+                    # the next stage run automatically
 
 [sources.{author_hash}.pig]
 enabled = true
@@ -436,7 +436,7 @@ fn resolve_acting_committer(repo: &Repo, explicit: Option<&str>) -> Result<Strin
         }
         if repo.source_set(h).is_none() {
             eprintln!(
-                "warning: author {h} has no [sources.{h}.*] section; scans will find nothing — run `atrain register` to add their sources"
+                "warning: author {h} has no [sources.{h}.*] section; stage runs will find nothing — run `atrain register` to add their sources"
             );
         }
         return Ok(h.to_string());
@@ -451,7 +451,7 @@ fn resolve_acting_committer(repo: &Repo, explicit: Option<&str>) -> Result<Strin
             }
             if repo.source_set(&hash).is_none() {
                 eprintln!(
-                    "warning: \"{name} <{email}>\" ({hash}) is registered but has no [sources.{hash}.*] section; scans will find nothing — run `atrain register` to add their sources"
+                    "warning: \"{name} <{email}>\" ({hash}) is registered but has no [sources.{hash}.*] section; stage runs will find nothing — run `atrain register` to add their sources"
                 );
             }
             Ok(hash)
@@ -575,8 +575,8 @@ fn text_has_section(text: &str, header: &str) -> bool {
         .any(|l| l.trim() == header || l.trim().starts_with(&format!("{header}.")))
 }
 
-/// Scan configured sources into staging (ingest pipeline).
-pub fn scan(
+/// Stage configured sources into the ingest staging area.
+pub fn stage(
     repo: &Repo,
     author_hash: Option<&str>,
     quiet: bool,
@@ -621,7 +621,7 @@ pub fn scan(
     }))
 }
 
-/// Reset scan cursors so the next `scan` fully re-parses and re-stages the
+/// Reset scan cursors so the next `stage` fully re-parses and re-stages the
 /// source files (useful after a fix like media packing landed after the
 /// first scan: re-staging a sealed session duplicates its records in new
 /// shards, which is safe — dropping records is not).
@@ -637,10 +637,10 @@ pub fn cursors_reset(
     if !quiet && !json_mode {
         match path_filter {
             Some(p) => println!(
-                "reset {removed} cursor(s) matching {p:?}; run `atrain scan` (then `atrain seal`) to re-archive them"
+                "reset {removed} cursor(s) matching {p:?}; run `atrain stage` (then `atrain seal`) to re-archive them"
             ),
             None => println!(
-                "reset all {removed} cursor(s); run `atrain scan` (then `atrain seal`) to re-archive them"
+                "reset all {removed} cursor(s); run `atrain stage` (then `atrain seal`) to re-archive them"
             ),
         }
     }

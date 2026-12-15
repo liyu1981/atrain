@@ -811,7 +811,7 @@ impl App {
         // update lands; results and progress both live in dialogs, so the
         // status line is never used for either.
         let op = match action {
-            ConfirmAction::Scan => "scan",
+            ConfirmAction::Scan => "stage",
             ConfirmAction::Seal => "seal",
             ConfirmAction::SavePush => "save",
             ConfirmAction::QueryRebuild => "rebuild",
@@ -931,7 +931,7 @@ impl App {
         self.confirm = Some(Confirm {
             action,
             prompt: match action {
-                ConfirmAction::Scan => "Scan configured sources into staging?".into(),
+                ConfirmAction::Scan => "Stage configured sources into staging?".into(),
                 ConfirmAction::Seal => "Seal staged sessions into a shard?".into(),
                 ConfirmAction::SavePush => {
                     "Seal (if staged) and commit the archive to Git (no push)?".into()
@@ -969,7 +969,7 @@ fn execute_action(
         ConfirmAction::Scan => atrain_core::pipeline::run_with_progress(repo, None, sink, None)
             .map(|report| {
                 format!(
-                    "scan: {} discovered, {} staged new, {} appended ({} incremental), {} skipped, {} outside repo",
+                    "stage: {} discovered, {} staged new, {} appended ({} incremental), {} skipped, {} outside repo",
                     report.discovered,
                     report.new_sessions,
                     report.appended,
@@ -978,7 +978,7 @@ fn execute_action(
                     report.outside_repo
                 )
             })
-            .map_err(|e| format!("scan failed: {e}")),
+            .map_err(|e| format!("stage failed: {e}")),
         ConfirmAction::Seal => {
             atrain_core::seal::seal_staged_with_progress(repo, None, false, sink, None)
                 .map(|report| {

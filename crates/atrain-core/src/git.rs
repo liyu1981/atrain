@@ -1,14 +1,14 @@
 //! Git automation for the single-writer archive (Phase 6, P6-1).
 //!
-//! `git commit` = the one atrain git command: LFS-aware, stages pending
-//! archive data (shards, catalogs, manifest, media, `.gitattributes`, and
+//! `atrain commit` = the LFS-aware archive commit: stages pending archive
+//! data (shards, catalogs, manifest, media, `.gitattributes`, and
 //! `.gitignore` while its pending change is atrain's own), commits with
 //! `-m` or the git editor.
 //! Pull and push are plain git commands and are deliberately not wrapped.
-//! Scan and seal stay separate, explicit commands (`atrain scan`,
+//! Staging and sealing stay separate, explicit commands (`atrain stage`,
 //! `atrain seal`); the archive loop composes them:
-//! `atrain scan && atrain seal && atrain git commit && git push`.
-//! `git check`  = preflight before any mutating operation.
+//! `atrain stage && atrain seal && atrain commit && git push`.
+//! `atrain git check` = preflight before any mutating operation.
 //!
 //! A file lock at `.atrain/locks/git.lock` serializes concurrent runs so a
 //! cron job and a human can never clobber each other.
@@ -87,7 +87,7 @@ impl Drop for LockGuard {
     }
 }
 
-/// `git commit`: the one atrain git command. Ensures git-lfs is configured
+/// `atrain commit`: the LFS-aware archive commit. Ensures git-lfs is configured
 /// for this repo, runs preflight, stages pending archive data (shards +
 /// catalogs + manifest + media + `.gitattributes`, and `.gitignore` while
 /// its pending change is atrain's own — never a blanket `git add -A`, so
@@ -566,14 +566,25 @@ pub struct HookReport {
 /// distinguish them from user hooks.
 const ATRAIN_HOOK_MARKER: &str = "# atrain-managed hook";
 
-/// pre-commit: block commits that fail the git preflight (size/LFS/state).
+/// pre-commit: block commits that fail the git preflight (size/LFS/state),
+/// and block shard blobs that would be committed outside Git LFS (the
+/// plain-`git commit` trap after staging).
 const PRE_COMMIT_HOOK: &str = r#"#!/bin/sh
 # atrain-managed hook
-# atrain pre-commit: block commits that fail the git preflight.
+# atrain pre-commit: block commits that fail the git preflight, and block
+# shard blobs that would be committed outside Git LFS.
 if ! atrain git check >/dev/null 2>&1; then
   echo "atrain: pre-commit check failed; run 'atrain git check' to see details" >&2
   exit 1
 fi
+for f in $(git diff --cached --name-only --diff-filter=ACM | grep -E '\.jsonl\.zst$'); do
+  if [ "$(git check-attr filter -- "$f" | awk '{print $NF}')" != "lfs" ]; then
+    echo "atrain: $f is staged but not tracked by Git LFS — it would be" >&2
+    echo "atrain: committed as a plain blob. Use 'atrain commit' (installs LFS" >&2
+    echo "atrain: tracking) or 'git lfs install --local' plus .gitattributes." >&2
+    exit 1
+  fi
+done
 exit 0
 "#;
 

@@ -185,6 +185,12 @@
 <p>Creates <code>atrain.toml</code>, <code>.gitignore</code> entries, <code>.gitattributes</code>, the catalog files, and
 <code>.atrain/</code> local state. <code>--git-lfs</code> runs <code>git lfs install</code> and tracks shard/media
 patterns when <code>git-lfs</code> is available.</p>
+<h3 id="cli-reference--stage"><code>stage</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
+</code></pre></div>
+
+<p>Scans configured sources into <code>.atrain/staging</code> (the ingest pipeline), incrementally via
+cursors. <code>--author-hash</code> acts as a registered committer. See <a href="scanning-real-sessions.html">Scanning real sessions</a>.</p>
 <h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
 </code></pre></div>
@@ -406,14 +412,20 @@ rollups by day/source/project/model and tool usage.</p>
 </code></pre></div>
 
 <p>Structural comparison of turn/tool sequences.</p>
+<h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+</code></pre></div>
+
+<p>The LFS-aware archive commit: stages pending shards/catalogs/<code>.gitattributes</code>, runs the
+preflight, and commits. See <a href="git-automation.html">Git automation</a>.</p>
 <h3 id="cli-reference--git"><code>git</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
-atrain<span class="w"> </span>git<span class="w"> </span>check
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
 atrain<span class="w"> </span>git<span class="w"> </span>hook-install
 atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
 </code></pre></div>
 
-<p>See <a href="git-automation.html">Git automation</a>.</p>
+<p>Preflight checks and hook management; the LFS-aware commit lives at the top level as
+<code>atrain commit</code>. See <a href="git-automation.html">Git automation</a>.</p>
 <h3 id="cli-reference--repair"><code>repair</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>repair
 </code></pre></div>

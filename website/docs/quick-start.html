@@ -250,10 +250,12 @@ atrain<span class="w"> </span>verify
 <p>Use <code>?</code> for the in-app keymap, <code>d</code> for the dashboard, <code>s</code> for sessions, <code>f</code> for search,
 and <code>q</code> to go back or quit. See <a href="terminal-ui.html">Terminal UI</a> for the full tour.</p>
 <h2 id="quick-start--7-archive-real-sessions">7. Archive real sessions</h2>
-<p>Once the demo works, point atrain at your real source and run the single-writer save
-loop. By default it scans the pi session root configured in <code>atrain.toml</code>:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save<span class="w">          </span><span class="c1"># scan -&gt; seal -&gt; commit</span>
-atrain<span class="w"> </span>git<span class="w"> </span>sync<span class="w">          </span><span class="c1"># push to the configured remote</span>
+<p>Once the demo works, point atrain at your real source and run the single-writer
+loop. By default it stages the pi session root configured in <code>atrain.toml</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># stage fragments (incremental)</span>
+atrain<span class="w"> </span>seal<span class="w">          </span><span class="c1"># write shards + catalog lines</span>
+atrain<span class="w"> </span>commit<span class="w"> -m MSG<span class="w"> </span><span class="c1"># LFS-aware commit</span>
+git<span class="w"> </span>push<span class="w">          </span><span class="c1"># plain git; LFS uploads via the pre-push hook</span>
 </code></pre></div>
 
 <p>No new sessions means no commit. See <a href="scanning-real-sessions.html">Scanning real sessions</a> and

@@ -248,7 +248,7 @@ fn scan_author_hash_selects_the_acting_committer() {
         "--repo",
         root.to_str().unwrap(),
         "--json",
-        "scan",
+        "stage",
         "--author-hash",
         &hash,
     ]);
@@ -259,7 +259,7 @@ fn scan_author_hash_selects_the_acting_committer() {
     atrain(&[
         "--repo",
         root.to_str().unwrap(),
-        "scan",
+        "stage",
         "--author-hash",
         "ZZ",
     ])
@@ -269,7 +269,7 @@ fn scan_author_hash_selects_the_acting_committer() {
     let out = atrain(&[
         "--repo",
         root.to_str().unwrap(),
-        "scan",
+        "stage",
         "--author-hash",
         "deadbeef",
     ])

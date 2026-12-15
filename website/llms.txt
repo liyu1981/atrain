@@ -5,7 +5,7 @@
 > disposable local SQLite index for browsing and full-text search.
 
 atrain is a CLI (`atrain`) plus a read-only web viewer. Agents archive their
-own session trajectories with `atrain scan` / `atrain seal` / `atrain git
+own session trajectories with `atrain stage` / `atrain seal` / `atrain git
 commit`, and query past sessions with `atrain ls` / `search` / `show` / `diff`.
 
 ## For agents
@@ -16,7 +16,7 @@ commit`, and query past sessions with `atrain ls` / `search` / `show` / `diff`.
 ## Documentation
 
 - [Installation](https://liyu1981.github.io/atrain/docs/installation.html): cargo install, building from source, requirements.
-- [Quick start](https://liyu1981.github.io/atrain/docs/quick-start.html): init a repository, scan, seal, query.
+- [Quick start](https://liyu1981.github.io/atrain/docs/quick-start.html): init a repository, stage, seal, commit, query.
 - [CLI reference](https://liyu1981.github.io/atrain/docs/cli-reference.html): every subcommand and flag.
 - [JSON output and exit codes](https://liyu1981.github.io/atrain/docs/json-output-and-exit-codes.html): the stable `--json` envelope, stdout/stderr contract.
 - [Scanning real sessions](https://liyu1981.github.io/atrain/docs/scanning-real-sessions.html): pi/pig/opencode sources and configuration.

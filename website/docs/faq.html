@@ -172,7 +172,7 @@ is awkward. If you need multi-writer sync, this is not the tool for that.</p>
 core but is not yet wired into the CLI scan. See
 <a href="scanning-real-sessions.html">Scanning real sessions</a> for the current status.</p>
 <h3 id="faq--why-is-there-no-atrain-ingest-command">Why is there no <code>atrain ingest</code> command?</h3>
-<p>Ingest is deliberately split into explicit steps: <code>atrain scan</code> stages fragments and
+<p>Ingest is deliberately split into explicit steps: <code>atrain stage</code> stages fragments and
 <code>atrain seal</code> writes shards, so the boundaries stay clear and each step can be run,
 inspected, and retried on its own. The TUI exposes both as actions.</p>
 <h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">Does redaction guarantee no secrets are stored?</h3>

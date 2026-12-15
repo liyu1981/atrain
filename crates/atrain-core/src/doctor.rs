@@ -167,7 +167,7 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
                         format!(
                             "{missing} of {} media ref(s) missing from media.index.jsonl — \
                              image bytes were never archived or the packs were lost; \
-                             run `atrain cursors reset` then `atrain scan` + `atrain seal` \
+                             run `atrain cursors reset` then `atrain stage` + `atrain seal` \
                              to re-archive them",
                             refs.len()
                         ),
@@ -208,18 +208,18 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
         let indexed = index.as_ref().map(|v| v.len()).unwrap_or(0);
         if staged.sessions == 0 && indexed == 0 {
             push(
-                "scan cursors",
+                "stage cursors",
                 false,
                 format!(
                     "{} file(s) tracked but nothing staged or sealed — \
-                     delete {} and re-run `atrain scan`",
+                     delete {} and re-run `atrain stage`",
                     cursors.files.len(),
                     repo.staging_dir().join("cursors.json").display()
                 ),
             );
         } else {
             push(
-                "scan cursors",
+                "stage cursors",
                 true,
                 format!("{} file(s) tracked", cursors.files.len()),
             );
@@ -355,13 +355,13 @@ mod tests {
         )
         .unwrap();
         let report = run(&repo, false).unwrap();
-        let c = report.checks.iter().find(|c| c.name == "scan cursors").unwrap();
+        let c = report.checks.iter().find(|c| c.name == "stage cursors").unwrap();
         assert!(!c.ok, "{:?}", c);
-        assert!(c.detail.contains("atrain scan"), "{:?}", c);
+        assert!(c.detail.contains("atrain stage"), "{:?}", c);
         // Without cursors the check is not reported at all.
         std::fs::remove_file(&cursors_path).unwrap();
         let report = run(&repo, false).unwrap();
-        assert!(!report.checks.iter().any(|c| c.name == "scan cursors"));
+        assert!(!report.checks.iter().any(|c| c.name == "stage cursors"));
     }
 
     #[test]

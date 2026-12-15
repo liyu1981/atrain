@@ -264,11 +264,14 @@ results are scanned for typed secret patterns and replaced with stable markers s
 databases.</p>
 <h2 id="core-concepts--single-writer">Single writer</h2>
 <p>The archive is designed for <strong>one writer</strong>. Cron or a single machine runs:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>save
-atrain<span class="w"> </span>git<span class="w"> </span>sync
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage
+atrain<span class="w"> </span>seal
+atrain<span class="w"> </span>commit
+<span class="w"> </span>git<span class="w"> </span>push
 </code></pre></div>
 
-<p><code>save</code> scans, seals, and commits; <code>sync</code> pulls with rebase and pushes. A run with no
+<p><code>stage</code> discovers and stages source sessions, <code>seal</code> writes shards,
+<code>commit</code> commits LFS-aware, and plain <code>git push</code> publishes. A run with no
 new sessions produces no commit and no LFS upload. Do not run two writers against the
 same remote concurrently.</p>
 <p>Next: <a href="scanning-real-sessions.html">Scanning real sessions</a>.</p>

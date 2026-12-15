@@ -12,7 +12,7 @@ use crate::tui::app::ConfirmAction;
 /// Actions list followed by the old Maintenance list (Seal appeared in
 /// both and is listed once).
 pub const ACTIONS: [(&str, ConfirmAction); 7] = [
-    ("Scan configured sources into staging", ConfirmAction::Scan),
+    ("Stage configured sources into staging", ConfirmAction::Scan),
     ("Seal staged sessions into shards", ConfirmAction::Seal),
     ("Seal + commit to Git (never push)", ConfirmAction::SavePush),
     (

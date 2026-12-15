@@ -271,14 +271,14 @@ mode off and the alternate screen left, even on errors.
 ## Phase 6: Git automation (single writer)
 
 The archive is safe to run from cron for a single writer. Ingest stays
-explicit (`atrain scan`, `atrain seal`); pull/push are plain git commands.
+explicit (`atrain stage`, `atrain seal`); pull/push are plain git commands.
 The one atrain git command is `commit`:
 
 ```bash
 # Commit pending shards/catalogs/.gitattributes. LFS repo config is
 # installed automatically; with -m the message is used, otherwise git
 # opens the editor. No-op (nothing pending) produces no commit.
-atrain git commit -m "atrain: seal 2026-12"
+atrain commit -m "atrain: seal 2026-12"
 
 # Preflight before mutating operations (LFS tracking, shard caps, lock).
 atrain git check
@@ -287,7 +287,7 @@ atrain git check
 The full archive loop composes the explicit steps:
 
 ```bash
-atrain scan && atrain seal && atrain git commit && git push
+atrain stage && atrain seal && atrain commit && git push
 ```
 
 ### Cron workflow
@@ -297,12 +297,12 @@ single-writer loop against a scratch repo with a `file://` remote (no
 network):
 
 1. `atrain init` — create manifest, catalogs, `.gitignore`, `.gitattributes`.
-2. `atrain scan` (or `atrain stage-synthetics`) — stage sessions.
+2. `atrain stage` (or `atrain stage-synthetics`) — stage sessions.
 3. `atrain seal` — seal staged sessions into shards.
-4. `atrain git commit -m "…"` — commit shards + catalogs (LFS-aware).
+4. `atrain commit -m "…"` — commit shards + catalogs (LFS-aware).
 5. `git push` — plain git push (LFS objects upload via the pre-push hook).
 
-A second `atrain git commit` with nothing pending is a no-op: no commit,
+A second `atrain commit` with nothing pending is a no-op: no commit,
 zero new LFS objects.
 
 ### LFS hosting (decided)
@@ -361,7 +361,7 @@ to do for each failure mode:
 | Shard missing from disk | `atrain verify` / `atrain check` | Same as above (treat as corrupt) |
 | Corrupt query DB | `atrain query rebuild` fails to open `.atrain/query.db` | `rm .atrain/query.db*` then `atrain query rebuild` (query DB is derived; nothing is lost) |
 | Query DB stale vs index | `atrain status` / `atrain check` warns | `atrain query rebuild` |
-| Preflight fails (oversized shard, LFS not tracked) | `atrain git check` / `atrain git commit` fails | Fix `.gitattributes` / remove the oversized object, then re-run |
+| Preflight fails (oversized shard, LFS not tracked) | `atrain git check` / `atrain commit` fails | Fix `.gitattributes` / remove the oversized object, then re-run |
 
 `atrain repair` never rewrites a good shard and never touches media packs.
 It reports exactly which shards and sessions were removed.

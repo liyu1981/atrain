@@ -792,7 +792,7 @@ fn actions_view_scan_seal_with_confirmation_and_cancel() {
     ));
     wait_idle(&mut app);
     assert!(
-        app.action_result.as_deref().unwrap().contains("scan:"),
+        app.action_result.as_deref().unwrap().contains("stage:"),
         "{:?}",
         app.action_result
     );

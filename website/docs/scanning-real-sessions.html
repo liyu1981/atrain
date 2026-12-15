@@ -142,7 +142,7 @@
         </header>
 <p>Real histories enter the archive through a <strong>scan</strong>, which discovers source files,
 parses them into canonical records, redacts secrets, and writes session fragments to
-staging. Sealing (<code>atrain seal</code>) and committing (<code>atrain git commit</code>) are
+staging. Sealing (<code>atrain seal</code>) and committing (<code>atrain commit</code>) are
 separate, explicit steps.</p>
 <blockquote>
 <p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source roots
@@ -177,13 +177,13 @@ atrain<span class="w"> </span>doctor
 
 <h2 id="scanning-real-sessions--scan-and-save">Scan and save</h2>
 <p>Ingest is a sequence of explicit steps:</p>
-<div class="highlight"><pre><span></span><code>atrain scan                          <span class="c1"># stage fragments (incremental)</span>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragments (incremental)</span>
 atrain seal                          <span class="c1"># write shards + catalog lines</span>
-atrain git commit -m <span class="s2">"atrain: seal"</span>  <span class="c1"># LFS-aware commit</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS-aware commit</span>
 git push                            <span class="c1"># plain git; LFS uploads via the pre-push hook</span>
 </code></pre></div>
 
-<p>What the scan does:</p>
+<p>What a stage run does:</p>
 <ol>
 <li>Discover session files under the configured source roots.</li>
 <li>Compare each file with its cursor and skip unchanged files.</li>
@@ -192,7 +192,7 @@ git push                            <span class="c1"># plain git; LFS uploads vi
 <li>Write session fragments to <code>.atrain/staging/</code>.</li>
 </ol>
 <p>Sealing writes the staged fragments into immutable shards and appends catalog
-lines; <code>atrain git commit</code> then commits shards, catalogs, and <code>.gitattributes</code>.
+lines; <code>atrain commit</code> then commits shards, catalogs, and <code>.gitattributes</code>.
 A scan with nothing new is a no-op, and so are a seal and a commit with nothing
 pending: no LFS objects, no new commits.</p>
 <h2 id="scanning-real-sessions--incremental-behavior">Incremental behavior</h2>

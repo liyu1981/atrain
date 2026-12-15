@@ -40,8 +40,8 @@ enum Command {
         #[arg(long)]
         git_lfs: bool,
     },
-    /// Scan configured sources into staging (ingest pipeline).
-    Scan {
+    /// Stage configured sources into the ingest staging area.
+    Stage {
         /// Act as this committer (8-char hash): use its
         /// `[sources.<hash>.*]` configuration. Default: the current git user.
         #[arg(long, value_name = "HASH")]
@@ -214,6 +214,12 @@ enum Command {
         #[arg(long)]
         value: Option<String>,
     },
+    /// Commit pending shards/catalogs/.gitattributes (LFS-aware).
+    Commit {
+        /// Commit message; without it, git opens the editor.
+        #[arg(short = 'm', long = "message")]
+        message: Option<String>,
+    },
     /// Git automation for the single-writer archive (Phase 6).
     Git {
         #[command(subcommand)]
@@ -255,17 +261,10 @@ enum CursorsAction {
 
 /// Git automation subcommands (P6-1).
 ///
-/// Scan and seal stay separate, explicit commands; pull/push are plain git.
-/// `commit` is the one atrain git command: LFS-aware, stages pending
-/// shards/catalogs/.gitattributes, then commits.
+/// Staging and sealing stay separate, explicit commands; pull/push are plain
+/// git. The LFS-aware commit lives at the top level as `atrain commit`.
 #[derive(Subcommand, Debug, Clone)]
 enum GitAction {
-    /// Commit pending shards/catalogs/.gitattributes (LFS-aware).
-    Commit {
-        /// Commit message; without it, git opens the editor.
-        #[arg(short = 'm', long = "message")]
-        message: Option<String>,
-    },
     /// Preflight checks before mutating operations.
     Check,
     /// Install atrain-managed git hooks (idempotent).
@@ -311,7 +310,7 @@ fn run(cli: Cli) -> i32 {
 fn command_name(cmd: &Command) -> &'static str {
     match cmd {
         Command::Init { .. } => "init",
-        Command::Scan { .. } => "scan",
+        Command::Stage { .. } => "stage",
         Command::Register { .. } => "register",
         Command::StageSynthetics { .. } => "stage-synthetics",
         Command::Seal { .. } => "seal",
@@ -327,6 +326,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Annotate { .. } => "annotate",
         Command::Diff { .. } => "diff",
         Command::Annotations { .. } => "annotations",
+        Command::Commit { .. } => "commit",
         Command::Git { .. } => "git",
         Command::Repair => "repair",
         Command::Cursors { .. } => "cursors",
@@ -341,10 +341,10 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             emit(cli, "init", data, vec![]);
             Ok(())
         }
-        Command::Scan { author_hash } => {
+        Command::Stage { author_hash } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::scan(&repo, author_hash.as_deref(), cli.quiet, cli.json)?;
-            emit(cli, "scan", data, vec![]);
+            let data = commands::stage(&repo, author_hash.as_deref(), cli.quiet, cli.json)?;
+            emit(cli, "stage", data, vec![]);
             Ok(())
         }
         Command::Register {
@@ -546,14 +546,15 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             emit(cli, "annotations", data, vec![]);
             Ok(())
         }
+        Command::Commit { message } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::git_commit_cmd(&repo, message.as_deref(), cli.json)?;
+            emit(cli, "commit", data, vec![]);
+            Ok(())
+        }
         Command::Git { action } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             match action {
-                GitAction::Commit { message } => {
-                    let data = commands::git_commit_cmd(&repo, message.as_deref(), cli.json)?;
-                    emit(cli, "git-commit", data, vec![]);
-                    Ok(())
-                }
                 GitAction::Check => {
                     let data = commands::git_check(&repo, cli.json)?;
                     emit(cli, "git-check", data, vec![]);
