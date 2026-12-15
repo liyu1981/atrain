@@ -23,6 +23,23 @@ jobs:
         with:
           lfs: false
 
+      # The web viewer is a static SPA served from the same Pages site under
+      # /atrain/app/. Its wasm bindings are committed in web_viewer/src/wasm/pkg
+      # (rebuild with `pnpm --dir web_viewer build:wasm`), so no Rust toolchain
+      # is needed here.
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web_viewer/pnpm-lock.yaml
+
+      - name: Build web viewer into website/app
+        run: bash web_viewer/scripts/deploy-site.sh
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
