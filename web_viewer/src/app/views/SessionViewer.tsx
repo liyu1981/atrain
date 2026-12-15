@@ -60,6 +60,10 @@ function SessionViewerEmpty() {
   );
 }
 
+/** Selected message index per session, so switching tabs and back restores
+ *  the exact view (the open session itself lives in the URL). */
+const messageSelBySession = new Map<string, number>();
+
 const TAB_LABEL: Record<SessionTab, string> = {
   messages: 'Messages',
   events: 'Events',
@@ -120,12 +124,20 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const stab = search.stab ?? 'messages';
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(() => messageSelBySession.get(sessionId) ?? 0);
 
   const q = useDbQuery(`session:${sessionId}`, (db) => getSession(db, sessionId));
   const messages = useMemo(() => q.data?.messages ?? [], [q.data]);
 
-  useEffect(() => setSelected(0), [sessionId]);
+  // Per-session selection survives tab switches; scroll to it on (re)mount.
+  useEffect(() => {
+    const idx = messageSelBySession.get(sessionId) ?? 0;
+    setSelected(idx);
+    document.getElementById(`message-row-${idx}`)?.scrollIntoView({ block: 'nearest' });
+  }, [sessionId]);
+  useEffect(() => {
+    messageSelBySession.set(sessionId, selected);
+  }, [sessionId, selected]);
 
   const setTab = (tab: SessionTab) =>
     navigate({ to: '/r', search: (prev) => ({ ...prev, stab: tab }) });
@@ -189,7 +201,9 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       >
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold">
-            {session.title || <span className="atrain-muted">(untitled session)</span>}
+            {session.title || (
+              <span className="atrain-muted">{formatTimestamp(session.started_at)}</span>
+            )}
           </h2>
           <div className="atrain-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
             <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300">

@@ -44,6 +44,20 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
     setCursor(idx >= 0 ? idx : 0);
   }, [rows, selectedId]);
 
+  // Nothing open yet (no remembered selection): open the first row so the
+  // sessions tab always shows a session instead of the empty pane.
+  useEffect(() => {
+    if (selectedId || list.isLoading) return;
+    const first = rows[0];
+    if (first) {
+      navigate({
+        to: '/r',
+        search: (prev) => ({ ...prev, session: first.id }),
+        replace: true,
+      });
+    }
+  }, [selectedId, rows, list.isLoading, navigate]);
+
   const setSearch = useCallback(
     (patch: Partial<Pick<SessionSearch, 'source' | 'project' | 'agent' | 'provider'>>) => {
       navigate({
