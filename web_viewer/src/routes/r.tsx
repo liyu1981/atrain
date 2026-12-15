@@ -158,26 +158,10 @@ function ArchiveRoute() {
   }, [syncedArchive, localQuery.data]);
 
   const tab: ArchiveTab = sp.tab ?? 'dashboard';
+  // Only the tab changes: view state (search query, filters, paging) rides
+  // along in the URL, so switching tabs and back keeps what was on screen.
   const goTab = (next: ArchiveTab) => {
-    navigate({
-      to: '/r',
-      search: (prev) => {
-        if (next === 'sessions')
-          return {
-            ...prev,
-            tab: next,
-            source: '',
-            project: '',
-            agent: '',
-            provider: '',
-            page: 0,
-            stab: 'messages',
-          };
-        if (next === 'search')
-          return { ...prev, tab: next, q: '', source: '', role: '', kind: '', page: 0 };
-        return { ...prev, tab: next };
-      },
-    });
+    navigate({ to: '/r', search: (prev) => ({ ...prev, tab: next }) });
   };
 
   useEffect(() => {

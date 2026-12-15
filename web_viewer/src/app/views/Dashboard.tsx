@@ -57,18 +57,8 @@ export function DashboardView() {
           <button
             type="button"
             onClick={() =>
-              navigate({
-                to: '/r',
-                search: {
-                  tab: 'sessions',
-                  source: '',
-                  project: '',
-                  agent: '',
-                  provider: '',
-                  page: 0,
-                  stab: 'messages',
-                },
-              })
+              // Functional form: keep repo/ref in the URL.
+              navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'sessions' }) })
             }
             className="text-sm underline"
           >

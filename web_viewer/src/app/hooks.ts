@@ -14,5 +14,9 @@ export function useDbQuery<T>(
     queryFn: () => fn(archive.db),
     enabled: opts.enabled ?? true,
     staleTime: Infinity,
+    // Keep results for the whole session: switching tabs (or a full reload,
+    // which restores the query from the URL) shows the previous content
+    // instead of an empty pane. Epoch changes on sync invalidate.
+    gcTime: Infinity,
   });
 }

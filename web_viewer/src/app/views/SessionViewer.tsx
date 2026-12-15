@@ -180,7 +180,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           onClick={() =>
             navigate({
               to: '/r',
-              search: { tab: 'search', q: '', source: '', role: '', kind: '', page: 0 },
+              search: (prev) => ({ ...prev, tab: 'search', q: '', source: '', role: '', kind: '', page: 0 }),
             })
           }
           className="shrink-0 text-xs underline"

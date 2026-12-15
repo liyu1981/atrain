@@ -166,28 +166,19 @@ export function SearchView() {
                   {h.session_title ? (
                     <span className="truncate font-medium">{h.session_title}</span>
                   ) : null}
-                  <a
-                    href={`/r?repo=${encodeURIComponent(sp.repo ?? '')}&ref=${encodeURIComponent(sp.ref ?? '')}&tab=sessions&session=${encodeURIComponent(h.session_id)}`}
+                  <button
+                    type="button"
                     className="underline"
-                    onClick={(e) => {
-                      e.preventDefault();
+                    onClick={() =>
+                      // Functional form: keep repo/ref (and the rest) in the URL.
                       navigate({
                         to: '/r',
-                        search: {
-                          tab: 'sessions',
-                          session: h.session_id,
-                          source: '',
-                          project: '',
-                          agent: '',
-                          provider: '',
-                          page: 0,
-                          stab: 'messages',
-                        },
-                      });
-                    }}
+                        search: (prev) => ({ ...prev, tab: 'sessions', session: h.session_id }),
+                      })
+                    }
                   >
                     open session {shortId(h.session_id)} →
-                  </a>
+                  </button>
                 </div>
               </li>
             ))}
