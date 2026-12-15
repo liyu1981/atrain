@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* The dark: variant follows the app theme (data-theme on <html>, set by the
+   inline script in __root.tsx / ThemeToggle), not the OS preference directly —
+   otherwise a manual light theme on a dark-OS system would render pale
+dark-mode text colors on light backgrounds. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   color-scheme: light dark;
   --atrain-bg: #f8fafc;
@@ -17,6 +23,10 @@
   --atrain-glow-e: rgba(2, 132, 199, 0.26); /* sky, centre-bottom */
   --atrain-glow-f: rgba(13, 148, 136, 0.2); /* teal, centre-top */
   --atrain-glow-g: rgba(99, 102, 241, 0.18); /* indigo, centre (kept soft: content sits on it) */
+  /* Neutral washes layered under the accent glows: they deepen the light-mode
+     backdrop so the glass cards read clearly. Dark mode sets them transparent. */
+  --atrain-wash: rgba(100, 116, 139, 0.45); /* slate, heavier toward the bottom */
+  --atrain-vignette: rgba(71, 85, 105, 0.4); /* slate, edges */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,6 +43,8 @@
     --atrain-glow-e: rgba(14, 165, 233, 0.3);
     --atrain-glow-f: rgba(45, 212, 191, 0.22);
     --atrain-glow-g: rgba(129, 140, 248, 0.22);
+    --atrain-wash: transparent;
+    --atrain-vignette: transparent;
   }
 }
 
@@ -52,6 +64,8 @@
   --atrain-glow-e: rgba(14, 165, 233, 0.3);
   --atrain-glow-f: rgba(45, 212, 191, 0.22);
   --atrain-glow-g: rgba(129, 140, 248, 0.22);
+  --atrain-wash: transparent;
+  --atrain-vignette: transparent;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -91,7 +105,9 @@ body::before {
     radial-gradient(900px 800px at -5% 55%, var(--atrain-glow-d) 0%, transparent 60%),
     radial-gradient(1000px 750px at 55% 110%, var(--atrain-glow-e) 0%, transparent 60%),
     radial-gradient(950px 700px at 45% -15%, var(--atrain-glow-f) 0%, transparent 60%),
-    radial-gradient(1200px 900px at 60% 45%, var(--atrain-glow-g) 0%, transparent 65%);
+    radial-gradient(1200px 900px at 60% 45%, var(--atrain-glow-g) 0%, transparent 65%),
+    linear-gradient(180deg, transparent 0%, var(--atrain-wash) 100%),
+    radial-gradient(140% 120% at 50% 25%, transparent 55%, var(--atrain-vignette) 100%);
   background-repeat: no-repeat;
 }
 

@@ -14,8 +14,10 @@ import { ThemeToggle } from '~/components/ThemeToggle';
 import appCss from '~/styles/app.css?url';
 import logoUrl from '~/assets/logo.svg';
 
-/** Applies the saved theme before first paint (no flash); see ThemeToggle. */
-const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}`;
+/** Applies the resolved theme before first paint (no flash); see ThemeToggle.
+ *  Always sets data-theme (saved choice, else the OS preference) so Tailwind's
+ *  dark: variant (keyed off data-theme) matches the CSS variables. */
+const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}`;
 
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';
