@@ -333,11 +333,14 @@ export interface Stats {
     model_id: string | null;
     provider: string | null;
     sessions: number;
+    messages: number;
     cost: number;
     total_tokens: number;
   }>;
-  byDay: Array<{ day: string; sessions: number; cost: number }>;
+  byDay: Array<{ day: string; sessions: number; messages: number; cost: number }>;
 }
+
+export type ToolUsageRow = { tool: string; calls: number; errors: number };
 
 export async function getStats(db: MemoryDatabase): Promise<Stats> {
   const bySource = await db.query<Stats['bySource'][number]>(
@@ -347,16 +350,28 @@ export async function getStats(db: MemoryDatabase): Promise<Stats> {
   );
   const byModel = await db.query<Stats['byModel'][number]>(
     `SELECT model_id, model_provider AS provider, COUNT(*) AS sessions,
+            SUM(message_count) AS messages,
             SUM(CAST(cost_usd AS REAL)) AS cost,
             SUM(CAST(json_extract(tokens_json, '$.total') AS INTEGER)) AS total_tokens
      FROM sessions GROUP BY model_id, model_provider ORDER BY sessions DESC`,
   );
   const byDay = await db.query<Stats['byDay'][number]>(
     `SELECT date(started_at / 1000, 'unixepoch') AS day, COUNT(*) AS sessions,
+            SUM(message_count) AS messages,
             SUM(CAST(cost_usd AS REAL)) AS cost
      FROM sessions GROUP BY day ORDER BY day`,
   );
   return { bySource, byModel, byDay };
+}
+
+/** Tool-call counts and errors per tool (mirrors atrain-core's tool_usage). */
+export async function getToolUsage(db: MemoryDatabase): Promise<ToolUsageRow[]> {
+  return db.query<ToolUsageRow>(
+    `SELECT COALESCE(tool_name, '(none)') AS tool, COUNT(*) AS calls,
+            COALESCE(SUM(CASE WHEN is_error = 1 THEN 1 ELSE 0 END), 0) AS errors
+     FROM parts WHERE kind = 'tool_call'
+     GROUP BY tool_name ORDER BY calls DESC, tool`,
+  );
 }
 
 /** List applied shards (for the dashboard/archive view). */

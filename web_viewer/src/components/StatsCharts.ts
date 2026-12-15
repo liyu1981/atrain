@@ -7,7 +7,7 @@ import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { tooltip } from '@tanstack/charts/tooltip';
 import { formatCompact, formatNumber, formatUsd } from '~/utils/format';
-import type { Stats } from '~/db/queries';
+import type { Stats, ToolUsageRow } from '~/db/queries';
 
 /**
  * Categorical palette: mid-tone and evenly weighted so every entry stays
@@ -37,19 +37,28 @@ export interface SourceRow {
   swatch: string;
 }
 
+export type ModelMetric = 'sessions' | 'messages' | 'cost';
+
 export interface ModelRow {
   label: string;
+  /** The selected metric's value; what the bar length shows. */
+  value: number;
   sessions: number;
+  messages: number;
   total_tokens: number;
   cost: number;
   swatch: string;
 }
+
+const metricValue = (r: { sessions: number; messages: number; cost: number }, m: ModelMetric) =>
+  m === 'sessions' ? r.sessions : m === 'messages' ? r.messages : r.cost;
 
 export interface DayRow {
   label: string;
   /** YYYY-MM, used to tint each day's bar by month. */
   month: string;
   sessions: number;
+  messages: number;
   cost: number;
   swatch: string;
 }
@@ -87,22 +96,31 @@ export function useSourceStats(stats: Stats | undefined) {
   }, [stats]);
 }
 
-/** Sessions by model, busiest first, capped so the axis stays readable. */
-export function useModelStats(stats: Stats | undefined, limit = 10) {
+/**
+ * By model, biggest first for the selected metric (sessions, messages or
+ * cost), capped so the chart stays readable.
+ */
+export function useModelStats(
+  stats: Stats | undefined,
+  metric: ModelMetric = 'sessions',
+  limit = 10,
+) {
   return useMemo(() => {
     if (!stats || stats.byModel.length === 0) return null;
     const rows: ModelRow[] = [...stats.byModel]
-      .sort((a, b) => b.sessions - a.sessions)
+      .sort((a, b) => metricValue(b, metric) - metricValue(a, metric))
       .slice(0, limit)
       .map((r, i) => ({
         label: `${r.model_id ?? 'unknown'}${r.provider ? ` · ${r.provider}` : ''}`,
+        value: metricValue(r, metric),
         sessions: r.sessions,
+        messages: r.messages,
         total_tokens: r.total_tokens,
         cost: r.cost,
         swatch: swatch(i),
       }));
     const definition = defineChart({
-      marks: [barY(rows, { x: 'label', y: 'sessions', radius: BAR_RADIUS, fill: (d) => d.swatch })],
+      marks: [barY(rows, { x: 'label', y: 'value', radius: BAR_RADIUS, fill: (d) => d.swatch })],
       scales: {
         // Model names are long: no x-axis labels, colors + legend below instead.
         x: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.25), axis: false },
@@ -113,13 +131,50 @@ export function useModelStats(stats: Stats | undefined, limit = 10) {
         items: [
           { channel: 'x' },
           { id: 'sessions', label: 'sessions', text: (p) => formatNumber(p.datum.sessions) },
+          { id: 'messages', label: 'messages', text: (p) => formatNumber(p.datum.messages) },
           { id: 'tokens', label: 'tokens', text: (p) => formatCompact(p.datum.total_tokens) },
           { id: 'cost', label: 'cost', text: (p) => formatUsd(p.datum.cost) },
         ],
       },
     });
     return { rows, definition };
-  }, [stats, limit]);
+  }, [stats, metric, limit]);
+}
+
+export interface ToolRow {
+  tool: string;
+  calls: number;
+  errors: number;
+  swatch: string;
+}
+
+/** Tool-call counts per tool, busiest first (errors in the tooltip). */
+export function useToolStats(tools: ToolUsageRow[] | undefined, limit = 10) {
+  return useMemo(() => {
+    if (!tools || tools.length === 0) return null;
+    const rows: ToolRow[] = tools.slice(0, limit).map((r, i) => ({
+      tool: r.tool,
+      calls: r.calls,
+      errors: r.errors,
+      swatch: swatch(i),
+    }));
+    const definition = defineChart({
+      marks: [barY(rows, { x: 'tool', y: 'calls', radius: BAR_RADIUS, fill: (d) => d.swatch })],
+      scales: {
+        x: { scale: () => scaleBand<string>().domain(rows.map((r) => r.tool)).padding(0.25) },
+        y: { scale: scaleLinear, nice: true, grid: true },
+      },
+      tooltip: {
+        use: tooltip,
+        items: [
+          { channel: 'x' },
+          { id: 'calls', label: 'calls', text: (p) => formatNumber(p.datum.calls) },
+          { id: 'errors', label: 'errors', text: (p) => formatNumber(p.datum.errors) },
+        ],
+      },
+    });
+    return { rows, definition };
+  }, [tools, limit]);
 }
 
 /**
@@ -135,6 +190,7 @@ export function useDailyStats(stats: Stats | undefined) {
       label: r.day,
       month: r.day.slice(0, 7),
       sessions: r.sessions,
+      messages: r.messages,
       cost: r.cost,
       swatch: monthSwatch.get(r.day.slice(0, 7)) ?? swatch(0),
     }));
@@ -156,6 +212,7 @@ export function useDailyStats(stats: Stats | undefined) {
           { channel: 'x' },
           { id: 'month', label: 'month', text: (p) => p.datum.month },
           { id: 'sessions', label: 'sessions', text: (p) => formatNumber(p.datum.sessions) },
+          { id: 'messages', label: 'messages', text: (p) => formatNumber(p.datum.messages) },
           { id: 'cost', label: 'cost', text: (p) => formatUsd(p.datum.cost) },
         ],
       },
