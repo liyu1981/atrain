@@ -9,6 +9,14 @@ cd "$(dirname "$0")/../.."
 REPO_ROOT="$PWD"
 OUT="$REPO_ROOT/website/app"
 
+# The FTS5-enabled wa-sqlite build is committed (vendor/wa-sqlite/dist) because
+# the npm prebuilt lacks FTS5. Fail loudly rather than with a bundler error.
+if [ ! -f web_viewer/vendor/wa-sqlite/dist/wa-sqlite-async.mjs ]; then
+  echo "error: web_viewer/vendor/wa-sqlite/dist/wa-sqlite-async.{mjs,wasm} is missing" >&2
+  echo "See web_viewer/vendor/wa-sqlite/README.md for the rebuild command." >&2
+  exit 1
+fi
+
 echo "==> installing web_viewer deps"
 pnpm --dir web_viewer install --frozen-lockfile
 

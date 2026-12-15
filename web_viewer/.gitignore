@@ -1,5 +1,7 @@
 node_modules/
-dist/
+# Anchored: only the Vite output dir. `dist/` would also match the committed
+# vendor/wa-sqlite/dist build, which CI needs.
+/dist/
 .vite/
 *.log
 mkcerts/
