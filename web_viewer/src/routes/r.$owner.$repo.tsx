@@ -260,11 +260,13 @@ function ArchiveLayout() {
               aria-label="Archive views"
               value={tabValue}
               onValueChange={goTab}
+              // Wide enough for the longest label ("Dashboard") without clipping.
+              style={{ '--lg-tab-width': '96px' } as React.CSSProperties}
               items={[
-                { value: 'dashboard', label: '1 · Dashboard' },
-                { value: 'sessions', label: '2 · Sessions' },
-                { value: 'search', label: '3 · Search' },
-                { value: 'stats', label: '4 · Stats' },
+                { value: 'dashboard', label: 'Dashboard' },
+                { value: 'sessions', label: 'Sessions' },
+                { value: 'search', label: 'Search' },
+                { value: 'stats', label: 'Stats' },
               ]}
             />
             {syncing ? (

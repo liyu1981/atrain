@@ -104,14 +104,14 @@ function Home() {
       </Panel>
 
       <Panel>
-        <h2 className="text-base font-semibold">Cached archives</h2>
+        <h2 className="text-base font-semibold">Cached repos</h2>
         {repos.isLoading ? (
           <p className="atrain-muted mt-2 flex items-center gap-2 text-sm">
             <Spinner /> Reading OPFS…
           </p>
         ) : cached.length === 0 ? (
           <p className="atrain-muted mt-2 text-sm">
-            No cached archives yet. Open one above while online — it will stay available offline.
+            No cached repos yet. Open one above while online — it will stay available offline.
           </p>
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
@@ -134,15 +134,30 @@ function Home() {
                     ref {m.ref} · last synced {formatTimestamp(m.lastSyncAt)}
                   </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant="glass"
-                  destructive
-                  loading={evict.isPending}
-                  onClick={() => evict.mutate(m)}
-                >
-                  Evict
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="filled"
+                    onClick={() =>
+                      navigate({
+                        to: '/r/$owner/$repo',
+                        params: { owner: m.owner, repo: m.repo },
+                        search: { ref: m.ref },
+                      })
+                    }
+                  >
+                    Open
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="glass"
+                    destructive
+                    loading={evict.isPending}
+                    onClick={() => evict.mutate(m)}
+                  >
+                    Evict
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
