@@ -11,6 +11,10 @@ import { useSetAtom } from 'jotai';
 import { useEffect, useState } from 'react';
 import { onlineAtom } from '~/app/atoms';
 import appCss from '~/styles/app.css?url';
+import logoUrl from '~/assets/logo.svg';
+
+export const SITE_URL = 'https://liyu1981.github.io/atrain/';
+export const REPO_URL = 'https://github.com/liyu1981/atrain';
 
 export const Route = createRootRoute({
   head: () => ({
@@ -26,7 +30,10 @@ export const Route = createRootRoute({
           'Offline-first, read-only browser for atrain archives published on GitHub. Shards are cached in OPFS and browsed locally.',
       },
     ],
-    links: [{ rel: 'stylesheet', href: appCss }],
+    links: [
+      { rel: 'icon', href: logoUrl, type: 'image/svg+xml' },
+      { rel: 'stylesheet', href: appCss },
+    ],
   }),
   component: RootComponent,
   notFoundComponent: () => (
@@ -84,17 +91,18 @@ function RootLayout({ children }: { children: React.ReactNode }) {
           <div className="atrain-shell mx-auto flex min-h-screen flex-col gap-4 p-4 sm:p-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
               <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                <span
-                  aria-hidden
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/90 text-sm font-bold text-white shadow"
-                >
-                  at
-                </span>
+                <img src={logoUrl} width="32" height="32" alt="" className="h-8 w-8" />
                 atrain <span className="atrain-muted text-sm font-normal">web viewer</span>
               </Link>
-              <span className="atrain-muted text-xs">
-                read-only · offline-first · shards cached in OPFS
-              </span>
+              <div className="atrain-muted flex items-center gap-3 text-xs">
+                <span className="hidden sm:inline">read-only · offline-first · shards cached in OPFS</span>
+                <a href={SITE_URL} className="underline" target="_blank" rel="noopener">
+                  Website
+                </a>
+                <a href={REPO_URL} className="underline" target="_blank" rel="noopener">
+                  GitHub
+                </a>
+              </div>
             </header>
             <main className="flex flex-1 flex-col gap-4">{children}</main>
             <footer className="atrain-muted pb-2 text-center text-xs">
