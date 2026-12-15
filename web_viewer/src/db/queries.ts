@@ -342,6 +342,11 @@ export interface Stats {
 
 export type ToolUsageRow = { tool: string; calls: number; errors: number };
 
+/**
+ * Stats for the stats view. Cost is recorded per assistant message in pi/pig
+ * archives (session-level cost_usd is often empty), so — like the TUI rollups —
+ * each group's cost is session-level + message-level.
+ */
 export async function getStats(db: MemoryDatabase): Promise<Stats> {
   const bySource = await db.query<Stats['bySource'][number]>(
     `SELECT source_kind, COUNT(*) AS sessions, SUM(message_count) AS messages,
@@ -361,6 +366,36 @@ export async function getStats(db: MemoryDatabase): Promise<Stats> {
             SUM(CAST(cost_usd AS REAL)) AS cost
      FROM sessions GROUP BY day ORDER BY day`,
   );
+
+  // Message-level cost per group key (joined through the session, as the TUI
+  // rollups do), added on top of the session-level sums above.
+  const msgBySource = await db.query<{ key: string; cost: number }>(
+    `SELECT s.source_kind AS key, COALESCE(SUM(CAST(m.cost_usd AS REAL)), 0) AS cost
+     FROM messages m JOIN sessions s ON s.id = m.session_id
+     GROUP BY s.source_kind`,
+  );
+  const msgByModel = await db.query<{ key: string; cost: number }>(
+    `SELECT COALESCE(s.model_id, '') || '|' || COALESCE(s.model_provider, '') AS key,
+            COALESCE(SUM(CAST(m.cost_usd AS REAL)), 0) AS cost
+     FROM messages m JOIN sessions s ON s.id = m.session_id
+     GROUP BY s.model_id, s.model_provider`,
+  );
+  const msgByDay = await db.query<{ key: string; cost: number }>(
+    `SELECT date(m.timestamp / 1000, 'unixepoch') AS key,
+            COALESCE(SUM(CAST(m.cost_usd AS REAL)), 0) AS cost
+     FROM messages m GROUP BY key`,
+  );
+  const add = (rows: { cost: number }[], msg: { key: string; cost: number }[], key: (r: unknown) => string) => {
+    const byKey = new Map(msg.map((r) => [r.key, r.cost]));
+    for (const r of rows) r.cost += byKey.get(key(r)) ?? 0;
+  };
+  add(bySource, msgBySource, (r) => (r as Stats['bySource'][number]).source_kind);
+  add(byModel, msgByModel, (r) => {
+    const m = r as Stats['byModel'][number];
+    return `${m.model_id ?? ''}|${m.provider ?? ''}`;
+  });
+  add(byDay, msgByDay, (r) => (r as Stats['byDay'][number]).day);
+
   return { bySource, byModel, byDay };
 }
 
