@@ -172,6 +172,29 @@ body::before {
   border-radius: 18px;
 }
 
+/* TanStack Charts inherits currentColor for text/grids and reads its
+   categorical palette from these tokens, so charts follow the app theme. */
+.atrain-chart {
+  color: var(--atrain-fg);
+  --ts-chart-1: #7aa2ff;
+  --ts-chart-2: #5eead4;
+  --ts-chart-3: #f0abfc;
+  --ts-chart-4: #fbbf24;
+  --ts-chart-5: #fb7185;
+  --ts-chart-6: #38bdf8;
+}
+
+@media (prefers-color-scheme: light) {
+  .atrain-chart {
+    --ts-chart-1: #2563eb;
+    --ts-chart-2: #0d9488;
+    --ts-chart-3: #a21caf;
+    --ts-chart-4: #b45309;
+    --ts-chart-5: #e11d48;
+    --ts-chart-6: #0284c7;
+  }
+}
+
 .atrain-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
