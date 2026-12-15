@@ -343,9 +343,10 @@ export interface Stats {
 export type ToolUsageRow = { tool: string; calls: number; errors: number };
 
 /**
- * Stats for the stats view. Cost is recorded per assistant message in pi/pig
- * archives (session-level cost_usd is often empty), so — like the TUI rollups —
- * each group's cost is session-level + message-level.
+ * Stats for the stats view. Cost and tokens are recorded per assistant message
+ * in pi/pig archives (session-level cost_usd/tokens_json are often empty), so
+ * — like the TUI rollups — each model's cost is session-level + message-level,
+ * and tokens come from the messages.
  */
 export async function getStats(db: MemoryDatabase): Promise<Stats> {
   const bySource = await db.query<Stats['bySource'][number]>(
@@ -357,7 +358,7 @@ export async function getStats(db: MemoryDatabase): Promise<Stats> {
     `SELECT model_id, model_provider AS provider, COUNT(*) AS sessions,
             SUM(message_count) AS messages,
             SUM(CAST(cost_usd AS REAL)) AS cost,
-            SUM(CAST(json_extract(tokens_json, '$.total') AS INTEGER)) AS total_tokens
+            0 AS total_tokens
      FROM sessions GROUP BY model_id, model_provider ORDER BY sessions DESC`,
   );
   const byDay = await db.query<Stats['byDay'][number]>(
@@ -367,16 +368,17 @@ export async function getStats(db: MemoryDatabase): Promise<Stats> {
      FROM sessions GROUP BY day ORDER BY day`,
   );
 
-  // Message-level cost per group key (joined through the session, as the TUI
-  // rollups do), added on top of the session-level sums above.
+  // Message-level cost/tokens per group key (joined through the session, as
+  // the TUI rollups do), added on top of the session-level sums above.
   const msgBySource = await db.query<{ key: string; cost: number }>(
     `SELECT s.source_kind AS key, COALESCE(SUM(CAST(m.cost_usd AS REAL)), 0) AS cost
      FROM messages m JOIN sessions s ON s.id = m.session_id
      GROUP BY s.source_kind`,
   );
-  const msgByModel = await db.query<{ key: string; cost: number }>(
+  const msgByModel = await db.query<{ key: string; cost: number; tokens: number }>(
     `SELECT COALESCE(s.model_id, '') || '|' || COALESCE(s.model_provider, '') AS key,
-            COALESCE(SUM(CAST(m.cost_usd AS REAL)), 0) AS cost
+            COALESCE(SUM(CAST(m.cost_usd AS REAL)), 0) AS cost,
+            COALESCE(SUM(m.total_tokens), 0) AS tokens
      FROM messages m JOIN sessions s ON s.id = m.session_id
      GROUP BY s.model_id, s.model_provider`,
   );
@@ -385,15 +387,19 @@ export async function getStats(db: MemoryDatabase): Promise<Stats> {
             COALESCE(SUM(CAST(m.cost_usd AS REAL)), 0) AS cost
      FROM messages m GROUP BY key`,
   );
-  const add = (rows: { cost: number }[], msg: { key: string; cost: number }[], key: (r: unknown) => string) => {
+  const add = <T extends { cost: number }>(
+    rows: T[],
+    msg: { key: string; cost: number }[],
+    key: (r: T) => string,
+  ) => {
     const byKey = new Map(msg.map((r) => [r.key, r.cost]));
     for (const r of rows) r.cost += byKey.get(key(r)) ?? 0;
   };
   add(bySource, msgBySource, (r) => (r as Stats['bySource'][number]).source_kind);
-  add(byModel, msgByModel, (r) => {
-    const m = r as Stats['byModel'][number];
-    return `${m.model_id ?? ''}|${m.provider ?? ''}`;
-  });
+  const modelKey = (r: Stats['byModel'][number]) => `${r.model_id ?? ''}|${r.provider ?? ''}`;
+  add(byModel, msgByModel, modelKey);
+  const tokensByKey = new Map(msgByModel.map((r) => [r.key, r.tokens]));
+  for (const r of byModel) r.total_tokens += tokensByKey.get(modelKey(r)) ?? 0;
   add(byDay, msgByDay, (r) => (r as Stats['byDay'][number]).day);
 
   return { bySource, byModel, byDay };
