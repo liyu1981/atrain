@@ -20,7 +20,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --atrain-bg: #080c14;
     --atrain-fg: #e5edff;
     --atrain-muted: #93a4c0;
@@ -34,6 +34,27 @@
     --atrain-glow-f: rgba(45, 212, 191, 0.22);
     --atrain-glow-g: rgba(129, 140, 248, 0.22);
   }
+}
+
+/* Manual theme override (header toggle), persisted in localStorage and applied
+   before first paint by the inline script in __root.tsx. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --atrain-bg: #080c14;
+  --atrain-fg: #e5edff;
+  --atrain-muted: #93a4c0;
+  --atrain-card: rgba(15, 23, 42, 0.58);
+  --atrain-border: rgba(226, 232, 240, 0.12);
+  --atrain-glow-a: rgba(59, 130, 246, 0.55);
+  --atrain-glow-b: rgba(20, 184, 166, 0.42);
+  --atrain-glow-c: rgba(139, 92, 246, 0.4);
+  --atrain-glow-d: rgba(236, 72, 153, 0.26);
+  --atrain-glow-e: rgba(14, 165, 233, 0.3);
+  --atrain-glow-f: rgba(45, 212, 191, 0.22);
+  --atrain-glow-g: rgba(129, 140, 248, 0.22);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 html,
@@ -185,7 +206,7 @@ body::before {
 }
 
 @media (prefers-color-scheme: light) {
-  .atrain-chart {
+  :root:not([data-theme="dark"]) .atrain-chart {
     --ts-chart-1: #2563eb;
     --ts-chart-2: #0d9488;
     --ts-chart-3: #a21caf;
@@ -193,6 +214,14 @@ body::before {
     --ts-chart-5: #e11d48;
     --ts-chart-6: #0284c7;
   }
+}
+:root[data-theme="light"] .atrain-chart {
+  --ts-chart-1: #2563eb;
+  --ts-chart-2: #0d9488;
+  --ts-chart-3: #a21caf;
+  --ts-chart-4: #b45309;
+  --ts-chart-5: #e11d48;
+  --ts-chart-6: #0284c7;
 }
 
 .atrain-mono {

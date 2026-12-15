@@ -37,6 +37,10 @@ export async function getOverview(db: MemoryDatabase): Promise<Overview> {
     (SELECT COUNT(*) FROM session_events) AS events,
     (SELECT MIN(started_at) FROM sessions) AS first_started,
     (SELECT MAX(started_at) FROM sessions) AS last_started`);
+  // Token usage lives on assistant messages in pi/pig archives (the
+  // session-level tokens_json is empty there), so sum the message columns —
+  // same source as the stats view's by-model tokens. Cost is session-level
+  // plus message-level, mirroring getStats.
   const tokens = await db.query<{
     input: number | null;
     output: number | null;
@@ -46,14 +50,15 @@ export async function getOverview(db: MemoryDatabase): Promise<Overview> {
     total: number | null;
     cost: number | null;
   }>(`SELECT
-    SUM(CAST(json_extract(tokens_json, '$.input') AS INTEGER)) AS input,
-    SUM(CAST(json_extract(tokens_json, '$.output') AS INTEGER)) AS output,
-    SUM(CAST(json_extract(tokens_json, '$.cache_read') AS INTEGER)) AS cache_read,
-    SUM(CAST(json_extract(tokens_json, '$.cache_write') AS INTEGER)) AS cache_write,
-    SUM(CAST(json_extract(tokens_json, '$.reasoning') AS INTEGER)) AS reasoning,
-    SUM(CAST(json_extract(tokens_json, '$.total') AS INTEGER)) AS total,
-    SUM(CAST(cost_usd AS REAL)) AS cost
-    FROM sessions`);
+    COALESCE(SUM(m.input_tokens), 0) AS input,
+    COALESCE(SUM(m.output_tokens), 0) AS output,
+    COALESCE(SUM(m.cache_read_tokens), 0) AS cache_read,
+    COALESCE(SUM(m.cache_write_tokens), 0) AS cache_write,
+    COALESCE(SUM(m.reasoning_tokens), 0) AS reasoning,
+    COALESCE(SUM(m.total_tokens), 0) AS total,
+    (SELECT COALESCE(SUM(CAST(cost_usd AS REAL)), 0) FROM sessions)
+      + (SELECT COALESCE(SUM(CAST(m2.cost_usd AS REAL)), 0) FROM messages m2) AS cost
+    FROM messages m`);
   const c = counts[0];
   const t = tokens[0];
   return {

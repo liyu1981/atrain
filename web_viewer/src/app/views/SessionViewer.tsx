@@ -66,6 +66,42 @@ const TAB_LABEL: Record<SessionTab, string> = {
   meta: 'Session',
 };
 
+/** Full text of a message (all parts), for the copy-to-clipboard button. */
+function messageText(m: MessageRow & { parts: PartRecordRow[] }): string {
+  const lines: string[] = [];
+  for (const p of m.parts) {
+    if (p.kind === 'tool_call') {
+      const args = p.tool_args_json ? ` ${p.tool_args_json}` : '';
+      lines.push(`→ ${p.tool_name ?? 'tool'}${args}`);
+    } else if (p.text) {
+      lines.push(p.text);
+    }
+  }
+  return lines.join('\n\n');
+}
+
+/** Small copy-to-clipboard button with brief "Copied" feedback. */
+function CopyButton({ getText }: { getText: () => string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="atrain-muted shrink-0 text-xs underline transition hover:opacity-80"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(getText());
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          /* clipboard unavailable (e.g. insecure context) — ignore */
+        }
+      }}
+    >
+      {copied ? 'Copied ✓' : 'Copy'}
+    </button>
+  );
+}
+
 /** One-line preview of a message for the message list. */
 function messagePreview(m: MessageRow & { parts: PartRecordRow[] }): string {
   for (const p of m.parts) {
@@ -308,6 +344,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                     {message.stop_reason ? (
                       <span className="atrain-muted atrain-mono">{message.stop_reason}</span>
                     ) : null}
+                    <CopyButton getText={() => messageText(message)} />
                   </div>
                   {message.parts.length === 0 ? (
                     <p className="atrain-muted text-xs">(no parts recorded)</p>

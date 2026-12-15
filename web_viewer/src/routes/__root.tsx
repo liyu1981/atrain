@@ -10,8 +10,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { useEffect, useState } from 'react';
 import { onlineAtom } from '~/app/atoms';
+import { ThemeToggle } from '~/components/ThemeToggle';
 import appCss from '~/styles/app.css?url';
 import logoUrl from '~/assets/logo.svg';
+
+/** Applies the saved theme before first paint (no flash); see ThemeToggle. */
+const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}`;
 
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';
@@ -85,6 +89,7 @@ function RootLayout({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
@@ -96,6 +101,7 @@ function RootLayout({ children }: { children: React.ReactNode }) {
               </Link>
               <div className="atrain-muted flex items-center gap-3 text-xs">
                 <span className="hidden sm:inline">read-only · offline-first · shards cached in OPFS</span>
+                <ThemeToggle />
                 <a href={SITE_URL} className="underline" target="_blank" rel="noopener">
                   Website
                 </a>
