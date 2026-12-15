@@ -187,7 +187,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
                   onMouseEnter={() => setCursor(idx)}
                 >
                   <div className="truncate text-sm font-medium">
-                    {s.title || <span className="atrain-muted">(untitled session)</span>}
+                    {s.title || <span className="atrain-muted">{formatTimestamp(s.started_at)}</span>}
                   </div>
                   <div className="atrain-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                     <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300">
