@@ -283,7 +283,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                     type="button"
                     id={`message-row-${idx}`}
                     onClick={() => setSelected(idx)}
-                    onMouseEnter={() => setSelected(idx)}
                     className="rounded-lg border px-2 py-1.5 text-left transition"
                     style={{
                       borderColor:
