@@ -64,6 +64,11 @@ export interface DayRow {
 }
 
 const BAR_RADIUS = 3;
+/**
+ * Cap the painted bar width so sparse charts (few categories) keep slim bars
+ * instead of stretching fat ones across the band.
+ */
+const BAR_MAX_THICKNESS = 28;
 
 /** Sessions by source (vertical bars). */
 export function useSourceStats(stats: Stats | undefined) {
@@ -77,7 +82,15 @@ export function useSourceStats(stats: Stats | undefined) {
       swatch: swatch(i),
     }));
     const definition = defineChart({
-      marks: [barY(rows, { x: 'label', y: 'sessions', radius: BAR_RADIUS, fill: (d) => d.swatch })],
+      marks: [
+        barY(rows, {
+          x: 'label',
+          y: 'sessions',
+          radius: BAR_RADIUS,
+          fill: (d) => d.swatch,
+          maxThickness: BAR_MAX_THICKNESS,
+        }),
+      ],
       scales: {
         x: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.25) },
         y: { scale: scaleLinear, nice: true, grid: true },
@@ -120,7 +133,15 @@ export function useModelStats(
         swatch: swatch(i),
       }));
     const definition = defineChart({
-      marks: [barY(rows, { x: 'label', y: 'value', radius: BAR_RADIUS, fill: (d) => d.swatch })],
+      marks: [
+        barY(rows, {
+          x: 'label',
+          y: 'value',
+          radius: BAR_RADIUS,
+          fill: (d) => d.swatch,
+          maxThickness: BAR_MAX_THICKNESS,
+        }),
+      ],
       scales: {
         // Model names are long: no x-axis labels, colors + legend below instead.
         x: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.25), axis: false },
@@ -159,7 +180,15 @@ export function useToolStats(tools: ToolUsageRow[] | undefined, limit = 10) {
       swatch: swatch(i),
     }));
     const definition = defineChart({
-      marks: [barY(rows, { x: 'tool', y: 'calls', radius: BAR_RADIUS, fill: (d) => d.swatch })],
+      marks: [
+        barY(rows, {
+          x: 'tool',
+          y: 'calls',
+          radius: BAR_RADIUS,
+          fill: (d) => d.swatch,
+          maxThickness: BAR_MAX_THICKNESS,
+        }),
+      ],
       scales: {
         x: { scale: () => scaleBand<string>().domain(rows.map((r) => r.tool)).padding(0.25) },
         y: { scale: scaleLinear, nice: true, grid: true },
@@ -196,7 +225,13 @@ export function useDailyStats(stats: Stats | undefined) {
     }));
     const definition = defineChart({
       marks: [
-        barY(rows, { x: 'label', y: 'sessions', radius: BAR_RADIUS, fill: (d) => d.swatch }),
+        barY(rows, {
+          x: 'label',
+          y: 'sessions',
+          radius: BAR_RADIUS,
+          fill: (d) => d.swatch,
+          maxThickness: BAR_MAX_THICKNESS,
+        }),
       ],
       scales: {
         x: {
