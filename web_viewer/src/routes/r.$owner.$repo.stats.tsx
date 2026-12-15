@@ -15,6 +15,9 @@ export const Route = createFileRoute('/r/$owner/$repo/stats')({
   component: Stats,
 });
 
+/** Every chart panel draws at this height so the grid rows line up. */
+const CHART_HEIGHT = 300;
+
 function Stats() {
   const stats = useDbQuery('stats', getStats);
   const source = useSourceStats(stats.data);
@@ -40,63 +43,80 @@ function Stats() {
         <StatCard label="Active days" value={formatNumber(s.byDay.length)} />
       </div>
 
-      <Panel>
-        <h2 className="text-base font-semibold">By source</h2>
-        <p className="atrain-muted mt-0.5 text-xs">Sessions per source kind.</p>
-        {source ? (
-          <div className="atrain-chart mt-3">
-            <Chart
-              definition={source.definition}
-              height={Math.max(160, source.rows.length * 34 + 40)}
-              ariaLabel="Sessions by source"
-              idPrefix="stats-source"
-            />
-          </div>
-        ) : (
-          <p className="atrain-muted mt-2 text-sm">No sessions.</p>
-        )}
-      </Panel>
-
-      <Panel>
-        <h2 className="text-base font-semibold">By model</h2>
-        <p className="atrain-muted mt-0.5 text-xs">
-          Sessions per model{model && s.byModel.length > model.rows.length
-            ? ` (top ${model.rows.length} of ${s.byModel.length})`
-            : ''}
-          .
-        </p>
-        {model ? (
-          <div className="atrain-chart mt-3">
-            <Chart
-              definition={model.definition}
-              height={Math.max(160, model.rows.length * 30 + 40)}
-              ariaLabel="Sessions by model"
-              idPrefix="stats-model"
-            />
-          </div>
-        ) : (
-          <p className="atrain-muted mt-2 text-sm">No model metadata recorded.</p>
-        )}
-      </Panel>
-
-      <Panel>
-        <h2 className="text-base font-semibold">Sessions per day</h2>
-        <p className="atrain-muted mt-0.5 text-xs">
-          Daily session counts from first message to last ({formatNumber(s.byDay.length)} days).
-        </p>
-        {daily ? (
-          <div className="atrain-chart mt-3">
-            <Chart
-              definition={daily.definition}
-              height={320}
-              ariaLabel="Sessions per day"
-              idPrefix="stats-day"
-            />
-          </div>
-        ) : (
-          <p className="atrain-muted mt-2 text-sm">No sessions.</p>
-        )}
-      </Panel>
+      {/* Tile grid: one column on phones, two on tablets, three on wide screens. */}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <ChartPanel
+          title="By source"
+          hint="Sessions per source kind."
+          height={CHART_HEIGHT}
+          ariaLabel="Sessions by source"
+          idPrefix="stats-source"
+          definition={source?.definition}
+          empty="No sessions."
+        />
+        <ChartPanel
+          title="By model"
+          hint={
+            model && s.byModel.length > model.rows.length
+              ? `Sessions per model (top ${model.rows.length} of ${s.byModel.length}).`
+              : 'Sessions per model.'
+          }
+          height={CHART_HEIGHT}
+          ariaLabel="Sessions by model"
+          idPrefix="stats-model"
+          definition={model?.definition}
+          empty="No model metadata recorded."
+        />
+        <ChartPanel
+          title="Sessions per day"
+          hint={`Daily session counts, tinted by month (${formatNumber(s.byDay.length)} days, ${
+            daily?.months.length ?? 0
+          } months).`}
+          height={CHART_HEIGHT}
+          ariaLabel="Sessions per day"
+          idPrefix="stats-day"
+          definition={daily?.definition}
+          empty="No sessions."
+        />
+      </div>
     </div>
+  );
+}
+
+function ChartPanel({
+  title,
+  hint,
+  height,
+  ariaLabel,
+  idPrefix,
+  definition,
+  empty,
+}: {
+  title: string;
+  hint: string;
+  height: number;
+  ariaLabel: string;
+  idPrefix: string;
+  /** Chart definition from StatsCharts; typed per-row there, erased here. */
+  definition: unknown;
+  empty: string;
+}) {
+  return (
+    <Panel className="flex min-w-0 flex-col">
+      <h2 className="text-base font-semibold">{title}</h2>
+      <p className="atrain-muted mt-0.5 text-xs">{hint}</p>
+      {definition ? (
+        <div className="atrain-chart mt-3 min-w-0" style={{ height }}>
+          <Chart
+            definition={definition as React.ComponentProps<typeof Chart>['definition']}
+            height={height}
+            ariaLabel={ariaLabel}
+            idPrefix={idPrefix}
+          />
+        </div>
+      ) : (
+        <p className="atrain-muted mt-2 text-sm">{empty}</p>
+      )}
+    </Panel>
   );
 }

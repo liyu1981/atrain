@@ -9,19 +9,32 @@ import { tooltip } from '@tanstack/charts/tooltip';
 import { formatCompact, formatNumber, formatUsd } from '~/utils/format';
 import type { Stats } from '~/db/queries';
 
-/** Tooltip rows shared by the bar charts: sessions first, then the extras. */
-const tooltipItems = (extra: (point: { datum: Record<string, unknown> }) => string | null) => [
-  { channel: 'y' as const, label: 'category' },
-  { label: 'sessions', text: (point: { datum: Record<string, unknown> }) => formatNumber(Number(point.datum.sessions ?? 0)) },
-  { label: 'detail', text: extra },
-  { label: 'cost', text: (point: { datum: Record<string, unknown> }) => formatUsd(Number(point.datum.cost ?? 0)) },
-];
+/**
+ * Categorical palette: mid-tone and evenly weighted so every entry stays
+ * legible on both the light (#f8fafc) and dark (#080c14) page backgrounds.
+ * Ordered to avoid two similar hues next to each other.
+ */
+const PALETTE = [
+  '#6366f1', // indigo
+  '#14b8a6', // teal
+  '#f59e0b', // amber
+  '#ec4899', // pink
+  '#0ea5e9', // sky
+  '#a3e635', // lime
+  '#8b5cf6', // violet
+  '#f43f5e', // rose
+  '#22c55e', // green
+  '#eab308', // yellow
+] as const;
+
+const swatch = (i: number) => PALETTE[i % PALETTE.length];
 
 export interface SourceRow {
   label: string;
   sessions: number;
   messages: number;
   cost: number;
+  swatch: string;
 }
 
 export interface ModelRow {
@@ -29,29 +42,36 @@ export interface ModelRow {
   sessions: number;
   total_tokens: number;
   cost: number;
+  swatch: string;
 }
 
 export interface DayRow {
   label: string;
+  /** YYYY-MM, used to tint each day's bar by month. */
+  month: string;
   sessions: number;
   cost: number;
+  swatch: string;
 }
+
+const BAR_RADIUS = 3;
 
 /** Sessions by source (horizontal bars: the labels read better that way). */
 export function useSourceStats(stats: Stats | undefined) {
   return useMemo(() => {
     if (!stats || stats.bySource.length === 0) return null;
-    const rows: SourceRow[] = stats.bySource.map((r) => ({
+    const rows: SourceRow[] = stats.bySource.map((r, i) => ({
       label: r.source_kind,
       sessions: r.sessions,
       messages: r.messages,
       cost: r.cost,
+      swatch: swatch(i),
     }));
     const definition = defineChart({
-      marks: [barX(rows, { x: 'sessions', y: 'label', inset: 2 })],
+      marks: [barX(rows, { x: 'sessions', y: 'label', inset: 2, radius: BAR_RADIUS, fill: (d) => d.swatch })],
       scales: {
         x: { scale: scaleLinear, nice: true, grid: true },
-        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.2) },
+        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.24) },
       },
       tooltip: {
         use: tooltip,
@@ -68,23 +88,24 @@ export function useSourceStats(stats: Stats | undefined) {
 }
 
 /** Sessions by model, busiest first, capped so the axis stays readable. */
-export function useModelStats(stats: Stats | undefined, limit = 12) {
+export function useModelStats(stats: Stats | undefined, limit = 10) {
   return useMemo(() => {
     if (!stats || stats.byModel.length === 0) return null;
     const rows: ModelRow[] = [...stats.byModel]
       .sort((a, b) => b.sessions - a.sessions)
       .slice(0, limit)
-      .map((r) => ({
+      .map((r, i) => ({
         label: `${r.model_id ?? 'unknown'}${r.provider ? ` · ${r.provider}` : ''}`,
         sessions: r.sessions,
         total_tokens: r.total_tokens,
         cost: r.cost,
+        swatch: swatch(i),
       }));
     const definition = defineChart({
-      marks: [barX(rows, { x: 'sessions', y: 'label', inset: 2 })],
+      marks: [barX(rows, { x: 'sessions', y: 'label', inset: 2, radius: BAR_RADIUS, fill: (d) => d.swatch })],
       scales: {
         x: { scale: scaleLinear, nice: true, grid: true },
-        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.2) },
+        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.24) },
       },
       tooltip: {
         use: tooltip,
@@ -100,17 +121,26 @@ export function useModelStats(stats: Stats | undefined, limit = 12) {
   }, [stats, limit]);
 }
 
-/** Sessions per day (vertical bars over the calendar order). */
+/**
+ * Sessions per day (vertical bars). Bars are tinted by month so a long archive
+ * still reads as distinct blocks of time rather than one flat column.
+ */
 export function useDailyStats(stats: Stats | undefined) {
   return useMemo(() => {
     if (!stats || stats.byDay.length === 0) return null;
+    const months = [...new Set(stats.byDay.map((r) => r.day.slice(0, 7)))];
+    const monthSwatch = new Map(months.map((m, i) => [m, swatch(i)]));
     const rows: DayRow[] = stats.byDay.map((r) => ({
       label: r.day,
+      month: r.day.slice(0, 7),
       sessions: r.sessions,
       cost: r.cost,
+      swatch: monthSwatch.get(r.day.slice(0, 7)) ?? swatch(0),
     }));
     const definition = defineChart({
-      marks: [barY(rows, { x: 'label', y: 'sessions' })],
+      marks: [
+        barY(rows, { x: 'label', y: 'sessions', radius: BAR_RADIUS, fill: (d) => d.swatch }),
+      ],
       scales: {
         x: {
           scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.25),
@@ -123,11 +153,12 @@ export function useDailyStats(stats: Stats | undefined) {
         use: tooltip,
         items: [
           { channel: 'x' },
+          { id: 'month', label: 'month', text: (p) => p.datum.month },
           { id: 'sessions', label: 'sessions', text: (p) => formatNumber(p.datum.sessions) },
           { id: 'cost', label: 'cost', text: (p) => formatUsd(p.datum.cost) },
         ],
       },
     });
-    return { rows, definition };
+    return { rows, definition, months };
   }, [stats]);
 }
