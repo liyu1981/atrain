@@ -1,6 +1,8 @@
 // Public-GitHub archive fetching using raw.githubusercontent.com +
 // media.githubusercontent.com (both CORS-open; verified in plan §5).
-// No GitHub API calls and no auth: 'HEAD' resolves the default branch.
+// No auth: 'HEAD' resolves the default branch. The only GitHub API call is
+// fetchLatestCommitSha (unauthenticated, public repos), used by the home
+// page's Update button.
 export interface RepoRef {
   owner: string;
   repo: string;
@@ -51,6 +53,29 @@ export function mediaUrl(r: RepoRef, path: string): string {
   return `https://media.githubusercontent.com/media/${encodeURIComponent(
     r.owner,
   )}/${encodeURIComponent(r.repo)}/${encodeURIComponent(r.ref)}/${p}`;
+}
+
+/** Latest commit sha on the default branch (unauthenticated public API). */
+export async function fetchLatestCommitSha(
+  owner: string,
+  repo: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+    repo,
+  )}/commits?per_page=1`;
+  const res = await fetch(url, { signal, headers: { Accept: 'application/vnd.github+json' } });
+  if (!res.ok) {
+    throw new Error(`fetch latest commit for ${owner}/${repo}: HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as unknown;
+  const first = Array.isArray(data) ? data[0] : null;
+  const sha =
+    first && typeof first === 'object' && 'sha' in first
+      ? String((first as { sha?: unknown }).sha)
+      : null;
+  if (!sha) throw new Error(`fetch latest commit for ${owner}/${repo}: empty response`);
+  return sha;
 }
 
 export class NotFoundError extends Error {

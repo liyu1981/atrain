@@ -82,6 +82,11 @@ function ArchiveRoute() {
   const deepLinkHandled = useRef<string | null>(null);
   useEffect(() => {
     if (!repoRef || !ref || repos.isLoading || cached) return;
+    // Online: stay and let the sync below download this ref (fresh Load from
+    // home, Update button, or a deep link — all reuse the same flow).
+    // Offline: bounce home with the repo prefilled so the user can pick a
+    // cached archive instead.
+    if (online) return;
     const key = `${repoRef.owner}/${repoRef.repo}@${ref}`;
     if (deepLinkHandled.current === key) return;
     deepLinkHandled.current = key;
@@ -91,7 +96,7 @@ function ArchiveRoute() {
       `Not cached yet: ${repoRef.owner}/${repoRef.repo}@${ref} is prefilled below — press Load to download it.`,
     );
     navigate({ to: '/', replace: true });
-  }, [repoRef, ref, repos.isLoading, cached, sp.repo, navigate, setInput, setRepoRef, setHomeNotice]);
+  }, [repoRef, ref, repos.isLoading, cached, online, sp.repo, navigate, setInput, setRepoRef, setHomeNotice]);
 
   const key = repoRef ? archiveKey(repoRef.owner, repoRef.repo, repoRef.ref) : '';
 
@@ -113,6 +118,21 @@ function ArchiveRoute() {
       setEpoch((n) => n + 1);
       queryClient.invalidateQueries({ queryKey: ['db', key] });
       queryClient.invalidateQueries({ queryKey: ['local-repos'] });
+      // Update flow: the URL carried a stale ref to replace — drop that cache
+      // now that the new one is synced, then clean the param out of the URL.
+      if (repoRef && sp.replace && sp.replace !== repoRef.ref) {
+        const stale = sp.replace;
+        void RepoStore.delete(repoRef.owner, repoRef.repo, stale)
+          .catch(() => {})
+          .then(() => {
+            queryClient.invalidateQueries({ queryKey: ['local-repos'] });
+            navigate({
+              to: '/r',
+              search: (prev) => ({ ...prev, replace: undefined }),
+              replace: true,
+            });
+          });
+      }
     },
     onError: (err) => {
       setProgress(null);
@@ -196,27 +216,47 @@ function ArchiveRoute() {
 
   const error = localQuery.error ?? (archive ? null : syncMutation.error);
 
-  // Redirecting home, or waiting for the cache decision / OPFS open.
-  if (!repoRef || !ref || !cached || (localQuery.isLoading && !archive)) {
+  // Redirecting home, or waiting for the first paint of archive data.
+  if (!repoRef || !ref) {
+    return (
+      <Panel>
+        <h2 className="font-semibold">Opening archive…</h2>
+        <LoadingPanel label="Checking the local cache…" />
+      </Panel>
+    );
+  }
+  if (!archive) {
+    if (syncError) {
+      return (
+        <ErrorPanel title={`Cannot open ${owner}/${repo}@${ref}`} error={syncError}>
+          <Link to="/" className="text-sm underline">
+            Back to repo picker
+          </Link>
+        </ErrorPanel>
+      );
+    }
     return (
       <Panel>
         <h2 className="font-semibold">
           Opening {owner}/{repo}@{ref}
         </h2>
-        <LoadingPanel label={cached ? 'Opening archive…' : 'Checking the local cache…'} />
+        {!cached && !online ? (
+          <LoadingPanel label="You are offline and this archive is not cached — returning to the repo picker…" />
+        ) : cached ? (
+          <LoadingPanel label="Opening archive…" />
+        ) : (
+          // Not cached yet (online): show the download/verify progress while
+          // the sync runs.
+          <SyncBanner owner={owner!} repo={repo!} />
+        )}
       </Panel>
     );
   }
-  if (!archive || !value) {
+  if (!value) {
     return (
       <ErrorPanel
         title={`Cannot open ${owner}/${repo}@${ref}`}
-        error={
-          error ??
-          (online
-            ? 'No archive data available — check the repository contains an atrain/ folder.'
-            : 'You are offline and this archive is not cached in OPFS yet.')
-        }
+        error={error ?? 'No archive data available — check the repository contains an atrain/ folder.'}
       >
         <Link to="/" className="text-sm underline">
           Back to repo picker

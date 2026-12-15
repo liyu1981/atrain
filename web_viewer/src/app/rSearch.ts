@@ -10,6 +10,11 @@ export interface RSearch {
   repo?: string;
   /** Archive ref — a specific hash from the cache. */
   ref?: string;
+  /**
+   * Update flow: a stale ref to evict once the sync of `ref` succeeds (set by
+   * the home page's Update button), then dropped from the URL.
+   */
+  replace?: string;
   tab?: ArchiveTab;
   // sessions tab
   /** Open session id (right pane); absent = "pick a session". */
@@ -44,6 +49,7 @@ export function parseRSearch(search: Record<string, unknown>): RSearch {
   return {
     repo: str(search.repo) || undefined,
     ref: str(search.ref) || undefined,
+    replace: str(search.replace) || undefined,
     tab: ARCHIVE_TABS.includes(tab) ? tab : 'dashboard',
     session: str(search.session) || undefined,
     source: str(search.source),

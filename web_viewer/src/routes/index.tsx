@@ -4,7 +4,7 @@ import { useAtom } from 'jotai';
 import { useEffect, useState } from 'react';
 import { homeNoticeAtom, onlineAtom, repoInputAtom, repoRefAtom } from '~/app/atoms';
 import { evictRepo } from '~/app/archive';
-import { parseRepoInput } from '~/github/github';
+import { fetchLatestCommitSha, parseRepoInput } from '~/github/github';
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
 import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
@@ -122,56 +122,100 @@ function Home() {
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
             {cached.map((m) => (
-              <li
+              <CachedRepoRow
                 key={`${m.owner}/${m.repo}@${m.ref}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
-                style={{ borderColor: 'var(--atrain-border)' }}
-              >
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate({
-                        to: '/r',
-                        search: { repo: `${m.owner}/${m.repo}`, ref: m.ref },
-                      })
-                    }
-                    className="font-medium underline-offset-2 hover:underline"
-                  >
-                    {m.owner}/{m.repo}
-                  </button>
-                  <div className="atrain-muted text-xs">
-                    ref {m.ref} · last synced {formatTimestamp(m.lastSyncAt)}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="filled"
-                    onClick={() =>
-                      navigate({
-                        to: '/r',
-                        search: { repo: `${m.owner}/${m.repo}`, ref: m.ref },
-                      })
-                    }
-                  >
-                    Open
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="glass"
-                    destructive
-                    loading={evict.isPending}
-                    onClick={() => evict.mutate(m)}
-                  >
-                    Evict
-                  </Button>
-                </div>
-              </li>
+                meta={m}
+                evicting={evict.isPending}
+                onEvict={() => evict.mutate(m)}
+              />
             ))}
           </ul>
         )}
       </Panel>
     </div>
+  );
+}
+
+/** One cached-repo row: open it, update it to the latest commit, or evict. */
+function CachedRepoRow({
+  meta,
+  evicting,
+  onEvict,
+}: {
+  meta: RepoMeta;
+  evicting: boolean;
+  onEvict: () => void;
+}) {
+  const navigate = useNavigate();
+  const [online] = useAtom(onlineAtom);
+  const [updating, setUpdating] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const open = () =>
+    navigate({ to: '/r', search: { repo: `${meta.owner}/${meta.repo}`, ref: meta.ref } });
+
+  const update = async () => {
+    setUpdating(true);
+    setMsg(null);
+    try {
+      const sha = await fetchLatestCommitSha(meta.owner, meta.repo);
+      if (sha === meta.ref) {
+        setMsg('Already up to date.');
+        setUpdating(false);
+        return;
+      }
+      // Reuse the normal load/sync flow for the latest commit; `replace` makes
+      // /r evict this (now stale) cache once the sync succeeds.
+      navigate({
+        to: '/r',
+        search: { repo: `${meta.owner}/${meta.repo}`, ref: sha, replace: meta.ref },
+      });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : String(err));
+      setUpdating(false);
+    }
+  };
+
+  return (
+    <li
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+      style={{ borderColor: 'var(--atrain-border)' }}
+    >
+      <div className="min-w-0">
+        <button
+          type="button"
+          onClick={open}
+          className="font-medium underline-offset-2 hover:underline"
+        >
+          {meta.owner}/{meta.repo}
+        </button>
+        <div className="atrain-muted text-xs">
+          ref {meta.ref} · last synced {formatTimestamp(meta.lastSyncAt)}
+        </div>
+        {msg ? <div className="mt-0.5 text-xs text-amber-600">{msg}</div> : null}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="filled" onClick={open}>
+          Open
+        </Button>
+        <Button
+          size="sm"
+          variant="glass"
+          loading={updating}
+          disabled={!online}
+          title={
+            online
+              ? 'Sync this repo to its latest commit (replaces the cached ref)'
+              : 'Offline — cannot check GitHub'
+          }
+          onClick={() => void update()}
+        >
+          Update
+        </Button>
+        <Button size="sm" variant="glass" destructive loading={evicting} onClick={onEvict}>
+          Evict
+        </Button>
+      </div>
+    </li>
   );
 }
