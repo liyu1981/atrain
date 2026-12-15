@@ -14,6 +14,15 @@ export const syncErrorAtom = atom<string | null>(null);
 /** Repo picker text input. */
 export const repoInputAtom = atom('');
 
+/**
+ * Ref pinned alongside `repoInputAtom` by a `/?repo=…&ref=…` deep link that
+ * was not cached; the Load button uses it instead of the input's own ref.
+ */
+export const repoRefAtom = atom<string | null>(null);
+
+/** One-shot notice shown on the home page (set by a /r deep-link bounce). */
+export const homeNoticeAtom = atom<string | null>(null);
+
 /** Active archive catalogs snapshot (sessions catalog, index, toml). */
 export const catalogsAtom = atom<ArchiveCatalogs | null>(null);
 

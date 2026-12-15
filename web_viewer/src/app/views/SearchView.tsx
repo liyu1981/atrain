@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+// Search tab of the /r viewer: FTS5 over message parts.
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useDbQuery } from '~/app/hooks';
 import { useArchiveContext } from '~/app/context';
@@ -9,67 +10,43 @@ import { SearchField, Select } from 'glisse';
 import { HighlightSnippet } from '~/components/HighlightSnippet';
 import { ErrorPanel } from '~/components/States';
 
-interface SearchParams {
-  ref: string;
-  q: string;
-  source: string;
-  role: string;
-  kind: string;
-  page: number;
-}
-
 const PAGE_SIZE = 25;
 
-export const Route = createFileRoute('/r/$owner/$repo/search')({
-  validateSearch: (search: Record<string, unknown>): SearchParams => ({
-    ref: typeof search.ref === 'string' && search.ref ? search.ref : 'HEAD',
-    q: typeof search.q === 'string' ? search.q : '',
-    source: typeof search.source === 'string' ? search.source : '',
-    role: typeof search.role === 'string' ? search.role : '',
-    kind: typeof search.kind === 'string' ? search.kind : '',
-    page: Number.isFinite(Number(search.page)) && Number(search.page) > 0 ? Number(search.page) : 0,
-  }),
-  component: SearchView,
-});
-
-function SearchView() {
-  const sp = Route.useSearch();
-  const { owner, repo } = Route.useParams();
+export function SearchView() {
+  const sp = useSearch({ from: '/r' });
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
-  const [draft, setDraft] = useState(sp.q);
+  const [draft, setDraft] = useState(sp.q ?? '');
 
-  useEffect(() => setDraft(sp.q), [sp.q]);
+  useEffect(() => setDraft(sp.q ?? ''), [sp.q]);
+
+  const q = sp.q ?? '';
+  const source = sp.source ?? '';
+  const role = sp.role ?? '';
+  const kind = sp.kind ?? '';
+  const page = sp.page ?? 0;
 
   const hits = useDbQuery(
-    `search:${JSON.stringify({ q: sp.q, source: sp.source, role: sp.role, kind: sp.kind, page: sp.page })}`,
+    `search:${JSON.stringify({ q, source, role, kind, page })}`,
     (db) =>
       searchParts(db, {
-        query: sp.q,
-        source_kind: sp.source || undefined,
-        role: sp.role || undefined,
-        kind: sp.kind || undefined,
+        query: q,
+        source_kind: source || undefined,
+        role: role || undefined,
+        kind: kind || undefined,
         limit: PAGE_SIZE,
-        offset: sp.page * PAGE_SIZE,
+        offset: page * PAGE_SIZE,
       }),
-    { enabled: sp.q.trim().length > 0 },
+    { enabled: q.trim().length > 0 },
   );
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    navigate({
-      to: '/r/$owner/$repo/search',
-      params: { owner, repo },
-      search: (prev) => ({ ...(prev as SearchParams), ref: sp.ref, q: draft, page: 0 }),
-    });
+    navigate({ to: '/r', search: (prev) => ({ ...prev, q: draft, page: 0 }) });
   };
 
-  const setParam = (patch: Partial<SearchParams>) => {
-    navigate({
-      to: '/r/$owner/$repo/search',
-      params: { owner, repo },
-      search: (prev) => ({ ...(prev as SearchParams), ...patch, page: 0 }),
-    });
+  const setParam = (patch: Record<string, unknown>) => {
+    navigate({ to: '/r', search: (prev) => ({ ...prev, ...patch, page: 0 }) });
   };
 
   const rows = hits.data ?? [];
@@ -103,7 +80,7 @@ function SearchView() {
                   .filter((v, i, a) => v && a.indexOf(v) === i)
                   .map((v) => ({ value: v, label: v })),
               ]}
-              value={sp.source}
+              value={source}
               onValueChange={(v) => setParam({ source: v })}
             />
           </div>
@@ -119,7 +96,7 @@ function SearchView() {
                 { value: 'system', label: 'system' },
                 { value: 'tool_result', label: 'tool_result' },
               ]}
-              value={sp.role}
+              value={role}
               onValueChange={(v) => setParam({ role: v })}
             />
           </div>
@@ -136,7 +113,7 @@ function SearchView() {
                 { value: 'tool_result', label: 'tool_result' },
                 { value: 'image', label: 'image' },
               ]}
-              value={sp.kind}
+              value={kind}
               onValueChange={(v) => setParam({ kind: v })}
             />
           </div>
@@ -147,7 +124,7 @@ function SearchView() {
         </p>
       </Panel>
 
-      {!sp.q.trim() ? (
+      {!q.trim() ? (
         <Panel className="atrain-muted text-sm">
           Type a query above to search message parts across the archive.
         </Panel>
@@ -157,7 +134,7 @@ function SearchView() {
         <ErrorPanel title="Search failed" error={hits.error} />
       ) : rows.length === 0 ? (
         <Panel className="atrain-muted text-sm">
-          No matches for <code className="atrain-mono">{sp.q}</code>.
+          No matches for <code className="atrain-mono">{q}</code>.
         </Panel>
       ) : (
         <Panel className="p-2">
@@ -190,14 +167,22 @@ function SearchView() {
                     <span className="truncate font-medium">{h.session_title}</span>
                   ) : null}
                   <a
-                    href={`/r/${owner}/${repo}/sessions/${h.session_id}?ref=${encodeURIComponent(sp.ref)}`}
+                    href={`/r?repo=${encodeURIComponent(sp.repo ?? '')}&ref=${encodeURIComponent(sp.ref ?? '')}&tab=sessions&session=${encodeURIComponent(h.session_id)}`}
                     className="underline"
                     onClick={(e) => {
                       e.preventDefault();
                       navigate({
-                        to: '/r/$owner/$repo/sessions/$sessionId',
-                        params: { owner, repo, sessionId: h.session_id },
-                        search: { ref: sp.ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' },
+                        to: '/r',
+                        search: {
+                          tab: 'sessions',
+                          session: h.session_id,
+                          source: '',
+                          project: '',
+                          agent: '',
+                          provider: '',
+                          page: 0,
+                          stab: 'messages',
+                        },
                       });
                     }}
                   >
@@ -211,32 +196,20 @@ function SearchView() {
             <Button
               size="sm"
               variant="glass"
-              disabled={sp.page <= 0}
-              onClick={() =>
-                navigate({
-                  to: '/r/$owner/$repo/search',
-                  params: { owner, repo },
-                  search: (prev) => ({ ...(prev as SearchParams), page: Math.max(0, sp.page - 1) }),
-                })
-              }
+              disabled={page <= 0}
+              onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, page: Math.max(0, page - 1) }) })}
             >
               ← Previous
             </Button>
             <span className="atrain-muted text-xs">
-              page {sp.page + 1}
+              page {page + 1}
               {rows.length === PAGE_SIZE ? '' : ' (last page)'}
             </span>
             <Button
               size="sm"
               variant="glass"
               disabled={rows.length < PAGE_SIZE}
-              onClick={() =>
-                navigate({
-                  to: '/r/$owner/$repo/search',
-                  params: { owner, repo },
-                  search: (prev) => ({ ...(prev as SearchParams), page: sp.page + 1 }),
-                })
-              }
+              onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, page: page + 1 }) })}
             >
               Next →
             </Button>

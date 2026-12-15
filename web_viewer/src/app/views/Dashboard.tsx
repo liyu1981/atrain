@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+// Dashboard tab of the /r viewer.
+import { useNavigate } from '@tanstack/react-router';
 import { useDbQuery } from '~/app/hooks';
 import { useArchiveContext } from '~/app/context';
 import { getOverview, listShards } from '~/db/queries';
@@ -7,11 +8,8 @@ import { Panel } from '~/components/Glass';
 import { StatCard } from '~/components/StatCard';
 import { LoadingPanel, ErrorPanel } from '~/components/States';
 
-export const Route = createFileRoute('/r/$owner/$repo/')({
-  component: Dashboard,
-});
-
-function Dashboard() {
+export function DashboardView() {
+  const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const overview = useDbQuery('overview', getOverview);
   const shards = useDbQuery('shards', listShards);
@@ -56,14 +54,26 @@ function Dashboard() {
       <Panel>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Shards</h2>
-          <Link
-            to="/r/$owner/$repo/sessions"
-            params={{ owner: archive.owner, repo: archive.repo }}
-            search={{ ref: archive.ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' }}
+          <button
+            type="button"
+            onClick={() =>
+              navigate({
+                to: '/r',
+                search: {
+                  tab: 'sessions',
+                  source: '',
+                  project: '',
+                  agent: '',
+                  provider: '',
+                  page: 0,
+                  stab: 'messages',
+                },
+              })
+            }
             className="text-sm underline"
           >
             Browse sessions →
-          </Link>
+          </button>
         </div>
         {shards.isLoading ? (
           <p className="atrain-muted mt-2 text-sm">Loading…</p>

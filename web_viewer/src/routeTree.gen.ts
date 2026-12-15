@@ -10,119 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ROwnerRepoRouteImport } from './routes/r.$owner.$repo'
-import { Route as ROwnerRepoIndexRouteImport } from './routes/r.$owner.$repo.index'
-import { Route as ROwnerRepoSearchRouteImport } from './routes/r.$owner.$repo.search'
-import { Route as ROwnerRepoSessionsRouteImport } from './routes/r.$owner.$repo.sessions'
-import { Route as ROwnerRepoStatsRouteImport } from './routes/r.$owner.$repo.stats'
-import { Route as ROwnerRepoSessionsIndexRouteImport } from './routes/r.$owner.$repo.sessions.index'
-import { Route as ROwnerRepoSessionsSessionIdRouteImport } from './routes/r.$owner.$repo.sessions.$sessionId'
+import { Route as RRouteImport } from './routes/r'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ROwnerRepoRoute = ROwnerRepoRouteImport.update({
-  id: '/r/$owner/$repo',
-  path: '/r/$owner/$repo',
+const RRoute = RRouteImport.update({
+  id: '/r',
+  path: '/r',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ROwnerRepoIndexRoute = ROwnerRepoIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ROwnerRepoRoute,
-} as any)
-const ROwnerRepoSearchRoute = ROwnerRepoSearchRouteImport.update({
-  id: '/search',
-  path: '/search',
-  getParentRoute: () => ROwnerRepoRoute,
-} as any)
-const ROwnerRepoSessionsRoute = ROwnerRepoSessionsRouteImport.update({
-  id: '/sessions',
-  path: '/sessions',
-  getParentRoute: () => ROwnerRepoRoute,
-} as any)
-const ROwnerRepoStatsRoute = ROwnerRepoStatsRouteImport.update({
-  id: '/stats',
-  path: '/stats',
-  getParentRoute: () => ROwnerRepoRoute,
-} as any)
-const ROwnerRepoSessionsIndexRoute = ROwnerRepoSessionsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ROwnerRepoSessionsRoute,
-} as any)
-const ROwnerRepoSessionsSessionIdRoute =
-  ROwnerRepoSessionsSessionIdRouteImport.update({
-    id: '/$sessionId',
-    path: '/$sessionId',
-    getParentRoute: () => ROwnerRepoSessionsRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/r/$owner/$repo': typeof ROwnerRepoRouteWithChildren
-  '/r/$owner/$repo/search': typeof ROwnerRepoSearchRoute
-  '/r/$owner/$repo/sessions': typeof ROwnerRepoSessionsRouteWithChildren
-  '/r/$owner/$repo/stats': typeof ROwnerRepoStatsRoute
-  '/r/$owner/$repo/': typeof ROwnerRepoIndexRoute
-  '/r/$owner/$repo/sessions/$sessionId': typeof ROwnerRepoSessionsSessionIdRoute
-  '/r/$owner/$repo/sessions/': typeof ROwnerRepoSessionsIndexRoute
+  '/r': typeof RRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/r/$owner/$repo/search': typeof ROwnerRepoSearchRoute
-  '/r/$owner/$repo/stats': typeof ROwnerRepoStatsRoute
-  '/r/$owner/$repo': typeof ROwnerRepoIndexRoute
-  '/r/$owner/$repo/sessions/$sessionId': typeof ROwnerRepoSessionsSessionIdRoute
-  '/r/$owner/$repo/sessions': typeof ROwnerRepoSessionsIndexRoute
+  '/r': typeof RRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/r/$owner/$repo': typeof ROwnerRepoRouteWithChildren
-  '/r/$owner/$repo/search': typeof ROwnerRepoSearchRoute
-  '/r/$owner/$repo/sessions': typeof ROwnerRepoSessionsRouteWithChildren
-  '/r/$owner/$repo/stats': typeof ROwnerRepoStatsRoute
-  '/r/$owner/$repo/': typeof ROwnerRepoIndexRoute
-  '/r/$owner/$repo/sessions/$sessionId': typeof ROwnerRepoSessionsSessionIdRoute
-  '/r/$owner/$repo/sessions/': typeof ROwnerRepoSessionsIndexRoute
+  '/r': typeof RRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/r/$owner/$repo'
-    | '/r/$owner/$repo/search'
-    | '/r/$owner/$repo/sessions'
-    | '/r/$owner/$repo/stats'
-    | '/r/$owner/$repo/'
-    | '/r/$owner/$repo/sessions/$sessionId'
-    | '/r/$owner/$repo/sessions/'
+  fullPaths: '/' | '/r'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/r/$owner/$repo/search'
-    | '/r/$owner/$repo/stats'
-    | '/r/$owner/$repo'
-    | '/r/$owner/$repo/sessions/$sessionId'
-    | '/r/$owner/$repo/sessions'
-  id:
-    | '__root__'
-    | '/'
-    | '/r/$owner/$repo'
-    | '/r/$owner/$repo/search'
-    | '/r/$owner/$repo/sessions'
-    | '/r/$owner/$repo/stats'
-    | '/r/$owner/$repo/'
-    | '/r/$owner/$repo/sessions/$sessionId'
-    | '/r/$owner/$repo/sessions/'
+  to: '/' | '/r'
+  id: '__root__' | '/' | '/r'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ROwnerRepoRoute: typeof ROwnerRepoRouteWithChildren
+  RRoute: typeof RRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -134,92 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/r/$owner/$repo': {
-      id: '/r/$owner/$repo'
-      path: '/r/$owner/$repo'
-      fullPath: '/r/$owner/$repo'
-      preLoaderRoute: typeof ROwnerRepoRouteImport
+    '/r': {
+      id: '/r'
+      path: '/r'
+      fullPath: '/r'
+      preLoaderRoute: typeof RRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/r/$owner/$repo/': {
-      id: '/r/$owner/$repo/'
-      path: '/'
-      fullPath: '/r/$owner/$repo/'
-      preLoaderRoute: typeof ROwnerRepoIndexRouteImport
-      parentRoute: typeof ROwnerRepoRoute
-    }
-    '/r/$owner/$repo/search': {
-      id: '/r/$owner/$repo/search'
-      path: '/search'
-      fullPath: '/r/$owner/$repo/search'
-      preLoaderRoute: typeof ROwnerRepoSearchRouteImport
-      parentRoute: typeof ROwnerRepoRoute
-    }
-    '/r/$owner/$repo/sessions': {
-      id: '/r/$owner/$repo/sessions'
-      path: '/sessions'
-      fullPath: '/r/$owner/$repo/sessions'
-      preLoaderRoute: typeof ROwnerRepoSessionsRouteImport
-      parentRoute: typeof ROwnerRepoRoute
-    }
-    '/r/$owner/$repo/stats': {
-      id: '/r/$owner/$repo/stats'
-      path: '/stats'
-      fullPath: '/r/$owner/$repo/stats'
-      preLoaderRoute: typeof ROwnerRepoStatsRouteImport
-      parentRoute: typeof ROwnerRepoRoute
-    }
-    '/r/$owner/$repo/sessions/': {
-      id: '/r/$owner/$repo/sessions/'
-      path: '/'
-      fullPath: '/r/$owner/$repo/sessions/'
-      preLoaderRoute: typeof ROwnerRepoSessionsIndexRouteImport
-      parentRoute: typeof ROwnerRepoSessionsRoute
-    }
-    '/r/$owner/$repo/sessions/$sessionId': {
-      id: '/r/$owner/$repo/sessions/$sessionId'
-      path: '/$sessionId'
-      fullPath: '/r/$owner/$repo/sessions/$sessionId'
-      preLoaderRoute: typeof ROwnerRepoSessionsSessionIdRouteImport
-      parentRoute: typeof ROwnerRepoSessionsRoute
     }
   }
 }
 
-interface ROwnerRepoSessionsRouteChildren {
-  ROwnerRepoSessionsSessionIdRoute: typeof ROwnerRepoSessionsSessionIdRoute
-  ROwnerRepoSessionsIndexRoute: typeof ROwnerRepoSessionsIndexRoute
-}
-
-const ROwnerRepoSessionsRouteChildren: ROwnerRepoSessionsRouteChildren = {
-  ROwnerRepoSessionsSessionIdRoute: ROwnerRepoSessionsSessionIdRoute,
-  ROwnerRepoSessionsIndexRoute: ROwnerRepoSessionsIndexRoute,
-}
-
-const ROwnerRepoSessionsRouteWithChildren =
-  ROwnerRepoSessionsRoute._addFileChildren(ROwnerRepoSessionsRouteChildren)
-
-interface ROwnerRepoRouteChildren {
-  ROwnerRepoSearchRoute: typeof ROwnerRepoSearchRoute
-  ROwnerRepoSessionsRoute: typeof ROwnerRepoSessionsRouteWithChildren
-  ROwnerRepoStatsRoute: typeof ROwnerRepoStatsRoute
-  ROwnerRepoIndexRoute: typeof ROwnerRepoIndexRoute
-}
-
-const ROwnerRepoRouteChildren: ROwnerRepoRouteChildren = {
-  ROwnerRepoSearchRoute: ROwnerRepoSearchRoute,
-  ROwnerRepoSessionsRoute: ROwnerRepoSessionsRouteWithChildren,
-  ROwnerRepoStatsRoute: ROwnerRepoStatsRoute,
-  ROwnerRepoIndexRoute: ROwnerRepoIndexRoute,
-}
-
-const ROwnerRepoRouteWithChildren = ROwnerRepoRoute._addFileChildren(
-  ROwnerRepoRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ROwnerRepoRoute: ROwnerRepoRouteWithChildren,
+  RRoute: RRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

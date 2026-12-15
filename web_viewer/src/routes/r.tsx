@@ -1,58 +1,112 @@
-import {
-  createFileRoute,
-  Link,
-  Outlet,
-  useNavigate,
-  useParams,
-  useRouterState,
-  useSearch,
-} from '@tanstack/react-router';
+// The one and only archive URL: /r?repo=<owner/repo or GitHub URL>&ref=<hash>
+// Everything else (tab, open session, filters, paging) rides along as query
+// params, so any view is a single shareable link.
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { useEffect, useMemo, useState } from 'react';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveContext } from '~/app/context';
 import { archiveKey, openLocal, runSync, type ActiveArchive } from '~/app/archive';
-import { onlineAtom, syncErrorAtom, syncProgressAtom } from '~/app/atoms';
+import {
+  homeNoticeAtom,
+  onlineAtom,
+  repoInputAtom,
+  repoRefAtom,
+  syncErrorAtom,
+  syncProgressAtom,
+} from '~/app/atoms';
+import { parseRSearch, type ArchiveTab } from '~/app/rSearch';
+import { parseRepoInput } from '~/github/github';
+import { RepoStore } from '~/storage/repoStore';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
 import { formatBytes, shortId } from '~/utils/format';
 import type { DownloadRow } from '~/sync/sync';
 import { SegmentedControl } from 'glisse';
+import { DashboardView } from '~/app/views/Dashboard';
+import { SessionViewer } from '~/app/views/SessionViewer';
+import { SearchView } from '~/app/views/SearchView';
+import { StatsView } from '~/app/views/StatsView';
 
-export const Route = createFileRoute('/r/$owner/$repo')({
-  validateSearch: (search: Record<string, unknown>): { ref: string } => ({
-    ref: typeof search.ref === 'string' && search.ref ? search.ref : 'HEAD',
-  }),
-  component: ArchiveLayout,
+export const Route = createFileRoute('/r')({
+  validateSearch: (search: Record<string, unknown>) => parseRSearch(search),
+  component: ArchiveRoute,
 });
 
-function ArchiveLayout() {
-  const { owner, repo } = useParams({ from: '/r/$owner/$repo' });
-  const { ref } = useSearch({ from: '/r/$owner/$repo' });
+function ArchiveRoute() {
+  const sp = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const online = useAtomValue(onlineAtom);
   const syncError = useAtomValue(syncErrorAtom);
   const setProgress = useSetAtom(syncProgressAtom);
   const setSyncError = useSetAtom(syncErrorAtom);
+  const [, setInput] = useAtom(repoInputAtom);
+  const [, setRepoRef] = useAtom(repoRefAtom);
+  const setHomeNotice = useSetAtom(homeNoticeAtom);
   const [evictError, setEvictError] = useState<string | null>(null);
   const [evicting, setEvicting] = useState(false);
   const [epoch, setEpoch] = useState(0);
-  const repoRef = useMemo(() => ({ owner, repo, ref }), [owner, repo, ref]);
-  const key = archiveKey(owner, repo, ref);
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  const parsed = useMemo(() => (sp.repo ? parseRepoInput(sp.repo) : null), [sp.repo]);
+  const owner = parsed?.owner;
+  const repo = parsed?.repo;
+  const ref = sp.ref;
+  const repoRef = useMemo(
+    () => (owner && repo && ref ? { owner, repo, ref } : null),
+    [owner, repo, ref],
+  );
+
+  // No usable repo (or no ref at all): back to the home page to pick a cache.
+  useEffect(() => {
+    if (!repoRef || !ref) navigate({ to: '/', replace: true });
+  }, [repoRef, ref, navigate]);
+
+  // The cache list decides whether a deep link opens here or bounces home
+  // with the repo prefilled (see the home page's Load button).
+  const repos = useQuery({
+    queryKey: ['local-repos'],
+    queryFn: () => RepoStore.list(),
+    enabled: !!repoRef,
+    staleTime: Infinity,
+  });
+  const cached = useMemo(
+    () =>
+      repoRef && repos.data
+        ? repos.data.find(
+            (m) => m.owner === repoRef.owner && m.repo === repoRef.repo && m.ref === repoRef.ref,
+          ) ?? null
+        : null,
+    [repoRef, repos.data],
+  );
+  const deepLinkHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!repoRef || !ref || repos.isLoading || cached) return;
+    const key = `${repoRef.owner}/${repoRef.repo}@${ref}`;
+    if (deepLinkHandled.current === key) return;
+    deepLinkHandled.current = key;
+    setInput(sp.repo ?? `${repoRef.owner}/${repoRef.repo}`);
+    setRepoRef(ref);
+    setHomeNotice(
+      `Not cached yet: ${repoRef.owner}/${repoRef.repo}@${ref} is prefilled below — press Load to download it.`,
+    );
+    navigate({ to: '/', replace: true });
+  }, [repoRef, ref, repos.isLoading, cached, sp.repo, navigate, setInput, setRepoRef, setHomeNotice]);
+
+  const key = repoRef ? archiveKey(repoRef.owner, repoRef.repo, repoRef.ref) : '';
 
   // Local (OPFS) archive opens fast with no network.
   const localQuery = useQuery({
     queryKey: ['archive-local', key],
-    queryFn: () => openLocal(repoRef),
+    queryFn: () => openLocal(repoRef!),
+    enabled: !!repoRef && !!cached,
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
   });
 
   const syncMutation = useMutation({
-    mutationFn: () => runSync(repoRef, { onProgress: (p) => setProgress(p) }),
+    mutationFn: () => runSync(repoRef!, { onProgress: (p) => setProgress(p) }),
     onSuccess: () => {
       setProgress(null);
       setSyncError(null);
@@ -77,11 +131,11 @@ function ArchiveLayout() {
 
   const localArchive: ActiveArchive | null = useMemo(() => {
     const local = localQuery.data;
-    if (!local?.db) return null;
+    if (!local?.db || !repoRef) return null;
     return {
-      owner,
-      repo,
-      ref,
+      owner: repoRef.owner,
+      repo: repoRef.repo,
+      ref: repoRef.ref,
       key,
       store: local.store,
       db: local.db,
@@ -89,7 +143,7 @@ function ArchiveLayout() {
       offline: true,
       lastSyncAt: local.store.meta.lastSyncAt,
     };
-  }, [localQuery.data, owner, repo, ref, key]);
+  }, [localQuery.data, repoRef, key]);
 
   const syncedArchive = syncMutation.data ?? null;
   const archive = syncedArchive ?? localArchive;
@@ -103,31 +157,42 @@ function ArchiveLayout() {
     }
   }, [syncedArchive, localQuery.data]);
 
+  const tab: ArchiveTab = sp.tab ?? 'dashboard';
+  const goTab = (next: ArchiveTab) => {
+    navigate({
+      to: '/r',
+      search: (prev) => {
+        if (next === 'sessions')
+          return {
+            ...prev,
+            tab: next,
+            source: '',
+            project: '',
+            agent: '',
+            provider: '',
+            page: 0,
+            stab: 'messages',
+          };
+        if (next === 'search')
+          return { ...prev, tab: next, q: '', source: '', role: '', kind: '', page: 0 };
+        return { ...prev, tab: next };
+      },
+    });
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === '1')
-        navigate({ to: '/r/$owner/$repo', params: { owner, repo }, search: { ref } });
-      if (e.key === '2')
-        navigate({
-          to: '/r/$owner/$repo/sessions',
-          params: { owner, repo },
-          search: { ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' },
-        });
-      if (e.key === '3')
-        navigate({
-          to: '/r/$owner/$repo/search',
-          params: { owner, repo },
-          search: { ref, q: '', source: '', role: '', kind: '', page: 0 },
-        });
-      if (e.key === '4')
-        navigate({ to: '/r/$owner/$repo/stats', params: { owner, repo }, search: { ref } });
+      if (e.key === '1') goTab('dashboard');
+      if (e.key === '2') goTab('sessions');
+      if (e.key === '3') goTab('search');
+      if (e.key === '4') goTab('stats');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigate, owner, repo, ref]);
+  });
 
   const value = useMemo(
     () =>
@@ -147,13 +212,14 @@ function ArchiveLayout() {
 
   const error = localQuery.error ?? (archive ? null : syncMutation.error);
 
-  if (!archive && (localQuery.isLoading || syncMutation.isPending)) {
+  // Redirecting home, or waiting for the cache decision / OPFS open.
+  if (!repoRef || !ref || !cached || (localQuery.isLoading && !archive)) {
     return (
       <Panel>
         <h2 className="font-semibold">
           Opening {owner}/{repo}@{ref}
         </h2>
-        <SyncBanner owner={owner} repo={repo} />
+        <LoadingPanel label={cached ? 'Opening archive…' : 'Checking the local cache…'} />
       </Panel>
     );
   }
@@ -174,32 +240,6 @@ function ArchiveLayout() {
       </ErrorPanel>
     );
   }
-
-  const tabValue = pathname.includes('/sessions')
-    ? 'sessions'
-    : pathname.includes('/search')
-      ? 'search'
-      : pathname.includes('/stats')
-        ? 'stats'
-        : 'dashboard';
-  const goTab = (tab: string) => {
-    if (tab === 'dashboard')
-      navigate({ to: '/r/$owner/$repo', params: { owner, repo }, search: { ref } });
-    if (tab === 'sessions')
-      navigate({
-        to: '/r/$owner/$repo/sessions',
-        params: { owner, repo },
-        search: { ref, source: '', project: '', agent: '', provider: '', page: 0, tab: 'messages' },
-      });
-    if (tab === 'search')
-      navigate({
-        to: '/r/$owner/$repo/search',
-        params: { owner, repo },
-        search: { ref, q: '', source: '', role: '', kind: '', page: 0 },
-      });
-    if (tab === 'stats')
-      navigate({ to: '/r/$owner/$repo/stats', params: { owner, repo }, search: { ref } });
-  };
 
   return (
     <ArchiveContext.Provider value={value}>
@@ -237,9 +277,9 @@ function ArchiveLayout() {
                   setEvicting(true);
                   setEvictError(null);
                   try {
-                    const { RepoStore } = await import('~/storage/repoStore');
+                    const { RepoStore: Store } = await import('~/storage/repoStore');
                     await archive.db.close().catch(() => {});
-                    await RepoStore.delete(owner, repo, ref);
+                    await Store.delete(owner!, repo!, ref!);
                     queryClient.removeQueries({ queryKey: ['archive-local', key] });
                     queryClient.removeQueries({ queryKey: ['db', key] });
                     queryClient.invalidateQueries({ queryKey: ['local-repos'] });
@@ -258,8 +298,8 @@ function ArchiveLayout() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentedControl
               aria-label="Archive views"
-              value={tabValue}
-              onValueChange={goTab}
+              value={tab}
+              onValueChange={(v) => goTab(v as ArchiveTab)}
               // Wide enough for the longest label ("Dashboard") without clipping.
               style={{ '--lg-tab-width': '96px' } as React.CSSProperties}
               items={[
@@ -275,7 +315,7 @@ function ArchiveLayout() {
               </span>
             ) : null}
           </div>
-          {syncing ? <SyncBanner owner={owner} repo={repo} /> : null}
+          {syncing ? <SyncBanner owner={owner!} repo={repo!} /> : null}
           {syncError && archive ? (
             <p className="text-xs text-amber-600" role="status">
               Last sync failed: {syncError}. Showing the locally cached archive.
@@ -283,7 +323,15 @@ function ArchiveLayout() {
           ) : null}
           {evictError ? <p className="text-sm text-red-500">Evict failed: {evictError}</p> : null}
         </Panel>
-        <Outlet />
+        {tab === 'sessions' ? (
+          <SessionViewer />
+        ) : tab === 'search' ? (
+          <SearchView />
+        ) : tab === 'stats' ? (
+          <StatsView />
+        ) : (
+          <DashboardView />
+        )}
       </div>
     </ArchiveContext.Provider>
   );

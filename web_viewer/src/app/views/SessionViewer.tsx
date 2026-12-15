@@ -1,11 +1,11 @@
-// Right pane of the session viewer: tabbed header (messages / events / meta).
-// The messages tab is itself a master-detail split: message list | message body.
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+// Sessions tab: session list on the left, session content on the right.
+// The open session comes from the `session` search param (absent = "pick one").
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useDbQuery } from '~/app/hooks';
 import { useArchiveContext } from '~/app/context';
-import { getSession, type MessageRow, type PartRecordRow } from '~/db/queries';
-import { parseSessionSearch, type SessionTab } from '~/app/sessionSearch';
+import { getSession, getOverview, type MessageRow, type PartRecordRow } from '~/db/queries';
+import type { SessionTab } from '~/app/sessionSearch';
 import {
   formatDuration,
   formatNumber,
@@ -16,11 +16,49 @@ import {
 } from '~/utils/format';
 import { Button, Glass } from '~/components/Glass';
 import { LoadingPanel, ErrorPanel } from '~/components/States';
+import { SessionListPane } from '~/components/SessionList';
 import { PartView, type PartData } from '~/components/PartView';
 
-export const Route = createFileRoute('/r/$owner/$repo/sessions/$sessionId')({
-  component: SessionDetailPane,
-});
+export function SessionViewer() {
+  const search = useSearch({ from: '/r' });
+  return (
+    <div className="atrain-split">
+      <SessionListPane selectedId={search.session} />
+      <div className="atrain-pane min-h-0">
+        {search.session ? <SessionDetail sessionId={search.session} /> : <SessionViewerEmpty />}
+      </div>
+    </div>
+  );
+}
+
+/** Right pane when no session is open yet. */
+function SessionViewerEmpty() {
+  const search = useSearch({ from: '/r' });
+  const overview = useDbQuery('overview', getOverview);
+
+  return (
+    <Glass className="atrain-panel atrain-glass flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+      <h2 className="text-lg font-semibold">Pick a session</h2>
+      <p className="atrain-muted max-w-md text-sm">
+        Select a session in the left panel to read its messages. Press <span className="atrain-mono">j</span>{' '}
+        / <span className="atrain-mono">k</span> to move through the list,{' '}
+        <span className="atrain-mono">Enter</span> to open.
+      </p>
+      {overview.data ? (
+        <p className="atrain-muted atrain-mono mt-2 text-xs">
+          {formatNumber(overview.data.sessionCount)} sessions ·{' '}
+          {formatNumber(overview.data.messageCount)} messages · {formatUsd(overview.data.costUsd)} · ref{' '}
+          {search.ref}
+        </p>
+      ) : null}
+      {overview.data?.lastStartedAt ? (
+        <p className="atrain-muted text-xs">
+          last activity {formatTimestamp(overview.data.lastStartedAt)}
+        </p>
+      ) : null}
+    </Glass>
+  );
+}
 
 const TAB_LABEL: Record<SessionTab, string> = {
   messages: 'Messages',
@@ -40,9 +78,10 @@ function messagePreview(m: MessageRow & { parts: PartRecordRow[] }): string {
   return m.parts.length ? `${m.parts.length} part(s)` : '(no parts)';
 }
 
-function SessionDetailPane() {
-  const { owner, repo, sessionId } = Route.useParams();
-  const search = parseSessionSearch(Route.useSearch() as Record<string, unknown>);
+/** Right pane of the session viewer: tabbed header (messages / events / meta). */
+function SessionDetail({ sessionId }: { sessionId: string }) {
+  const search = useSearch({ from: '/r' });
+  const stab = search.stab ?? 'messages';
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const [selected, setSelected] = useState(0);
@@ -53,11 +92,7 @@ function SessionDetailPane() {
   useEffect(() => setSelected(0), [sessionId]);
 
   const setTab = (tab: SessionTab) =>
-    navigate({
-      to: '/r/$owner/$repo/sessions/$sessionId',
-      params: { owner, repo, sessionId },
-      search: (prev) => ({ ...parseSessionSearch(prev as Record<string, unknown>), tab }),
-    });
+    navigate({ to: '/r', search: (prev) => ({ ...prev, stab: tab }) });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,7 +101,7 @@ function SessionDetailPane() {
       // The session list pane owns j/k while it has focus.
       if (target?.closest('[data-pane="sessions"]')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (search.tab !== 'messages') return;
+      if (stab !== 'messages') return;
       const step = (dir: 1 | -1) => {
         setSelected((s) => {
           const next = Math.max(0, Math.min(messages.length - 1, s + dir));
@@ -84,7 +119,7 @@ function SessionDetailPane() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [messages.length, search.tab]);
+  }, [messages.length, stab]);
 
   if (q.isLoading) return <LoadingPanel label="Loading session…" />;
   if (q.error) return <ErrorPanel error={q.error} />;
@@ -92,14 +127,13 @@ function SessionDetailPane() {
     return (
       <Glass className="atrain-panel atrain-glass min-h-0 flex-1 p-4">
         <p>Session not found in this archive.</p>
-        <Link
-          to="/r/$owner/$repo/sessions"
-          params={{ owner, repo }}
-          search={(prev) => parseSessionSearch(prev as Record<string, unknown>)}
+        <button
+          type="button"
+          onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, session: undefined }) })}
           className="mt-2 inline-block text-sm underline"
         >
           ← Back to sessions
-        </Link>
+        </button>
       </Glass>
     );
   }
@@ -141,14 +175,18 @@ function SessionDetailPane() {
             ) : null}
           </div>
         </div>
-        <Link
-          to="/r/$owner/$repo/search"
-          params={{ owner, repo }}
-          search={{ ref: search.ref, q: '', source: '', role: '', kind: '', page: 0 }}
+        <button
+          type="button"
+          onClick={() =>
+            navigate({
+              to: '/r',
+              search: { tab: 'search', q: '', source: '', role: '', kind: '', page: 0 },
+            })
+          }
           className="shrink-0 text-xs underline"
         >
           Search archive
-        </Link>
+        </button>
       </div>
 
       <div
@@ -162,10 +200,10 @@ function SessionDetailPane() {
             key={t}
             type="button"
             role="tab"
-            aria-selected={search.tab === t}
+            aria-selected={stab === t}
             onClick={() => setTab(t)}
             className={`rounded-full px-3 py-1 text-xs transition ${
-              search.tab === t ? 'bg-emerald-500/20 font-medium' : 'atrain-muted hover:opacity-80'
+              stab === t ? 'bg-emerald-500/20 font-medium' : 'atrain-muted hover:opacity-80'
             }`}
           >
             {TAB_LABEL[t]}
@@ -175,7 +213,7 @@ function SessionDetailPane() {
       </div>
 
       {/* Tab content */}
-      {search.tab === 'messages' ? (
+      {stab === 'messages' ? (
         <div className="atrain-inner-split min-h-0 p-3">
           <div
             data-pane="messages"
@@ -293,7 +331,7 @@ function SessionDetailPane() {
             </div>
           </div>
         </div>
-      ) : search.tab === 'events' ? (
+      ) : stab === 'events' ? (
         <div className="atrain-pane-scroll atrain-scroll min-h-0 flex-1 p-3">
           {events.length === 0 ? (
             <p className="atrain-muted text-sm">No session events recorded.</p>

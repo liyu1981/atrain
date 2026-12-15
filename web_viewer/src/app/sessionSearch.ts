@@ -1,4 +1,6 @@
-/** Search params shared by the session viewer routes (list pane + detail pane). */
+// Session-viewer state derived from the single /r URL schema.
+import type { RSearch } from '~/app/rSearch';
+
 export type SessionTab = 'messages' | 'events' | 'meta';
 
 export interface SessionSearch {
@@ -13,30 +15,16 @@ export interface SessionSearch {
 
 export const SESSION_PAGE_SIZE = 50;
 
-export const EMPTY_SESSION_SEARCH: SessionSearch = {
-  ref: 'HEAD',
-  source: '',
-  project: '',
-  agent: '',
-  provider: '',
-  page: 0,
-  tab: 'messages',
-};
-
-const TABS: SessionTab[] = ['messages', 'events', 'meta'];
-
-export function parseSessionSearch(search: Record<string, unknown>): SessionSearch {
-  const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
-  const page = Number(search.page);
-  const tab = str(search.tab) as SessionTab;
+/** Project the /r search params onto the session viewer's slice. */
+export function sessionSearchFrom(s: RSearch): SessionSearch {
   return {
-    ref: str(search.ref) || 'HEAD',
-    source: str(search.source),
-    project: str(search.project),
-    agent: str(search.agent),
-    provider: str(search.provider),
-    page: Number.isFinite(page) && page > 0 ? page : 0,
-    tab: TABS.includes(tab) ? tab : 'messages',
+    ref: s.ref ?? 'HEAD',
+    source: s.source ?? '',
+    project: s.project ?? '',
+    agent: s.agent ?? '',
+    provider: s.provider ?? '',
+    page: s.page ?? 0,
+    tab: s.stab ?? 'messages',
   };
 }
 

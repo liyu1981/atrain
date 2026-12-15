@@ -1,0 +1,59 @@
+// The single URL schema of the archive viewer: /r?repo=…&ref=…&tab=…
+// `repo` is a GitHub URL or `owner/repo`; `ref` should be the specific
+// commit hash we have cached, not a relative ref like HEAD.
+import type { SessionTab } from '~/app/sessionSearch';
+
+export type ArchiveTab = 'dashboard' | 'sessions' | 'search' | 'stats';
+
+export interface RSearch {
+  /** GitHub repo URL or `owner/repo`. */
+  repo?: string;
+  /** Archive ref — a specific hash from the cache. */
+  ref?: string;
+  tab?: ArchiveTab;
+  // sessions tab
+  /** Open session id (right pane); absent = "pick a session". */
+  session?: string;
+  source?: string;
+  project?: string;
+  agent?: string;
+  provider?: string;
+  page?: number;
+  /** Right-pane tab of the open session. */
+  stab?: SessionTab;
+  // search tab
+  q?: string;
+  role?: string;
+  kind?: string;
+}
+
+export const ARCHIVE_TABS: ArchiveTab[] = ['dashboard', 'sessions', 'search', 'stats'];
+
+const SESSION_TABS: SessionTab[] = ['messages', 'events', 'meta'];
+
+/**
+ * Normalize raw query params: every view-state field gets its default (so
+ * readers can rely on them at runtime), while the type stays all-optional so
+ * navigations may pass partial search objects.
+ */
+export function parseRSearch(search: Record<string, unknown>): RSearch {
+  const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
+  const page = Number(search.page);
+  const tab = str(search.tab) as ArchiveTab;
+  const stab = str(search.stab) as SessionTab;
+  return {
+    repo: str(search.repo) || undefined,
+    ref: str(search.ref) || undefined,
+    tab: ARCHIVE_TABS.includes(tab) ? tab : 'dashboard',
+    session: str(search.session) || undefined,
+    source: str(search.source),
+    project: str(search.project),
+    agent: str(search.agent),
+    provider: str(search.provider),
+    page: Number.isFinite(page) && page > 0 ? page : 0,
+    stab: SESSION_TABS.includes(stab) ? stab : 'messages',
+    q: str(search.q),
+    role: str(search.role),
+    kind: str(search.kind),
+  };
+}

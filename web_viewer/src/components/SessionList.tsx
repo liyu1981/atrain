@@ -1,11 +1,11 @@
 // Left pane of the session viewer: filter bar + scrollable session list.
 // TUI-like: click the pane to focus it, then j/k to move, Enter to open.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useDbQuery } from '~/app/hooks';
 import { getFilterOptions, listSessions } from '~/db/queries';
 import {
-  parseSessionSearch,
+  sessionSearchFrom,
   sessionListKey,
   SESSION_PAGE_SIZE,
   type SessionSearch,
@@ -14,13 +14,9 @@ import { formatDuration, formatNumber, formatTimestamp, formatUsd, safeJsonParse
 import { Button, Glass } from '~/components/Glass';
 import { Select } from 'glisse';
 
-function sessionHrefParams(owner: string, repo: string) {
-  return { owner, repo };
-}
-
 export function SessionListPane({ selectedId }: { selectedId?: string | null }) {
-  const { owner, repo } = useParams({ from: '/r/$owner/$repo' });
-  const search = useSearch({ from: '/r/$owner/$repo/sessions' });
+  const search = useSearch({ from: '/r' });
+  const ss = sessionSearchFrom(search);
   const navigate = useNavigate();
   const listRef = useRef<HTMLDivElement | null>(null);
   const [cursor, setCursor] = useState(0);
@@ -37,8 +33,8 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
     [search.source, search.project, search.agent, search.provider],
   );
 
-  const list = useDbQuery(sessionListKey(search), (db) =>
-    listSessions(db, { filter, limit: SESSION_PAGE_SIZE, offset: search.page * SESSION_PAGE_SIZE }),
+  const list = useDbQuery(sessionListKey(ss), (db) =>
+    listSessions(db, { filter, limit: SESSION_PAGE_SIZE, offset: ss.page * SESSION_PAGE_SIZE }),
   );
   const rows = list.data?.rows ?? [];
 
@@ -49,36 +45,27 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
   }, [rows, selectedId]);
 
   const setSearch = useCallback(
-    (patch: Partial<SessionSearch>) => {
+    (patch: Partial<Pick<SessionSearch, 'source' | 'project' | 'agent' | 'provider'>>) => {
       navigate({
-        to: '/r/$owner/$repo/sessions',
-        params: sessionHrefParams(owner, repo),
-        search: (prev) => ({ ...(parseSessionSearch(prev as Record<string, unknown>)), page: 0, ...patch }),
+        to: '/r',
+        search: (prev) => ({ ...prev, tab: 'sessions', page: 0, ...patch }),
       });
     },
-    [navigate, owner, repo],
+    [navigate],
   );
 
   const setPage = useCallback(
     (page: number) => {
-      navigate({
-        to: '/r/$owner/$repo/sessions',
-        params: sessionHrefParams(owner, repo),
-        search: (prev) => ({ ...(parseSessionSearch(prev as Record<string, unknown>)), page }),
-      });
+      navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'sessions', page }) });
     },
-    [navigate, owner, repo],
+    [navigate],
   );
 
   const open = useCallback(
     (id: string) => {
-      navigate({
-        to: '/r/$owner/$repo/sessions/$sessionId',
-        params: { ...sessionHrefParams(owner, repo), sessionId: id },
-        search: (prev) => parseSessionSearch(prev as Record<string, unknown>),
-      });
+      navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'sessions', session: id }) });
     },
-    [navigate, owner, repo],
+    [navigate],
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -119,7 +106,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       <div className="atrain-muted flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold tracking-wide uppercase">Sessions</span>
         <span className="atrain-mono">
-          {formatNumber(total)} · p{search.page + 1}/{pages}
+          {formatNumber(total)} · p{ss.page + 1}/{pages}
         </span>
       </div>
 
@@ -131,7 +118,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
             { value: '', label: 'All sources' },
             ...dedupe(opts?.source_kinds ?? []).map((v) => ({ value: v, label: v })),
           ]}
-          value={search.source}
+          value={ss.source}
           onValueChange={(v) => setSearch({ source: v })}
         />
         <Select
@@ -141,7 +128,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
             { value: '', label: 'All projects' },
             ...dedupe(opts?.projects ?? []).map((v) => ({ value: v, label: v })),
           ]}
-          value={search.project}
+          value={ss.project}
           onValueChange={(v) => setSearch({ project: v })}
         />
         <Select
@@ -151,7 +138,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
             { value: '', label: 'All agents' },
             ...dedupe(opts?.agents ?? []).map((v) => ({ value: v, label: v })),
           ]}
-          value={search.agent}
+          value={ss.agent}
           onValueChange={(v) => setSearch({ agent: v })}
         />
         <Select
@@ -161,7 +148,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
             { value: '', label: 'All providers' },
             ...dedupe(opts?.providers ?? []).map((v) => ({ value: v, label: v })),
           ]}
-          value={search.provider}
+          value={ss.provider}
           onValueChange={(v) => setSearch({ provider: v })}
         />
       </div>
@@ -227,16 +214,16 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
         <Button
           size="sm"
           variant="glass"
-          disabled={search.page <= 0 || list.isLoading}
-          onClick={() => setPage(Math.max(0, search.page - 1))}
+          disabled={ss.page <= 0 || list.isLoading}
+          onClick={() => setPage(Math.max(0, ss.page - 1))}
         >
           ← Newer
         </Button>
         <Button
           size="sm"
           variant="glass"
-          disabled={search.page + 1 >= pages || list.isLoading}
-          onClick={() => setPage(search.page + 1)}
+          disabled={ss.page + 1 >= pages || list.isLoading}
+          onClick={() => setPage(ss.page + 1)}
         >
           Older →
         </Button>

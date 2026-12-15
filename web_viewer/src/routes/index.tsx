@@ -1,8 +1,8 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
 import { useEffect, useState } from 'react';
-import { onlineAtom, repoInputAtom } from '~/app/atoms';
+import { homeNoticeAtom, onlineAtom, repoInputAtom, repoRefAtom } from '~/app/atoms';
 import { evictRepo } from '~/app/archive';
 import { parseRepoInput } from '~/github/github';
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
@@ -18,7 +18,9 @@ function Home() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [input, setInput] = useAtom(repoInputAtom);
+  const [repoRef, setRepoRef] = useAtom(repoRefAtom);
   const [online] = useAtom(onlineAtom);
+  const [notice, setNotice] = useAtom(homeNoticeAtom);
   const [error, setError] = useState<string | null>(null);
   const [clientReady, setClientReady] = useState(false);
   const [opfsOk, setOpfsOk] = useState(true);
@@ -48,10 +50,13 @@ function Home() {
       return;
     }
     setError(null);
+    setNotice(null);
+    // A deep-link ref (specific hash) wins over the input's own ref.
+    const ref = repoRef ?? parsed.ref;
+    setRepoRef(null);
     navigate({
-      to: '/r/$owner/$repo',
-      params: { owner: parsed.owner, repo: parsed.repo },
-      search: { ref: parsed.ref },
+      to: '/r',
+      search: { repo: `${parsed.owner}/${parsed.repo}`, ref },
     });
   };
 
@@ -76,10 +81,11 @@ function Home() {
             style={{ background: 'var(--atrain-card)', borderColor: 'var(--atrain-border)' }}
           />
           <Button type="submit" variant="filled">
-            Open archive
+            Load
           </Button>
         </form>
         {error ? <p className="mt-2 text-sm text-red-500">{error}</p> : null}
+        {notice ? <p className="mt-2 text-sm text-amber-600">{notice}</p> : null}
         {!online ? (
           <p className="mt-2 text-sm text-amber-600">
             You are offline. Only repos cached in OPFS can be opened.
@@ -111,7 +117,7 @@ function Home() {
           </p>
         ) : cached.length === 0 ? (
           <p className="atrain-muted mt-2 text-sm">
-            No cached repos yet. Open one above while online — it will stay available offline.
+            No cached repos yet. Load one above while online — it will stay available offline.
           </p>
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
@@ -122,14 +128,18 @@ function Home() {
                 style={{ borderColor: 'var(--atrain-border)' }}
               >
                 <div className="min-w-0">
-                  <Link
-                    to="/r/$owner/$repo"
-                    params={{ owner: m.owner, repo: m.repo }}
-                    search={{ ref: m.ref }}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate({
+                        to: '/r',
+                        search: { repo: `${m.owner}/${m.repo}`, ref: m.ref },
+                      })
+                    }
                     className="font-medium underline-offset-2 hover:underline"
                   >
                     {m.owner}/{m.repo}
-                  </Link>
+                  </button>
                   <div className="atrain-muted text-xs">
                     ref {m.ref} · last synced {formatTimestamp(m.lastSyncAt)}
                   </div>
@@ -140,9 +150,8 @@ function Home() {
                     variant="filled"
                     onClick={() =>
                       navigate({
-                        to: '/r/$owner/$repo',
-                        params: { owner: m.owner, repo: m.repo },
-                        search: { ref: m.ref },
+                        to: '/r',
+                        search: { repo: `${m.owner}/${m.repo}`, ref: m.ref },
                       })
                     }
                   >

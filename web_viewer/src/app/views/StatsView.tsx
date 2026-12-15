@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+
 import { Chart } from '@tanstack/charts/react';
 import { useState, type ReactNode } from 'react';
 import { useDbQuery } from '~/app/hooks';
@@ -17,17 +17,11 @@ import { SegmentedControl } from 'glisse';
 import { StatCard } from '~/components/StatCard';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 
-export const Route = createFileRoute('/r/$owner/$repo/stats')({
-  validateSearch: (search: Record<string, unknown>): { ref: string } => ({
-    ref: typeof search.ref === 'string' && search.ref ? search.ref : 'HEAD',
-  }),
-  component: Stats,
-});
 
 /** Every chart panel draws at this height so the grid rows line up. */
 const CHART_HEIGHT = 300;
 
-function Stats() {
+export function StatsView() {
   const { archive } = useArchiveContext();
   const stats = useDbQuery('stats', getStats);
   const tools = useDbQuery('tools', getToolUsage);
