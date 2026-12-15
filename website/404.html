@@ -6,6 +6,22 @@
   <title>Page not found — atrain</title>
   <meta name="description" content="The page you are looking for does not exist.">
   <meta name="theme-color" content="#080c14">
+  <script>
+    // GitHub Pages serves this 404 for unknown paths, including deep links
+    // into the web viewer SPA (e.g. /atrain/app/r?…). Bounce those back to
+    // the app shell with the original URL so the router can restore it.
+    (function () {
+      try {
+        var base = '/atrain/app/';
+        var p = window.location.pathname;
+        if (p.indexOf(base) === 0 && p.length > base.length) {
+          window.location.replace(
+            base + '?redirect=' + encodeURIComponent(p + window.location.search),
+          );
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
