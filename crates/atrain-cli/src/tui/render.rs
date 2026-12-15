@@ -959,11 +959,16 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         0 => "all".to_string(),
         i => vec!["pi", "pig", "opencode"][(i - 1) % 3].to_string(),
     };
-    let editing = if st.inputting { "▏" } else { "" };
+    // While editing, the cursor sits inside the quotes, at the text end
+    // (`filter: "fo▏"`), not after the closing quote.
+    let filter = if st.inputting {
+        format!("\"{}▏\"", st.input)
+    } else {
+        format!("{:?}", st.input)
+    };
     let toolbar = Line::from(format!(
-        "source: {src} [c] · sort: {:?} [o] · filter: {:?}{editing} [/] · page {} of {} [n/p]",
+        "source: {src} [c] · sort: {:?} [o] · filter: {filter} [/] · page {} of {} [n/p]",
         st.sort,
-        st.input,
         st.offset / crate::tui::sessions::PAGE_SIZE as u64 + 1,
         (st.total as usize)
             .div_ceil(crate::tui::sessions::PAGE_SIZE)
@@ -1002,6 +1007,15 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         let active = n == st.selected;
         let short_id = &row.session_id[..12.min(row.session_id.len())];
         let title = row.title.as_deref().unwrap_or(&row.session_id);
+        // The card border shows the session title; untitled sessions show
+        // their start time, and the id is the last resort when there is no
+        // timestamp either.
+        let started = (row.started_at > 0).then(|| fmt_ts(row.started_at));
+        let border_title = row
+            .title
+            .as_deref()
+            .or(started.as_deref())
+            .unwrap_or(&row.session_id);
         // The identity line leads with the selection marker and, while the
         // session's newer records are not sealed yet, a bold STAGED tag in
         // front of the id. Tag and id always keep their width; the title is
@@ -1040,7 +1054,7 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             inner_width(card_area),
         );
         let lines = vec![title_line, meta(line2, no_color), meta(line3, no_color)];
-        card_lines(frame, card_area, "", lines, active, no_color);
+        card_lines(frame, card_area, border_title, lines, active, no_color);
     }
 }
 
@@ -1445,6 +1459,7 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         .constraints([Constraint::Length(SEARCH_QUERY_H), Constraint::Min(0)])
         .split(area);
     let mark = if st.inputting { "▏" } else { "" };
+    let pages = ((st.total as usize).div_ceil(crate::tui::search::PAGE as usize)).max(1);
     card_lines(
         frame,
         rows[0],
@@ -1453,9 +1468,10 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             Line::from(format!("query: {}{}", st.query, mark)),
             meta(
                 format!(
-                    "{} hit(s) · page {} [n/p] · / edit · Enter run",
+                    "{} hit(s) · page {}/{} [n/p] · / edit · Enter run",
                     st.total,
-                    st.offset / crate::tui::search::PAGE + 1
+                    st.offset / crate::tui::search::PAGE + 1,
+                    pages
                 ),
                 no_color,
             ),
@@ -1506,10 +1522,58 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         let content_w = inner_width(card_area);
         let mut lines = Vec::new();
         for seg in hit.snippet.lines().take(SEARCH_HIT_H as usize - 2) {
-            lines.push(meta(truncate(seg, content_w), no_color));
+            lines.push(snippet_line(seg, content_w, no_color));
         }
         card_lines(frame, card_area, &title, lines, active, no_color);
     }
+}
+
+/// A search-snippet line with the FTS `[match]` markers drawn as highlighted
+/// text instead of literal square brackets: the matched span in yellow, the
+/// rest dim like [`meta`]. No-color mode keeps the square brackets, as
+/// before. `width` truncates the drawn text like the plain path did.
+fn snippet_line(seg: &str, width: usize, no_color: bool) -> Line<'static> {
+    if no_color {
+        return meta(truncate(seg, width), no_color);
+    }
+    let base = Style::default().dark_gray();
+    let accent = Style::default().yellow();
+    let mut parts: Vec<(String, Style)> = Vec::new();
+    let mut rest = seg;
+    while !rest.is_empty() {
+        let Some(open) = rest.find('[') else {
+            parts.push((rest.to_string(), base));
+            break;
+        };
+        let after = &rest[open + 1..];
+        let Some(close) = after.find(']') else {
+            // Unclosed marker: draw the bracket literally.
+            parts.push(("[".to_string(), base));
+            rest = after;
+            continue;
+        };
+        if open > 0 {
+            parts.push((rest[..open].to_string(), base));
+        }
+        parts.push((after[..close].to_string(), accent));
+        rest = &after[close + 1..];
+    }
+    // Truncate the assembled spans to `width` characters.
+    let mut spans = Vec::new();
+    let mut used = 0usize;
+    for (text, style) in parts {
+        let count = text.chars().count();
+        if used + count > width {
+            let take = width.saturating_sub(used);
+            if take > 0 {
+                spans.push(Span::styled(text.chars().take(take).collect::<String>(), style));
+            }
+            break;
+        }
+        used += count;
+        spans.push(Span::styled(text, style));
+    }
+    Line::from(spans)
 }
 
 /// Stats & budget: archive/storage/budget cards on top, rollup cards
@@ -1809,6 +1873,22 @@ fn render_help(frame: &mut Frame, area: Rect, no_color: bool) {
 mod tests {
     use super::*;
     use ratatui::{backend::TestBackend, buffer::Buffer};
+
+    #[test]
+    fn snippet_line_colors_matches_and_keeps_brackets_in_mono() {
+        // Color: markers become yellow spans, brackets drop out.
+        let line = snippet_line("Diff in /home/[atrain]/x.rs:", 40, false);
+        let spans: Vec<&str> = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(spans, vec!["Diff in /home/", "atrain", "/x.rs:"]);
+        assert_eq!(line.spans[1].style.fg, Some(Color::Yellow));
+        // No color: the square brackets stay, as before.
+        let mono = snippet_line("Diff in /home/[atrain]/x.rs:", 40, true);
+        assert_eq!(mono.spans[0].content, "Diff in /home/[atrain]/x.rs:");
+        // Truncation cuts the tail.
+        let cut = snippet_line("[abc]def", 5, false);
+        let text: String = cut.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, "abcde");
+    }
 
     fn rows_text(buf: &Buffer, rows: std::ops::Range<usize>) -> String {
         let mut out = String::new();
