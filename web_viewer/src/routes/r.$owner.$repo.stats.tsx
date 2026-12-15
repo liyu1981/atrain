@@ -65,6 +65,7 @@ function Stats() {
           ariaLabel="Sessions by model"
           idPrefix="stats-model"
           definition={model?.definition}
+          legend={model?.rows.map((r) => ({ label: r.label, color: r.swatch }))}
           empty="No model metadata recorded."
         />
         <ChartPanel
@@ -90,6 +91,7 @@ function ChartPanel({
   ariaLabel,
   idPrefix,
   definition,
+  legend,
   empty,
 }: {
   title: string;
@@ -99,6 +101,8 @@ function ChartPanel({
   idPrefix: string;
   /** Chart definition from StatsCharts; typed per-row there, erased here. */
   definition: unknown;
+  /** Optional label + color list rendered under the chart. */
+  legend?: { label: string; color: string }[];
   empty: string;
 }) {
   return (
@@ -117,6 +121,22 @@ function ChartPanel({
       ) : (
         <p className="atrain-muted mt-2 text-sm">{empty}</p>
       )}
+      {legend && legend.length > 0 ? (
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label={`${title} legend`}>
+          {legend.map((item) => (
+            <li key={item.label} className="flex min-w-0 items-center gap-1.5">
+              <span
+                aria-hidden
+                className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                style={{ background: item.color }}
+              />
+              <span className="truncate" title={item.label}>
+                {item.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </Panel>
   );
 }

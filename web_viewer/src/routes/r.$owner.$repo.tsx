@@ -15,6 +15,8 @@ import { archiveKey, openLocal, runSync, type ActiveArchive } from '~/app/archiv
 import { onlineAtom, syncErrorAtom, syncProgressAtom } from '~/app/atoms';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
+import { formatBytes, shortId } from '~/utils/format';
+import type { DownloadRow } from '~/sync/sync';
 import { SegmentedControl } from 'glisse';
 
 export const Route = createFileRoute('/r/$owner/$repo')({
@@ -287,6 +289,7 @@ function ArchiveLayout() {
 
 function SyncBanner({ owner, repo }: { owner: string; repo: string }) {
   const progress = useAtomValue(syncProgressAtom);
+  const downloads = progress?.downloads ?? [];
   const pct =
     progress && progress.total > 0
       ? Math.min(100, Math.round((progress.done / progress.total) * 100))
@@ -304,10 +307,50 @@ function SyncBanner({ owner, repo }: { owner: string; repo: string }) {
           ) : null}
         </span>
         <span className="atrain-muted atrain-mono text-xs">
-          {progress ? `${progress.done}/${progress.total}` : ''}
+          {progress
+            ? progress.total > 1000 // byte-based phases: show MB instead of counts
+              ? `${formatBytes(progress.done)} / ${formatBytes(progress.total)}`
+              : `${progress.done}/${progress.total}`
+            : ''}
         </span>
       </div>
       <Progress className="mt-2" value={pct} max={100} />
+      {downloads.length > 0 ? (
+        <div className="atrain-mono mt-3 flex flex-col gap-1.5 text-xs">
+          {downloads.map((d) => (
+            <DownloadLine key={d.shardId} row={d} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** One docker-pull style line: status, shard id, path, bar, byte counts. */
+function DownloadLine({ row }: { row: DownloadRow }) {
+  const pct =
+    row.totalBytes && row.totalBytes > 0
+      ? Math.min(100, (row.bytes / row.totalBytes) * 100)
+      : undefined;
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        className={row.status === 'verifying' ? 'atrain-muted w-16 shrink-0' : 'w-16 shrink-0'}
+        style={row.status === 'downloading' ? { color: 'var(--atrain-accent, #2563eb)' } : undefined}
+      >
+        {row.status === 'verifying' ? 'Verifying' : '↓ Downloading'}
+      </span>
+      <span className="atrain-muted w-20 shrink-0" title={row.shardId}>
+        {shortId(row.shardId)}
+      </span>
+      <span className="w-40 shrink-0 truncate" title={row.path}>
+        {row.path}
+      </span>
+      <Progress className="min-w-0 flex-1" value={pct} max={100} />
+      <span className="atrain-muted w-28 shrink-0 text-right">
+        {formatBytes(row.bytes)}
+        {row.totalBytes ? ` / ${formatBytes(row.totalBytes)}` : ''}
+      </span>
     </div>
   );
 }

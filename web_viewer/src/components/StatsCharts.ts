@@ -105,7 +105,8 @@ export function useModelStats(stats: Stats | undefined, limit = 10) {
       marks: [barX(rows, { x: 'sessions', y: 'label', inset: 2, radius: BAR_RADIUS, fill: (d) => d.swatch })],
       scales: {
         x: { scale: scaleLinear, nice: true, grid: true },
-        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.24) },
+        // Model names are long: no y-axis labels, colors + legend below instead.
+        y: { scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.24), axis: false },
       },
       tooltip: {
         use: tooltip,

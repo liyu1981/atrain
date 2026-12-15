@@ -21,12 +21,25 @@ import {
 } from '../github/github';
 import { RepoStore, withRepoLock } from '../storage/repoStore';
 
+/** One in-flight shard download, docker-pull style. */
+export interface DownloadRow {
+  shardId: string;
+  path: string;
+  /** Bytes received so far. */
+  bytes: number;
+  /** Expected bytes, or null when the size is unknown. */
+  totalBytes: number | null;
+  status: 'downloading' | 'verifying';
+}
+
 export interface SyncProgress {
   phase: 'catalog' | 'shards' | 'project' | 'save' | 'done';
   done: number;
   total: number;
   message?: string;
   shardId?: string;
+  /** Active parallel downloads while phase === 'shards'. */
+  downloads?: DownloadRow[];
 }
 
 export interface SyncOptions {
@@ -130,6 +143,35 @@ export async function openLocalArchive(
   return { store, db, catalogs };
 }
 
+/** How many shards to fetch from GitHub at the same time. */
+const DOWNLOAD_CONCURRENCY = 6;
+
+/**
+ * Run `worker` over `items` with at most `limit` in flight. Stops claiming new
+ * items after the first failure (in-flight ones still settle) and rethrows it.
+ */
+async function runPool<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  let firstError: unknown = null;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length && firstError === null) {
+      const i = next++;
+      try {
+        await worker(items[i]);
+      } catch (err) {
+        if (firstError === null) firstError = err;
+        return;
+      }
+    }
+  });
+  await Promise.all(runners);
+  if (firstError !== null) throw firstError;
+}
+
 /** Sync a public GitHub atrain archive into OPFS and return the open DB. */
 export async function syncRepo(
   ref: RepoRef,
@@ -159,17 +201,13 @@ export async function syncRepo(
     const total = catalogs.index.length;
     let dirty = false;
 
-    for (let i = 0; i < catalogs.index.length; i++) {
+    // Pass 1 (local, cheap): classify shards. Already-applied shards are
+    // skipped; cached-and-verified shards need no download; the rest go into
+    // the download queue.
+    const pending: ShardIndexEntry[] = [];
+    const toFetch: ShardIndexEntry[] = [];
+    for (const entry of catalogs.index) {
       if (signal?.aborted) throw new DOMException('sync aborted', 'AbortError');
-      const entry = catalogs.index[i];
-      onProgress?.({
-        phase: 'shards',
-        done: i,
-        total,
-        shardId: entry.shard_id,
-        message: `${entry.session_count} sessions, ${(entry.bytes / 1024 / 1024).toFixed(1)} MB`,
-      });
-
       const prevHash = applied.get(entry.shard_id);
       if (prevHash !== undefined) {
         if (prevHash !== entry.file_sha256) {
@@ -180,29 +218,98 @@ export async function syncRepo(
         skipped += 1;
         continue;
       }
-
+      pending.push(entry);
       // Prefer the local OPFS shard (durable source of truth); fetch + verify
       // only when missing or corrupt.
-      let bytes = await store.loadShard(entry.shard_id);
-      if (bytes && entry.file_sha256 && file_sha256(bytes) !== entry.file_sha256) {
-        console.warn(`cached shard ${entry.shard_id} corrupted; re-downloading`);
-        bytes = null;
+      const cached = await store.loadShard(entry.shard_id);
+      if (!cached || (entry.file_sha256 && file_sha256(cached) !== entry.file_sha256)) {
+        if (cached) console.warn(`cached shard ${entry.shard_id} corrupted; re-downloading`);
+        toFetch.push(entry);
       }
-      if (!bytes) {
-        bytes = await fetchLfsOrRawFile(ref, entry.path, signal);
-        if (entry.file_sha256 && file_sha256(bytes) !== entry.file_sha256) {
-          throw new Error(
-            `downloaded shard ${entry.shard_id} failed hash verification (expected ${entry.file_sha256})`,
-          );
-        }
-        await store.saveShard(entry.shard_id, bytes);
-      }
+    }
 
+    // Pass 2: download missing shards in parallel (bounded). Hash verification
+    // and the OPFS write happen inside the worker. Progress is emitted
+    // docker-style: one row per in-flight download, throttled for byte ticks.
+    const active = new Map<string, DownloadRow>();
+    const totalBytes = toFetch.reduce((sum, e) => sum + e.bytes, 0);
+    let fetchedBytes = 0;
+    let fetched = 0;
+    let lastEmit = 0;
+    let emitTimer: ReturnType<typeof setTimeout> | null = null;
+    const emitDownloads = (force: boolean) => {
+      const now = Date.now();
+      if (!force && now - lastEmit < 100) {
+        if (!emitTimer) {
+          emitTimer = setTimeout(() => {
+            emitTimer = null;
+            emitDownloads(true);
+          }, 100);
+        }
+        return;
+      }
+      lastEmit = now;
+      const activeReceived = [...active.values()].reduce((sum, d) => sum + d.bytes, 0);
+      onProgress?.({
+        phase: 'shards',
+        done: Math.min(fetchedBytes + activeReceived, totalBytes),
+        total: totalBytes,
+        message: `Downloading shards… (${fetched}/${toFetch.length} done)`,
+        downloads: [...active.values()],
+      });
+    };
+    try {
+      await runPool(toFetch, DOWNLOAD_CONCURRENCY, async (entry) => {
+        if (signal?.aborted) throw new DOMException('sync aborted', 'AbortError');
+        const row: DownloadRow = {
+          shardId: entry.shard_id,
+          path: entry.path,
+          bytes: 0,
+          totalBytes: entry.bytes || null,
+          status: 'downloading',
+        };
+        active.set(entry.shard_id, row);
+        emitDownloads(true);
+        try {
+          const bytes = await fetchLfsOrRawFile(ref, entry.path, signal, (received, total) => {
+            row.bytes = received;
+            if (total !== null) row.totalBytes = total;
+            emitDownloads(false);
+          });
+          row.status = 'verifying';
+          emitDownloads(true);
+          if (entry.file_sha256 && file_sha256(bytes) !== entry.file_sha256) {
+            throw new Error(
+              `downloaded shard ${entry.shard_id} failed hash verification (expected ${entry.file_sha256})`,
+            );
+          }
+          await store.saveShard(entry.shard_id, bytes);
+          fetchedBytes += row.totalBytes ?? bytes.byteLength;
+          fetched += 1;
+        } finally {
+          active.delete(entry.shard_id);
+          emitDownloads(true);
+        }
+      });
+    } finally {
+      if (emitTimer) clearTimeout(emitTimer);
+    }
+
+    // Pass 3: project shards into the query DB sequentially (wa-sqlite +
+    // wasm state is not concurrency-safe); reads now come from OPFS.
+    let i = 0;
+    for (const entry of pending) {
+      if (signal?.aborted) throw new DOMException('sync aborted', 'AbortError');
+      const bytes = await store.loadShard(entry.shard_id);
+      if (!bytes) {
+        throw new Error(`shard ${entry.shard_id} missing from OPFS after sync`);
+      }
       onProgress?.({ phase: 'project', done: i, total, shardId: entry.shard_id });
       await projectShardInto(db, bytes, entry);
       applied.set(entry.shard_id, entry.file_sha256);
       appliedNow += 1;
       dirty = true;
+      i += 1;
     }
 
     if (dirty) {

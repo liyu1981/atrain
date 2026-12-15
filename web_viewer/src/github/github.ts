@@ -77,6 +77,40 @@ export interface LfsPointer {
   size: number;
 }
 
+/** Reports bytes received for a download; `total` is null when unknown. */
+export type ByteProgress = (received: number, total: number | null) => void;
+
+/** Read a response body, reporting progress per chunk when a callback is given. */
+async function readWithProgress(res: Response, onProgress?: ByteProgress): Promise<Uint8Array> {
+  const lengthHeader = res.headers.get('content-length');
+  const total = lengthHeader !== null ? Number(lengthHeader) : null;
+  if (!res.body || !onProgress) {
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    onProgress?.(bytes.byteLength, Number.isFinite(total ?? NaN) ? total : null);
+    return bytes;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  onProgress(0, Number.isFinite(total ?? NaN) ? total : null);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      received += value.byteLength;
+      onProgress(received, Number.isFinite(total ?? NaN) ? total : null);
+    }
+  }
+  const out = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 /** Parse a Git LFS pointer file, or return null when bytes are real content. */
 export function parseLfsPointer(text: string): LfsPointer | null {
   if (!text.startsWith('version https://git-lfs.github.com/spec/v1')) return null;
@@ -95,11 +129,12 @@ export async function fetchLfsOrRawFile(
   r: RepoRef,
   path: string,
   signal?: AbortSignal,
+  onProgress?: ByteProgress,
 ): Promise<Uint8Array> {
   const rawRes = await fetch(rawUrl(r, path), { signal });
   if (rawRes.status === 404) throw new NotFoundError(rawUrl(r, path));
   if (!rawRes.ok) throw new Error(`fetch ${rawUrl(r, path)}: HTTP ${rawRes.status}`);
-  const rawBytes = new Uint8Array(await rawRes.arrayBuffer());
+  const rawBytes = await readWithProgress(rawRes, onProgress);
 
   // LFS pointer files are small text; only decode when that is plausible.
   if (rawBytes.byteLength < 1024) {
@@ -112,7 +147,8 @@ export async function fetchLfsOrRawFile(
           `LFS object fetch failed for ${path}: HTTP ${mediaRes.status} (${mediaUrl(r, path)})`,
         );
       }
-      const bytes = new Uint8Array(await mediaRes.arrayBuffer());
+      // The pointer bytes were only a probe; report against the real object.
+      const bytes = await readWithProgress(mediaRes, onProgress);
       if (bytes.byteLength !== pointer.size) {
         throw new Error(
           `LFS object size mismatch for ${path}: expected ${pointer.size}, got ${bytes.byteLength}`,
