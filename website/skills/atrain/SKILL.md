@@ -1,0 +1,104 @@
+---
+name: atrain
+description: >
+  Record, query, and ship agent session trajectories with the atrain CLI
+  (Agent Trajectory Index). Use when an agent should archive its own session
+  history (scan/seal/git), look up past sessions (ls/search/show/diff), or
+  maintain an atrain archive repository (status/doctor/verify/query/repair).
+---
+
+# atrain — Agent Trajectory Index
+
+atrain turns local agent session histories (pi, pig, opencode stores) into a
+durable, queryable archive: immutable zstd-compressed shards in Git (optionally
+Git LFS), JSONL catalogs, and a disposable local SQLite query DB. Sessions are
+never modified; the archive is append-only and single-writer.
+
+Docs: https://liyu1981.github.io/atrain/docs/ · Source:
+https://github.com/liyu1981/atrain
+
+## When to use this skill
+
+- **Archive your trajectory**: after (or during) a work session, `scan` +
+  `seal` + `git commit` to publish it into the project's archive.
+- **Look things up**: `ls`, `search`, `show`, `diff`, `stats`, `export` over
+  the query DB (fast, local, read-only).
+- **Maintain the archive**: `status`, `doctor`, `verify`, `query rebuild`,
+  `repair`, `cursors`.
+
+## Install
+
+```sh
+cargo install --path crates/atrain-cli   # from a checkout, or:
+cargo install --git https://github.com/liyu1981/atrain atrain-cli
+```
+
+Verify with `atrain --version`. Every command accepts `--repo <ROOT>` (default:
+current git worktree root), `--json` (stable JSON envelope on stdout), and
+`--quiet`.
+
+## Archive an agent session (the core loop)
+
+Run inside the archive repository (a repo with `atrain/atrain.toml`; create one
+with `atrain init` if needed).
+
+```sh
+atrain scan     # stage new/changed sessions from configured sources
+atrain seal     # seal staged sessions into immutable shards + append catalogs
+atrain git commit -m "seal session …"   # LFS-aware commit of shards/catalogs
+```
+
+Notes:
+
+- `scan` is incremental (cursors in repo-local state); re-running only picks up
+  new/changed session files. The live session file is copied as-is, so sealing
+  mid-session captures everything up to that point.
+- `seal --dry-run` plans without writing; `--max-sessions N` caps a run.
+- Author identity: default is the current git user; `--author-hash <8-char>`
+  selects a configured `[sources.<hash>.*]` block (see `atrain register`).
+- After sealing, the query DB is stale until `atrain query rebuild` (or
+  `atrain sync`); `atrain status` warns when they disagree.
+- `atrain git hook-install` adds pre-commit/pre-push hooks that block on a
+  failed archive check.
+
+## Query the archive
+
+```sh
+atrain status                        # staged vs sealed, catalogs, DB health
+atrain ls --limit 20 --source pig   # sessions; filters: --source --project
+                                    # --model --since/--until --title --sort
+atrain search "error message"       # FTS5 over part text + tool names
+                                    # (also: --source --session --role --kind)
+atrain show <session-id-or-prefix>  # one session timeline
+atrain stats                        # shards/sessions/messages/parts/storage
+atrain diff <A> <B>                 # compare turn/tool structure
+atrain export <id> --format jsonl --canonical --out session.jsonl
+atrain annotate --session <id> --kind tag --value reviewed
+atrain annotations --session <id>
+```
+
+Machine-readable output: add `--json` to any command for the stable envelope
+(`{"ok": …, "data": …, "warnings": …}` style; see the
+[JSON/exit-codes docs](https://liyu1981.github.io/atrain/docs/json-output-and-exit-codes.html)).
+Prefer `--json` when parsing in scripts.
+
+## Health and repair
+
+```sh
+atrain doctor --fix   # repo-local state + manifest/catalog drift
+atrain verify         # hash-check every indexed shard against catalogs
+atrain query rebuild  # rebuild the SQLite DB from all shards
+atrain repair         # drop corrupt/missing shards, rebuild DB
+atrain cursors        # reset scan cursors for a full re-scan
+```
+
+## Rules for agents
+
+1. **Never edit shards or catalogs by hand** — they are immutable, hash-chained
+   inputs; use `seal`/`annotate`/`git` subcommands.
+2. **One writer at a time.** Pull before `scan`/`seal`, and `atrain git commit`
+   (not plain `git commit`) for archive paths so LFS rules apply.
+3. **Privacy**: sessions may contain secrets; the archive is redaction-aware but
+   review before publishing to a public repo (see the privacy docs).
+4. Use `--json` + exit codes for automation; treat non-zero exit as failure and
+   read stderr.
