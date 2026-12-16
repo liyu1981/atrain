@@ -50,10 +50,10 @@ fixtures/             # anonymized/synthetic test inputs
 atrain init                 # create atrain.toml, catalogs, and .atrain/ local state
 atrain stage-synthetics -n 3 # stage deterministic synthetic sessions (dev aid)
 atrain seal                 # seal staged sessions into atrain/shards/ + catalogs
-atrain verify               # re-hash every indexed shard against the catalogs
-atrain query rebuild        # rebuild the disposable .atrain/query.db from shards
-atrain ls                   # list sealed sessions (newest first)
-atrain show <session-id>    # render one session timeline from its shard
+atrain archive verify               # re-hash every indexed shard against the catalogs
+atrain cache rebuild        # rebuild the disposable .atrain/query.db from shards
+atrain archive ls                   # list sealed sessions (newest first)
+atrain archive show <session-id>    # render one session timeline from its shard
 atrain status               # staging/seal/query-db health
 atrain doctor --fix         # check and repair repo-local state
 ```
@@ -127,7 +127,7 @@ atrain ingest --no-redact
 ### Statistics
 
 ```bash
-atrain stats
+atrain archive stats
 ```
 
 Reports shard count, session count, record count, and storage usage.
@@ -183,13 +183,13 @@ Phase 4 makes the archive useful for investigation, independent of source work.
 
 ### Search
 
-`atrain search` runs FTS5 full-text search over indexed part text and tool
+`atrain archive search` runs FTS5 full-text search over indexed part text and tool
 names, ranked by BM25 with snippet context:
 
 ```bash
-atrain search "parse error"
-atrain search bash --kind tool_call --source pi --limit 50
-atrain search "*" --source opencode --offset 20   # "*" matches everything
+atrain archive search "parse error"
+atrain archive search bash --kind tool_call --source pi --limit 50
+atrain archive search "*" --source opencode --offset 20   # "*" matches everything
 ```
 
 The query DB (`.atrain/query.db`) is derived and disposable; it is
@@ -198,29 +198,29 @@ identical results.
 
 ### List with filters
 
-`atrain ls` composes filters in SQL (nothing is loaded into memory):
+`atrain archive ls` composes filters in SQL (nothing is loaded into memory):
 
 ```bash
-atrain ls --source pi --model model-a --since 1761984000000
-atrain ls --title "parser" --sort title_asc --limit 20 --offset 40
+atrain archive ls --source pi --model model-a --since 1761984000000
+atrain archive ls --title "parser" --sort title_asc --limit 20 --offset 40
 ```
 
 ### Stats rollups
 
-`atrain stats` adds day/source/project/model rollups (sessions, messages,
+`atrain archive stats` adds day/source/project/model rollups (sessions, messages,
 tokens, cost) and tool-usage counts when the query DB is materialized:
 
 ```bash
-atrain stats --json
+atrain archive stats --json
 ```
 
 ### Export
 
 ```bash
-atrain export <session-prefix>                     # markdown timeline
-atrain export <session-prefix> --format jsonl      # canonical records
-atrain export <session-prefix> --canonical         # re-importable stream
-atrain export --source pi --max-sessions 100 --out exports/pi.jsonl
+atrain archive export <session-prefix>                     # markdown timeline
+atrain archive export <session-prefix> --format jsonl      # canonical records
+atrain archive export <session-prefix> --canonical         # re-importable stream
+atrain archive export --source pi --max-sessions 100 --out exports/pi.jsonl
 ```
 
 Canonical exports re-import to identical logical records (verified by
@@ -229,9 +229,9 @@ session hash).
 ### Tags and annotations
 
 ```bash
-atrain annotate <session> --tag interesting
-atrain annotate <session> --note "reviewed 2026-11-01"
-atrain annotations --kind tag
+atrain archive annotate <session> --tag interesting
+atrain archive annotate <session> --note "reviewed 2026-11-01"
+atrain archive annotations --kind tag
 ```
 
 Annotations live in `atrain/annotations.jsonl` (plain Git, never shards), are
@@ -241,7 +241,7 @@ rewrite is ever needed.
 ### Session diff
 
 ```bash
-atrain diff <session-a> <session-b>
+atrain archive diff <session-a> <session-b>
 ```
 
 Structural comparison of turn/tool sequences: aligned turns show `same` or
@@ -276,7 +276,7 @@ Views (keys in parentheses; `?` opens the in-app help overlay):
   never pushes.
 - **Stats & budget** (`t`) — rollups by source/model/tool, compression
   ratio, and projected LFS growth if staging were sealed now. Same
-  `stats::snapshot` as `atrain stats --json`.
+  `stats::snapshot` as `atrain archive stats --json`.
 - **Maintenance** (`m`) — doctor checks, shard verify, query rebuild, cache
   prune, media/LFS state. Every operation asks `y/N` and reports results.
 
@@ -361,9 +361,9 @@ shard is under the hard cap (256 MiB; target 64 MiB).
 
 ### Query DB (disposable, derived)
 `.atrain/query.db` (SQLite, WAL) is materialized from shards on
-`atrain query rebuild`. It holds `sessions`, `messages`, `parts`, and an
+`atrain cache rebuild`. It holds `sessions`, `messages`, `parts`, and an
 FTS5 `parts_fts` table. It can always be deleted and rebuilt with
-identical results; v1 DBs are refused (run `atrain query rebuild`).
+identical results; v1 DBs are refused (run `atrain cache rebuild`).
 
 ## Recovery / runbook
 
@@ -372,13 +372,13 @@ to do for each failure mode:
 
 | Problem | Detection | Recovery |
 |---------|-----------|----------|
-| Truncated / corrupt shard | `atrain verify` fails with integrity error | `atrain repair` drops the bad shard + its catalog lines and rebuilds the query DB; data in that shard is lost unless you have a backup |
-| Shard missing from disk | `atrain verify` / `atrain check` | Same as above (treat as corrupt) |
-| Corrupt query DB | `atrain query rebuild` fails to open `.atrain/query.db` | `rm .atrain/query.db*` then `atrain query rebuild` (query DB is derived; nothing is lost) |
-| Query DB stale vs index | `atrain status` / `atrain check` warns | `atrain query rebuild` |
+| Truncated / corrupt shard | `atrain archive verify` fails with integrity error | `atrain archive repair` drops the bad shard + its catalog lines and rebuilds the query DB; data in that shard is lost unless you have a backup |
+| Shard missing from disk | `atrain archive verify` / `atrain check` | Same as above (treat as corrupt) |
+| Corrupt query DB | `atrain cache rebuild` fails to open `.atrain/query.db` | `rm .atrain/query.db*` then `atrain cache rebuild` (query DB is derived; nothing is lost) |
+| Query DB stale vs index | `atrain status` / `atrain check` warns | `atrain cache rebuild` |
 | Preflight fails (oversized shard, LFS not tracked) | `atrain git check` / `atrain commit` fails | Fix `.gitattributes` / remove the oversized object, then re-run |
 
-`atrain repair` never rewrites a good shard and never touches media packs.
+`atrain archive repair` never rewrites a good shard and never touches media packs.
 It reports exactly which shards and sessions were removed.
 
 ## Privacy notes
@@ -406,31 +406,35 @@ and `--quiet`. Exit codes: 0 success, 1 runtime/IO, 2 usage/config,
 
 ```
 init [--git-lfs]              create manifest, catalogs, .gitignore, .gitattributes
-stage-synthetics --n N        stage N deterministic synthetic sessions (dev aid)
+stage [--author-hash HASH]    stage configured sources into staging
 seal [--max-sessions N] [--dry-run]
                               seal staged sessions into shards + catalogs
+commit [-m MSG]               commit pending shards/catalogs (LFS-aware;
+                              no -m ⇒ git opens the editor)
 status                        staging/seal/query-db health (JSON: status::snapshot)
 doctor [--fix]                check and repair repo-local state (JSON: doctor::run)
-verify                        re-hash every indexed shard against the catalogs
-query rebuild                 rebuild .atrain/query.db from all shards
-ls [--source|--project|--model|--since|--until|--title|--sort|--limit|--offset]
+
+cache cursors [--path SUBSTR] reset stage cursors for a full re-stage
+cache rebuild                 rebuild .atrain/query.db from all shards
+
+archive ls [--source|--project|--model|--since|--until|--title|--sort|--limit|--offset]
                               list sealed sessions (SQL filters, nothing in memory)
-search <query> [--limit|--offset|--source|--session|--role|--kind]
+archive search <query> [--limit|--offset|--source|--session|--role|--kind]
                               FTS5 search over part text + tool names
-show <session-id> [--format text|json]
+archive show <session-id> [--format text|json]
                               render one session timeline
-stats                         shard/session/record/storage + rollups (JSON: stats::snapshot)
-export <session-prefix> [--format md|json|jsonl] [--canonical] [--out file]
+archive stats                 shard/session/record/storage + rollups (JSON: stats::snapshot)
+archive export <session-prefix> [--format md|json|jsonl] [--canonical] [--out file]
                               export a session or filtered set
-annotate <session> [--tag T|--note N]     append a tag/note (annotations.jsonl)
-annotations [--session|--kind|--value]     list annotations
-diff <a> <b>                  structural turn/tool comparison of two sessions
-git commit [-m MSG]           commit pending shards/catalogs (LFS-aware;
-                              no -m ⇒ git opens the editor)
+archive annotate <session> [--tag T|--note N]     append a tag/note (annotations.jsonl)
+archive annotations [--session|--kind|--value]     list annotations
+archive diff <a> <b>          structural turn/tool comparison of two sessions
+archive verify                re-hash every indexed shard against the catalogs
+archive repair                drop corrupt/missing shards, rebuild query DB
+
 git check                     preflight: lock, git, LFS, shard caps, gitignore
 git hook-install              pre-commit (blocks on failed check) + pre-push (warns)
 git hook-uninstall            remove atrain-managed hooks (never user hooks)
-repair                        drop corrupt/missing shards, rebuild query DB
 ```
 
 TUI: `atrain tui --repo <path>` — `?` shows the full keymap.

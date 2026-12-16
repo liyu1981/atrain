@@ -140,7 +140,7 @@
           <h1>Searching</h1>
           <p class="page-lede">Full-text search with FTS5, filters, snippets, and pagination.</p>
         </header>
-<p><code>atrain search</code> runs SQLite <strong>FTS5</strong> full-text search over indexed part text and tool
+<p><code>atrain archive search</code> runs SQLite <strong>FTS5</strong> full-text search over indexed part text and tool
 names, ranked by BM25 and returned with snippet context. System prompts are included:
 the query layer projects the <code>sections</code> field Pi stores them in as a searchable text part.
 The query database is created automatically if it is missing.</p>
@@ -252,7 +252,7 @@ atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#3
 <ul>
 <li>Filter first (<code>--source</code>, <code>--session</code>, <code>--kind</code>), then paginate.</li>
 <li>Use <code>--limit</code> even when you expect few hits; the query still ranks and snippets.</li>
-<li><code>atrain query rebuild</code> recreates the FTS index from shards if the database is stale
+<li><code>atrain cache rebuild</code> recreates the FTS index from shards if the database is stale
   or corrupt. The search results are identical after a rebuild.</li>
 </ul>
 <p>Next: <a href="inspecting-a-session.html">Inspecting a session</a>.</p>

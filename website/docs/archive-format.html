@@ -273,7 +273,7 @@ be deleted at any time.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>atrain verify</code></td>
+<td><code>atrain archive verify</code></td>
 <td>Shard bytes vs. <code>file_sha256</code>, header/footer, logical hash</td>
 </tr>
 <tr>
@@ -290,7 +290,7 @@ be deleted at any time.</p>
 </tr>
 </tbody>
 </table>
-<p>If a shard fails verification, <code>atrain repair</code> removes that shard and its catalog lines
+<p>If a shard fails verification, <code>atrain archive repair</code> removes that shard and its catalog lines
 and rebuilds the query database. Data in the bad shard is lost unless you have a
 backup; good shards are never rewritten.</p>
 <p>Next: <a href="privacy-and-redaction.html">Privacy and redaction</a>.</p>

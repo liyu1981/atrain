@@ -217,23 +217,38 @@ the seal trigger, and warnings. JSON data is the <code>status::snapshot</code> o
 
 <p>Checks local state, manifest/catalog drift, and shard integrity. <code>--fix</code> applies safe
 repairs (creating missing local state).</p>
-<h3 id="cli-reference--verify"><code>verify</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>verify
+<h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
 </code></pre></div>
 
-<p>Re-hashes every indexed shard against the catalogs and checks headers/footers. An
-integrity failure exits with code 3. On a terminal, progress is a single
-self-updating stderr line (<code>verify: 3/12 (25%) — &lt;shard&gt;</code>); when piped, per-shard
-<code>[ok]</code> log lines are printed instead.</p>
-<h3 id="cli-reference--query-rebuild"><code>query rebuild</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+<p>The LFS-aware archive commit: stages pending shards/catalogs/<code>.gitattributes</code>, runs the
+preflight, and commits. See <a href="git-automation.html">Git automation</a>.</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>Preflight checks and hook management; the LFS-aware commit lives at the top level as
+<code>atrain commit</code>. See <a href="git-automation.html">Git automation</a>.</p>
+<h2 id="cli-reference--cache">cache — local <code>.atrain</code> state</h2>
+<h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
+</code></pre></div>
+
+<p>Resets stage cursors so sources are re-staged in full (for example, to re-archive
+media after a parser fix). <code>--path</code> only resets cursors whose source path contains
+the substring.</p>
+<h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>query<span class="w"> </span>rebuild
 </code></pre></div>
 
 <p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards. On a terminal, a
 self-updating stderr line reports progress per shard; it is suppressed when
 output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
-<h3 id="cli-reference--ls"><code>ls</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h2 id="cli-reference--archive">archive — sealed data</h2>
+<h3 id="cli-reference--ls"><code>archive ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
 </code></pre></div>
 
 <table>
@@ -292,8 +307,8 @@ output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="cli-reference--search"><code>search</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h3 id="cli-reference--search"><code>archive search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
 </code></pre></div>
 
 <table>
@@ -339,21 +354,21 @@ output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
 </table>
 <p>The query is an FTS5 match expression. Use <code>"*"</code> to match everything and quote terms
 containing punctuation.</p>
-<h3 id="cli-reference--show"><code>show</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+<h3 id="cli-reference--show"><code>archive show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
 </code></pre></div>
 
 <p>Renders one session timeline. The default is <code>text</code>; <code>json</code> prints a pretty record
 array; <code>jsonl</code> prints the canonical record stream. <code>--json</code> returns the records inside
 the standard envelope instead.</p>
-<h3 id="cli-reference--stats"><code>stats</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stats
+<h3 id="cli-reference--stats"><code>archive stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
 </code></pre></div>
 
 <p>Prints shard/session/record/storage counts and, when the query database exists,
 rollups by day/source/project/model and tool usage.</p>
-<h3 id="cli-reference--export"><code>export</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h3 id="cli-reference--export"><code>archive export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
 </code></pre></div>
 
 <table>
@@ -397,37 +412,31 @@ rollups by day/source/project/model and tool usage.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="cli-reference--annotate"><code>annotate</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+<h3 id="cli-reference--annotate"><code>archive annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
 </code></pre></div>
 
 <p>Appends to <code>atrain/annotations.jsonl</code>. <code>--tag</code> and <code>--note</code> conflict in one invocation.</p>
-<h3 id="cli-reference--annotations"><code>annotations</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+<h3 id="cli-reference--annotations"><code>archive annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
 </code></pre></div>
 
 <p>Lists annotations. Filters compose.</p>
-<h3 id="cli-reference--diff"><code>diff</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+<h3 id="cli-reference--diff"><code>archive diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
 </code></pre></div>
 
 <p>Structural comparison of turn/tool sequences.</p>
-<h3 id="cli-reference--commit"><code>commit</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+<h3 id="cli-reference--verify"><code>archive verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
 </code></pre></div>
 
-<p>The LFS-aware archive commit: stages pending shards/catalogs/<code>.gitattributes</code>, runs the
-preflight, and commits. See <a href="git-automation.html">Git automation</a>.</p>
-<h3 id="cli-reference--git"><code>git</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
-atrain<span class="w"> </span>git<span class="w"> </span>hook-install
-atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
-</code></pre></div>
-
-<p>Preflight checks and hook management; the LFS-aware commit lives at the top level as
-<code>atrain commit</code>. See <a href="git-automation.html">Git automation</a>.</p>
-<h3 id="cli-reference--repair"><code>repair</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>repair
+<p>Re-hashes every indexed shard against the catalogs and checks headers/footers. An
+integrity failure exits with code 3. On a terminal, progress is a single
+self-updating stderr line (<code>verify: 3/12 (25%) — &lt;shard&gt;</code>); when piped, per-shard
+<code>[ok]</code> log lines are printed instead.</p>
+<h3 id="cli-reference--repair"><code>archive repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
 </code></pre></div>
 
 <p>Drops corrupt or missing shards and their catalog lines, then rebuilds the query

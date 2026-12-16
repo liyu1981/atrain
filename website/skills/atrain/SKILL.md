@@ -21,10 +21,11 @@ https://github.com/liyu1981/atrain
 
 - **Archive your trajectory**: after (or during) a work session, `stage` +
   `seal` + `atrain commit` to publish it into the project's archive.
-- **Look things up**: `ls`, `search`, `show`, `diff`, `stats`, `export` over
-  the query DB (fast, local, read-only).
-- **Maintain the archive**: `status`, `doctor`, `verify`, `query rebuild`,
-  `repair`, `cursors`.
+- **Look things up**: the `archive` commands — `archive ls`, `archive search`,
+  `archive show`, `archive diff`, `archive stats`, `archive export` — over the
+  query DB (fast, local, read-only).
+- **Maintain the archive**: `status`, `doctor`, `cache rebuild`,
+  `archive verify`, `archive repair`, `cache cursors`.
 
 ## Install
 
@@ -57,7 +58,7 @@ Notes:
 - `seal --dry-run` plans without writing; `--max-sessions N` caps a run.
 - Author identity: default is the current git user; `--author-hash <8-char>`
   selects a configured `[sources.<hash>.*]` block (see `atrain register`).
-- After sealing, the query DB is stale until `atrain query rebuild` (or
+- After sealing, the query DB is stale until `atrain cache rebuild` (or
   `atrain sync`); `atrain status` warns when they disagree.
 - `atrain git hook-install` adds pre-commit/pre-push hooks that block on a
   failed archive check.
@@ -66,16 +67,16 @@ Notes:
 
 ```sh
 atrain status                        # staged vs sealed, catalogs, DB health
-atrain ls --limit 20 --source pig   # sessions; filters: --source --project
+atrain archive ls --limit 20 --source pig   # sessions; filters: --source --project
                                     # --model --since/--until --title --sort
-atrain search "error message"       # FTS5 over part text + tool names
+atrain archive search "error message"       # FTS5 over part text + tool names
                                     # (also: --source --session --role --kind)
-atrain show <session-id-or-prefix>  # one session timeline
-atrain stats                        # shards/sessions/messages/parts/storage
-atrain diff <A> <B>                 # compare turn/tool structure
-atrain export <id> --format jsonl --canonical --out session.jsonl
-atrain annotate --session <id> --kind tag --value reviewed
-atrain annotations --session <id>
+atrain archive show <session-id-or-prefix>  # one session timeline
+atrain archive stats                        # shards/sessions/messages/parts/storage
+atrain archive diff <A> <B>                 # compare turn/tool structure
+atrain archive export <id> --format jsonl --canonical --out session.jsonl
+atrain archive annotate --session <id> --kind tag --value reviewed
+atrain archive annotations --session <id>
 ```
 
 Machine-readable output: add `--json` to any command for the stable envelope
@@ -87,10 +88,10 @@ Prefer `--json` when parsing in scripts.
 
 ```sh
 atrain doctor --fix   # repo-local state + manifest/catalog drift
-atrain verify         # hash-check every indexed shard against catalogs
-atrain query rebuild  # rebuild the SQLite DB from all shards
-atrain repair         # drop corrupt/missing shards, rebuild DB
-atrain cursors        # reset stage cursors for a full re-stage
+atrain archive verify         # hash-check every indexed shard against catalogs
+atrain cache rebuild  # rebuild the SQLite DB from all shards
+atrain archive repair         # drop corrupt/missing shards, rebuild DB
+atrain cache cursors        # reset stage cursors for a full re-stage
 ```
 
 ## Rules for agents

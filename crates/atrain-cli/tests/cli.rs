@@ -365,12 +365,12 @@ fn synthetic_end_to_end() {
     assert!(shard_path.is_file());
 
     // Verify passes.
-    let env = run_json(&["--repo", root, "--json", "verify"]);
+    let env = run_json(&["--repo", root, "--json", "archive", "verify"]);
     assert_eq!(env["data"]["shards_verified"], serde_json::json!(1));
     assert_eq!(env["data"]["session_lines"], serde_json::json!(3));
 
     // Query rebuild.
-    let env = run_json(&["--repo", root, "--json", "query", "rebuild"]);
+    let env = run_json(&["--repo", root, "--json", "cache", "rebuild"]);
     assert_eq!(env["data"]["sessions"], serde_json::json!(3));
     assert_eq!(env["data"]["messages"], serde_json::json!(6));
     assert_eq!(env["data"]["parts"], serde_json::json!(9));
@@ -382,7 +382,7 @@ fn synthetic_end_to_end() {
     assert_eq!(env["data"]["query_db"]["sessions"], serde_json::json!(3));
 
     // ls lists the 3 sessions (newest first).
-    let env = run_json(&["--repo", root, "--json", "ls"]);
+    let env = run_json(&["--repo", root, "--json", "archive", "ls"]);
     let rows = env["data"]["sessions"].as_array().unwrap().clone();
     assert_eq!(rows.len(), 3);
     let first_id = rows[0]["session_id"].as_str().unwrap().to_string();
@@ -390,7 +390,7 @@ fn synthetic_end_to_end() {
 
     // show by prefix, text format.
     let prefix: String = first_id.chars().take(8).collect();
-    let out = atrain(&["--repo", root, "show", &prefix])
+    let out = atrain(&["--repo", root, "archive", "show", &prefix])
         .assert()
         .success()
         .get_output()
@@ -401,7 +401,7 @@ fn synthetic_end_to_end() {
     assert!(text.contains("SYNTH-UNIQUE"), "{text}");
 
     // show --format jsonl emits canonical lines.
-    let out = atrain(&["--repo", root, "show", &first_id, "--format", "jsonl"])
+    let out = atrain(&["--repo", root, "archive", "show", &first_id, "--format", "jsonl"])
         .assert()
         .success()
         .get_output()
@@ -467,7 +467,7 @@ fn verify_detects_tampered_shard() {
     std::fs::write(&shard, bytes).unwrap();
 
     // verify must fail with exit code 3 (integrity).
-    atrain(&["--repo", root, "verify"]).assert().code(3);
+    atrain(&["--repo", root, "archive", "verify"]).assert().code(3);
 }
 
 fn atrain_shard_path(root: &std::path::Path) -> std::path::PathBuf {
@@ -514,13 +514,13 @@ fn stats_command_reports_archive_totals() {
     // Stats should report the sealed archive.
     let out = assert_cmd::Command::cargo_bin("atrain")
         .unwrap()
-        .args(["--repo", repo.to_str().unwrap(), "--json", "stats"])
+        .args(["--repo", repo.to_str().unwrap(), "--json", "archive", "stats"])
         .output()
         .unwrap();
     assert!(out.status.success());
     let env: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(env["ok"], true);
-    assert_eq!(env["command"], "stats");
+    assert_eq!(env["command"], "archive stats");
     let data = &env["data"];
     assert!(data["shards"].as_u64().unwrap() >= 1);
     assert!(data["sessions"].as_u64().unwrap() >= 1);
@@ -563,8 +563,8 @@ fn cursors_reset_drops_tracked_files() {
         "--repo",
         root.to_str().unwrap(),
         "--json",
+        "cache",
         "cursors",
-        "reset",
         "--path",
         "img",
     ]);
@@ -578,8 +578,8 @@ fn cursors_reset_drops_tracked_files() {
         "--repo",
         root.to_str().unwrap(),
         "--json",
+        "cache",
         "cursors",
-        "reset",
     ]);
     assert_eq!(env["data"]["removed"], serde_json::json!(1));
     let text = std::fs::read_to_string(&cursors_path).unwrap();

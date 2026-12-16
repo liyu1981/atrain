@@ -5,8 +5,8 @@
 > disposable local SQLite index for browsing and full-text search.
 
 atrain is a CLI (`atrain`) plus a read-only web viewer. Agents archive their
-own session trajectories with `atrain stage` / `atrain seal` / `atrain git
-commit`, and query past sessions with `atrain ls` / `search` / `show` / `diff`.
+own session trajectories with `atrain stage` / `atrain seal` / `atrain commit`, and query past
+sessions with the `archive` commands (`atrain archive ls` / `search` / `show` / `diff`).
 
 ## For agents
 

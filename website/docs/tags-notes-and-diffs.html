@@ -162,14 +162,14 @@ atrain<span class="w"> </span>annotations<span class="w"> </span>--kind<span cla
 atrain<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
 </code></pre></div>
 
-<p>Filters compose: for example, <code>atrain annotations --kind tag --value review-later</code>
+<p>Filters compose: for example, <code>atrain archive annotations --kind tag --value review-later</code>
 shows every session tagged for review.</p>
 <h2 id="tags-notes-and-diffs--why-a-separate-file">Why a separate file?</h2>
 <ul>
 <li><strong>Append-only</strong> — adding a tag cannot corrupt or invalidate a shard hash.</li>
 <li><strong>Mergeable</strong> — plain JSONL lines merge far more cleanly than rewritten binary
   shards.</li>
-<li><strong>Rebuild-safe</strong> — annotations survive <code>atrain query rebuild</code> because they are
+<li><strong>Rebuild-safe</strong> — annotations survive <code>atrain cache rebuild</code> because they are
   replayed into the new database from <code>atrain/annotations.jsonl</code>.</li>
 <li><strong>Cheap</strong> — no decompression, recompression, or LFS upload for a one-word note.</li>
 </ul>

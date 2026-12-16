@@ -3,6 +3,10 @@
 //! Exit codes (doc/plan.md section 10): 0 success, 1 runtime/IO/parse,
 //! 2 usage/config, 3 integrity, 4 git/LFS precondition, 5 seal aborted.
 //! Progress goes to stderr; JSON goes to stdout.
+//!
+//! Command layout: the daily flow (`init`, `stage`, `seal`, `commit`) lives
+//! at the top level; local `.atrain` state maintenance lives under `cache`;
+//! sealed-archive reads and integrity checks live under `archive`.
 
 mod commands;
 mod progress;
@@ -91,13 +95,61 @@ enum Command {
         #[arg(long)]
         fix: bool,
     },
-    /// Verify every indexed shard against the catalogs (hashes, header/footer).
-    Verify,
-    /// Rebuild the local query DB from all shards.
-    Query {
-        #[command(subcommand)]
-        action: QueryAction,
+    /// Commit pending shards/catalogs/.gitattributes (LFS-aware).
+    Commit {
+        /// Commit message; without it, git opens the editor.
+        #[arg(short = 'm', long = "message")]
+        message: Option<String>,
     },
+    /// Git automation for the single-writer archive.
+    Git {
+        #[command(subcommand)]
+        action: GitAction,
+    },
+    /// Maintain local `.atrain` state (stage cursors, query DB).
+    Cache {
+        #[command(subcommand)]
+        action: CacheAction,
+    },
+    /// Read the sealed archive and check shard integrity.
+    Archive {
+        #[command(subcommand)]
+        action: ArchiveAction,
+    },
+    /// Start the interactive terminal user interface.
+    Tui {
+        /// Repository root (default: current git worktree root).
+        #[arg(long)]
+        repo: Option<std::path::PathBuf>,
+        /// Disable color styling (also honoured via NO_COLOR).
+        #[arg(long)]
+        no_color: bool,
+        /// Print the keybinding reference and exit (no terminal needed).
+        #[arg(long)]
+        print_keys: bool,
+    },
+}
+
+/// Local `.atrain` state maintenance: nothing here touches sealed shards or
+/// git; everything is disposable and rebuildable from the archive.
+#[derive(Subcommand)]
+enum CacheAction {
+    /// Reset stage cursors so sources are re-staged in full (e.g. to
+    /// re-archive media after a parser fix).
+    Cursors {
+        /// Only reset cursors whose source path contains this substring
+        /// (omitted: reset every tracked cursor).
+        #[arg(long)]
+        path: Option<String>,
+    },
+    /// Delete and rebuild .atrain/query.db from all shards.
+    Rebuild,
+}
+
+/// Sealed-archive operations: reads over the query DB / shards, and shard
+/// integrity maintenance.
+#[derive(Subcommand)]
+enum ArchiveAction {
     /// List sessions from the query DB (filters compose in SQL).
     Ls {
         /// Maximum rows to show.
@@ -214,49 +266,10 @@ enum Command {
         #[arg(long)]
         value: Option<String>,
     },
-    /// Commit pending shards/catalogs/.gitattributes (LFS-aware).
-    Commit {
-        /// Commit message; without it, git opens the editor.
-        #[arg(short = 'm', long = "message")]
-        message: Option<String>,
-    },
-    /// Git automation for the single-writer archive (Phase 6).
-    Git {
-        #[command(subcommand)]
-        action: GitAction,
-    },
+    /// Verify every indexed shard against the catalogs (hashes, header/footer).
+    Verify,
     /// Repair the archive: drop corrupt/missing shards and rebuild the query DB.
     Repair,
-    /// Reset scan cursors so sources are re-scanned in full.
-    Cursors {
-        #[command(subcommand)]
-        action: CursorsAction,
-    },
-    /// Start the interactive terminal user interface.
-    Tui {
-        /// Repository root (default: current git worktree root).
-        #[arg(long)]
-        repo: Option<std::path::PathBuf>,
-        /// Disable color styling (also honoured via NO_COLOR).
-        #[arg(long)]
-        no_color: bool,
-        /// Print the keybinding reference and exit (no terminal needed).
-        #[arg(long)]
-        print_keys: bool,
-    },
-}
-
-/// Cursor maintenance subcommands.
-#[derive(Subcommand, Debug, Clone)]
-enum CursorsAction {
-    /// Drop cursors so the next `scan` fully re-parses and re-stages the
-    /// source files (e.g. to re-archive media after a parser fix).
-    Reset {
-        /// Only reset cursors whose source path contains this substring
-        /// (omitted: reset every tracked cursor).
-        #[arg(long)]
-        path: Option<String>,
-    },
 }
 
 /// Git automation subcommands (P6-1).
@@ -271,12 +284,6 @@ enum GitAction {
     HookInstall,
     /// Uninstall atrain-managed git hooks (never removes user hooks).
     HookUninstall,
-}
-
-#[derive(Subcommand)]
-enum QueryAction {
-    /// Delete and rebuild .atrain/query.db from all shards.
-    Rebuild,
 }
 
 fn main() {
@@ -307,6 +314,7 @@ fn run(cli: Cli) -> i32 {
     }
 }
 
+/// Stable JSON envelope label for every command path (success and errors).
 fn command_name(cmd: &Command) -> &'static str {
     match cmd {
         Command::Init { .. } => "init",
@@ -316,35 +324,44 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Seal { .. } => "seal",
         Command::Status => "status",
         Command::Doctor { .. } => "doctor",
-        Command::Verify => "verify",
-        Command::Query { .. } => "query",
-        Command::Ls { .. } => "ls",
-        Command::Search { .. } => "search",
-        Command::Show { .. } => "show",
-        Command::Stats => "stats",
-        Command::Export { .. } => "export",
-        Command::Annotate { .. } => "annotate",
-        Command::Diff { .. } => "diff",
-        Command::Annotations { .. } => "annotations",
         Command::Commit { .. } => "commit",
-        Command::Git { .. } => "git",
-        Command::Repair => "repair",
-        Command::Cursors { .. } => "cursors",
+        Command::Git { action } => match action {
+            GitAction::Check => "git check",
+            GitAction::HookInstall => "git hook install",
+            GitAction::HookUninstall => "git hook uninstall",
+        },
+        Command::Cache { action } => match action {
+            CacheAction::Cursors { .. } => "cache cursors",
+            CacheAction::Rebuild => "cache rebuild",
+        },
+        Command::Archive { action } => match action {
+            ArchiveAction::Ls { .. } => "archive ls",
+            ArchiveAction::Search { .. } => "archive search",
+            ArchiveAction::Show { .. } => "archive show",
+            ArchiveAction::Stats => "archive stats",
+            ArchiveAction::Export { .. } => "archive export",
+            ArchiveAction::Annotate { .. } => "archive annotate",
+            ArchiveAction::Diff { .. } => "archive diff",
+            ArchiveAction::Annotations { .. } => "archive annotations",
+            ArchiveAction::Verify => "archive verify",
+            ArchiveAction::Repair => "archive repair",
+        },
         Command::Tui { .. } => "tui",
     }
 }
 
 fn dispatch(cli: &Cli) -> Result<(), Error> {
+    let label = command_name(&cli.command);
     match &cli.command {
         Command::Init { git_lfs } => {
             let data = commands::init(cli.repo.as_deref(), *git_lfs, cli.quiet, cli.json)?;
-            emit(cli, "init", data, vec![]);
+            emit(cli, label, data, vec![]);
             Ok(())
         }
         Command::Stage { author_hash } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::stage(&repo, author_hash.as_deref(), cli.quiet, cli.json)?;
-            emit(cli, "stage", data, vec![]);
+            emit(cli, label, data, vec![]);
             Ok(())
         }
         Command::Register {
@@ -363,7 +380,7 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 cli.quiet,
                 cli.json,
             )?;
-            emit(cli, "register", data, vec![]);
+            emit(cli, label, data, vec![]);
             Ok(())
         }
         Command::StageSynthetics { sessions } => {
@@ -374,7 +391,7 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             }
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::stage_synthetics(&repo, *sessions, cli.quiet, cli.json)?;
-            emit(cli, "stage-synthetics", data, vec![]);
+            emit(cli, label, data, vec![]);
             Ok(())
         }
         Command::Seal {
@@ -391,171 +408,25 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 cli.quiet,
                 cli.json,
             )?;
-            emit(cli, "seal", data, vec![]);
+            emit(cli, label, data, vec![]);
             Ok(())
         }
         Command::Status => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::status(&repo, cli.json)?;
-            emit(cli, "status", data, vec![]);
+            emit(cli, label, data, vec![]);
             Ok(())
         }
         Command::Doctor { fix } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let (data, warnings) = commands::doctor(&repo, *fix, cli.quiet, cli.json)?;
-            emit(cli, "doctor", data, warnings);
-            Ok(())
-        }
-        Command::Verify => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::verify(&repo, cli.quiet, cli.json)?;
-            emit(cli, "verify", data, vec![]);
-            Ok(())
-        }
-        Command::Query { action } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            match action {
-                QueryAction::Rebuild => {
-                    let data = commands::query_rebuild(&repo, cli.quiet, cli.json)?;
-                    emit(cli, "query-rebuild", data, vec![]);
-                }
-            }
-            Ok(())
-        }
-        Command::Ls {
-            limit,
-            offset,
-            source,
-            project,
-            model,
-            since,
-            until,
-            title,
-            sort,
-        } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::ls(
-                &repo,
-                commands::LsArgs {
-                    limit: *limit,
-                    offset: *offset,
-                    source: source.clone(),
-                    project: project.clone(),
-                    model: model.clone(),
-                    since: *since,
-                    until: *until,
-                    title: title.clone(),
-                    sort: sort.clone(),
-                },
-                cli.json,
-            )?;
-            emit(cli, "ls", data, vec![]);
-            Ok(())
-        }
-        Command::Search {
-            query,
-            limit,
-            offset,
-            source,
-            session,
-            role,
-            kind,
-        } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::search(
-                &repo,
-                commands::SearchArgs {
-                    query: query.clone(),
-                    limit: *limit,
-                    offset: *offset,
-                    source: source.clone(),
-                    session: session.clone(),
-                    role: role.clone(),
-                    kind: kind.clone(),
-                },
-                cli.json,
-            )?;
-            emit(cli, "search", data, vec![]);
-            Ok(())
-        }
-        Command::Show { session, format } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::show(&repo, session, format, cli.json)?;
-            emit(cli, "show", data, vec![]);
-            Ok(())
-        }
-        Command::Stats => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::stats(&repo, cli.json)?;
-            emit(cli, "stats", data, vec![]);
-            Ok(())
-        }
-        Command::Export {
-            session,
-            format,
-            canonical,
-            out,
-            source,
-            model,
-            max_sessions,
-        } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::export(
-                &repo,
-                commands::ExportArgs {
-                    session: session.clone(),
-                    format: format.clone(),
-                    canonical: *canonical,
-                    out: out.clone(),
-                    source: source.clone(),
-                    model: model.clone(),
-                    max_sessions: *max_sessions,
-                },
-                cli.quiet,
-                cli.json,
-            )?;
-            emit(cli, "export", data, vec![]);
-            Ok(())
-        }
-        Command::Annotate { session, tag, note } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::annotate(
-                &repo,
-                session,
-                tag.as_deref(),
-                note.as_deref(),
-                cli.quiet,
-                cli.json,
-            )?;
-            emit(cli, "annotate", data, vec![]);
-            Ok(())
-        }
-        Command::Diff { a, b } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::diff(&repo, a, b, cli.json)?;
-            emit(cli, "diff", data, vec![]);
-            Ok(())
-        }
-        Command::Annotations {
-            session,
-            kind,
-            value,
-        } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::annotations_list(
-                &repo,
-                session.as_deref(),
-                kind.as_deref(),
-                value.as_deref(),
-                cli.json,
-            )?;
-            emit(cli, "annotations", data, vec![]);
+            emit(cli, label, data, warnings);
             Ok(())
         }
         Command::Commit { message } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::git_commit_cmd(&repo, message.as_deref(), cli.json)?;
-            emit(cli, "commit", data, vec![]);
+            emit(cli, label, data, vec![]);
             Ok(())
         }
         Command::Git { action } => {
@@ -563,34 +434,158 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             match action {
                 GitAction::Check => {
                     let data = commands::git_check(&repo, cli.json)?;
-                    emit(cli, "git-check", data, vec![]);
-                    Ok(())
+                    emit(cli, label, data, vec![]);
                 }
                 GitAction::HookInstall => {
                     let data = commands::git_hook_install(&repo, cli.json)?;
-                    emit(cli, "git-hook-install", data, vec![]);
-                    Ok(())
+                    emit(cli, label, data, vec![]);
                 }
                 GitAction::HookUninstall => {
                     let data = commands::git_hook_uninstall(&repo, cli.json)?;
-                    emit(cli, "git-hook-uninstall", data, vec![]);
-                    Ok(())
+                    emit(cli, label, data, vec![]);
                 }
             }
-        }
-        Command::Repair => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::repair(&repo, cli.json)?;
-            emit(cli, "repair", data, vec![]);
             Ok(())
         }
-        Command::Cursors { action } => {
+        Command::Cache { action } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             match action {
-                CursorsAction::Reset { path } => {
+                CacheAction::Cursors { path } => {
                     let data =
                         commands::cursors_reset(&repo, path.as_deref(), cli.quiet, cli.json)?;
-                    emit(cli, "cursors reset", data, vec![]);
+                    emit(cli, label, data, vec![]);
+                }
+                CacheAction::Rebuild => {
+                    let data = commands::query_rebuild(&repo, cli.quiet, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+            }
+            Ok(())
+        }
+        Command::Archive { action } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            match action {
+                ArchiveAction::Ls {
+                    limit,
+                    offset,
+                    source,
+                    project,
+                    model,
+                    since,
+                    until,
+                    title,
+                    sort,
+                } => {
+                    let data = commands::ls(
+                        &repo,
+                        commands::LsArgs {
+                            limit: *limit,
+                            offset: *offset,
+                            source: source.clone(),
+                            project: project.clone(),
+                            model: model.clone(),
+                            since: *since,
+                            until: *until,
+                            title: title.clone(),
+                            sort: sort.clone(),
+                        },
+                        cli.json,
+                    )?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Search {
+                    query,
+                    limit,
+                    offset,
+                    source,
+                    session,
+                    role,
+                    kind,
+                } => {
+                    let data = commands::search(
+                        &repo,
+                        commands::SearchArgs {
+                            query: query.clone(),
+                            limit: *limit,
+                            offset: *offset,
+                            source: source.clone(),
+                            session: session.clone(),
+                            role: role.clone(),
+                            kind: kind.clone(),
+                        },
+                        cli.json,
+                    )?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Show { session, format } => {
+                    let data = commands::show(&repo, session, format, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Stats => {
+                    let data = commands::stats(&repo, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Export {
+                    session,
+                    format,
+                    canonical,
+                    out,
+                    source,
+                    model,
+                    max_sessions,
+                } => {
+                    let data = commands::export(
+                        &repo,
+                        commands::ExportArgs {
+                            session: session.clone(),
+                            format: format.clone(),
+                            canonical: *canonical,
+                            out: out.clone(),
+                            source: source.clone(),
+                            model: model.clone(),
+                            max_sessions: *max_sessions,
+                        },
+                        cli.quiet,
+                        cli.json,
+                    )?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Annotate { session, tag, note } => {
+                    let data = commands::annotate(
+                        &repo,
+                        session,
+                        tag.as_deref(),
+                        note.as_deref(),
+                        cli.quiet,
+                        cli.json,
+                    )?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Diff { a, b } => {
+                    let data = commands::diff(&repo, a, b, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Annotations {
+                    session,
+                    kind,
+                    value,
+                } => {
+                    let data = commands::annotations_list(
+                        &repo,
+                        session.as_deref(),
+                        kind.as_deref(),
+                        value.as_deref(),
+                        cli.json,
+                    )?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Verify => {
+                    let data = commands::verify(&repo, cli.quiet, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+                ArchiveAction::Repair => {
+                    let data = commands::repair(&repo, cli.json)?;
+                    emit(cli, label, data, vec![]);
                 }
             }
             Ok(())

@@ -188,7 +188,7 @@ that is not yet a Git repository, but Git operations still need one.</p>
 <div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
 </code></pre></div>
 
-<p>Pass a longer prefix. For an unknown ID, check <code>atrain ls</code> and the session catalog.</p>
+<p>Pass a longer prefix. For an unknown ID, check <code>atrain archive ls</code> and the session catalog.</p>
 <h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">Search fails with <code>no such column: ...</code></h3>
 <p>FTS5 parsed part of your query as an expression. Quote punctuation:</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
@@ -201,7 +201,7 @@ atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#3
 atrain<span class="w"> </span>query<span class="w"> </span>rebuild
 </code></pre></div>
 
-<p>No archive data is lost. If the rebuild fails, run <code>atrain verify</code> to check the shards.</p>
+<p>No archive data is lost. If the rebuild fails, run <code>atrain archive verify</code> to check the shards.</p>
 <h3 id="recovery-and-troubleshooting--shard-fails-verification">Shard fails verification</h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>verify
 </code></pre></div>
@@ -219,7 +219,7 @@ a Git LFS copy).</p>
 <ul>
 <li><strong>LFS not tracking shards</strong> — run <code>atrain init --git-lfs</code>, or add the patterns to
   <code>.gitattributes</code>.</li>
-<li><strong>Shard over the hard cap</strong> — inspect <code>atrain stats</code>; the seal logic should prevent
+<li><strong>Shard over the hard cap</strong> — inspect <code>atrain archive stats</code>; the seal logic should prevent
   this, but a manually added file can trip it. Remove the offending object.</li>
 <li><strong>Lock held</strong> — another atrain process is writing. Wait for it to finish; stale locks
   are under <code>.atrain/locks/</code>.</li>
@@ -249,7 +249,7 @@ git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </sp
 </ul>
 <h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Seal aborted (exit code 5)</h3>
 <p>A safety rail tripped: a shard would exceed the hard cap or the commit would exceed the
-absolute maximum. Inspect <code>atrain seal --dry-run</code> and <code>atrain stats</code>, then reduce the
+absolute maximum. Inspect <code>atrain seal --dry-run</code> and <code>atrain archive stats</code>, then reduce the
 batch (<code>atrain seal --max-sessions N</code>) or adjust <code>[seal]</code> limits deliberately.</p>
 <h2 id="recovery-and-troubleshooting--rebuilding-local-state">Rebuilding local state</h2>
 <p>Local state is disposable except for staging, which can be regenerated from sources:</p>

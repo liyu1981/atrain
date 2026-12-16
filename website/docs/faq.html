@@ -184,7 +184,7 @@ before publishing. See <a href="privacy-and-redaction.html">Privacy and redactio
 disposable but requires a re-scan to regenerate. Locks, logs, and caches are
 disposable. Do not delete <code>.atrain/</code> while a scan or seal is running.</p>
 <h3 id="faq--how-big-will-the-archive-get">How big will the archive get?</h3>
-<p>It depends on how much you talk to agents. Shards are zstd-compressed; <code>atrain stats</code>
+<p>It depends on how much you talk to agents. Shards are zstd-compressed; <code>atrain archive stats</code>
 reports the compression ratio and <code>projected_lfs_bytes</code> for current staging. Watch Git
 LFS storage and bandwidth quotas. A 256 MiB uncompressed shard target and 64 MiB
 compressed soft target keep individual objects manageable.</p>

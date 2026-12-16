@@ -188,7 +188,7 @@ atrain/shards + catalogs     immutable, committed with Git (+ LFS)
 </tbody>
 </table>
 <p>IDs are deterministic. The same source session produces the same session ID, which is
-what makes re-scans idempotent and makes <code>atrain show &lt;prefix&gt;</code> stable.</p>
+what makes re-scans idempotent and makes <code>atrain archive show &lt;prefix&gt;</code> stable.</p>
 <p>Records are serialized as canonical JSONL with sorted keys. Cost is stored as a decimal
 string, never a float.</p>
 <h2 id="core-concepts--staging">Staging</h2>

@@ -109,29 +109,29 @@ fn vertical_slice_is_clean_and_reproducible() {
     assert_eq!(hashes_a, hashes_b);
 
     // Materialize the query DB and read back through ls/show.
-    let rebuild = atrain(&home, &root_a, &["--json", "query", "rebuild"]);
+    let rebuild = atrain(&home, &root_a, &["--json", "cache", "rebuild"]);
     assert_eq!(rebuild["data"]["sessions"], serde_json::json!(3));
     assert_eq!(rebuild["data"]["messages"], serde_json::json!(6));
     assert_eq!(rebuild["data"]["parts"], serde_json::json!(9));
 
-    let env = atrain(&home, &root_a, &["--json", "ls"]);
+    let env = atrain(&home, &root_a, &["--json", "archive", "ls"]);
     let rows = env["data"]["sessions"].as_array().unwrap().clone();
     assert_eq!(rows.len(), 3);
 
     let session_id = rows[0]["session_id"].as_str().unwrap().to_string();
-    let shown = atrain(&home, &root_a, &["--json", "show", &session_id]);
+    let shown = atrain(&home, &root_a, &["--json", "archive", "show", &session_id]);
     assert_eq!(shown["data"]["session_id"], serde_json::json!(session_id));
     assert_eq!(shown["data"]["records"].as_array().unwrap().len(), 6);
 
     // Human-readable show works too.
-    let text = atrain(&home, &root_a, &["show", &session_id]);
+    let text = atrain(&home, &root_a, &["archive", "show", &session_id]);
     let Value::String(text) = text else {
         panic!("expected text")
     };
     assert!(text.contains("SYNTH-UNIQUE"), "{text}");
 
     // Disposable query DB: rebuild again, identical counts.
-    let env2 = atrain(&home, &root_a, &["--json", "query", "rebuild"]);
+    let env2 = atrain(&home, &root_a, &["--json", "cache", "rebuild"]);
     assert_eq!(env2["data"], rebuild["data"]);
 
     // Invariant: no state in the fake HOME.
