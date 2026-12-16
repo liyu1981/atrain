@@ -22,6 +22,9 @@ jobs:
   build:
     name: build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -39,10 +42,15 @@ jobs:
         run: |
           set -eu
           BIN="target/${{ matrix.target }}/release/atrain"
+          NAME="atrain"
+          if [ -f "${BIN}.exe" ]; then
+            NAME="atrain.exe"
+            BIN="${BIN}.exe"
+          fi
           VERSION=$("$BIN" --version | awk '{print $2}')
           PKG="atrain-${VERSION}-${{ matrix.target }}"
           mkdir -p "dist/$PKG"
-          cp "$BIN" "dist/$PKG/atrain"
+          cp "$BIN" "dist/$PKG/$NAME"
           cp README.md LICENSE "dist/$PKG/"
           tar -czf "dist/$PKG.tar.gz" -C dist "$PKG"
           rm -rf "dist/$PKG"

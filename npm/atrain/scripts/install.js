@@ -14,14 +14,16 @@ const TARGETS = {
   'linux-x64': 'x86_64-unknown-linux-gnu',
   'linux-arm64': 'aarch64-unknown-linux-gnu',
   'darwin-arm64': 'aarch64-apple-darwin',
+  'win32-x64': 'x86_64-pc-windows-msvc',
 };
 const REPO = 'liyu1981/atrain';
 const pkg = require('../package.json');
 
 const platformKey = `${process.platform}-${process.arch}`;
 const triple = TARGETS[platformKey];
+const exe = process.platform === 'win32' ? 'atrain.exe' : 'atrain';
 const vendorDir = path.join(__dirname, '..', 'vendor');
-const binPath = path.join(vendorDir, 'atrain');
+const binPath = path.join(vendorDir, exe);
 
 if (!triple) {
   console.warn(`atrain: no prebuilt binary for ${platformKey}; install from source instead:`);
@@ -45,11 +47,11 @@ async function main() {
     fs.writeFileSync(tarball, Buffer.from(await res.arrayBuffer()));
     // The tarball holds atrain-<version>-<triple>/atrain; strip the top dir.
     execFileSync('tar', ['-xzf', tarball, '--strip-components', '1', '-C', tmp]);
-    const exe = path.join(tmp, 'atrain');
-    if (!fs.existsSync(exe)) throw new Error('tarball did not contain the atrain binary');
+    const exePath = path.join(tmp, exe);
+    if (!fs.existsSync(exePath)) throw new Error('tarball did not contain the atrain binary');
     fs.mkdirSync(vendorDir, { recursive: true });
-    fs.copyFileSync(exe, binPath);
-    fs.chmodSync(binPath, 0o755);
+    fs.copyFileSync(exePath, binPath);
+    if (process.platform !== 'win32') fs.chmodSync(binPath, 0o755);
     console.log(`atrain: installed ${platformKey} binary to vendor/atrain`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

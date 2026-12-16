@@ -15,7 +15,7 @@ sessions with the `archive` commands (`atrain archive ls` / `search` / `show` / 
 
 ## Documentation
 
-- [Installation](https://liyu1981.github.io/atrain/docs/installation.html): cargo install, building from source, requirements.
+- [Installation](https://liyu1981.github.io/atrain/docs/installation.html): one-line curl/PowerShell installers, npx, cargo install, requirements.
 - [Quick start](https://liyu1981.github.io/atrain/docs/quick-start.html): init a repository, stage, seal, commit, query.
 - [CLI reference](https://liyu1981.github.io/atrain/docs/cli-reference.html): every subcommand and flag.
 - [JSON output and exit codes](https://liyu1981.github.io/atrain/docs/json-output-and-exit-codes.html): the stable `--json` envelope, stdout/stderr contract.

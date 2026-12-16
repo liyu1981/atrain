@@ -6,7 +6,8 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const bin = path.join(__dirname, '..', 'vendor', 'atrain');
+const exe = process.platform === 'win32' ? 'atrain.exe' : 'atrain';
+const bin = path.join(__dirname, '..', 'vendor', exe);
 
 if (!fs.existsSync(bin)) {
   console.error('atrain: no binary installed for this platform.');

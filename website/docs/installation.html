@@ -142,6 +142,20 @@
         </header>
 <p>atrain is a Rust workspace with one binary, <code>atrain</code>, that contains both the CLI and
 the terminal UI.</p>
+<h2 id="installation--one-line">One-line install</h2>
+<p>The fastest way to get the latest release binary:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Linux / macOS</span>
+curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
+
+<span class="c1"># Windows PowerShell</span>
+irm<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1<span class="w"> </span>|<span class="w"> </span>iex
+</code></pre></div>
+
+<p>Both scripts download the checksummed release tarball for your platform into
+<code>~/.local/bin</code> (or <code>%LOCALAPPDATA%\atrain\bin</code> on Windows). Override the version with
+<code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code>, or the install directory with
+<code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>. The npm wrapper (<code>npx atrain</code>) does the same
+at install time.</p>
 <h2 id="installation--prerequisites">Prerequisites</h2>
 <ul>
 <li><strong>Rust stable</strong> (edition 2024, so Rust <strong>1.85+</strong>). Install with

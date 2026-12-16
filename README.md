@@ -17,6 +17,13 @@ your platform on install):
 npx atrain --version
 ```
 
+One-line install of the latest release binary:
+
+```
+curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash   # Linux/macOS
+irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex          # Windows PowerShell
+```
+
 Or build from source:
 
 ```
