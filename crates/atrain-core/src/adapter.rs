@@ -13,9 +13,9 @@ use serde_json::Value;
 use walkdir::WalkDir;
 
 use crate::config::Repo;
-use crate::model::Record;
 use crate::error::{Error, Result};
 use crate::ids;
+use crate::model::Record;
 use crate::staging::{MediaBlobs, SessionFragment};
 use crate::util::expand_tilde;
 
@@ -188,23 +188,17 @@ impl PiAdapter {
                 Some(r) => expand_tilde(r),
                 None => Self::default_root(SourceKind::Claude),
             };
-            let extra_roots = toggle
-                .extra_roots
-                .iter()
-                .map(|r| expand_tilde(r))
-                .collect();
-            out.push(Box::new(ClaudeAdapter::new(root).with_extra_roots(extra_roots)));
+            let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
+            out.push(Box::new(
+                ClaudeAdapter::new(root).with_extra_roots(extra_roots),
+            ));
         }
         if let Some(toggle) = set.antigravity.as_ref().filter(|t| t.enabled) {
             let root = match &toggle.root {
                 Some(r) => expand_tilde(r),
                 None => Self::default_root(SourceKind::Antigravity),
             };
-            let extra_roots = toggle
-                .extra_roots
-                .iter()
-                .map(|r| expand_tilde(r))
-                .collect();
+            let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
             out.push(Box::new(
                 AntigravityAdapter::new(root).with_extra_roots(extra_roots),
             ));

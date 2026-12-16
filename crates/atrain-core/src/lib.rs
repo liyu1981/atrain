@@ -5,15 +5,16 @@
 //! TUI crates.
 
 pub mod adapter;
-pub mod antigravity;
 #[cfg(feature = "native")]
 pub mod annotations;
+pub mod antigravity;
 pub mod archive;
 pub mod canonical;
 pub mod catalog;
 pub mod chunks;
 pub mod claude;
 pub mod codex;
+pub mod compact;
 pub mod config;
 pub mod diff;
 #[cfg(feature = "native")]

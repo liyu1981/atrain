@@ -90,6 +90,13 @@ enum Command {
         #[arg(long, value_name = "HASH")]
         author_hash: Option<String>,
     },
+    /// Merge all shards into one big shard (rewrites catalogs, deletes the
+    /// old shard files, rebuilds the query DB).
+    Compact {
+        /// Plan only; write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Report staged vs sealed state, catalogs, and query DB health.
     Status,
     /// Check repo-local state, manifest/catalog drift, and shard integrity.
@@ -327,6 +334,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Register { .. } => "register",
         Command::StageSynthetics { .. } => "stage-synthetics",
         Command::Seal { .. } => "seal",
+        Command::Compact { .. } => "compact",
         Command::Status => "status",
         Command::Doctor { .. } => "doctor",
         Command::Commit { .. } => "commit",
@@ -414,6 +422,12 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 cli.quiet,
                 cli.json,
             )?;
+            emit(cli, label, data, vec![]);
+            Ok(())
+        }
+        Command::Compact { dry_run } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let data = commands::compact(&repo, *dry_run, cli.quiet, cli.json)?;
             emit(cli, label, data, vec![]);
             Ok(())
         }

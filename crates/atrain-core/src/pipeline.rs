@@ -43,13 +43,10 @@ pub struct IngestReport {
 /// `/home/dev/atrain2` does not match `/home/dev/atrain`). Sessions
 /// without a cwd cannot be attributed and stay out.
 fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
-    let cwd = frag
-        .records
-        .iter()
-        .find_map(|r| match r {
-            crate::model::Record::Session(s) => s.cwd.as_deref(),
-            _ => None,
-        });
+    let cwd = frag.records.iter().find_map(|r| match r {
+        crate::model::Record::Session(s) => s.cwd.as_deref(),
+        _ => None,
+    });
     let Some(cwd) = cwd else { return false };
     let path = std::path::Path::new(cwd);
     if path == root || path.starts_with(root) {
@@ -939,11 +936,13 @@ mod tests {
         let repo = Repo::open(&repo_root).unwrap();
         let r1 = run(&repo, None).unwrap();
         assert_eq!(r1.outside_repo, 1, "{r1:?}");
-        assert!(StagingStore::new(&repo)
-            .unwrap()
-            .list_fragments()
-            .unwrap()
-            .is_empty());
+        assert!(
+            StagingStore::new(&repo)
+                .unwrap()
+                .list_fragments()
+                .unwrap()
+                .is_empty()
+        );
 
         // Declaring that dir as an extra root adopts the session despite the
         // foreign cwd. The cursor is reset first because run 1's scope skip

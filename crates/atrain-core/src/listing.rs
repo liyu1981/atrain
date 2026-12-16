@@ -371,7 +371,11 @@ mod tests {
 
     fn init_repo(dir: &std::path::Path) -> Repo {
         std::fs::create_dir_all(dir.join("atrain")).unwrap();
-        std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         Repo::open(dir).unwrap()
     }
 
@@ -642,7 +646,7 @@ mod tests {
         use crate::model::{PartKind, PartRecord};
         let records = vec![
             Record::Session(session(sid, base, "pi", "model-a", "tc")),
-            Record::Message(message(sid, 0, base)),      // assistant: the call
+            Record::Message(message(sid, 0, base)), // assistant: the call
             Record::Message(message(sid, 1, base + 1)), // tool_result message
             Record::Part(PartRecord {
                 v: RECORD_VERSION,

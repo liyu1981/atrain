@@ -61,7 +61,14 @@ impl Default for SessionsState {
     }
 }
 
-pub(crate) const SOURCES: [&str; 6] = ["pi", "pig", "opencode", "codex", "antigravity", "claude-code"];
+pub(crate) const SOURCES: [&str; 6] = [
+    "pi",
+    "pig",
+    "opencode",
+    "codex",
+    "antigravity",
+    "claude-code",
+];
 
 /// Sort a merged page in memory like the SQL ORDER BY (staged rows never
 /// pass through SQL). Ties break on session id for a stable display.

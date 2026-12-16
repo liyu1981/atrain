@@ -157,3 +157,57 @@ fn vertical_slice_is_clean_and_reproducible() {
     // And the query DB is exactly where the manifest says.
     assert!(root_a.join(".atrain/query.db").is_file());
 }
+
+#[test]
+fn compact_merges_sealed_shards() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let root = tmp.path().join("repo");
+    std::fs::create_dir_all(&root).unwrap();
+    Command::new("git").arg("init").arg(&root).output().unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(&root)
+        .arg("config")
+        .arg("user.name")
+        .arg("Test User")
+        .output()
+        .unwrap();
+    Command::new("git")
+        .arg("-C")
+        .arg(&root)
+        .arg("config")
+        .arg("user.email")
+        .arg("test@example.com")
+        .output()
+        .unwrap();
+    atrain(&home, &root, &["init"]);
+    atrain(
+        &home,
+        &root,
+        &["--json", "stage-synthetics", "--sessions", "3"],
+    );
+    // Three 1-session shards.
+    for _ in 0..3 {
+        let env = atrain(&home, &root, &["--json", "seal", "--max-sessions", "1"]);
+        assert_eq!(env["data"]["sealed"], serde_json::json!(1));
+    }
+
+    let env = atrain(&home, &root, &["--json", "compact"]);
+    assert_eq!(env["data"]["shards_before"], serde_json::json!(3));
+    assert_eq!(env["data"]["shards_after"], serde_json::json!(1));
+    assert_eq!(env["data"]["sessions"], serde_json::json!(3));
+    assert_eq!(env["data"]["removed_shards"], serde_json::json!(3));
+
+    // Integrity and reads still work off the single merged shard.
+    let v = atrain(&home, &root, &["--json", "archive", "verify"]);
+    assert_eq!(v["ok"], serde_json::json!(true), "{v}");
+    let ls = atrain(&home, &root, &["--json", "archive", "ls"]);
+    assert_eq!(ls["data"]["sessions"].as_array().unwrap().len(), 3);
+
+    // A second compact is a no-op.
+    let env = atrain(&home, &root, &["--json", "compact"]);
+    assert_eq!(env["data"]["shards_before"], serde_json::json!(1));
+    assert_eq!(env["data"]["shards_after"], serde_json::json!(1));
+}

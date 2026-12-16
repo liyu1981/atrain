@@ -28,7 +28,7 @@ use uuid::Uuid;
 use crate::error::{Error, Result};
 use crate::ids;
 use crate::model::{
-    MessageRecord, PartKind, PartRecord, Record, SessionRecord, Usage, RECORD_VERSION,
+    MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord, Usage,
 };
 use crate::staging::{MediaBlobs, SessionFragment};
 use crate::util::rfc3339_to_epoch_ms;
@@ -122,19 +122,22 @@ impl ClaudeParser {
             started_at.get_or_insert(ts);
             ended_at = Some(ts);
             if external_id.is_none() {
-                external_id = obj.get("sessionId").and_then(Value::as_str).map(str::to_string);
+                external_id = obj
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
             }
-            if let Some(ext) = external_id
-                .as_deref()
-                .filter(|_| session_uuid.is_none())
-            {
+            if let Some(ext) = external_id.as_deref().filter(|_| session_uuid.is_none()) {
                 session_uuid = Some(ids::session_id(self.source_id, ext));
             }
             if cwd.is_none() {
                 cwd = obj.get("cwd").and_then(Value::as_str).map(str::to_string);
             }
             if git_branch.is_none() {
-                git_branch = obj.get("gitBranch").and_then(Value::as_str).map(str::to_string);
+                git_branch = obj
+                    .get("gitBranch")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
             }
 
             let line_type = obj.get("type").and_then(Value::as_str).unwrap_or("");
@@ -147,15 +150,20 @@ impl ClaudeParser {
                         warnings.push(format!("{line_type} line has no message"));
                         continue;
                     };
-                    let role = if line_type == "assistant" { "assistant" } else { "user" };
+                    let role = if line_type == "assistant" {
+                        "assistant"
+                    } else {
+                        "user"
+                    };
                     if role == "assistant" {
-                        model = message.get("model").and_then(Value::as_str).map(str::to_string);
+                        model = message
+                            .get("model")
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
                     }
                     let usage = message.get("usage").map(extract_usage);
-                    let msg_uuid = ids::message_id_by_seq(
-                        session_uuid.unwrap_or_default(),
-                        msg_seq,
-                    );
+                    let msg_uuid =
+                        ids::message_id_by_seq(session_uuid.unwrap_or_default(), msg_seq);
                     let mut parts: Vec<PartRecord> = Vec::new();
                     match message.get("content") {
                         Some(Value::String(text)) => {
@@ -168,24 +176,47 @@ impl ClaudeParser {
                                 let seq = i as u64;
                                 let bt = block.get("type").and_then(Value::as_str).unwrap_or("");
                                 let mut part = match bt {
-                                    "text" => make_part(msg_uuid, seq, PartKind::Text, block.get("text").and_then(Value::as_str)),
-                                    "thinking" => make_part(msg_uuid, seq, PartKind::Thinking, block.get("thinking").and_then(Value::as_str)),
+                                    "text" => make_part(
+                                        msg_uuid,
+                                        seq,
+                                        PartKind::Text,
+                                        block.get("text").and_then(Value::as_str),
+                                    ),
+                                    "thinking" => make_part(
+                                        msg_uuid,
+                                        seq,
+                                        PartKind::Thinking,
+                                        block.get("thinking").and_then(Value::as_str),
+                                    ),
                                     "tool_use" => {
-                                        let mut p = make_part(msg_uuid, seq, PartKind::ToolCall, None);
-                                        p.tool_call_id = block.get("id").and_then(Value::as_str).map(str::to_string);
-                                        p.tool_name = block.get("name").and_then(Value::as_str).map(str::to_string);
+                                        let mut p =
+                                            make_part(msg_uuid, seq, PartKind::ToolCall, None);
+                                        p.tool_call_id = block
+                                            .get("id")
+                                            .and_then(Value::as_str)
+                                            .map(str::to_string);
+                                        p.tool_name = block
+                                            .get("name")
+                                            .and_then(Value::as_str)
+                                            .map(str::to_string);
                                         p.arguments = block.get("input").cloned();
                                         p
                                     }
                                     "tool_result" => {
-                                        let mut p = make_part(msg_uuid, seq, PartKind::ToolResult, None);
-                                        p.tool_call_id = block.get("tool_use_id").and_then(Value::as_str).map(str::to_string);
+                                        let mut p =
+                                            make_part(msg_uuid, seq, PartKind::ToolResult, None);
+                                        p.tool_call_id = block
+                                            .get("tool_use_id")
+                                            .and_then(Value::as_str)
+                                            .map(str::to_string);
                                         p.is_error = block.get("is_error").and_then(Value::as_bool);
                                         p.text = tool_result_text(block.get("content"));
                                         p
                                     }
                                     other => {
-                                        warnings.push(format!("skipping unknown content block {other:?}"));
+                                        warnings.push(format!(
+                                            "skipping unknown content block {other:?}"
+                                        ));
                                         continue;
                                     }
                                 };
@@ -194,7 +225,9 @@ impl ClaudeParser {
                             }
                         }
                         Some(other) => {
-                            warnings.push(format!("message content is not a string or array ({other})"));
+                            warnings.push(format!(
+                                "message content is not a string or array ({other})"
+                            ));
                         }
                         None => {}
                     }
@@ -209,7 +242,10 @@ impl ClaudeParser {
                         timestamp: ts,
                         model_provider: None,
                         model_id: model.clone(),
-                        stop_reason: message.get("stop_reason").and_then(Value::as_str).map(str::to_string),
+                        stop_reason: message
+                            .get("stop_reason")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
                         duration_ms: None,
                         tokens: usage,
                         cost: None,
@@ -226,7 +262,10 @@ impl ClaudeParser {
                 }
                 "summary" => {
                     if title.is_none() {
-                        title = obj.get("summary").and_then(Value::as_str).map(str::to_string);
+                        title = obj
+                            .get("summary")
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
                     }
                 }
                 "system" => {
@@ -285,7 +324,10 @@ impl ClaudeParser {
         let mut all = vec![Record::Session(session)];
         all.extend(records);
         Ok(ClaudeParsed {
-            fragment: SessionFragment { session_id, records: all },
+            fragment: SessionFragment {
+                session_id,
+                records: all,
+            },
             media: MediaBlobs::new(),
             warnings,
         })
@@ -393,7 +435,10 @@ mod tests {
         let call = parts.iter().find(|p| p.kind == PartKind::ToolCall).unwrap();
         assert_eq!(call.tool_call_id.as_deref(), Some("toolu_1"));
         assert_eq!(call.tool_name.as_deref(), Some("Bash"));
-        let result = parts.iter().find(|p| p.kind == PartKind::ToolResult).unwrap();
+        let result = parts
+            .iter()
+            .find(|p| p.kind == PartKind::ToolResult)
+            .unwrap();
         assert_eq!(result.tool_call_id.as_deref(), Some("toolu_1"));
         assert_eq!(result.text.as_deref(), Some("file contents"));
 
@@ -407,7 +452,9 @@ mod tests {
     #[test]
     fn unknown_line_types_warn() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("22222222-3333-4444-8555-666666666666.jsonl");
+        let path = dir
+            .path()
+            .join("22222222-3333-4444-8555-666666666666.jsonl");
         std::fs::write(
             &path,
             concat!(
@@ -419,6 +466,11 @@ mod tests {
         let parsed = ClaudeParser::new(ids::source_id("claude-code", "/x"))
             .parse_file(&path)
             .unwrap();
-        assert!(parsed.warnings.iter().any(|w| w.contains("queue-operation")));
+        assert!(
+            parsed
+                .warnings
+                .iter()
+                .any(|w| w.contains("queue-operation"))
+        );
     }
 }

@@ -910,6 +910,46 @@ pub fn seal(
     }))
 }
 
+pub fn compact(repo: &Repo, dry_run: bool, quiet: bool, json_mode: bool) -> Result<Value> {
+    let acting = resolve_acting_committer(repo, None)?;
+    let report = atrain_core::compact::compact(repo, &acting, dry_run)?;
+    if !quiet && !json_mode {
+        if report.shards_before <= 1 && report.orphans_removed == 0 && !dry_run {
+            println!("nothing to compact");
+        } else if dry_run {
+            println!(
+                "would compact {} shard(s) -> 1 ({}) with {} session(s): {} uncompressed / {} compressed bytes (now {} / {}, ratio {:.1}x -> {:.1}x), {} orphan(s) to remove",
+                report.shards_before,
+                report.new_shard_id,
+                report.sessions,
+                human_bytes(report.uncompressed_after),
+                human_bytes(report.compressed_after),
+                human_bytes(report.uncompressed_before),
+                human_bytes(report.compressed_before),
+                report.ratio_before,
+                report.ratio_after,
+                report.orphans_removed,
+            );
+        } else {
+            println!(
+                "compacted {} shard(s) into 1 ({}) with {} session(s): {} uncompressed / {} compressed bytes (was {} / {}, ratio {:.1}x -> {:.1}x); removed {} old shard(s) and {} orphan(s); query db rebuilt",
+                report.shards_before,
+                report.new_shard_id,
+                report.sessions,
+                human_bytes(report.uncompressed_after),
+                human_bytes(report.compressed_after),
+                human_bytes(report.uncompressed_before),
+                human_bytes(report.compressed_before),
+                report.ratio_before,
+                report.ratio_after,
+                report.removed_shards,
+                report.orphans_removed,
+            );
+        }
+    }
+    Ok(serde_json::to_value(&report)?)
+}
+
 pub fn status(repo: &Repo, json_mode: bool) -> Result<Value> {
     let snap = atrain_core::status::snapshot(repo)?;
     let data = serde_json::to_value(&snap)?;

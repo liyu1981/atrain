@@ -558,11 +558,7 @@ impl Repo {
             return None;
         }
         let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if s.is_empty() {
-            None
-        } else {
-            Some(s)
-        }
+        if s.is_empty() { None } else { Some(s) }
     }
 
     /// One committer's registered source set (`[sources.<hash>.*]`), if any.
@@ -573,10 +569,7 @@ impl Repo {
     /// True when `hash` names a registered `[[authors]]` entry or has its
     /// own `[sources.<hash>]` section.
     pub fn knows_author_hash(&self, hash: &str) -> bool {
-        self.manifest
-            .authors
-            .iter()
-            .any(|a| a.hash == hash)
+        self.manifest.authors.iter().any(|a| a.hash == hash)
             || self.manifest.sources.contains_key(hash)
     }
 
@@ -925,7 +918,10 @@ manifest_version = 1
         .unwrap();
         let meta = project_meta(tmp.path());
         assert_eq!(meta.name.as_deref(), Some("atrain"));
-        assert_eq!(meta.description.as_deref(), Some("Agentic Trajectory Information"));
+        assert_eq!(
+            meta.description.as_deref(),
+            Some("Agentic Trajectory Information")
+        );
         assert_eq!(meta.license.as_deref(), Some("MIT"));
 
         // Python: [project], with [tool.poetry] as the older fallback.

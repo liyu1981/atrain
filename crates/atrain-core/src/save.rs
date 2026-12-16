@@ -43,7 +43,9 @@ pub fn save_with_progress(
         SaveReport::default()
     } else {
         let seal_report = match sink.as_mut() {
-            Some(sink) => seal::seal_staged_with_progress(repo, None, dry_run, Some(&mut **sink), None)?,
+            Some(sink) => {
+                seal::seal_staged_with_progress(repo, None, dry_run, Some(&mut **sink), None)?
+            }
             None => seal::seal_staged_with_progress(repo, None, dry_run, None, None)?,
         };
         SaveReport {
@@ -298,7 +300,11 @@ mod tests {
         std::fs::create_dir_all(&repo_root).unwrap();
         // Minimal manifest.
         std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
-        std::fs::write(repo_root.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            repo_root.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         std::fs::write(repo_root.join(".gitattributes"), "*.zst filter=lfs\n").unwrap();
         let repo = Repo::open(&repo_root).unwrap();
         repo.ensure_local_dirs().unwrap();

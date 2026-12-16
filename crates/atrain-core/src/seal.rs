@@ -512,7 +512,11 @@ mod tests {
 
     fn init_repo(dir: &std::path::Path) -> crate::config::Repo {
         std::fs::create_dir_all(dir.join("atrain")).unwrap();
-        std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         crate::config::Repo::open(dir).unwrap()
     }
 

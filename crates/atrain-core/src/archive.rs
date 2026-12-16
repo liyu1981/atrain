@@ -106,7 +106,12 @@ fn write_shard_inner(
             // Hard cap exceeded: split the session set and retry each half.
             let mid = fragments.len() / 2;
             let mut out = write_shard_inner(repo, author_hash, &fragments[..mid], created_at)?;
-            out.extend(write_shard_inner(repo, author_hash, &fragments[mid..], created_at)?);
+            out.extend(write_shard_inner(
+                repo,
+                author_hash,
+                &fragments[mid..],
+                created_at,
+            )?);
             Ok(out)
         }
         Err(e) => Err(e),
@@ -632,7 +637,11 @@ mod tests {
 
     fn init_repo(dir: &Path) -> Repo {
         std::fs::create_dir_all(dir.join("atrain")).unwrap();
-        std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         Repo::open(dir).unwrap()
     }
 

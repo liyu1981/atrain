@@ -408,7 +408,11 @@ mod tests {
 
     fn init_repo(dir: &Path) -> Repo {
         std::fs::create_dir_all(dir.join("atrain")).unwrap();
-        std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         Repo::open(dir).unwrap()
     }
     use std::path::Path;

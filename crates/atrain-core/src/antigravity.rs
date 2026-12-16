@@ -28,9 +28,7 @@ use uuid::Uuid;
 
 use crate::error::Result;
 use crate::ids;
-use crate::model::{
-    MessageRecord, PartKind, PartRecord, Record, SessionRecord, RECORD_VERSION,
-};
+use crate::model::{MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord};
 use crate::staging::{MediaBlobs, SessionFragment};
 use crate::util::rfc3339_lenient_to_epoch_ms;
 
@@ -63,9 +61,7 @@ impl AntigravityParser {
             .and_then(|n| n.to_str())
             .filter(|s| !s.is_empty())
             .map(str::to_string)
-            .unwrap_or_else(|| {
-                ids::media_id(path.to_string_lossy().as_bytes())
-            })
+            .unwrap_or_else(|| ids::media_id(path.to_string_lossy().as_bytes()))
     }
 
     /// Parse a whole transcript file. A trailing line without a newline is
@@ -146,9 +142,8 @@ impl AntigravityParser {
             match step_type {
                 "USER_INPUT" => {
                     role = "user";
-                    let extracted = extract_user_request(content).or_else(|| {
-                        (!content.trim().is_empty()).then(|| content.to_string())
-                    });
+                    let extracted = extract_user_request(content)
+                        .or_else(|| (!content.trim().is_empty()).then(|| content.to_string()));
                     if let Some(t) = extracted
                         .filter(|t| !t.trim().is_empty())
                         .filter(|_| title.is_none())
@@ -170,8 +165,12 @@ impl AntigravityParser {
                         ));
                     }
                     for (i, call) in tool_calls.iter().flatten().enumerate() {
-                        let mut p =
-                            make_part(msg_uuid, parts.len() as u64 + i as u64, PartKind::ToolCall, None);
+                        let mut p = make_part(
+                            msg_uuid,
+                            parts.len() as u64 + i as u64,
+                            PartKind::ToolCall,
+                            None,
+                        );
                         p.tool_name = call.get("name").and_then(Value::as_str).map(str::to_string);
                         p.arguments = call.get("args").cloned();
                         parts.push(p);
@@ -180,12 +179,7 @@ impl AntigravityParser {
                 "GENERIC" => {
                     role = "tool_result";
                     if !content.is_empty() {
-                        parts.push(make_part(
-                            msg_uuid,
-                            0,
-                            PartKind::ToolResult,
-                            Some(content),
-                        ));
+                        parts.push(make_part(msg_uuid, 0, PartKind::ToolResult, Some(content)));
                     }
                 }
                 other => {
@@ -250,7 +244,10 @@ impl AntigravityParser {
         let mut all = vec![Record::Session(session)];
         all.extend(records);
         Ok(AntigravityParsed {
-            fragment: SessionFragment { session_id, records: all },
+            fragment: SessionFragment {
+                session_id,
+                records: all,
+            },
             media: MediaBlobs::new(),
             warnings,
         })
@@ -308,7 +305,9 @@ mod tests {
     #[test]
     fn parses_transcript_steps() {
         let source_id = ids::source_id("antigravity", "/fixtures/antigravity/brain");
-        let parsed = AntigravityParser::new(source_id).parse_file(&fixture()).unwrap();
+        let parsed = AntigravityParser::new(source_id)
+            .parse_file(&fixture())
+            .unwrap();
         let Record::Session(s) = &parsed.fragment.records[0] else {
             panic!("first record is the session");
         };

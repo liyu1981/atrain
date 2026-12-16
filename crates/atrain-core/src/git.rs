@@ -213,7 +213,9 @@ pub fn git_commit_cmd(repo: &Repo, message: Option<&str>) -> Result<CommitReport
     } else {
         let status = cmd.status()?;
         if !status.success() {
-            return Err(Error::Git("git commit failed (editor exited non-zero)".into()));
+            return Err(Error::Git(
+                "git commit failed (editor exited non-zero)".into(),
+            ));
         }
     }
 
@@ -429,7 +431,11 @@ mod tests {
     fn lock_serializes_concurrent_acquires() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         let first = LockGuard::acquire(&repo).unwrap();
@@ -480,7 +486,11 @@ mod tests {
     fn git_check_reports_lock_and_lfs() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = Repo::open(dir.path()).unwrap();
         // No git repo here: checks report missing git gracefully.
         let report = git_check(&repo).unwrap();
@@ -499,7 +509,11 @@ mod tests {
                 .output()
                 .unwrap()
         };
-        Command::new("git").arg("init").arg(dir.path()).output().unwrap();
+        Command::new("git")
+            .arg("init")
+            .arg(dir.path())
+            .output()
+            .unwrap();
         git(&["config", "user.email", "test@test.test"]);
         git(&["config", "user.name", "test"]);
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
@@ -544,7 +558,11 @@ mod tests {
     fn repo_path_must_be_under_root() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = Repo::open(dir.path()).unwrap();
         let outside = std::path::Path::new("/tmp/outside-not-under-repo");
         assert!(repo_path(&repo, outside).is_err());

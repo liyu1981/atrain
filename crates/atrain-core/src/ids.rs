@@ -57,7 +57,10 @@ pub fn shard_id(author_hash: &str, sessions: &[(String, String)]) -> Uuid {
         .map(|(id, detail)| format!("{id}:{detail}"))
         .collect();
     specs.sort();
-    v5("atrain/shard", &format!("{author_hash}:{}", specs.join("|")))
+    v5(
+        "atrain/shard",
+        &format!("{author_hash}:{}", specs.join("|")),
+    )
 }
 
 /// `media_id = blake3(content)` (hex).
