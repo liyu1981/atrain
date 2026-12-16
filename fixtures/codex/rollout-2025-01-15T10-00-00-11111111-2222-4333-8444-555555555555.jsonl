@@ -1,6 +1,7 @@
 {"timestamp":"2025-01-15T10:00:00.000Z","type":"session_meta","payload":{"id":"11111111-2222-4333-8444-555555555555","timestamp":"2025-01-15T10:00:00.000Z","cwd":"/home/dev/proj","originator":"codex_vscode","cli_version":"0.45.0","instructions":null,"source":"vscode","git":{"commit_hash":"abc123def456","branch":"master","repository_url":"https://example.com/dev/proj.git"}}}
 {"timestamp":"2025-01-15T10:00:01.000Z","type":"turn_context","payload":{"approval_policy":"on-request","cwd":"/home/dev/proj","effort":null,"model":"gpt-5-codex","sandbox_policy":null,"summary":null}}
 {"timestamp":"2025-01-15T10:00:02.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>\n  <cwd>/home/dev/proj</cwd>\n</environment_context>"}]}}
+{"timestamp":"2025-01-15T10:00:02.500Z","type":"event_msg","payload":{"kind":"user_message","message":"<environment_context>\n  <cwd>/home/dev/proj</cwd>\n</environment_context>","type":"user_message"}}
 {"timestamp":"2025-01-15T10:00:03.000Z","type":"event_msg","payload":{"kind":"user_message","message":"Explain what this repo does.","type":"user_message"}}
 {"timestamp":"2025-01-15T10:00:04.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Let me look around."}]}}
 {"timestamp":"2025-01-15T10:00:05.000Z","type":"response_item","payload":{"type":"reasoning","summary":["Thinking about the repo layout."]}}

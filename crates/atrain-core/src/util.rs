@@ -41,6 +41,21 @@ pub fn epoch_ms_to_rfc3339(ms: i64) -> time::Result<String> {
     ))
 }
 
+/// Lenient RFC 3339: like [`rfc3339_to_epoch_ms`] but the `.mmm` fraction is
+/// optional (Antigravity writes `2026-09-21T21:36:01Z`).
+pub fn rfc3339_lenient_to_epoch_ms(s: &str) -> time::Result<i64> {
+    if let Ok(v) = rfc3339_to_epoch_ms(s) {
+        return Ok(v);
+    }
+    if let Some(rest) = s
+        .strip_suffix('Z')
+        .filter(|rest| rest.len() == 19 && !rest.contains('.'))
+    {
+        return rfc3339_to_epoch_ms(&format!("{rest}.000Z"));
+    }
+    Err(time::Error::ConversionRange(time::error::ConversionRange))
+}
+
 /// Parse an RFC 3339 timestamp with millisecond precision and trailing `Z`
 /// into UTC epoch milliseconds.
 pub fn rfc3339_to_epoch_ms(s: &str) -> time::Result<i64> {

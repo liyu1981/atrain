@@ -28,7 +28,7 @@ use crate::model::{
     Usage,
 };
 use crate::staging::{MediaBlobs, SessionFragment};
-use crate::util::rfc3339_to_epoch_ms;
+use crate::util::rfc3339_lenient_to_epoch_ms;
 
 /// One parsed Codex rollout: the staged fragment, media blobs (always empty
 /// for this source in v1), and non-fatal warnings collected during parsing.
@@ -108,7 +108,7 @@ impl CodexParser {
             let ts = obj
                 .get("timestamp")
                 .and_then(Value::as_str)
-                .and_then(|s| rfc3339_to_epoch_ms(s).ok());
+                .and_then(|s| rfc3339_lenient_to_epoch_ms(s).ok());
             if let Some(t) = ts {
                 last_ts = t;
             }
@@ -303,7 +303,7 @@ impl CodexParser {
                     let etype = payload.get("type").and_then(Value::as_str).unwrap_or("");
                     if etype == "user_message" {
                         let text = payload.get("message").and_then(Value::as_str).unwrap_or("");
-                        if title.is_none() {
+                        if title.is_none() && !text.starts_with("<environment_context>") {
                             title = Some(truncate_title(text));
                         }
                         let (msg, parts) = build_message(
@@ -574,6 +574,7 @@ mod tests {
         assert_eq!(
             roles,
             vec![
+                "user",
                 "user",
                 "user",
                 "assistant",

@@ -32,7 +32,7 @@ use crate::model::{
     MessageRecord, PartKind, PartRecord, Record, SessionRecord, RECORD_VERSION,
 };
 use crate::staging::{MediaBlobs, SessionFragment};
-use crate::util::rfc3339_to_epoch_ms;
+use crate::util::rfc3339_lenient_to_epoch_ms;
 
 /// One parsed Antigravity conversation.
 #[derive(Debug, Clone, PartialEq)]
@@ -130,7 +130,7 @@ impl AntigravityParser {
             let ts = obj
                 .get("created_at")
                 .and_then(Value::as_str)
-                .and_then(|s| rfc3339_to_epoch_ms(s).ok())
+                .and_then(|s| rfc3339_lenient_to_epoch_ms(s).ok())
                 .unwrap_or(last_ts);
             last_ts = ts;
             started_at.get_or_insert(ts);

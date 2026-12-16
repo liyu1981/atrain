@@ -1,9 +1,10 @@
 # Plan: Claude Code, Codex, and Antigravity sources
 
-Status: **planned, not implemented**. No code yet; this document is the
-contract for the work. Scope: add three source adapters
+Status: **implemented** (phases C1–C5). Scope: add three source adapters
 (claude-code, codex, antigravity) to the existing ingest pipeline without
-changing the archive, query, or seal contracts.
+changing the archive, query, or seal contracts. Claude Code remains
+observation-gated: its parser follows the documented format until a real
+install can be captured.
 
 ## 0. Current adapter architecture (baseline)
 
@@ -126,7 +127,23 @@ never fail the session (parser lenience for version drift).
   vs `chunks`): read `transcript.jsonl` only; verify no data loss on a
   real conversation during C2.
 
-## 6. Order and effort
+## 6. Results (C5 validation)
+
+Validated against real local sessions (2026-12-16): a scratch repo staged
+5 sessions from `~/.codex/sessions` and `~/.gemini/antigravity-cli/brain`
+(386 files scanned, 0 errors), sealed 1 shard, `archive verify` and
+`cache rebuild` passed, and `archive ls` / `archive export` render both
+kinds. Two real-data findings were fixed during validation:
+
+- Antigravity `created_at` values omit the millisecond fraction
+  (`2026-09-21T21:36:01Z`); the strict RFC 3339 parser rejected them and
+  timestamps fell to epoch 0. `util::rfc3339_lenient_to_epoch_ms` now pads
+  the missing fraction.
+- Codex mirrors the synthetic `<environment_context>` block into
+  `event_msg user_message` lines; title derivation must skip it there too,
+  not only in `response_item` lines.
+
+## 7. Order and effort
 
 Codex (small, data available) → Antigravity CLI (small, data available) →
 Claude Code (after observation gate). Each phase ends with fixtures + unit
