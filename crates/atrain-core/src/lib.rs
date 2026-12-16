@@ -5,6 +5,7 @@
 //! TUI crates.
 
 pub mod adapter;
+pub mod antigravity;
 #[cfg(feature = "native")]
 pub mod annotations;
 pub mod archive;

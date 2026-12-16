@@ -9,9 +9,11 @@
 
 use std::path::{Path, PathBuf};
 
+use serde_json::Value;
 use walkdir::WalkDir;
 
 use crate::config::Repo;
+use crate::model::Record;
 use crate::error::{Error, Result};
 use crate::ids;
 use crate::staging::{MediaBlobs, SessionFragment};
@@ -28,6 +30,8 @@ pub enum SourceKind {
     Opencode,
     /// OpenAI Codex CLI: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`
     Codex,
+    /// Google Antigravity CLI: `~/.gemini/antigravity-cli/brain/<conv>/...`
+    Antigravity,
 }
 
 impl SourceKind {
@@ -37,6 +41,7 @@ impl SourceKind {
             SourceKind::Pig => "pig",
             SourceKind::Opencode => "opencode",
             SourceKind::Codex => "codex",
+            SourceKind::Antigravity => "antigravity",
         }
     }
 
@@ -46,6 +51,7 @@ impl SourceKind {
             "pig" => Some(SourceKind::Pig),
             "opencode" => Some(SourceKind::Opencode),
             "codex" => Some(SourceKind::Codex),
+            "antigravity" => Some(SourceKind::Antigravity),
             _ => None,
         }
     }
@@ -123,6 +129,7 @@ impl PiAdapter {
             SourceKind::Pig => ".pig/agent/sessions",
             SourceKind::Opencode => ".local/share/opencode",
             SourceKind::Codex => ".codex/sessions",
+            SourceKind::Antigravity => ".gemini/antigravity-cli/brain",
         };
         expand_tilde(rel)
     }
@@ -171,6 +178,20 @@ impl PiAdapter {
                 PiAdapter::new(kind, root).with_extra_roots(extra_roots),
             ));
         }
+        if let Some(toggle) = set.antigravity.as_ref().filter(|t| t.enabled) {
+            let root = match &toggle.root {
+                Some(r) => expand_tilde(r),
+                None => Self::default_root(SourceKind::Antigravity),
+            };
+            let extra_roots = toggle
+                .extra_roots
+                .iter()
+                .map(|r| expand_tilde(r))
+                .collect();
+            out.push(Box::new(
+                AntigravityAdapter::new(root).with_extra_roots(extra_roots),
+            ));
+        }
         if let Some(toggle) = set.codex.as_ref().filter(|t| t.enabled) {
             let root = match &toggle.root {
                 Some(r) => expand_tilde(r),
@@ -217,6 +238,147 @@ impl CodexAdapter {
             .display()
             .to_string();
         ids::source_id(self.kind().as_str(), &canonical)
+    }
+}
+
+/// Adapter for Google Antigravity CLI conversations: one transcript per
+/// conversation directory under the brain root.
+#[derive(Debug, Clone)]
+pub struct AntigravityAdapter {
+    root: PathBuf,
+    extra_roots: Vec<PathBuf>,
+}
+
+impl AntigravityAdapter {
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            extra_roots: Vec::new(),
+        }
+    }
+
+    pub fn with_extra_roots(mut self, extra_roots: Vec<PathBuf>) -> Self {
+        self.extra_roots = extra_roots;
+        self
+    }
+
+    /// Stable source identity for this adapter's root (doc/plan.md §6).
+    pub fn source_id(&self) -> uuid::Uuid {
+        let canonical = self
+            .root
+            .canonicalize()
+            .unwrap_or_else(|_| self.root.clone())
+            .display()
+            .to_string();
+        ids::source_id(self.kind().as_str(), &canonical)
+    }
+
+    /// `cache/conversation_metadata.json` next to the brain root, if present.
+    fn conversation_metadata(&self) -> Option<serde_json::Value> {
+        let path = self.root.parent()?.join("cache/conversation_metadata.json");
+        let text = std::fs::read_to_string(path).ok()?;
+        serde_json::from_str(&text).ok()
+    }
+}
+
+impl SourceAdapter for AntigravityAdapter {
+    fn kind(&self) -> SourceKind {
+        SourceKind::Antigravity
+    }
+
+    fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
+    fn discover(&self) -> Result<Vec<DiscoveredSession>> {
+        let roots: Vec<(&PathBuf, bool)> = std::iter::once((&self.root, false))
+            .chain(self.extra_roots.iter().map(|r| (r, true)))
+            .collect();
+        let mut by_path: std::collections::BTreeMap<PathBuf, DiscoveredSession> =
+            std::collections::BTreeMap::new();
+        for (root, legacy) in roots {
+            if !root.is_dir() {
+                continue;
+            }
+            for entry in WalkDir::new(root).follow_links(false) {
+                let entry = entry.map_err(|e| Error::Io(std::io::Error::other(e)))?;
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+                if entry.path().file_name().and_then(|n| n.to_str()) != Some("transcript.jsonl") {
+                    continue;
+                }
+                let meta = entry.metadata().map_err(|e| {
+                    Error::Io(std::io::Error::other(format!(
+                        "stat {}: {e}",
+                        entry.path().display()
+                    )))
+                })?;
+                #[cfg(unix)]
+                let (size, mtime_ns, inode) = {
+                    use std::os::unix::fs::MetadataExt;
+                    (
+                        meta.len(),
+                        meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
+                        meta.ino(),
+                    )
+                };
+                #[cfg(not(unix))]
+                let (size, mtime_ns, inode) = (meta.len(), 0u128, 0u64);
+                match by_path.entry(entry.path().to_path_buf()) {
+                    std::collections::btree_map::Entry::Occupied(mut e) => {
+                        if legacy {
+                            e.get_mut().legacy = true;
+                        }
+                    }
+                    std::collections::btree_map::Entry::Vacant(e) => {
+                        e.insert(DiscoveredSession {
+                            path: entry.path().to_path_buf(),
+                            source_kind: SourceKind::Antigravity,
+                            size,
+                            mtime_ns,
+                            inode,
+                            legacy,
+                        });
+                    }
+                }
+            }
+        }
+        Ok(by_path.into_values().collect())
+    }
+
+    fn read_session(&self, d: &DiscoveredSession) -> Result<(SessionFragment, MediaBlobs)> {
+        let parser = crate::antigravity::AntigravityParser::new(self.source_id());
+        let mut parsed = parser.parse_file(&d.path)?;
+        // Join conversation metadata (title / workspace) when available.
+        if let Some(meta) = self.conversation_metadata() {
+            let conv = crate::antigravity::AntigravityParser::conversation_id(&d.path);
+            let summary = meta
+                .get("conversations")
+                .and_then(|c| c.get(&conv))
+                .and_then(|c| c.get("summary"));
+            if let (Some(summary), Some(Record::Session(s))) =
+                (summary, parsed.fragment.records.first_mut())
+            {
+                let title = summary
+                    .get("Title")
+                    .and_then(Value::as_str)
+                    .filter(|t| !t.trim().is_empty())
+                    .or_else(|| summary.get("Preview").and_then(Value::as_str));
+                if let Some(t) = title {
+                    s.title = Some(t.to_string());
+                }
+                if let Some(uri) = summary
+                    .get("WorkspaceURIs")
+                    .and_then(Value::as_array)
+                    .and_then(|a| a.first())
+                    .and_then(Value::as_str)
+                {
+                    s.cwd = Some(uri.strip_prefix("file://").unwrap_or(uri).to_string());
+                }
+            }
+        }
+        Ok((parsed.fragment, parsed.media))
     }
 }
 
@@ -405,7 +567,13 @@ mod tests {
 
     #[test]
     fn kind_round_trip_and_detection() {
-        for k in [SourceKind::Pi, SourceKind::Pig, SourceKind::Opencode] {
+        for k in [
+            SourceKind::Pi,
+            SourceKind::Pig,
+            SourceKind::Opencode,
+            SourceKind::Codex,
+            SourceKind::Antigravity,
+        ] {
             assert_eq!(SourceKind::parse(k.as_str()), Some(k));
         }
         assert_eq!(SourceKind::parse("claude-code"), None);
@@ -450,6 +618,35 @@ mod tests {
                 .all(|d| d.size > 0 || d.path.ends_with("garbage.jsonl"))
         );
         assert!(found.iter().all(|d| d.inode != 0));
+    }
+
+    #[test]
+    fn antigravity_discovery_and_metadata_join() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("brain");
+        let transcript = root.join("conv-1/.system_generated/logs/transcript.jsonl");
+        std::fs::create_dir_all(transcript.parent().unwrap()).unwrap();
+        std::fs::write(
+            &transcript,
+            "{\"step_index\":0,\"source\":\"USER_EXPLICIT\",\"type\":\"USER_INPUT\",\"created_at\":\"2026-01-01T00:00:00Z\",\"content\":\"<USER_REQUEST>\\nhi\\n</USER_REQUEST>\"}\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(tmp.path().join("cache")).unwrap();
+        std::fs::write(
+            tmp.path().join("cache/conversation_metadata.json"),
+            r#"{"conversations":{"conv-1":{"summary":{"Title":"My title","Preview":"p","WorkspaceURIs":["file:///home/dev/proj"]}}}}"#,
+        )
+        .unwrap();
+        let adapter = AntigravityAdapter::new(root);
+        let found = adapter.discover().unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].source_kind, SourceKind::Antigravity);
+        let (frag, _) = adapter.read_session(&found[0]).unwrap();
+        let Record::Session(s) = &frag.records[0] else {
+            panic!("first record is the session");
+        };
+        assert_eq!(s.title.as_deref(), Some("My title"));
+        assert_eq!(s.cwd.as_deref(), Some("/home/dev/proj"));
     }
 
     #[test]
