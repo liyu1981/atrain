@@ -17,11 +17,18 @@ your platform on install):
 npx @liyu1981/atrain --version
 ```
 
-One-line install of the latest release binary:
+One-line install of the latest release binary.
+
+Linux/macOS:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash   # Linux/macOS
-irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex          # Windows PowerShell
+curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash
+```
+
+Windows (PowerShell):
+
+```
+irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex
 ```
 
 Or build from source:

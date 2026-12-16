@@ -29,14 +29,27 @@ https://github.com/liyu1981/atrain
 
 ## Install
 
+One-line install of the latest release binary — Linux/macOS:
+
 ```sh
-# one-line, latest release binary (Linux/macOS):
 curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash
-# Windows PowerShell:
+```
+
+Windows (PowerShell):
+
+```powershell
 irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex
-# or the npm wrapper (downloads the release binary on install):
+```
+
+Or the npm wrapper (downloads the release binary on install):
+
+```sh
 npx @liyu1981/atrain --version
-# or from source:
+```
+
+Or from source:
+
+```sh
 cargo install --git https://github.com/liyu1981/atrain atrain-cli
 ```
 
