@@ -13,8 +13,11 @@ import {
   writeBytes,
   writeText,
 } from './opfs';
+import type { RepoRef } from '~/hosts/types';
 
 export interface RepoMeta {
+  /** Forge hostname; absent only in legacy caches, which are purged on load. */
+  host: string;
   owner: string;
   repo: string;
   /** Git ref used for raw fetches; 'HEAD' resolves the default branch. */
@@ -27,9 +30,9 @@ export interface RepoMeta {
   catalog?: unknown;
 }
 
-export function repoSlug(owner: string, repo: string, ref: string): string {
+export function repoSlug(ref: RepoRef): string {
   const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '_');
-  return `${safe(owner)}__${safe(repo)}@${safe(ref)}`;
+  return `${safe(ref.host)}__${safe(ref.owner)}__${safe(ref.repo)}@${safe(ref.ref)}`;
 }
 
 const CATALOGS = {
@@ -49,15 +52,10 @@ export class RepoStore {
     private readonly mediaDir: FileSystemDirectoryHandle,
   ) {}
 
-  static async open(
-    owner: string,
-    repo: string,
-    ref: string,
-    opts: { create?: boolean } = {},
-  ): Promise<RepoStore> {
+  static async open(ref: RepoRef, opts: { create?: boolean } = {}): Promise<RepoStore> {
     const webRoot = await getWebRoot(true);
     const repos = await getDir(webRoot, 'repos');
-    const slug = repoSlug(owner, repo, ref);
+    const slug = repoSlug(ref);
     const root = await getDir(repos, slug);
     const catalogsDir = await getDir(root, 'catalogs');
     const shardsDir = await getDir(root, 'shards');
@@ -66,11 +64,12 @@ export class RepoStore {
     const now = Date.now();
     const meta: RepoMeta = existing
       ? (JSON.parse(existing) as RepoMeta)
-      : { owner, repo, ref, addedAt: now };
+      : { host: ref.host, owner: ref.owner, repo: ref.repo, ref: ref.ref, addedAt: now };
     if (opts.create !== false) {
-      meta.owner = owner;
-      meta.repo = repo;
-      meta.ref = ref;
+      meta.host = ref.host;
+      meta.owner = ref.owner;
+      meta.repo = ref.repo;
+      meta.ref = ref.ref;
       await writeText(root, 'meta.json', JSON.stringify(meta, null, 2));
     }
     return new RepoStore(slug, meta, root, catalogsDir, shardsDir, mediaDir);
@@ -154,10 +153,21 @@ export class RepoStore {
   }
 
   /** Delete the whole cached repo (shards, catalogs, query.db). */
-  static async delete(owner: string, repo: string, ref: string): Promise<void> {
+  static async delete(ref: RepoRef): Promise<void> {
     const webRoot = await getWebRoot(false);
     const repos = await getDir(webRoot, 'repos');
-    await removeEntry(repos, repoSlug(owner, repo, ref));
+    await removeEntry(repos, repoSlug(ref));
+  }
+
+  /**
+   * Delete a pre-host legacy cache directory (`owner__repo@ref` slug). Only
+   * used by the home page's legacy purge; new caches are always host-qualified.
+   */
+  static async deleteLegacy(meta: RepoMeta): Promise<void> {
+    const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '_');
+    const webRoot = await getWebRoot(false);
+    const repos = await getDir(webRoot, 'repos');
+    await removeEntry(repos, `${safe(meta.owner)}__${safe(meta.repo)}@${safe(meta.ref)}`);
   }
 }
 

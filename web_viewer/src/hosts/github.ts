@@ -1,54 +1,34 @@
-// Public-GitHub archive fetching using raw.githubusercontent.com +
-// media.githubusercontent.com (both CORS-open; verified in plan §5).
-// No auth: 'HEAD' resolves the default branch. The only GitHub API call is
-// fetchLatestCommitSha (unauthenticated, public repos), used by the home
-// page's Update button.
-export interface RepoRef {
-  owner: string;
-  repo: string;
-  ref: string;
-}
+// Public-GitHub host adapter (doc/repo-host-scheme-plan.md R2): raw +
+// media.githubusercontent.com fetches (both CORS-open; verified in plan §5),
+// unauthenticated api.github.com sha resolution, and LFS pointer handling.
+// Forge-agnostic parsing/dispatch lives in hosts/index.ts.
+import type { HostAdapter, RepoRef } from './types';
 
 const OWNER_RE = /^[A-Za-z0-9_.-]+$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+$/;
 
-/** Parse a GitHub repo reference: URL, `owner/repo`, optionally with ref. */
-export function parseRepoInput(input: string): RepoRef | null {
-  const raw = input.trim();
-  if (!raw) return null;
-  let owner = '';
-  let repo = '';
+/** GitHub path segments: `owner/repo` with optional `tree/<ref>` suffix. */
+function parseSegments(
+  segments: string[],
+): { owner: string; repo: string; ref: string } | null {
+  if (segments.length < 2) return null;
+  const owner = segments[0];
+  const repo = segments[1];
+  // github.com/o/r/tree/<ref>
   let ref = 'HEAD';
-
-  // git@github.com:owner/repo.git
-  const ssh = raw.match(/^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/);
-  if (ssh) {
-    owner = ssh[1];
-    repo = ssh[2];
-  } else {
-    let rest = raw;
-    const url = raw.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/(.+)$/i);
-    if (url) rest = url[1];
-    rest = rest.replace(/\.git$/, '').replace(/^\/+|\/+$/g, '');
-    const segments = rest.split('/').filter(Boolean);
-    if (segments.length < 2) return null;
-    owner = segments[0];
-    repo = segments[1];
-    // github.com/o/r/tree/<ref>
-    if (segments[2] === 'tree' && segments[3]) ref = segments.slice(3).join('/');
-  }
+  if (segments[2] === 'tree' && segments[3]) ref = segments.slice(3).join('/');
   if (!OWNER_RE.test(owner) || !REPO_RE.test(repo)) return null;
   return { owner, repo, ref: ref || 'HEAD' };
 }
 
-export function rawUrl(r: RepoRef, path: string): string {
+function rawUrl(r: RepoRef, path: string): string {
   const p = path.replace(/^\/+/, '');
   return `https://raw.githubusercontent.com/${encodeURIComponent(r.owner)}/${encodeURIComponent(
     r.repo,
   )}/${encodeURIComponent(r.ref)}/${p}`;
 }
 
-export function mediaUrl(r: RepoRef, path: string): string {
+function mediaUrl(r: RepoRef, path: string): string {
   const p = path.replace(/^\/+/, '');
   return `https://media.githubusercontent.com/media/${encodeURIComponent(
     r.owner,
@@ -56,7 +36,7 @@ export function mediaUrl(r: RepoRef, path: string): string {
 }
 
 /** Latest commit sha on the default branch (unauthenticated public API). */
-export async function fetchLatestCommitSha(
+async function resolveSha(
   owner: string,
   repo: string,
   signal?: AbortSignal,
@@ -257,7 +237,7 @@ export async function fetchCatalogs(
   ]);
   if (indexText === null) {
     throw new Error(
-      `no atrain archive found in ${ref.owner}/${ref.repo}@${ref.ref} (missing atrain/atrain.index.jsonl)`,
+      `no atrain archive found in ${ref.host}/${ref.owner}/${ref.repo}@${ref.ref} (missing atrain/atrain.index.jsonl)`,
     );
   }
   return {
@@ -268,3 +248,11 @@ export async function fetchCatalogs(
     annotations,
   };
 }
+
+export const githubAdapter: HostAdapter = {
+  host: 'github.com',
+  parseSegments,
+  resolveSha,
+  rawUrl,
+  mediaUrl,
+};

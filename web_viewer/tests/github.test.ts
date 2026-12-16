@@ -4,38 +4,55 @@ import {
   mediaUrl,
   parseJsonl,
   parseLfsPointer,
+  canonicalRepoParam,
   parseRepoInput,
   rawUrl,
-} from '../src/github/github';
+} from '../src/hosts';
 
 describe('repo input parsing', () => {
   it('accepts owner/repo and GitHub URLs with refs', () => {
     expect(parseRepoInput('liyu1981/atrain')).toEqual({
+      host: 'github.com',
       owner: 'liyu1981',
       repo: 'atrain',
       ref: 'HEAD',
     });
     expect(parseRepoInput('https://github.com/liyu1981/atrain')).toEqual({
+      host: 'github.com',
       owner: 'liyu1981',
       repo: 'atrain',
       ref: 'HEAD',
     });
     expect(parseRepoInput('https://github.com/liyu1981/atrain/tree/feature/x')).toEqual({
+      host: 'github.com',
       owner: 'liyu1981',
       repo: 'atrain',
       ref: 'feature/x',
     });
     expect(parseRepoInput('git@github.com:liyu1981/atrain.git')).toEqual({
+      host: 'github.com',
       owner: 'liyu1981',
       repo: 'atrain',
       ref: 'HEAD',
     });
+    // Host-qualified canonical form (R1/R3).
+    expect(parseRepoInput('github.com/liyu1981/atrain')).toEqual({
+      host: 'github.com',
+      owner: 'liyu1981',
+      repo: 'atrain',
+      ref: 'HEAD',
+    });
+    // Unknown forges never silently guess github.
+    expect(parseRepoInput('gitlab.com/liyu1981/atrain')).toBeNull();
+    expect(canonicalRepoParam(parseRepoInput('liyu1981/atrain')!)).toBe(
+      'github.com/liyu1981/atrain',
+    );
     expect(parseRepoInput('not a repo')).toBeNull();
     expect(parseRepoInput('')).toBeNull();
   });
 
   it('builds raw and media URLs', () => {
-    const ref = { owner: 'liyu1981', repo: 'atrain', ref: 'HEAD' };
+    const ref = { host: 'github.com', owner: 'liyu1981', repo: 'atrain', ref: 'HEAD' };
     expect(rawUrl(ref, 'atrain/atrain.toml')).toBe(
       'https://raw.githubusercontent.com/liyu1981/atrain/HEAD/atrain/atrain.toml',
     );

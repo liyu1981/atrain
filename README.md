@@ -9,6 +9,8 @@ local SQLite query DB for browsing and search.
 below before contributing. Development notes (layout, building, phase history,
 archive format spec, recovery runbook) live in [DEV.md](DEV.md).
 
+[![View Agentic Trajectory Atrain](https://img.shields.io/badge/View%20Agentic%20Trajectory-Atrain-4f7cff?style=for-the-badge)](https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&ref=HEAD)
+
 ## Install
 
 Run it without installing (the npm wrapper downloads the release binary for

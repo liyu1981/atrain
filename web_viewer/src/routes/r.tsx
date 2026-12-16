@@ -16,7 +16,7 @@ import {
   syncProgressAtom,
 } from '~/app/atoms';
 import { parseRSearch, type ArchiveTab } from '~/app/rSearch';
-import { fetchLatestCommitSha, parseRepoInput } from '~/github/github';
+import { canonicalRepoParam, parseRepoInput, resolveSha } from '~/hosts';
 import { RepoStore } from '~/storage/repoStore';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
@@ -48,12 +48,22 @@ function ArchiveRoute() {
   const [epoch, setEpoch] = useState(0);
 
   const parsed = useMemo(() => (sp.repo ? parseRepoInput(sp.repo) : null), [sp.repo]);
+
+  // Canonicalize the repo param to the host-qualified form (R3): legacy
+  // two-segment links keep working but the address bar pins the new scheme.
+  useEffect(() => {
+    if (!parsed) return;
+    const canonical = canonicalRepoParam(parsed);
+    if (sp.repo !== canonical) {
+      navigate({ to: '/r', search: (prev) => ({ ...prev, repo: canonical }), replace: true });
+    }
+  }, [parsed, sp.repo, navigate]);
   const owner = parsed?.owner;
   const repo = parsed?.repo;
   const ref = sp.ref;
   const repoRef = useMemo(
-    () => (owner && repo && ref ? { owner, repo, ref } : null),
-    [owner, repo, ref],
+    () => (owner && repo && ref && parsed ? { host: parsed.host, owner, repo, ref } : null),
+    [parsed, owner, repo, ref],
   );
 
   // No usable repo (or no ref at all): back to the home page to pick a cache.
@@ -70,7 +80,7 @@ function ArchiveRoute() {
     setHeadFailed(false);
     if (!online || !parsed || ref !== 'HEAD') return;
     let cancelled = false;
-    fetchLatestCommitSha(parsed.owner, parsed.repo)
+    resolveSha(parsed)
       .then((sha) => {
         if (!cancelled) setHeadSha(sha);
       })
@@ -106,7 +116,11 @@ function ArchiveRoute() {
     () =>
       repoRef && repos.data
         ? repos.data.find(
-            (m) => m.owner === repoRef.owner && m.repo === repoRef.repo && m.ref === repoRef.ref,
+            (m) =>
+            m.host === repoRef.host &&
+            m.owner === repoRef.owner &&
+            m.repo === repoRef.repo &&
+            m.ref === repoRef.ref,
           ) ?? null
         : null,
     [repoRef, repos.data],
@@ -119,18 +133,18 @@ function ArchiveRoute() {
     // Offline: bounce home with the repo prefilled so the user can pick a
     // cached archive instead.
     if (online) return;
-    const key = `${repoRef.owner}/${repoRef.repo}@${ref}`;
+    const key = `${canonicalRepoParam(repoRef)}@${ref}`;
     if (deepLinkHandled.current === key) return;
     deepLinkHandled.current = key;
-    setInput(sp.repo ?? `${repoRef.owner}/${repoRef.repo}`);
+    setInput(sp.repo ?? canonicalRepoParam(repoRef));
     setRepoRef(ref);
     setHomeNotice(
-      `Not cached yet: ${repoRef.owner}/${repoRef.repo}@${ref} is prefilled below — press Load to download it.`,
+      `Not cached yet: ${key} is prefilled below — press Load to download it.`,
     );
     navigate({ to: '/', replace: true });
   }, [repoRef, ref, repos.isLoading, cached, online, sp.repo, navigate, setInput, setRepoRef, setHomeNotice]);
 
-  const key = repoRef ? archiveKey(repoRef.owner, repoRef.repo, repoRef.ref) : '';
+  const key = repoRef ? archiveKey(repoRef) : '';
 
   // Local (OPFS) archive opens fast with no network.
   const localQuery = useQuery({
@@ -154,7 +168,7 @@ function ArchiveRoute() {
       // now that the new one is synced, then clean the param out of the URL.
       if (repoRef && sp.replace && sp.replace !== repoRef.ref) {
         const stale = sp.replace;
-        void RepoStore.delete(repoRef.owner, repoRef.repo, stale)
+        void RepoStore.delete({ ...repoRef, ref: stale })
           .catch(() => {})
           .then(() => {
             queryClient.invalidateQueries({ queryKey: ['local-repos'] });
@@ -185,6 +199,7 @@ function ArchiveRoute() {
     const local = localQuery.data;
     if (!local?.db || !repoRef) return null;
     return {
+      host: repoRef.host,
       owner: repoRef.owner,
       repo: repoRef.repo,
       ref: repoRef.ref,
@@ -339,7 +354,12 @@ function ArchiveRoute() {
                   try {
                     const { RepoStore: Store } = await import('~/storage/repoStore');
                     await archive.db.close().catch(() => {});
-                    await Store.delete(owner!, repo!, ref!);
+                    await Store.delete({
+                      host: archive.host,
+                      owner: archive.owner,
+                      repo: archive.repo,
+                      ref: archive.ref,
+                    });
                     queryClient.removeQueries({ queryKey: ['archive-local', key] });
                     queryClient.removeQueries({ queryKey: ['db', key] });
                     queryClient.invalidateQueries({ queryKey: ['local-repos'] });

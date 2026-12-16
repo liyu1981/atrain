@@ -4,7 +4,7 @@ import { useAtom } from 'jotai';
 import { useEffect, useState } from 'react';
 import { homeNoticeAtom, onlineAtom, repoInputAtom, repoRefAtom } from '~/app/atoms';
 import { evictRepo } from '~/app/archive';
-import { fetchLatestCommitSha, parseRepoInput } from '~/github/github';
+import { DEFAULT_HOST, canonicalRepoParam, parseRepoInput, resolveSha } from '~/hosts';
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
 import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
@@ -37,7 +37,12 @@ function Home() {
 
   const evict = useMutation({
     mutationFn: async (meta: RepoMeta) => {
-      await evictRepo({ owner: meta.owner, repo: meta.repo, ref: meta.ref });
+      await evictRepo({
+        host: meta.host ?? DEFAULT_HOST,
+        owner: meta.owner,
+        repo: meta.repo,
+        ref: meta.ref,
+      });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['local-repos'] }),
   });
@@ -45,12 +50,16 @@ function Home() {
   // Legacy caches pinned to the deprecated 'HEAD' ref are purged on load: the
   // app always pins a concrete hash now, so a HEAD entry can only be stale.
   useEffect(() => {
-    const legacy = (repos.data ?? []).filter((m) => m.ref === 'HEAD');
+    const legacy = (repos.data ?? []).filter((m) => m.ref === 'HEAD' || !m.host);
     if (legacy.length === 0) return;
     let cancelled = false;
     void (async () => {
       for (const m of legacy) {
-        await RepoStore.delete(m.owner, m.repo, 'HEAD').catch(() => {});
+        // Pre-host caches keep the old slug; anything newer deletes by ref.
+        const fail = m.host
+          ? RepoStore.delete({ host: m.host, owner: m.owner, repo: m.repo, ref: m.ref })
+          : RepoStore.deleteLegacy(m);
+        await fail.catch(() => {});
       }
       if (!cancelled) queryClient.invalidateQueries({ queryKey: ['local-repos'] });
     })();
@@ -73,7 +82,7 @@ function Home() {
     setRepoRef(null);
     navigate({
       to: '/r',
-      search: { repo: `${parsed.owner}/${parsed.repo}`, ref },
+      search: { repo: canonicalRepoParam(parsed), ref },
     });
   };
 
@@ -171,7 +180,10 @@ function CachedRepoCard({
 
   useEffect(() => {
     let cancelled = false;
-    RepoStore.open(meta.owner, meta.repo, meta.ref, { create: false })
+    RepoStore.open(
+      { host: meta.host ?? DEFAULT_HOST, owner: meta.owner, repo: meta.repo, ref: meta.ref },
+      { create: false },
+    )
       .then((store) => store.sizeBytes())
       .then((bytes) => {
         if (!cancelled) setCacheBytes(bytes);
@@ -191,7 +203,11 @@ function CachedRepoCard({
     setUpdating(true);
     setMsg(null);
     try {
-      const sha = await fetchLatestCommitSha(meta.owner, meta.repo);
+      const sha = await resolveSha({
+        host: meta.host ?? DEFAULT_HOST,
+        owner: meta.owner,
+        repo: meta.repo,
+      });
       if (sha === meta.ref) {
         setMsg('Already up to date.');
         setUpdating(false);

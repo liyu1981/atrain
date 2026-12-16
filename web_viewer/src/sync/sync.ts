@@ -18,7 +18,7 @@ import {
   type ArchiveCatalogs,
   type RepoRef,
   type ShardIndexEntry,
-} from '../github/github';
+} from '../hosts';
 import { RepoStore, withRepoLock } from '../storage/repoStore';
 
 /** One in-flight shard download, docker-pull style. */
@@ -122,11 +122,9 @@ export async function rebuildDbFromLocalShards(
 
 /** Load the locally cached archive (no network). Rebuilds query.db if needed. */
 export async function openLocalArchive(
-  owner: string,
-  repo: string,
-  ref: string,
+  ref: RepoRef,
 ): Promise<{ store: RepoStore; db: MemoryDatabase | null; catalogs: ArchiveCatalogs | null }> {
-  const store = await RepoStore.open(owner, repo, ref);
+  const store = await RepoStore.open(ref);
   const existing = await openExistingDb(store);
   const meta = store.meta as unknown as { catalog?: ArchiveCatalogs };
   let catalogs = meta.catalog ?? null;
@@ -137,7 +135,7 @@ export async function openLocalArchive(
     ]);
     if (indexText) {
       catalogs = {
-        ref: { owner, repo, ref },
+        ref,
         index: dedupeShardIndex(parseJsonl<ShardIndexEntry>(indexText)),
         sessions: sessionsText ? parseJsonl(sessionsText) : [],
         toml: await store.readCatalog('toml'),
@@ -214,7 +212,7 @@ export async function syncRepo(
   catalogPhase.done = 1;
   catalogPhase.status = 'done';
 
-  const store = await RepoStore.open(ref.owner, ref.repo, ref.ref);
+  const store = await RepoStore.open(ref);
   const result = await withRepoLock(store.slug, async () => {
     let db = await openExistingDb(store);
     const appliedRows = db

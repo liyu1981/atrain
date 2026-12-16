@@ -1,6 +1,6 @@
 # README "Open Web Viewer" button — plan
 
-Status: **planned** (no code yet).
+Status: **implemented** (badge line in README.md; viewer canonicalizes the link).
 
 ## Goal
 

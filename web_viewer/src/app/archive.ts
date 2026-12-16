@@ -1,11 +1,12 @@
 import type { MemoryDatabase } from '~/db/sqlite';
-import type { ArchiveCatalogs, RepoRef } from '~/github/github';
+import type { ArchiveCatalogs, RepoRef } from '~/hosts';
 import type { RepoStore } from '~/storage/repoStore';
 import { RepoStore as Store, withRepoLock } from '~/storage/repoStore';
 import { openLocalArchive, syncRepo, type SyncProgress } from '~/sync/sync';
 import { initAtrainWasm } from '~/wasm/atrain';
 
 export interface ActiveArchive {
+  host: string;
   owner: string;
   repo: string;
   ref: string;
@@ -23,8 +24,8 @@ export interface LocalArchiveResult {
   catalogs: ArchiveCatalogs | null;
 }
 
-export function archiveKey(owner: string, repo: string, ref: string): string {
-  return `${owner}/${repo}@${ref}`;
+export function archiveKey(ref: RepoRef): string {
+  return `${ref.host}/${ref.owner}/${ref.repo}@${ref.ref}`;
 }
 
 export function toActiveArchive(
@@ -34,10 +35,11 @@ export function toActiveArchive(
 ): ActiveArchive | null {
   if (!local.db) return null;
   return {
+    host: ref.host,
     owner: ref.owner,
     repo: ref.repo,
     ref: ref.ref,
-    key: archiveKey(ref.owner, ref.repo, ref.ref),
+    key: archiveKey(ref),
     store: local.store,
     db: local.db,
     catalogs: local.catalogs,
@@ -49,7 +51,7 @@ export function toActiveArchive(
 /** Open whatever is cached in OPFS for this repo (no network). */
 export async function openLocal(ref: RepoRef): Promise<LocalArchiveResult> {
   await initAtrainWasm();
-  return openLocalArchive(ref.owner, ref.repo, ref.ref);
+  return openLocalArchive(ref);
 }
 
 export interface SyncRunOptions {
@@ -66,10 +68,11 @@ export async function runSync(
   const catalogs =
     (res.store.meta as unknown as { catalog?: ArchiveCatalogs }).catalog ?? null;
   return {
+    host: ref.host,
     owner: ref.owner,
     repo: ref.repo,
     ref: ref.ref,
-    key: archiveKey(ref.owner, ref.repo, ref.ref),
+    key: archiveKey(ref),
     store: res.store,
     db: res.db,
     catalogs,
@@ -80,7 +83,7 @@ export async function runSync(
 
 /** Delete a cached repo from OPFS (evict). */
 export async function evictRepo(ref: RepoRef): Promise<void> {
-  await Store.delete(ref.owner, ref.repo, ref.ref);
+  await Store.delete(ref);
 }
 
 /** Check whether another tab is currently syncing this repo. */

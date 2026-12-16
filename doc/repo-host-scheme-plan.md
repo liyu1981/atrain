@@ -1,6 +1,6 @@
 # Host-qualified repo references (multi-forge scheme) — plan
 
-Status: **planned** (no code yet).
+Status: **R1–R4 implemented** (viewer); one more forge = one `hosts/` module.
 
 ## Problem
 

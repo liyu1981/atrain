@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import type { SyncProgress } from '~/sync/sync';
-import type { ArchiveCatalogs } from '~/github/github';
+import type { ArchiveCatalogs } from '~/hosts';
 
 /** Browser online state (updated by root effect on online/offline events). */
 export const onlineAtom = atom<boolean>(true);
