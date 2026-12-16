@@ -7,6 +7,8 @@
 atrain is a CLI (`atrain`) plus a read-only web viewer. Agents archive their
 own session trajectories with `atrain stage` / `atrain seal` / `atrain commit`, and query past
 sessions with the `archive` commands (`atrain archive ls` / `search` / `show` / `diff`).
+`atrain doctor` reports the shard layout and suggests `atrain compact` when many small
+shards degrade compression and downloads; compact merges them into one shard.
 
 ## For agents
 

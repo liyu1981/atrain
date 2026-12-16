@@ -26,7 +26,8 @@ https://github.com/liyu1981/atrain
   `archive show`, `archive diff`, `archive stats`, `archive export` — over the
   query DB (fast, local, read-only).
 - **Maintain the archive**: `status`, `doctor`, `cache rebuild`,
-  `archive verify`, `archive repair`, `cache cursors`.
+  `archive verify`, `archive repair`, `cache cursors`, and `compact`
+  (merges many small shards into one; `doctor` suggests it).
 
 ## Install
 
@@ -108,7 +109,8 @@ Prefer `--json` when parsing in scripts.
 ## Health and repair
 
 ```sh
-atrain doctor --fix   # repo-local state + manifest/catalog drift
+atrain doctor --fix   # repo-local state + manifest/catalog drift + shard-layout report
+atrain compact        # merge all shards into one when doctor suggests it
 atrain archive verify         # hash-check every indexed shard against catalogs
 atrain cache rebuild  # rebuild the SQLite DB from all shards
 atrain archive repair         # drop corrupt/missing shards, rebuild DB

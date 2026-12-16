@@ -206,6 +206,37 @@ fn compact_merges_sealed_shards() {
     let ls = atrain(&home, &root, &["--json", "archive", "ls"]);
     assert_eq!(ls["data"]["sessions"].as_array().unwrap().len(), 3);
 
+    // Commit records the shard deletions: only the merged shard stays
+    // tracked, and the worktree is clean under atrain/.
+    let commit = atrain(&home, &root, &["--json", "commit", "-m", "compact"]);
+    assert_eq!(commit["ok"], serde_json::json!(true), "{commit}");
+    let ls_files = Command::new("git")
+        .args(["-C", root.to_str().unwrap(), "ls-files"])
+        .output()
+        .unwrap();
+    let tracked: Vec<String> = String::from_utf8_lossy(&ls_files.stdout)
+        .lines()
+        .filter(|l| l.contains("shards"))
+        .map(str::to_string)
+        .collect();
+    assert_eq!(tracked.len(), 1, "{tracked:?}");
+    let status = Command::new("git")
+        .args([
+            "-C",
+            root.to_str().unwrap(),
+            "status",
+            "--short",
+            "--",
+            "atrain",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        status.stdout.iter().all(|b| *b == b'\n'),
+        "unexpected pending changes: {}",
+        String::from_utf8_lossy(&status.stdout)
+    );
+
     // A second compact is a no-op.
     let env = atrain(&home, &root, &["--json", "compact"]);
     assert_eq!(env["data"]["shards_before"], serde_json::json!(1));

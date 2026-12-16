@@ -292,13 +292,12 @@ pub fn compact(repo: &Repo, author_hash: &str, dry_run: bool) -> Result<CompactR
     let date = &ym[..10];
     let mut parts = date.split('-');
     let year = parts.next().unwrap_or("0000");
-    let month = parts.nth(1).unwrap_or("00");
+    let month = parts.next().unwrap_or("00");
     target_dir = target_dir.join(year).join(month);
     let filename = format!("{new_shard_id}.jsonl.zst");
     let final_path = target_dir.join(&filename);
 
-    let compressed: Vec<u8>;
-    if dry_run {
+    let compressed: Vec<u8> = if dry_run {
         let mut out: Vec<u8> = Vec::new();
         {
             let mut enc = zstd::Encoder::new(&mut out, repo.manifest.archive.zstd_level as i32)?;
@@ -311,7 +310,7 @@ pub fn compact(repo: &Repo, author_hash: &str, dry_run: bool) -> Result<CompactR
             enc.write_all(&footer_bytes)?;
             enc.finish()?;
         }
-        compressed = out;
+        out
     } else {
         if final_path.exists() {
             return Err(Error::Integrity(format!(
@@ -341,8 +340,8 @@ pub fn compact(repo: &Repo, author_hash: &str, dry_run: bool) -> Result<CompactR
         let read_back = std::fs::read(&tmp_path)?;
         decompress_shard(&read_back)?;
         std::fs::rename(&tmp_path, &final_path)?;
-        compressed = read_back;
-    }
+        read_back
+    };
     let compressed_after = compressed.len() as u64;
 
     if !dry_run {
@@ -394,7 +393,7 @@ pub fn compact(repo: &Repo, author_hash: &str, dry_run: bool) -> Result<CompactR
         }
         let session_lines: Vec<String> = sessions
             .iter()
-            .map(|s| serde_json::to_string(s))
+            .map(serde_json::to_string)
             .collect::<std::result::Result<Vec<_>, _>>()?;
         write_lines_atomic(&repo.sessions_path(), &session_lines)?;
 

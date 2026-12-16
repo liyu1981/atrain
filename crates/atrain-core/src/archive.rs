@@ -233,7 +233,7 @@ fn build_and_compress(
     let date = &ym[..10]; // "YYYY-MM-DD"
     let mut parts = date.split('-');
     let year = parts.next().unwrap_or("0000");
-    let month = parts.nth(1).unwrap_or("00");
+    let month = parts.next().unwrap_or("00");
     let dir = repo.shard_dir().join(author_hash).join(year).join(month);
     std::fs::create_dir_all(&dir)?;
     let filename = format!("{shard_id}.jsonl.zst");
@@ -990,5 +990,61 @@ mod tests {
         let frags = store.list_fragments().unwrap();
         let written = write_shard(&repo, "00000000", &frags).unwrap();
         assert_eq!(written[0].session_count, 2);
+    }
+}
+
+#[cfg(test)]
+mod shard_path_tests {
+    use super::*;
+    use crate::model::SessionRecord;
+    use crate::staging::SessionFragment;
+    use serde_json::Map;
+
+    #[test]
+    fn shard_path_uses_year_and_month() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("atrain")).unwrap();
+        std::fs::write(
+            tmp.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let repo = Repo::open(tmp.path()).unwrap();
+        let frag = SessionFragment {
+            session_id: "s1".into(),
+            records: vec![Record::Session(SessionRecord {
+                v: RECORD_VERSION,
+                id: "s1".into(),
+                source_id: "src".into(),
+                source_kind: "pi".into(),
+                project_id: None,
+                external_id: None,
+                parent_session_id: None,
+                root_session_id: None,
+                title: None,
+                cwd: None,
+                agent: None,
+                model_provider: None,
+                model_id: None,
+                started_at: 1700000000000,
+                ended_at: None,
+                tokens: None,
+                cost: None,
+                raw_path: None,
+                raw_hash: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            })],
+        };
+        let written = write_shard(&repo, "deadbeef", &[frag]).unwrap();
+        let path = &written[0].path;
+        // atrain/shards/<hash>/<YYYY>/<MM>/<id>.jsonl.zst — the second-to-last
+        // segment must be the month, not the day (regression: an earlier
+        // version wrote the day there).
+        let parts: Vec<&str> = path.split('/').collect();
+        let now = crate::util::epoch_ms_to_rfc3339(crate::util::now_epoch_ms()).unwrap();
+        let date: Vec<&str> = now[..10].split('-').collect();
+        assert_eq!(parts[parts.len() - 3], date[0], "{path}");
+        assert_eq!(parts[parts.len() - 2], date[1], "{path}");
     }
 }

@@ -1,6 +1,6 @@
 # Plan: `atrain compact` — shard consolidation
 
-Status: **planned, not implemented**. Problem statement, design, and phasing
+Status: **implemented** (phases D1–D3). Problem statement, design, and phasing
 for merging many small shards into one big shard, with the investigation and
 Git LFS handling the user asked for. No code yet.
 

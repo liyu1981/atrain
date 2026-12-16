@@ -349,6 +349,8 @@ to do for each failure mode:
 | Corrupt query DB | `atrain cache rebuild` fails to open `.atrain/query.db` | `rm .atrain/query.db*` then `atrain cache rebuild` (query DB is derived; nothing is lost) |
 | Query DB stale vs index | `atrain status` / `atrain check` warns | `atrain cache rebuild` |
 | Preflight fails (oversized shard, LFS not tracked) | `atrain git check` / `atrain commit` fails | Fix `.gitattributes` / remove the oversized object, then re-run |
+| Many small shards (ratio/download degrade) | `atrain doctor` shard report suggests `atrain compact` | `atrain compact [--dry-run]`, then `atrain commit`; old LFS objects stay in history until pruned (`git lfs prune`) or rewritten |
+| Orphan shard files (on disk, not in index) | `atrain doctor` shard report counts them | Removed by the next `atrain compact` (or `--dry-run` to preview) |
 
 `atrain archive repair` never rewrites a good shard and never touches media packs.
 It reports exactly which shards and sessions were removed.

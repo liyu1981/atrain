@@ -64,6 +64,8 @@ init [--git-lfs]              create manifest, catalogs, .gitignore, .gitattribu
 stage [--author-hash HASH]    stage configured sources into staging
 seal [--max-sessions N] [--dry-run]
                               seal staged sessions into shards + catalogs
+compact [--dry-run]           merge all shards into one big shard (doctor
+                              suggests it when the shard layout degrades)
 commit [-m MSG]               commit pending shards/catalogs (LFS-aware;
                               no -m ⇒ git opens the editor)
 status                        staging/seal/query-db health (JSON: status::snapshot)

@@ -205,6 +205,19 @@ not the real ingest path.</p>
 <code>--max-sessions</code> caps the number of sessions sealed in one run. <code>--dry-run</code> prints the
 plan and writes nothing. On a terminal, a live progress line (per shard) is
 drawn on stderr; it is suppressed when output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
+<h3 id="cli-reference--compact"><code>compact</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>Merges every indexed shard into one big shard: session record runs are copied
+verbatim (session hashes are unchanged), ordered by <code>(started_at, id)</code>, written
+with a single incremental zstd encoder, both catalogs are rewritten, the old
+shard files are deleted, and the query DB is rebuilt. <code>--dry-run</code> prints the
+plan (new shard id, sizes, ratio) without writing. With one or zero shards it
+is a no-op that still removes orphan shard files. <code>atrain doctor</code> reports the
+shard layout and suggests <code>compact</code> when the archive has many small shards.
+The next <code>atrain commit</code> records the deletions; old LFS objects stay in history
+until pruned or rewritten (see the Git LFS page).</p>
 <h3 id="cli-reference--status"><code>status</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
 </code></pre></div>
@@ -215,8 +228,10 @@ the seal trigger, and warnings. JSON data is the <code>status::snapshot</code> o
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>
 
-<p>Checks local state, manifest/catalog drift, and shard integrity. <code>--fix</code> applies safe
-repairs (creating missing local state).</p>
+<p>Checks local state, manifest/catalog drift, and shard integrity. It also runs a
+shard-layout investigation (counts, sizes, compression ratio, orphan files) and
+warns when <code>atrain compact</code> is worth running. <code>--fix</code> applies safe
+repairs (creating missing local state); it never compacts automatically.</p>
 <h3 id="cli-reference--commit"><code>commit</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
 </code></pre></div>

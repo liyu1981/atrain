@@ -246,6 +246,25 @@ archive to a remote with larger LFS limits.</p>
 <p>Do not rewrite or force-push archive history. Shards are immutable and other clones
 may already have fetched them.</p>
 </blockquote>
+<h2 id="git-automation--compacting">Compacting shards</h2>
+<p>Along with many commits, <code>atrain seal</code> keeps appending small shards. When
+<code>atrain doctor</code> reports a degraded layout (many shards, small median), run
+<code>atrain compact</code>: it merges every indexed shard into one big shard, rewrites the
+catalogs, deletes the old shard files, and rebuilds the query DB. Session content
+is copied verbatim, so session hashes do not change, and the operation is
+interrupt-safe (an interrupted run only leaves orphan shard files, which the next
+run removes).</p>
+<p>The next <code>atrain commit</code> records the deletions through the shard-dir pathspec, so
+the new commit contains one added shard and N removed ones. Two LFS notes:</p>
+<ul>
+<li><strong>Local store</strong>: after pushing, <code>git lfs prune</code> reclaims local LFS objects
+that recent commits no longer reference.</li>
+<li><strong>Remote history</strong>: GitHub keeps the old shard objects in history; compact does
+not shrink them. Only a history rewrite (<code>git filter-repo</code> over the old shard
+paths) would, which rewrites history and breaks pinned refs — the blockquote
+above still applies, so treat it as an explicit, manual decision, not routine
+maintenance.</li>
+</ul>
 <h2 id="git-automation--what-is-committed">What is committed</h2>
 <table>
 <thead>
