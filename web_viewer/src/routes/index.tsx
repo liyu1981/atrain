@@ -42,6 +42,23 @@ function Home() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['local-repos'] }),
   });
 
+  // Legacy caches pinned to the deprecated 'HEAD' ref are purged on load: the
+  // app always pins a concrete hash now, so a HEAD entry can only be stale.
+  useEffect(() => {
+    const legacy = (repos.data ?? []).filter((m) => m.ref === 'HEAD');
+    if (legacy.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      for (const m of legacy) {
+        await RepoStore.delete(m.owner, m.repo, 'HEAD').catch(() => {});
+      }
+      if (!cancelled) queryClient.invalidateQueries({ queryKey: ['local-repos'] });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [repos.data, queryClient]);
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = parseRepoInput(input);
@@ -213,7 +230,7 @@ function CachedRepoCard({
           Update
         </Button>
         <Button size="sm" variant="glass" destructive loading={evicting} onClick={onEvict}>
-          Evict
+          Delete
         </Button>
       </div>
     </div>

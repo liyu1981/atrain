@@ -348,7 +348,7 @@ function ArchiveRoute() {
                   }
                 }}
               >
-                Evict cache
+                Delete cache
               </Button>
             </div>
           </div>
@@ -378,7 +378,7 @@ function ArchiveRoute() {
               Last sync failed: {syncError}. Showing the locally cached archive.
             </p>
           ) : null}
-          {evictError ? <p className="text-sm text-red-500">Evict failed: {evictError}</p> : null}
+          {evictError ? <p className="text-sm text-red-500">Delete failed: {evictError}</p> : null}
         </Panel>
         {tab === 'sessions' ? (
           <SessionViewer />
