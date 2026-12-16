@@ -1,0 +1,98 @@
+[
+  {
+    "heading": "Getting started",
+    "links": [
+      {
+        "slug": "installation.html",
+        "label": "Installation"
+      },
+      {
+        "slug": "quick-start.html",
+        "label": "Quick start"
+      },
+      {
+        "slug": "core-concepts.html",
+        "label": "Core concepts"
+      }
+    ]
+  },
+  {
+    "heading": "User guide",
+    "links": [
+      {
+        "slug": "scanning-real-sessions.html",
+        "label": "Scanning real sessions"
+      },
+      {
+        "slug": "browsing-and-filtering.html",
+        "label": "Browsing and filtering"
+      },
+      {
+        "slug": "searching.html",
+        "label": "Searching"
+      },
+      {
+        "slug": "inspecting-a-session.html",
+        "label": "Inspecting a session"
+      },
+      {
+        "slug": "terminal-ui.html",
+        "label": "Terminal UI"
+      },
+      {
+        "slug": "tags-notes-and-diffs.html",
+        "label": "Tags, notes, and diffs"
+      },
+      {
+        "slug": "exporting.html",
+        "label": "Exporting"
+      },
+      {
+        "slug": "git-automation.html",
+        "label": "Git automation"
+      },
+      {
+        "slug": "configuration.html",
+        "label": "Configuration"
+      }
+    ]
+  },
+  {
+    "heading": "Reference",
+    "links": [
+      {
+        "slug": "cli-reference.html",
+        "label": "CLI reference"
+      },
+      {
+        "slug": "json-output-and-exit-codes.html",
+        "label": "JSON output and exit codes"
+      },
+      {
+        "slug": "archive-format.html",
+        "label": "Archive format"
+      },
+      {
+        "slug": "privacy-and-redaction.html",
+        "label": "Privacy and redaction"
+      },
+      {
+        "slug": "recovery-and-troubleshooting.html",
+        "label": "Recovery and troubleshooting"
+      }
+    ]
+  },
+  {
+    "heading": "Project",
+    "links": [
+      {
+        "slug": "development.html",
+        "label": "Development"
+      },
+      {
+        "slug": "faq.html",
+        "label": "FAQ"
+      }
+    ]
+  }
+]

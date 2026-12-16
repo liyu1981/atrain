@@ -261,6 +261,20 @@ kbd {
   display: block;
 }
 
+/* Three-state theme toggle: while following the OS show the "auto" icon. */
+.icon-auto {
+  display: none;
+}
+
+[data-mode="system"] .icon-moon,
+[data-mode="system"] .icon-sun {
+  display: none;
+}
+
+[data-mode="system"] .icon-auto {
+  display: block;
+}
+
 .menu-toggle {
   display: none;
 }

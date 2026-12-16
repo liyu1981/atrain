@@ -1,67 +1,73 @@
-// Dark/light theme toggle. The resolved theme lives in `data-theme` on <html>
-// (applied before first paint by the inline script in __root.tsx, which also
-// drives Tailwind's dark: variant). The choice is persisted in localStorage.
+// Three-state theme control: light / dark / system. The resolved theme lives
+// in `data-theme` on <html> (applied before first paint by the inline script in
+// __root.tsx, which also drives Tailwind's dark: variant). The chosen mode is
+// persisted in localStorage; "system" follows the OS and live-updates on change.
 import { useCallback, useEffect, useState } from 'react';
 
-type Theme = 'light' | 'dark';
+type Mode = 'light' | 'dark' | 'system';
 const STORAGE_KEY = 'atrain-theme';
+const ORDER: Mode[] = ['light', 'dark', 'system'];
 
-function systemTheme(): Theme {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function savedTheme(): Theme | null {
+function savedMode(): Mode {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
-    return v === 'light' || v === 'dark' ? v : null;
+    return v === 'light' || v === 'dark' ? v : 'system';
   } catch {
-    return null;
+    return 'system';
   }
 }
 
+function resolveMode(mode: Mode): 'light' | 'dark' {
+  if (mode !== 'system') return mode;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 export function ThemeToggle() {
-  // null until mounted: the server/prerender has no theme resolved yet, and
-  // the inline script has already set data-theme on <html> client-side.
-  const [theme, setTheme] = useState<Theme | null>(null);
+  // 'system' until mounted: the server/prerender has no choice stored yet, and
+  // the inline script has already resolved data-theme client-side.
+  const [mode, setMode] = useState<Mode>('system');
 
   useEffect(() => {
-    const resolve = (): Theme =>
-      savedTheme() ??
-      (document.documentElement.dataset.theme as Theme | undefined) ??
-      systemTheme();
-    setTheme(resolve());
-    // Follow the OS while the user hasn't made an explicit choice.
-    if (savedTheme()) return;
+    const apply = (m: Mode) => {
+      document.documentElement.dataset.theme = resolveMode(m);
+    };
+    const initial = savedMode();
+    setMode(initial);
+    apply(initial);
+    // Follow the OS while the stored mode is "system".
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => setTheme(systemTheme());
+    const onChange = () => {
+      if (savedMode() === 'system') apply('system');
+    };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const toggle = useCallback(() => {
-    setTheme((prev) => {
-      const next: Theme = (prev ?? 'dark') === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
+  const cycle = useCallback(() => {
+    setMode((prev) => {
+      const next = ORDER[(ORDER.indexOf(prev) + 1) % ORDER.length];
       try {
         localStorage.setItem(STORAGE_KEY, next);
       } catch {
         /* private mode etc. — theme still applies for this page */
       }
+      document.documentElement.dataset.theme = resolveMode(next);
       return next;
     });
   }, []);
 
-  const next = theme === 'light' ? 'dark' : 'light';
+  const next = ORDER[(ORDER.indexOf(mode) + 1) % ORDER.length];
+  const icon = mode === 'system' ? '◐' : resolveMode(mode) === 'dark' ? '☾' : '☀';
   return (
     <button
       type="button"
-      onClick={toggle}
-      aria-label={`Switch to ${next} theme`}
-      title={`Switch to ${next} theme`}
+      onClick={cycle}
+      aria-label={`Theme: ${mode}. Switch to ${next} theme`}
+      title={`Theme: ${mode} — click for ${next}`}
       className="inline-flex h-7 w-7 items-center justify-center rounded-full border text-sm transition hover:opacity-80"
       style={{ borderColor: 'var(--atrain-border)' }}
     >
-      <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+      <span aria-hidden="true">{icon}</span>
     </button>
   );
 }

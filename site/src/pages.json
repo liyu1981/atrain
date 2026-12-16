@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "archive-format",
+    "kind": "doc"
+  },
+  {
+    "slug": "browsing-and-filtering",
+    "kind": "doc"
+  },
+  {
+    "slug": "cli-reference",
+    "kind": "doc"
+  },
+  {
+    "slug": "configuration",
+    "kind": "doc"
+  },
+  {
+    "slug": "core-concepts",
+    "kind": "doc"
+  },
+  {
+    "slug": "development",
+    "kind": "doc"
+  },
+  {
+    "slug": "docs",
+    "kind": "hub"
+  },
+  {
+    "slug": "exporting",
+    "kind": "doc"
+  },
+  {
+    "slug": "faq",
+    "kind": "doc"
+  },
+  {
+    "slug": "git-automation",
+    "kind": "doc"
+  },
+  {
+    "slug": "index",
+    "kind": "home"
+  },
+  {
+    "slug": "inspecting-a-session",
+    "kind": "doc"
+  },
+  {
+    "slug": "installation",
+    "kind": "doc"
+  },
+  {
+    "slug": "json-output-and-exit-codes",
+    "kind": "doc"
+  },
+  {
+    "slug": "privacy-and-redaction",
+    "kind": "doc"
+  },
+  {
+    "slug": "quick-start",
+    "kind": "doc"
+  },
+  {
+    "slug": "recovery-and-troubleshooting",
+    "kind": "doc"
+  },
+  {
+    "slug": "scanning-real-sessions",
+    "kind": "doc"
+  },
+  {
+    "slug": "searching",
+    "kind": "doc"
+  },
+  {
+    "slug": "tags-notes-and-diffs",
+    "kind": "doc"
+  },
+  {
+    "slug": "terminal-ui",
+    "kind": "doc"
+  }
+]

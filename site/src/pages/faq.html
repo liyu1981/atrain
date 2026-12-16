@@ -1,0 +1,93 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/atrain/">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="/atrain/docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">FAQ</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Project</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">Common questions about sources, storage, privacy, Git, and archive size.</p>
+        </header>
+<h3 id="faq--what-is-atrain">What is atrain?</h3>
+<p>A durable, queryable archive of local agent session histories. It normalizes sessions
+from agent tools into canonical records, seals them into immutable compressed shards,
+stores them in Git + Git LFS, and projects them into a disposable SQLite database for
+listing, search, and browsing.</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">Does atrain replace pi / PiG / opencode?</h3>
+<p>No. It reads their session data; it does not run agents or replay sessions. The agents
+keep their own histories, and atrain archives a normalized copy.</p>
+<h3 id="faq--where-is-my-data-stored">Where is my data stored?</h3>
+<ul>
+<li><strong>Archive</strong> — in the Git repository you initialize, under <code>atrain/</code>: <code>atrain/shards/</code>,
+  <code>atrain/media/</code>, and the JSONL catalogs.</li>
+<li><strong>Local state</strong> — under <code>.atrain/</code> in the same repository: staging, query database,
+  cache, locks, logs. Never committed.</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">Does atrain upload my sessions anywhere?</h3>
+<p>Only when you run a plain <code>git push</code> to the remote you configured. There is no
+atrain server and no telemetry; atrain never pushes on its own.</p>
+<h3 id="faq--can-i-use-atrain-without-git">Can I use atrain without Git?</h3>
+<p>You can initialize with <code>--repo</code>, scan, stage synthetics, seal, and browse locally. Git
+is required for the commit workflow and for cloning an existing archive. The archive
+format itself is plain files, so you can back it up without Git if you prefer.</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">Can two machines write to the same archive?</h3>
+<p>No. The design is <strong>single writer</strong>. One machine or cron job pushes; other machines can
+clone and read. Concurrent writers can conflict, and shards are immutable, so recovery
+is awkward. If you need multi-writer sync, this is not the tool for that.</p>
+<h3 id="faq--which-sources-are-supported">Which sources are supported?</h3>
+<p>The scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source roots (<code>[sources.pi]</code> and
+<code>[sources.pig]</code>); both use the same JSONL session format. opencode support exists in
+core but is not yet wired into the CLI scan. See
+<a href="/atrain/docs/scanning-real-sessions.html">Scanning real sessions</a> for the current status.</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">Why is there no <code>atrain ingest</code> command?</h3>
+<p>Ingest is deliberately split into explicit steps: <code>atrain stage</code> stages fragments and
+<code>atrain seal</code> writes shards, so the boundaries stay clear and each step can be run,
+inspected, and retried on its own. The TUI exposes both as actions.</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">Does redaction guarantee no secrets are stored?</h3>
+<p>No. Redaction is pattern-based and best-effort. It catches common token formats but not
+everything, and it does not scrub binary media. Use a private repository and review
+before publishing. See <a href="/atrain/docs/privacy-and-redaction.html">Privacy and redaction</a>.</p>
+<h3 id="faq--can-i-delete-atrain">Can I delete <code>.atrain/</code>?</h3>
+<p>Yes, with caveats. <code>.atrain/query.db</code> is always disposable and rebuildable. Staging is
+disposable but requires a re-scan to regenerate. Locks, logs, and caches are
+disposable. Do not delete <code>.atrain/</code> while a scan or seal is running.</p>
+<h3 id="faq--how-big-will-the-archive-get">How big will the archive get?</h3>
+<p>It depends on how much you talk to agents. Shards are zstd-compressed; <code>atrain archive stats</code>
+reports the compression ratio and <code>projected_lfs_bytes</code> for current staging. Watch Git
+LFS storage and bandwidth quotas. A 256 MiB uncompressed shard target and 64 MiB
+compressed soft target keep individual objects manageable.</p>
+<h3 id="faq--why-is-the-query-database-not-committed">Why is the query database not committed?</h3>
+<p>It is a derived projection. Committing SQLite would create binary merge conflicts,
+duplicate data, and a second source of truth. Shards are the source of truth; the query
+database is rebuilt on demand.</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">Can I browse the archive in a web browser?</h3>
+<p>Not today. atrain is a CLI and TUI. A hosted web UI is explicitly out of scope for v1;
+this site documents the tool, it does not serve archive data.</p>
+<h3 id="faq--how-do-i-start-over">How do I start over?</h3>
+<p>For a scratch archive:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>For a real archive, do <strong>not</strong> delete committed shards casually. To reset only local
+state:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>git<span class="w"> </span>save
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">What is the license?</h3>
+<p>MIT. See the <code>LICENSE</code> file in the repository.</p>
+<h3 id="faq--where-do-i-report-bugs">Where do I report bugs?</h3>
+<p>Open an issue at <a href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a>. Include the output of
+<code>atrain --version</code>, <code>atrain status --json</code>, and <code>atrain doctor --json</code>, with paths and
+content redacted as needed.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="/atrain/docs/development.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Development</span></a>
+      </nav>

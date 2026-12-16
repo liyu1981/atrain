@@ -1,0 +1,184 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/atrain/">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="/atrain/docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Scanning real sessions</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Scanning real sessions</h1>
+          <p class="page-lede">Configure sources, scan incrementally, redact secrets, and save sessions.</p>
+        </header>
+<p>Real histories enter the archive through a <strong>scan</strong>, which discovers source files,
+parses them into canonical records, redacts secrets, and writes session fragments to
+staging. Sealing (<code>atrain seal</code>) and committing (<code>atrain commit</code>) are
+separate, explicit steps.</p>
+<blockquote>
+<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source
+roots (the same JSONL session format) plus <strong>codex</strong>, <strong>antigravity</strong>, and
+<strong>claude-code</strong>, configured under <code>[sources.&lt;hash&gt;.&lt;kind&gt;]</code>. opencode support
+exists in core but is not yet wired into the CLI scan. This page documents the
+pipeline as it behaves today and marks the parts that are still landing.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
+<p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> is expanded. If <code>root</code> is omitted, atrain uses the default location for that
+source. To archive from a non-standard directory, point <code>root</code> at it. Set
+<code>enabled = false</code> to skip a source.</p>
+<p>Check what atrain sees:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--other-agent-sources">Other agent sources</h2>
+<p>Besides pi/PiG, three more agent stores are discovered under their default
+roots (override with <code>root</code>):</p>
+<ul>
+<li><strong>codex</strong> — OpenAI Codex CLI rollouts:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (<code>session_meta</code>,
+<code>response_item</code> messages and tool calls, <code>token_count</code> usage).</li>
+<li><strong>antigravity</strong> — Google Antigravity CLI conversations:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+(<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code> steps; title and workspace come
+from <code>cache/conversation_metadata.json</code>).</li>
+<li><strong>claude-code</strong> — Claude Code sessions:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code> (user/assistant lines
+with text/thinking/tool_use/tool_result blocks; <code>summary</code> lines title the
+session). Implemented from the documented format; verify against a real
+install before relying on it.</li>
+</ul>
+<p>None of the adapters reads credential stores (for example
+<code>~/.codex/auth.json</code>); all text passes redaction like every other source.</p>
+
+<h2 id="scanning-real-sessions--scan-and-save">Scan and save</h2>
+<p>Ingest is a sequence of explicit steps:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragments (incremental)</span>
+atrain seal                          <span class="c1"># write shards + catalog lines</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS-aware commit</span>
+git push                            <span class="c1"># plain git; LFS uploads via the pre-push hook</span>
+</code></pre></div>
+
+<p>What a stage run does:</p>
+<ol>
+<li>Discover session files under the configured source roots.</li>
+<li>Compare each file with its cursor and skip unchanged files.</li>
+<li>Parse changed files into canonical records.</li>
+<li>Redact secrets from message text, thinking, tool arguments, and tool results.</li>
+<li>Write session fragments to <code>.atrain/staging/</code>.</li>
+</ol>
+<p>Sealing writes the staged fragments into immutable shards and appends catalog
+lines; <code>atrain commit</code> then commits shards, catalogs, and <code>.gitattributes</code>.
+A scan with nothing new is a no-op, and so are a seal and a commit with nothing
+pending: no LFS objects, no new commits.</p>
+<h2 id="scanning-real-sessions--incremental-behavior">Incremental behavior</h2>
+<p>Each source file gets a cursor with <code>(size, mtime_ns, inode, prefix_hash,
+last_offset)</code>. On the next scan:</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No cursor, prefix hash changed, file shrank, or inode changed</td>
+<td>Full reparse</td>
+</tr>
+<tr>
+<td>Same prefix, size, and mtime</td>
+<td>Skip</td>
+</tr>
+<tr>
+<td>Same prefix, larger file</td>
+<td>Append from the last complete line</td>
+</tr>
+</tbody>
+</table>
+<p>A file whose final line is incomplete is re-read on the next scan once the writer
+finishes it. Fragments are replaced wholesale for the affected session, so re-scanning
+is idempotent.</p>
+<p>Cursors live under <code>.atrain/</code> and are only advanced after a fragment is written
+successfully. If a scan crashes mid-run, at most the in-flight file is repeated.</p>
+<h2 id="scanning-real-sessions--redaction">Redaction</h2>
+<p>Redaction is on by default. It covers common credential shapes, including:</p>
+<ul>
+<li>OpenAI/Anthropic keys (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab tokens (<code>glpat-</code>)</li>
+<li>AWS access keys (<code>AKIA...</code>)</li>
+<li>Bearer tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> assignments</li>
+<li>Private key blocks</li>
+</ul>
+<p>Matches become stable typed markers such as <code>«redacted:openai-api-key»</code>. The manifest
+records the policy:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>The current scanner uses Kingfisher's built-in rule catalog; <code>extra_patterns</code> is
+reserved for future custom rules. The CLI scan pipeline always redacts. See
+<a href="/atrain/docs/privacy-and-redaction.html">Privacy and redaction</a> for the full picture.</p>
+<h2 id="scanning-real-sessions--what-gets-stored">What gets stored</h2>
+<p>A session record preserves:</p>
+<ul>
+<li>source kind and source identity</li>
+<li>project, working directory, agent, model provider, and model ID</li>
+<li>start/end timestamps</li>
+<li>token usage and cost (cost as a decimal string)</li>
+<li>messages with roles, sequence, parent links, and timestamps</li>
+<li>parts: text, thinking, tool calls (name, arguments, call ID), tool results
+  (including error flags), and media references</li>
+<li>parent/root session IDs for sub-agent topology</li>
+</ul>
+<p>Binary media is never inlined in records. It is stored once by content hash in
+zstd-compressed packs under <code>atrain/media/</code>, with <code>atrain/media/media.index.jsonl</code> mapping hashes to pack,
+offset, and length.</p>
+<h2 id="scanning-real-sessions--verify-the-result">Verify the result</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sealed vs query-db health</span>
+atrain<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash every indexed shard against the catalogs</span>
+atrain<span class="w"> </span>query<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># refresh the disposable query database</span>
+atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>If a scan produced nothing, check that the configured root exists and contains
+<code>.jsonl</code> session files, then run <code>atrain doctor</code>.</p>
+<p>Next: <a href="/atrain/docs/browsing-and-filtering.html">Browsing and filtering</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="/atrain/docs/core-concepts.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Core concepts</span></a>
+          <a class="doc-pager-link next" href="/atrain/docs/browsing-and-filtering.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Browsing and filtering</span></a>
+      </nav>

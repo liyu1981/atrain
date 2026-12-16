@@ -22,11 +22,22 @@
   <script>
     (function () {
       try {
-        var theme = localStorage.getItem('atrain-theme');
-        if (theme !== 'light' && theme !== 'dark') {
-          theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        var mode = localStorage.getItem('atrain-theme');
+        if (mode !== 'light' && mode !== 'dark') mode = 'system';
+        var resolve = function (m) {
+          return m === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+            : m;
+        };
+        document.documentElement.dataset.mode = mode;
+        document.documentElement.dataset.theme = resolve(mode);
+        if (mode === 'system') {
+          window
+            .matchMedia('(prefers-color-scheme: dark)')
+            .addEventListener('change', function () {
+              document.documentElement.dataset.theme = resolve('system');
+            });
         }
-        document.documentElement.dataset.theme = theme;
       } catch (e) {}
     })();
   </script>

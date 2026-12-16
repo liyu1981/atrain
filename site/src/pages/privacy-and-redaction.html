@@ -1,0 +1,93 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/atrain/">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="/atrain/docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Privacy and redaction</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>Privacy and redaction</h1>
+          <p class="page-lede">What is redacted, what is never read, and what the archive does not protect.</p>
+        </header>
+<p>Agent sessions are unusually sensitive: they can contain source code, internal
+hostnames, customer data, credentials, and half-finished thoughts. atrain is designed
+to reduce accidental exposure, but it is not a guarantee. Treat an archive as sensitive
+data.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">What atrain does</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">Redaction before storage</h3>
+<p>Redaction runs during scan, before records reach staging. It covers message text,
+thinking, tool arguments, and tool results. Matches are replaced with stable typed
+markers derived from the scanner's rule ID:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>Built-in patterns include:</p>
+<ul>
+<li>OpenAI/Anthropic keys (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab tokens (<code>glpat-</code>)</li>
+<li>AWS access keys (<code>AKIA...</code>)</li>
+<li>Bearer tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> assignments</li>
+<li>Private key blocks</li>
+</ul>
+<p>The current scanner uses Kingfisher's built-in rule catalog. The manifest carries
+<code>[privacy].extra_patterns</code> for future custom rules, but the CLI scan pipeline does not
+apply them yet; treat the built-in catalog as the current coverage.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">Credential stores are never read</h3>
+<p>Source adapters read only session/message/part data. For opencode, only allowlisted
+tables are touched; <code>account</code>, <code>credential</code>, and other auth tables are never read.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">Local state stays local</h3>
+<p><code>.atrain/</code> is gitignored and never committed. It contains staging, the query database,
+caches, locks, logs, and a per-checkout instance ID. It is not part of archive identity.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">Binary media is separate</h3>
+<p>Images and attachments are stored as content-addressed blobs in separate packs, never
+inline or base64 in records. Duplicate blobs are stored once.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">Cost is not a float</h3>
+<p>Cost is stored as a decimal string. Float casts are used only for display rollups, so
+sums do not silently drift.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">What atrain does not do</h2>
+<ul>
+<li><strong>It is not a secret scanner guarantee.</strong> Redaction is pattern-based. Novel token
+  formats, unusual encodings, secrets split across messages, or secrets in binary media
+  may not be caught.</li>
+<li><strong>It does not encrypt the archive.</strong> Shards are compressed, not encrypted. Anyone
+  with repository access can read them.</li>
+<li><strong>It does not scrub media.</strong> Image and attachment bytes are stored as-is (after
+  content hashing and packing).</li>
+<li><strong>It does not prevent you from committing <code>.atrain/</code>.</strong> The generated <code>.gitignore</code>
+  covers it; do not remove those lines.</li>
+<li><strong>It does not rewrite history.</strong> If a secret is committed, rotate it and treat the
+  archive as exposed; rewriting immutable shard history is out of scope.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">Recommendations</h2>
+<ol>
+<li>Keep <code>redact = true</code>.</li>
+<li>Review a sample of sealed sessions before pushing to a shared remote.</li>
+<li>Use a <strong>private</strong> repository for personal archives.</li>
+<li>Review redaction output for your organization's token formats; the built-in rules
+   are not exhaustive.</li>
+<li>Do not store the archive in a public repository unless you have reviewed the
+   content and accept the exposure.</li>
+<li>Rotate any credential that may have been captured, even if redaction appears to have
+   caught it.</li>
+<li>Back up <code>.atrain/</code> only if you need local staging or the query database; it is
+   rebuildable, but it may contain unredacted source data from a failed scan.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">Disabling redaction</h2>
+<p>The current CLI scan pipeline always redacts; there is no supported <code>atrain</code> flag that
+turns it off. The core opencode mapper exposes <code>with_redaction(false)</code> as an audit
+escape hatch for library callers. If you use it, do so in an isolated repository,
+review the output, and re-enable redaction afterwards.</p>
+<p>Next: <a href="/atrain/docs/recovery-and-troubleshooting.html">Recovery and troubleshooting</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="/atrain/docs/archive-format.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Archive format</span></a>
+          <a class="doc-pager-link next" href="/atrain/docs/recovery-and-troubleshooting.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Recovery and troubleshooting</span></a>
+      </nav>

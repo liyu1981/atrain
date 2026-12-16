@@ -1,0 +1,7 @@
+# Dependencies and build output (like web_viewer/.gitignore).
+node_modules/
+/dist/
+
+# Asset mirror synced from ../website/assets until the site cutover
+# (site/tools/prerender.mjs falls back to the website/ copy; see plan §5).
+/public/assets/

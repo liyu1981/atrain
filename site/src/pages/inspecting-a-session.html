@@ -1,0 +1,80 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/atrain/">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="/atrain/docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Inspecting a session</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Inspecting a session</h1>
+          <p class="page-lede">Render session timelines as text, JSON, or canonical JSONL.</p>
+        </header>
+<p><code>atrain archive show</code> renders one session timeline. Pass a full session ID or any unique
+prefix; an ambiguous prefix is rejected with a list count, and a missing ID is an
+integrity error.</p>
+<h2 id="inspecting-a-session--text-timeline">Text timeline</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>The first line is the session header: ID, title, start time, model provider/model.
+Messages are numbered by <code>seq</code>; parts are indented under their message and labelled by
+kind (<code>text</code>, <code>thinking</code>, <code>tool_call</code>, <code>tool_result</code>, ...).</p>
+<p>Tool parts include the tool name and call ID, and failed results are marked
+<code>[ERROR]</code>. Long text is truncated to 100 characters in this view; use <code>--format json</code>
+or <code>--format jsonl</code> for the full content.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON and JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
+atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
+</code></pre></div>
+
+<p><code>jsonl</code> is the canonical line format used inside shards. It is stable, sorted, and
+re-importable via canonical export/import workflows.</p>
+<h2 id="inspecting-a-session--global-json-mode">Global JSON mode</h2>
+<p><code>--json</code> owns stdout and returns the records inside the standard envelope:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">Where the data comes from</h2>
+<p><code>show</code> resolves the session through <code>atrain/atrain.sessions.jsonl</code>, finds its shard in
+<code>atrain/atrain.index.jsonl</code>, and streams the records directly from the shard. It does not
+require the query database, so it still works after deleting <code>.atrain/query.db</code>. The
+shard remains the source of truth.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">Compare two sessions</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>The diff is structural: it aligns turns and tool sequences, marks aligned turns as
+<code>same</code> or <code>changed</code> (with a text-similarity score), and reports unaligned turns as
+<code>only-A</code> or <code>only-B</code>. It is useful for comparing two runs of the same prompt or for
+checking whether a retry changed tool behavior.</p>
+<p>Next: <a href="/atrain/docs/terminal-ui.html">Terminal UI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="/atrain/docs/searching.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Searching</span></a>
+          <a class="doc-pager-link next" href="/atrain/docs/terminal-ui.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Terminal UI</span></a>
+      </nav>

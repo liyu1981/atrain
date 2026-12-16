@@ -1,0 +1,92 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/atrain/">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="/atrain/docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Exporting</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">User guide</p>
+          <h1>Exporting</h1>
+          <p class="page-lede">Export sessions as Markdown, JSON, or canonical JSONL.</p>
+        </header>
+<p><code>atrain archive export</code> writes a session, or a filtered set of sessions, as Markdown, JSON, or
+canonical JSONL. Exports are read-only: they never modify the archive.</p>
+<h2 id="exporting--one-session">One session</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown timeline (default)</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed record array</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># canonical record stream</span>
+</code></pre></div>
+
+<p>Markdown is a readable timeline with a session header, message headings, thinking in
+collapsible blocks, and tool calls/results as quoted blocks. It is a good format for
+sharing or pasting into an issue.</p>
+<h2 id="exporting--write-to-a-file">Write to a file</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>The parent directory must exist. Without <code>--out</code>, the export goes to stdout, so it
+composes with normal shell tools:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">Filtered set</h2>
+<p>Omit the session argument to export a filtered set:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Restrict to a source kind</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>Restrict to a model ID</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>Cap the number of sessions (default 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>Write to a file instead of stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">Canonical exports</h2>
+<p><code>--canonical</code> forces the exact canonical JSONL record stream, regardless of
+<code>--format</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>Canonical lines are stable, sorted-key JSON. Re-importing them produces identical
+logical records, verified by session hash. This is the format to use for long-term
+portability, tooling, or feeding another archive.</p>
+<blockquote>
+<p><code>--format jsonl</code> also emits the canonical stream. <code>--canonical</code> is useful when you
+want to be explicit or when another flag would otherwise select a different format.</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">Export vs. backup</h2>
+<p>Export is for sharing and interchange. For backup, copy the repository (including
+shards and LFS objects) or push it to a remote. Exports do not preserve media packs;
+they reference media by ID.</p>
+<p>Next: <a href="/atrain/docs/git-automation.html">Git automation</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="/atrain/docs/tags-notes-and-diffs.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Tags, notes, and diffs</span></a>
+          <a class="doc-pager-link next" href="/atrain/docs/git-automation.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Git automation</span></a>
+      </nav>

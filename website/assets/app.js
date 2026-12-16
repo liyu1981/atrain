@@ -12,21 +12,81 @@
 
   var themeToggle = document.querySelector(".theme-toggle");
   var themeMeta = document.querySelector('meta[name="theme-color"]');
+  var mqDark = window.matchMedia("(prefers-color-scheme: dark)");
+  var MODE_ORDER = ["light", "dark", "system"];
 
-  function applyTheme(theme) {
-    root.dataset.theme = theme;
+  function savedMode() {
+    var v = null;
     try {
-      localStorage.setItem("atrain-theme", theme);
+      v = localStorage.getItem("atrain-theme");
     } catch (e) {}
+    return v === "light" || v === "dark" ? v : "system";
+  }
+
+  function resolveMode(mode) {
+    return mode === "system" ? (mqDark.matches ? "dark" : "light") : mode;
+  }
+
+  function paint(mode) {
+    var theme = resolveMode(mode);
+    root.dataset.theme = theme;
+    root.dataset.mode = mode;
     if (themeMeta) {
       themeMeta.setAttribute("content", theme === "light" ? "#f8fafc" : "#080c14");
     }
   }
 
+  function label(mode) {
+    if (!themeToggle) return;
+    var next = MODE_ORDER[(MODE_ORDER.indexOf(mode) + 1) % MODE_ORDER.length];
+    var text =
+      "Theme: " + mode + (mode === "system" ? " (following OS)" : "") + " — click for " + next;
+    themeToggle.setAttribute("title", text);
+    themeToggle.setAttribute("aria-label", text);
+  }
+
+  function setMode(mode, persist) {
+    paint(mode);
+    label(mode);
+    if (persist) {
+      try {
+        localStorage.setItem("atrain-theme", mode);
+      } catch (e) {}
+    }
+  }
+
   if (themeToggle) {
+    // Inject the "auto" icon shown while following the system preference.
+    var auto = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    auto.setAttribute("class", "icon-auto");
+    auto.setAttribute("viewBox", "0 0 24 24");
+    auto.setAttribute("width", "18");
+    auto.setAttribute("height", "18");
+    auto.setAttribute("fill", "none");
+    auto.setAttribute("stroke", "currentColor");
+    auto.setAttribute("stroke-width", "1.8");
+    auto.setAttribute("aria-hidden", "true");
+    var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", "12");
+    circle.setAttribute("cy", "12");
+    circle.setAttribute("r", "9");
+    var half = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    half.setAttribute("d", "M12 3a9 9 0 0 1 0 18Z");
+    half.setAttribute("fill", "currentColor");
+    half.setAttribute("stroke", "none");
+    auto.appendChild(circle);
+    auto.appendChild(half);
+    themeToggle.insertBefore(auto, themeToggle.firstChild);
+
     themeToggle.addEventListener("click", function () {
-      applyTheme(root.dataset.theme === "light" ? "dark" : "light");
+      var next = MODE_ORDER[(MODE_ORDER.indexOf(savedMode()) + 1) % MODE_ORDER.length];
+      setMode(next, true);
     });
+    // Keep following the OS while in system mode.
+    mqDark.addEventListener("change", function () {
+      if (savedMode() === "system") setMode("system", false);
+    });
+    setMode(savedMode(), false);
   }
 
   /* ----------------------------------------------------------------------
