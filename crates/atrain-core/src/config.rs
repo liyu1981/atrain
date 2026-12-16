@@ -914,12 +914,12 @@ manifest_version = 1
         let tmp = tempfile::tempdir().unwrap();
         std::fs::write(
             tmp.path().join("Cargo.toml"),
-            "[package]\nname = \"atrain\"\ndescription = \"Agent Trajectory Index\"\nlicense = \"MIT\"\n",
+            "[package]\nname = \"atrain\"\ndescription = \"Agentic Trajectory Information\"\nlicense = \"MIT\"\n",
         )
         .unwrap();
         let meta = project_meta(tmp.path());
         assert_eq!(meta.name.as_deref(), Some("atrain"));
-        assert_eq!(meta.description.as_deref(), Some("Agent Trajectory Index"));
+        assert_eq!(meta.description.as_deref(), Some("Agentic Trajectory Information"));
         assert_eq!(meta.license.as_deref(), Some("MIT"));
 
         // Python: [project], with [tool.poetry] as the older fallback.

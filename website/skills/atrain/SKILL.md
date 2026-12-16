@@ -2,12 +2,12 @@
 name: atrain
 description: >
   Record, query, and ship agent session trajectories with the atrain CLI
-  (Agent Trajectory Index). Use when an agent should archive its own session
+  (Agentic Trajectory Information). Use when an agent should archive its own session
   history (stage/seal/commit), look up past sessions (ls/search/show/diff), or
   maintain an atrain archive repository (status/doctor/verify/query/repair).
 ---
 
-# atrain — Agent Trajectory Index
+# atrain — Agentic Trajectory Information
 
 atrain turns local agent session histories (pi, pig, opencode stores) into a
 durable, queryable archive: immutable zstd-compressed shards in Git (optionally

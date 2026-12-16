@@ -1,4 +1,4 @@
-# atrain — Agent Trajectory Index
+# atrain — Agentic Trajectory Information
 
 Design plan (no implementation yet).
 
@@ -47,7 +47,7 @@ Locked storage decisions:
 
 ## 2. Naming and repository layout
 
-The repository is `atrain` (Agent Trajectory Index). The tool binary is `atrain`.
+The repository is `atrain` (Agentic Trajectory Information). The tool binary is `atrain`.
 
 Proposed layout in this repository:
 
@@ -803,7 +803,7 @@ manifest_version = 1
 
 [project]
 name = "atrain"
-description = "Agent Trajectory Index"
+description = "Agentic Trajectory Information"
 repository = "https://github.com/<owner>/atrain"
 license = "MIT"
 

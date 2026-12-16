@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use atrain_core::error::Error;
 
 #[derive(Parser)]
-#[command(name = "atrain", version, about = "Agent Trajectory Index")]
+#[command(name = "atrain", version, about = "Agentic Trajectory Information")]
 struct Cli {
     /// Repository root (default: current git worktree root).
     #[arg(long, global = true)]

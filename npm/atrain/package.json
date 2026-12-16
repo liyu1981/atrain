@@ -1,7 +1,7 @@
 {
   "name": "atrain",
   "version": "0.1.0",
-  "description": "Agent Trajectory Index — a durable, queryable archive for local agent session histories. Immutable zstd shards in Git (LFS-aware), JSONL catalogs, and a disposable local SQLite index.",
+  "description": "Agentic Trajectory Information — a durable, queryable archive for local agent session histories. Immutable zstd shards in Git (LFS-aware), JSONL catalogs, and a disposable local SQLite index.",
   "license": "MIT",
   "repository": {
     "type": "git",

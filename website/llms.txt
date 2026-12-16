@@ -1,6 +1,6 @@
 # atrain
 
-> Agent Trajectory Index: a durable, queryable archive for local agent session
+> Agentic Trajectory Information: a durable, queryable archive for local agent session
 > histories. Immutable zstd shards in Git (LFS-aware), JSONL catalogs, and a
 > disposable local SQLite index for browsing and full-text search.
 

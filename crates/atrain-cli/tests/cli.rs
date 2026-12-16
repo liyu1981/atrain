@@ -88,7 +88,7 @@ fn init_writes_the_projects_own_identity() {
     );
     // It must not describe atrain's own project.
     assert!(!manifest.contains("github.com/atrain/atrain"), "{manifest}");
-    assert!(!manifest.contains("Agent Trajectory Index"), "{manifest}");
+    assert!(!manifest.contains("Agentic Trajectory Information"), "{manifest}");
 }
 
 #[test]

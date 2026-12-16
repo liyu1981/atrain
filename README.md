@@ -1,4 +1,4 @@
-# atrain — Agent Trajectory Index
+# atrain — Agentic Trajectory Information
 
 A durable, queryable archive of local agent session histories (pi, pi-in-go/PiG,
 opencode). Sessions are normalized into canonical records, sealed into immutable

@@ -7,7 +7,7 @@ hash = "8c74fff3"
 
 [project]
 name = "atrain"
-description = "Agent Trajectory Index"
+description = "Agentic Trajectory Information"
 repository = "https://github.com/atrain/atrain"
 license = "MIT"
 
