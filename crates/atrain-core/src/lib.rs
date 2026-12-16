@@ -11,6 +11,7 @@ pub mod archive;
 pub mod canonical;
 pub mod catalog;
 pub mod chunks;
+pub mod codex;
 pub mod config;
 pub mod diff;
 #[cfg(feature = "native")]

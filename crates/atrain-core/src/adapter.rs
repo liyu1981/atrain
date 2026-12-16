@@ -26,6 +26,8 @@ pub enum SourceKind {
     Pig,
     /// opencode SQLite DB (Phase 3)
     Opencode,
+    /// OpenAI Codex CLI: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`
+    Codex,
 }
 
 impl SourceKind {
@@ -34,6 +36,7 @@ impl SourceKind {
             SourceKind::Pi => "pi",
             SourceKind::Pig => "pig",
             SourceKind::Opencode => "opencode",
+            SourceKind::Codex => "codex",
         }
     }
 
@@ -42,6 +45,7 @@ impl SourceKind {
             "pi" => Some(SourceKind::Pi),
             "pig" => Some(SourceKind::Pig),
             "opencode" => Some(SourceKind::Opencode),
+            "codex" => Some(SourceKind::Codex),
             _ => None,
         }
     }
@@ -118,6 +122,7 @@ impl PiAdapter {
             SourceKind::Pi => ".pi/agent/sessions",
             SourceKind::Pig => ".pig/agent/sessions",
             SourceKind::Opencode => ".local/share/opencode",
+            SourceKind::Codex => ".codex/sessions",
         };
         expand_tilde(rel)
     }
@@ -161,17 +166,140 @@ impl PiAdapter {
                 Some(r) => expand_tilde(r),
                 None => Self::default_root(kind),
             };
-            let extra_roots = toggle
-                .extra_roots
-                .iter()
-                .map(|r| expand_tilde(r))
-                .collect();
+            let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
             out.push(Box::new(
                 PiAdapter::new(kind, root).with_extra_roots(extra_roots),
             ));
         }
+        if let Some(toggle) = set.codex.as_ref().filter(|t| t.enabled) {
+            let root = match &toggle.root {
+                Some(r) => expand_tilde(r),
+                None => Self::default_root(SourceKind::Codex),
+            };
+            let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
+            out.push(Box::new(
+                CodexAdapter::new(root).with_extra_roots(extra_roots),
+            ));
+        }
         // opencode is Phase 3; enabled flag is parsed but has no adapter yet.
         Ok(out)
+    }
+}
+
+/// Adapter for OpenAI Codex CLI rollout sessions (JSONL under the sessions
+/// root). Same discovery shape as [`PiAdapter`], but only files named
+/// `rollout-*.jsonl` are sessions.
+#[derive(Debug, Clone)]
+pub struct CodexAdapter {
+    root: PathBuf,
+    extra_roots: Vec<PathBuf>,
+}
+
+impl CodexAdapter {
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            extra_roots: Vec::new(),
+        }
+    }
+
+    pub fn with_extra_roots(mut self, extra_roots: Vec<PathBuf>) -> Self {
+        self.extra_roots = extra_roots;
+        self
+    }
+
+    /// Stable source identity for this adapter's root (doc/plan.md §6).
+    pub fn source_id(&self) -> uuid::Uuid {
+        let canonical = self
+            .root
+            .canonicalize()
+            .unwrap_or_else(|_| self.root.clone())
+            .display()
+            .to_string();
+        ids::source_id(self.kind().as_str(), &canonical)
+    }
+}
+
+/// A rollout file name is `rollout-<ISO-ts>-<uuid>.jsonl`.
+fn is_rollout_file(name: &str) -> bool {
+    name.starts_with("rollout-") && name.ends_with(".jsonl")
+}
+
+impl SourceAdapter for CodexAdapter {
+    fn kind(&self) -> SourceKind {
+        SourceKind::Codex
+    }
+
+    fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
+    fn discover(&self) -> Result<Vec<DiscoveredSession>> {
+        let roots: Vec<(&PathBuf, bool)> = std::iter::once((&self.root, false))
+            .chain(self.extra_roots.iter().map(|r| (r, true)))
+            .collect();
+        let mut by_path: std::collections::BTreeMap<PathBuf, DiscoveredSession> =
+            std::collections::BTreeMap::new();
+        for (root, legacy) in roots {
+            if !root.is_dir() {
+                continue;
+            }
+            for entry in WalkDir::new(root).follow_links(false) {
+                let entry = entry.map_err(|e| Error::Io(std::io::Error::other(e)))?;
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+                if !entry
+                    .path()
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(is_rollout_file)
+                {
+                    continue;
+                }
+                let meta = entry.metadata().map_err(|e| {
+                    Error::Io(std::io::Error::other(format!(
+                        "stat {}: {e}",
+                        entry.path().display()
+                    )))
+                })?;
+                #[cfg(unix)]
+                let (size, mtime_ns, inode) = {
+                    use std::os::unix::fs::MetadataExt;
+                    (
+                        meta.len(),
+                        meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
+                        meta.ino(),
+                    )
+                };
+                #[cfg(not(unix))]
+                let (size, mtime_ns, inode) = (meta.len(), 0u128, 0u64);
+                match by_path.entry(entry.path().to_path_buf()) {
+                    std::collections::btree_map::Entry::Occupied(mut e) => {
+                        if legacy {
+                            e.get_mut().legacy = true;
+                        }
+                    }
+                    std::collections::btree_map::Entry::Vacant(e) => {
+                        e.insert(DiscoveredSession {
+                            path: entry.path().to_path_buf(),
+                            source_kind: SourceKind::Codex,
+                            size,
+                            mtime_ns,
+                            inode,
+                            legacy,
+                        });
+                    }
+                }
+            }
+        }
+        Ok(by_path.into_values().collect())
+    }
+
+    fn read_session(&self, d: &DiscoveredSession) -> Result<(SessionFragment, MediaBlobs)> {
+        let parser = crate::codex::CodexParser::new(self.source_id());
+        let parsed = parser.parse_file(&d.path)?;
+        Ok((parsed.fragment, parsed.media))
     }
 }
 
@@ -390,8 +518,7 @@ mod tests {
         )
         .unwrap();
         let repo = crate::config::Repo::open(tmp.path()).unwrap();
-        let found = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4")
-            .unwrap()[0]
+        let found = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4").unwrap()[0]
             .discover()
             .unwrap();
         assert_eq!(found.len(), 3);
@@ -419,22 +546,22 @@ mod tests {
         .unwrap();
         let repo = crate::config::Repo::open(tmp.path()).unwrap();
         // Each committer discovers only their own root.
-        let found = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4")
-            .unwrap()[0]
+        let found = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4").unwrap()[0]
             .discover()
             .unwrap();
         assert_eq!(found.len(), 1);
         assert!(found[0].path.ends_with("a.jsonl"));
-        let found = PiAdapter::from_manifest_for_author(&repo, "bbbbbbbb")
-            .unwrap()[0]
+        let found = PiAdapter::from_manifest_for_author(&repo, "bbbbbbbb").unwrap()[0]
             .discover()
             .unwrap();
         assert_eq!(found.len(), 1);
         assert!(found[0].path.ends_with("b.jsonl"));
         // An unregistered committer gets no adapters at all.
-        assert!(PiAdapter::from_manifest_for_author(&repo, "cccccccc")
-            .unwrap()
-            .is_empty());
+        assert!(
+            PiAdapter::from_manifest_for_author(&repo, "cccccccc")
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]

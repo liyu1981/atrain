@@ -289,6 +289,8 @@ pub struct SourceSet {
     pub pig: Option<SourceToggle>,
     #[serde(default)]
     pub opencode: Option<OpencodeSource>,
+    #[serde(default)]
+    pub codex: Option<SourceToggle>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
