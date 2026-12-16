@@ -135,8 +135,11 @@ locks/logs, and any ref other than the working tree.
 ## 9. Risks / open questions
 
 - **Memory**: merged shard can be large; streaming zstd in/out is mandatory.
-  Confirm the zstd encoder API used by seal supports incremental writes; if
-  it only supports one-shot, add a streaming writer.
+  **Verified 2026-12-16**: `zstd` 0.13.6 `zstd::Encoder` (the same API
+  `archive.rs` uses) accepts incremental `write_all`/`flush` calls with
+  `ChecksumFlag(true)` + `EnableLongDistanceMatching(true)` and `finish()`
+  closes one valid frame; 1.9 MB written in 2000 chunks round-trips exactly.
+  No custom streaming writer needed.
 - **Cost**: compact is a full read+decompress+compress of the archive under
   the repo lock; document expected duration and run it off-peak.
 - **Expectations**: compact reduces future download size and ratio going
