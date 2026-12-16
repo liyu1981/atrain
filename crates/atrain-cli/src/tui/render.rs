@@ -1095,7 +1095,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         .constraints([
             Constraint::Length(DRAWER_HEADER_H),    // header card
             Constraint::Length(DRAWER_MSG_PANEL_H), // message list panel
-            Constraint::Min(0),      // message content panel (gets the rest)
+            Constraint::Min(0),                     // message content panel (gets the rest)
         ])
         .split(area);
 
@@ -1188,10 +1188,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         d.panel_focus == 0,
         no_color,
     );
-    frame.render_widget(
-        Paragraph::new(msg_lines).block(msg_block),
-        rows[1],
-    );
+    frame.render_widget(Paragraph::new(msg_lines).block(msg_block), rows[1]);
 
     // Bottom panel: content of selected message.
     // Use focused card style when content panel has focus (panel_focus == 1)
@@ -1229,7 +1226,11 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                     // tool_call_id/tool_name of the call they answer.
                     let is_result =
                         !is_call && (p.kind == "tool_result" || p.tool_call_id.is_some());
-                    let err = if p.is_error == Some(true) { " (error)" } else { "" };
+                    let err = if p.is_error == Some(true) {
+                        " (error)"
+                    } else {
+                        ""
+                    };
                     let kind_head = if is_call {
                         format!(
                             "   ⚙ tool_call: {}{}",
@@ -1245,9 +1246,10 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                     } else {
                         "   ✎ part".to_string()
                     };
-                    content_lines.push(Line::from(
-                        truncate(&kind_head, content_w.saturating_sub(2)),
-                    ));
+                    content_lines.push(Line::from(truncate(
+                        &kind_head,
+                        content_w.saturating_sub(2),
+                    )));
                     // Tool payload: show what the tool actually ran (e.g.
                     // the bash command), pretty-printed and wrapped. A
                     // result shows the args of the call it answers.
@@ -1289,7 +1291,10 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                     }
                 }
             } else {
-                content_lines.push(Line::from(meta("   (loading parts…)".to_string(), no_color)));
+                content_lines.push(Line::from(meta(
+                    "   (loading parts…)".to_string(),
+                    no_color,
+                )));
             }
         } else {
             content_lines.push(Line::from(meta(
@@ -1298,7 +1303,10 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             )));
         }
     } else {
-        content_lines.push(Line::from(meta("(no message selected)".to_string(), no_color)));
+        content_lines.push(Line::from(meta(
+            "(no message selected)".to_string(),
+            no_color,
+        )));
     }
 
     // Apply content scroll. Pad with empty lines so the panel is fully
@@ -1314,10 +1322,7 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         content_lines.push(Line::from(""));
     }
 
-    frame.render_widget(
-        Paragraph::new(content_lines).block(content_block),
-        rows[2],
-    );
+    frame.render_widget(Paragraph::new(content_lines).block(content_block), rows[2]);
 }
 
 /// The message timeline lines (kept for backward-compat / tests).
@@ -1566,7 +1571,10 @@ fn snippet_line(seg: &str, width: usize, no_color: bool) -> Line<'static> {
         if used + count > width {
             let take = width.saturating_sub(used);
             if take > 0 {
-                spans.push(Span::styled(text.chars().take(take).collect::<String>(), style));
+                spans.push(Span::styled(
+                    text.chars().take(take).collect::<String>(),
+                    style,
+                ));
             }
             break;
         }
@@ -1665,23 +1673,28 @@ fn render_stats(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
     // by_source/by_model rollups are `{"sessions": [row…], "messages":
     // [row…]}` with `key`-tagged rows; merge the two row lists per key.
-    let merge_groups = |v: &serde_json::Value| -> std::collections::BTreeMap<String, (u64, u64, f64)> {
-        let mut out: std::collections::BTreeMap<String, (u64, u64, f64)> =
-            std::collections::BTreeMap::new();
-        if let Some(obj) = v.as_object() {
-            for row in obj["sessions"].as_array().into_iter().flatten() {
-                let e = out.entry(row["key"].as_str().unwrap_or("?").to_string()).or_default();
-                e.0 = row["sessions"].as_u64().unwrap_or(0);
-                e.2 += row["cost_usd"].as_f64().unwrap_or(0.0);
+    let merge_groups =
+        |v: &serde_json::Value| -> std::collections::BTreeMap<String, (u64, u64, f64)> {
+            let mut out: std::collections::BTreeMap<String, (u64, u64, f64)> =
+                std::collections::BTreeMap::new();
+            if let Some(obj) = v.as_object() {
+                for row in obj["sessions"].as_array().into_iter().flatten() {
+                    let e = out
+                        .entry(row["key"].as_str().unwrap_or("?").to_string())
+                        .or_default();
+                    e.0 = row["sessions"].as_u64().unwrap_or(0);
+                    e.2 += row["cost_usd"].as_f64().unwrap_or(0.0);
+                }
+                for row in obj["messages"].as_array().into_iter().flatten() {
+                    let e = out
+                        .entry(row["key"].as_str().unwrap_or("?").to_string())
+                        .or_default();
+                    e.1 = row["messages"].as_u64().unwrap_or(0);
+                    e.2 += row["cost_usd"].as_f64().unwrap_or(0.0);
+                }
             }
-            for row in obj["messages"].as_array().into_iter().flatten() {
-                let e = out.entry(row["key"].as_str().unwrap_or("?").to_string()).or_default();
-                e.1 = row["messages"].as_u64().unwrap_or(0);
-                e.2 += row["cost_usd"].as_f64().unwrap_or(0.0);
-            }
-        }
-        out
-    };
+            out
+        };
 
     let mut left = vec![Line::from("by source:")];
     for (k, (sessions, messages, _)) in merge_groups(&rollups["by_source"]).iter().take(5) {
@@ -1912,7 +1925,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let mut app = App::new();
         app.open_repo(dir.path().to_path_buf());
         std::mem::forget(dir);
@@ -2011,7 +2028,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
         let snap = atrain_core::status::snapshot(&repo).unwrap();
         let v = serde_json::to_value(&snap).unwrap();

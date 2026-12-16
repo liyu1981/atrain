@@ -88,7 +88,10 @@ fn init_writes_the_projects_own_identity() {
     );
     // It must not describe atrain's own project.
     assert!(!manifest.contains("github.com/atrain/atrain"), "{manifest}");
-    assert!(!manifest.contains("Agentic Trajectory Information"), "{manifest}");
+    assert!(
+        !manifest.contains("Agentic Trajectory Information"),
+        "{manifest}"
+    );
 }
 
 #[test]
@@ -230,12 +233,7 @@ fn scan_author_hash_selects_the_acting_committer() {
         .success();
     // init registered the current git user; `register` is idempotent and
     // reports that committer's hash.
-    let v = run_json(&[
-        "--repo",
-        root.to_str().unwrap(),
-        "--json",
-        "register",
-    ]);
+    let v = run_json(&["--repo", root.to_str().unwrap(), "--json", "register"]);
     let hash = v["data"]["hash"].as_str().unwrap().to_string();
     assert_eq!(hash.len(), 8);
     // Disable every source so the scan never touches the real ~/.pi or
@@ -332,13 +330,20 @@ fn synthetic_end_to_end() {
     atrain(&["--repo", root, "init"]).assert().success();
 
     // Stage 3 synthetic sessions (dev-only command).
-    let env = atrain(&["--repo", root, "--json", "stage-synthetics", "--sessions", "3"])
-        .env("ATRAIN_DEV", "1")
-        .assert()
-        .success()
-        .get_output()
-        .stdout
-        .clone();
+    let env = atrain(&[
+        "--repo",
+        root,
+        "--json",
+        "stage-synthetics",
+        "--sessions",
+        "3",
+    ])
+    .env("ATRAIN_DEV", "1")
+    .assert()
+    .success()
+    .get_output()
+    .stdout
+    .clone();
     let env: Value = serde_json::from_slice(&env).unwrap();
     assert_eq!(env["ok"], Value::Bool(true));
     assert_eq!(env["data"]["staged"].as_array().unwrap().len(), 3);
@@ -422,7 +427,11 @@ fn doctor_fix_creates_missing_state() {
     // Hand-made manifest only; no .atrain/, no .gitignore entry.
     std::fs::create_dir_all(root.join("atrain")).unwrap();
     std::fs::create_dir_all(root.join("atrain")).unwrap();
-    std::fs::write(root.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        root.join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
 
     atrain(&["--repo", root.to_str().unwrap(), "doctor", "--fix"])
         .assert()
@@ -524,7 +533,9 @@ fn stats_command_reports_archive_totals() {
 fn cursors_reset_drops_tracked_files() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    atrain(&["--repo", root.to_str().unwrap(), "init"]).assert().success();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
 
     // Cursor state tracking two source files: one with images, one without.
     let cursors_path = root.join(".atrain").join("staging").join("cursors.json");
@@ -549,7 +560,13 @@ fn cursors_reset_drops_tracked_files() {
 
     // Filtered reset: only the matching cursor goes.
     let env = run_json(&[
-        "--repo", root.to_str().unwrap(), "--json", "cursors", "reset", "--path", "img",
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "cursors",
+        "reset",
+        "--path",
+        "img",
     ]);
     assert_eq!(env["data"]["removed"], serde_json::json!(1));
     let text = std::fs::read_to_string(&cursors_path).unwrap();
@@ -557,7 +574,13 @@ fn cursors_reset_drops_tracked_files() {
     assert!(!text.contains("/x/img/b.jsonl"));
 
     // Full reset: everything goes.
-    let env = run_json(&["--repo", root.to_str().unwrap(), "--json", "cursors", "reset"]);
+    let env = run_json(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "cursors",
+        "reset",
+    ]);
     assert_eq!(env["data"]["removed"], serde_json::json!(1));
     let text = std::fs::read_to_string(&cursors_path).unwrap();
     assert!(!text.contains("/x/a.jsonl"));

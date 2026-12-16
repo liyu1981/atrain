@@ -366,7 +366,8 @@ impl App {
                     // Cycle session selection forward
                     if !self.sessions.rows.is_empty() {
                         let new_sel = (self.sessions.selected as isize + 1)
-                            .clamp(0, self.sessions.rows.len() as isize - 1) as usize;
+                            .clamp(0, self.sessions.rows.len() as isize - 1)
+                            as usize;
                         self.sessions.selected = new_sel;
                     }
                     None
@@ -387,7 +388,8 @@ impl App {
                 } else {
                     if !self.sessions.rows.is_empty() {
                         let new_sel = (self.sessions.selected as isize - 1)
-                            .clamp(0, self.sessions.rows.len() as isize - 1) as usize;
+                            .clamp(0, self.sessions.rows.len() as isize - 1)
+                            as usize;
                         self.sessions.selected = new_sel;
                     }
                     None
@@ -1321,7 +1323,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let mut app = App::new();
         app.open_repo(dir.path().to_path_buf());
         assert!(app.running.is_none());

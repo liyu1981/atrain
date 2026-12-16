@@ -383,8 +383,14 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             author_hash,
         } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data =
-                commands::seal(&repo, *max_sessions, *dry_run, author_hash.as_deref(), cli.quiet, cli.json)?;
+            let data = commands::seal(
+                &repo,
+                *max_sessions,
+                *dry_run,
+                author_hash.as_deref(),
+                cli.quiet,
+                cli.json,
+            )?;
             emit(cli, "seal", data, vec![]);
             Ok(())
         }

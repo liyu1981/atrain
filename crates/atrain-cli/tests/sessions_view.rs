@@ -12,7 +12,11 @@ use serde_json::{Map, json};
 fn seed(dir: &std::path::Path, n: usize) {
     std::fs::create_dir_all(dir.join("atrain")).unwrap();
     std::fs::create_dir_all(dir.join("atrain")).unwrap();
-    std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        dir.join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
     let repo = atrain_core::config::Repo::open(dir).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;
@@ -264,7 +268,11 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
     // Seed a session with 60 messages, each with one part.
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        dir.path().join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
     let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;
@@ -395,8 +403,16 @@ fn detail_view_pages_and_expands_without_loading_all_rows() {
         crossterm::event::KeyCode::PageDown,
         crossterm::event::KeyModifiers::NONE,
     ));
-    assert_eq!(app.detail.as_ref().unwrap().offset, 0, "PageDown stays in-panel");
-    assert_eq!(app.detail.as_ref().unwrap().selected, 6, "PageDown moved the selection one viewport");
+    assert_eq!(
+        app.detail.as_ref().unwrap().offset,
+        0,
+        "PageDown stays in-panel"
+    );
+    assert_eq!(
+        app.detail.as_ref().unwrap().selected,
+        6,
+        "PageDown moved the selection one viewport"
+    );
     app.on_key(crossterm::event::KeyEvent::new(
         crossterm::event::KeyCode::Char('n'),
         crossterm::event::KeyModifiers::NONE,
@@ -419,7 +435,11 @@ fn search_view_runs_and_jumps_to_detail_row() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        dir.path().join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
     let repo = atrain_core::config::Repo::open(dir.path()).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;
@@ -882,7 +902,11 @@ fn dashboard_shows_doctor_and_confirm_gated_ops() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        dir.path().join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
     let repo_root = dir.path().join("repo");
     std::fs::create_dir_all(&repo_root).unwrap();
     std::fs::create_dir_all(repo_root.join("atrain")).unwrap();

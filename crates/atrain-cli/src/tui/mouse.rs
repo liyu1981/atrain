@@ -91,9 +91,10 @@ pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
                     return !app.quit;
                 }
                 // Clicking a drawer panel focuses it.
-                if let (Some(panel), Some(d)) =
-                    (drawer_panel_at(app, mouse.column, mouse.row), app.detail.as_mut())
-                {
+                if let (Some(panel), Some(d)) = (
+                    drawer_panel_at(app, mouse.column, mouse.row),
+                    app.detail.as_mut(),
+                ) {
                     d.set_panel(panel);
                 }
             }

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+use crate::tui::util::human_bytes;
 use atrain_core::archive;
 use atrain_core::catalog::{self, SessionCatalogEntry, ShardIndexEntry};
 use atrain_core::config::{self, Repo};
@@ -15,8 +16,8 @@ use atrain_core::ids;
 use atrain_core::model::{
     MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord, Usage,
 };
-use atrain_core::progress::ProgressSink;
 use atrain_core::pipeline;
+use atrain_core::progress::ProgressSink;
 use atrain_core::query::QueryDb;
 use atrain_core::seal::{self, SealReport};
 use atrain_core::staging::{CursorState, SessionFragment, StagingStore};
@@ -84,8 +85,16 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
     } else if quiet || json_mode {
         // Non-interactive: use defaults.
         (
-            if git_name.is_empty() { "atrain".into() } else { git_name },
-            if git_email.is_empty() { "atrain@localhost".into() } else { git_email },
+            if git_name.is_empty() {
+                "atrain".into()
+            } else {
+                git_name
+            },
+            if git_email.is_empty() {
+                "atrain@localhost".into()
+            } else {
+                git_email
+            },
         )
     } else {
         // Interactive: prompt for missing fields.
@@ -491,7 +500,8 @@ pub fn register(
         .filter(|s| !s.is_empty())
         .ok_or_else(|| {
             Error::Config(
-                "cannot register: no git email found; pass --email or set git config user.email".into(),
+                "cannot register: no git email found; pass --email or set git config user.email"
+                    .into(),
             )
         })?;
     let hash = Repo::author_hash(&name, &email);
@@ -499,14 +509,16 @@ pub fn register(
     let path = repo.manifest_path();
     let has_author = repo.manifest.authors.iter().any(|a| a.hash == hash);
     let set = repo.manifest.sources.get(&hash);
-    let has_pi = set
-        .and_then(|s| s.pi.as_ref())
-        .is_some()
-        || text_has_section(&std::fs::read_to_string(&path)?, &format!("[sources.{hash}.pi]"));
-    let has_pig = set
-        .and_then(|s| s.pig.as_ref())
-        .is_some()
-        || text_has_section(&std::fs::read_to_string(&path)?, &format!("[sources.{hash}.pig]"));
+    let has_pi = set.and_then(|s| s.pi.as_ref()).is_some()
+        || text_has_section(
+            &std::fs::read_to_string(&path)?,
+            &format!("[sources.{hash}.pi]"),
+        );
+    let has_pig = set.and_then(|s| s.pig.as_ref()).is_some()
+        || text_has_section(
+            &std::fs::read_to_string(&path)?,
+            &format!("[sources.{hash}.pig]"),
+        );
 
     if has_author && has_pi && has_pig {
         if !quiet && !json_mode {
@@ -556,7 +568,10 @@ pub fn register(
     config::load_manifest(&path)?;
 
     if !quiet && !json_mode {
-        println!("registered \"{name} <{email}>\" ({hash}) in {}", path.display());
+        println!(
+            "registered \"{name} <{email}>\" ({hash}) in {}",
+            path.display()
+        );
         for a in &added {
             println!("  added {a}");
         }
@@ -887,7 +902,30 @@ pub fn status(repo: &Repo, json_mode: bool) -> Result<Value> {
     let snap = atrain_core::status::snapshot(repo)?;
     let data = serde_json::to_value(&snap)?;
     if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
+        println!("atrain status — {}", snap.repo);
+        println!(
+            "staging: {} session(s), {} record(s), {}",
+            snap.staging.sessions,
+            snap.staging.records,
+            human_bytes(snap.staging.bytes)
+        );
+        println!("seal trigger: {}", human_bytes(snap.seal_trigger_bytes));
+        println!(
+            "shards indexed: {} ({})",
+            snap.shards_indexed,
+            human_bytes(snap.shard_dir_bytes)
+        );
+        println!("session catalog: {} entries", snap.session_catalog_entries);
+        match &snap.query_db {
+            Some(q) => println!(
+                "query db: {} shard(s), {} session(s), {} message(s), {} part(s)",
+                q.shards, q.sessions, q.messages, q.parts
+            ),
+            None => println!("query db: missing (run `atrain query rebuild`)"),
+        }
+        for w in &snap.warnings {
+            eprintln!("warning: {w}");
+        }
     }
     Ok(data)
 }
@@ -1268,7 +1306,19 @@ pub fn stats(repo: &Repo, json_mode: bool) -> Result<Value> {
     let snap = atrain_core::status::stats_snapshot(repo)?;
     let data = serde_json::to_value(&snap)?;
     if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
+        println!("shards: {}", snap.shards);
+        println!("sessions: {}", snap.sessions);
+        println!("records: {}", snap.records);
+        println!("uncompressed: {}", human_bytes(snap.uncompressed_bytes));
+        println!(
+            "compressed: {} ({:.1}x)",
+            human_bytes(snap.compressed_bytes),
+            snap.compression_ratio
+        );
+        if snap.media_bytes > 0 {
+            println!("media: {}", human_bytes(snap.media_bytes));
+        }
+        println!("projected LFS: {}", human_bytes(snap.projected_lfs_bytes));
     }
     Ok(data)
 }
@@ -1287,7 +1337,15 @@ pub fn git_commit_cmd(repo: &Repo, message: Option<&str>, json_mode: bool) -> Re
     let report = atrain_core::git::git_commit_cmd(repo, message)?;
     let data = serde_json::to_value(&report)?;
     if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
+        if report.committed {
+            let short: String = report.commit.chars().take(8).collect();
+            println!("committed {short} ({} file(s))", report.staged.len());
+            for f in &report.staged {
+                println!("  {f}");
+            }
+        } else {
+            println!("nothing to commit (no pending archive changes)");
+        }
     }
     Ok(data)
 }
@@ -1297,7 +1355,11 @@ pub fn git_hook_install(repo: &Repo, json_mode: bool) -> Result<Value> {
     let report = atrain_core::git::install_hooks(repo)?;
     let data = serde_json::to_value(&report)?;
     if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
+        if report.installed.is_empty() {
+            println!("hooks already installed");
+        } else {
+            println!("installed hooks: {}", report.installed.join(", "));
+        }
     }
     Ok(data)
 }
@@ -1306,7 +1368,23 @@ pub fn repair(repo: &Repo, json_mode: bool) -> Result<Value> {
     let report = atrain_core::repair::repair(repo)?;
     let data = serde_json::to_value(&report)?;
     if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
+        if report.removed.is_empty() {
+            println!("repair: nothing to do ({} shard(s) verified)", report.kept);
+        } else {
+            println!(
+                "repair: removed {} shard(s), kept {}; {} session(s) removed",
+                report.removed.len(),
+                report.kept,
+                report.sessions_removed
+            );
+            for id in &report.removed {
+                println!("  removed {id}");
+            }
+        }
+        println!(
+            "query db rebuilt from {} shard(s)",
+            report.query_shards_rebuilt
+        );
     }
     Ok(data)
 }
@@ -1315,7 +1393,11 @@ pub fn git_hook_uninstall(repo: &Repo, json_mode: bool) -> Result<Value> {
     let report = atrain_core::git::uninstall_hooks(repo)?;
     let data = serde_json::to_value(&report)?;
     if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
+        if report.removed.is_empty() {
+            println!("no atrain hooks to remove");
+        } else {
+            println!("removed hooks: {}", report.removed.join(", "));
+        }
     }
     Ok(data)
 }
@@ -1327,8 +1409,18 @@ pub fn git_check(repo: &Repo, json_mode: bool) -> Result<Value> {
     let report = atrain_core::git::git_check(repo)?;
     let data = serde_json::to_value(&report)?;
     if !json_mode {
-        println!("{}", serde_json::to_string_pretty(&data)?);
-        if !report.ok {
+        for c in &report.checks {
+            println!(
+                "[{}] {}: {}",
+                if c.ok { "ok" } else { "FAIL" },
+                c.name,
+                c.detail
+            );
+        }
+        if report.ok {
+            println!("preflight: all checks passed");
+        } else {
+            println!("preflight: checks failed");
             return Err(Error::Git("preflight checks failed".into()));
         }
     }

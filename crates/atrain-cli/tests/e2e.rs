@@ -73,11 +73,7 @@ fn vertical_slice_is_clean_and_reproducible() {
     // Two independent repos seal the same synthetic staging content.
     for root in [&root_a, &root_b] {
         std::fs::create_dir_all(root).unwrap();
-        Command::new("git")
-            .arg("init")
-            .arg(root)
-            .output()
-            .unwrap();
+        Command::new("git").arg("init").arg(root).output().unwrap();
         Command::new("git")
             .arg("-C")
             .arg(root)
