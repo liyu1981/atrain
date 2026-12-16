@@ -211,7 +211,7 @@ function CachedRepoCard({
 
   return (
     <div
-      className="atrain-glass flex flex-col gap-2 rounded-xl border p-3"
+      className="atrain-glass flex flex-col gap-3 rounded-xl border p-4"
       style={{ borderColor: 'var(--atrain-border)' }}
     >
       <div className="min-w-0">
@@ -222,7 +222,7 @@ function CachedRepoCard({
         >
           {meta.owner}/{meta.repo}
         </button>
-        <div className="atrain-muted mt-0.5 space-y-0.5 text-xs">
+        <div className="atrain-muted mt-1 space-y-1 text-xs">
           <div className="truncate">
             •{' '}
             <a
@@ -244,7 +244,7 @@ function CachedRepoCard({
             • cache {cacheBytes === null ? '…' : formatBytes(cacheBytes)}
           </div>
         </div>
-        {msg ? <div className="mt-0.5 text-xs text-amber-600">{msg}</div> : null}
+        {msg ? <div className="mt-1 text-xs text-amber-600">{msg}</div> : null}
       </div>
       <div className="mt-auto flex items-center gap-2">
         <Button size="sm" variant="filled" onClick={open}>
