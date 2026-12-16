@@ -332,3 +332,33 @@ tables (`shards`, `sessions`, `session_events`, `messages`, `parts`,
 `parts_fts`) row-for-row. Only intentional deviation: the viewer stores the
 real `shards.uncompressed_bytes` (the CLI leaves it 0); the viewer does not
 create annotation tables.
+
+## DeepSeek Harness (dsh) — open-source schema review (2026-12, no API key)
+
+Source: `git clone https://github.com/deepseek-ai/deepseek-harness` (shallow),
+plus deepseek-harness.github.io. No install/run; schema read from code.
+
+- Home: `$DSH_HOME` else `~/.dsh` (`packages/util/home-paths`); sessions under
+  `<home>/sessions/`.
+- JSONL persistence layout
+  (`packages/session/session-persistence-jsonl/src/format.ts`):
+  `<root>/<projectKey(cwd)>/<encodedSessionId>/session[.vN].jsonl[.zstd]`;
+  v0 generation is `session.jsonl`, later ones `session.vN.jsonl`; optional
+  `.zstd` compression suffix; `_no-cwd` project dir when cwd is absent.
+- Header line: `{type:'session', version, id, createdAt(ms), cwd?,
+  parentSession?, isSeeded, origin?, delegationDepth, agentPreset?}`; retired
+  `sandboxMode`/`approvalPolicy` fields are refused on read.
+- Event envelope: `{type, seq, time(ms), data, ignorable?}`; vocabulary from
+  generated `KNOWN_SESSION_EVENT_TYPES` (`packages/core/session/src/
+  known-event-types.ts`): `assistant/message`, `assistant/attempt`,
+  `command/run`, `command/done`, `session/title`, `compaction/*`,
+  `approval/*`, `model/selection`, `request/header`, `llm/retry*`, …
+  Unknown *required* types make the harness refuse reconstruction; `ignorable:
+  true` marks skippable records. atrain's parser keeps lenient skip+warn.
+- Message content blocks: `text` / `reasoning` / `tool-call` on message
+  events; token usage (`TokenUsage`) on step/attempt data; title via
+  `session/title`; no git branch/repo in the header.
+- A SQLite persistence backend also exists (`packages/session/
+  session-persistence-sqlite`); out of scope for the v1 adapter.
+- Fixture strategy: synthesize from the published schema /
+  `benchmarks/session-corpus/` shapes; real-session validation best-effort.

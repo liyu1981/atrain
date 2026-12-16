@@ -1,10 +1,12 @@
-# Plan: Claude Code, Codex, and Antigravity sources
+# Plan: Claude Code, Codex, Antigravity, and DeepSeek Harness sources
 
-Status: **implemented** (phases C1–C5). Scope: add three source adapters
-(claude-code, codex, antigravity) to the existing ingest pipeline without
-changing the archive, query, or seal contracts. Claude Code remains
-observation-gated: its parser follows the documented format until a real
-install can be captured.
+Status: C1–C5 **implemented**; C6 (DeepSeek Harness) **planned**. Scope: add
+source adapters (claude-code, codex, antigravity, deepseek-harness) to the
+existing ingest pipeline without changing the archive, query, or seal
+contracts. Claude Code remains observation-gated: its parser follows the
+documented format until a real install can be captured. DeepSeek Harness is
+open source, so its adapter is planned from the published schema (no API key
+needed for fixtures); a real-session round-trip stays a best-effort validation.
 
 ## 0. Current adapter architecture (baseline)
 
@@ -66,6 +68,44 @@ Expected from public documentation/community format (unverified):
   capture an anonymized transcript into `fixtures/`, and record the verified
   schema in `doc/research-notes.md` *before* the parser is written.
 
+### 1.4 DeepSeek Harness — NOT observed (no API key), format from the
+open-source repository (github.com/deepseek-ai/deepseek-harness, cloned and
+read 2026-12; docs at deepseek-harness.github.io)
+
+- Harness home: `$DSH_HOME` else `~/.dsh` (`packages/util/home-paths`); the
+  session root is `<home>/sessions/` (configurable via the persistence
+  config).
+- Layout (`packages/session/session-persistence-jsonl/src/format.ts`):
+  `<root>/<projectKey(cwd)>/<encodedSessionId>/session[.vN].jsonl[.zstd]`.
+  - `projectKey(cwd)`: encoded cwd slug (`--…--` form; `_no-cwd` when the
+    session has no cwd); session ids are path-encoded before filesystem use.
+  - Generation file: format v0 keeps `session.jsonl`, later generations
+    `session.v<N>.jsonl`; `.zstd` suffix when the JSONL backend compresses
+    (a SQLite persistence backend also exists — v1 targets the JSONL
+    artifacts).
+- First line, header record: `{type: 'session', version, id, createdAt
+  (epoch ms), cwd?, parentSession?, isSeeded, origin?, delegationDepth,
+  agentPreset?}` (retired `sandboxMode`/`approvalPolicy` fields are refused).
+- Event lines: envelope `{type, seq, time (epoch ms), data, ignorable?}`;
+  the vocabulary is the generated `KNOWN_SESSION_EVENT_TYPES` set
+  (`assistant/message`, `assistant/attempt`, `command/run`, `command/done`,
+  `session/title`, `compaction/start|summary|end`, `approval/asked|decided`,
+  `model/selection`, `request/header`, `llm/retry*`, `session/end-seed`, …).
+  The harness refuses unknown *required* types; our parser keeps the shared
+  lenient policy (skip + warn) — recorded as a deliberate divergence.
+- Message payloads: assistant/user messages carry `data.message.content`
+  blocks of `text` / `reasoning` / `tool-call`; tool outcomes and token
+  usage ride on their own events (`usage: TokenUsage` on step/attempt data).
+- Title: `session/title` event; project: header `cwd`. Git branch/repo URL
+  are **not** in the header (open question: derive from `cwd` at seal time or
+  leave null).
+- **Gate (lighter than Claude Code):** the format is published and versioned
+  in-repo, so fixtures may be synthesized from the schema
+  (`packages/core/session/src/known-event-types.ts`,
+  `benchmarks/session-corpus/` corpus shapes) plus the persistence
+  format tests; a real-session stage→seal round-trip is best-effort
+  validation, not a prerequisite.
+
 ## 2. Canonical mapping
 
 | Source event | Canonical record |
@@ -82,6 +122,11 @@ Expected from public documentation/community format (unverified):
 | Claude `user`/`assistant` lines | messages; content blocks → text/thinking/tool_call/tool_result parts |
 | Claude `summary` lines | session title |
 | Claude `usage` tokens on assistant lines | usage |
+| dsh header line (`type: 'session'`) | session metadata (id, cwd→project, createdAt, origin, agentPreset) |
+| dsh `assistant/message` / user message blocks | messages; `text`→text, `reasoning`→thinking, `tool-call`→tool_call parts |
+| dsh tool outcome events (`command/done` and friends) | tool_result parts |
+| dsh `session/title` | session title |
+| dsh `usage` on step/attempt events | usage (tokens); cost null unless priced |
 
 All text (content, thinking, tool args, tool output) passes the existing
 typed redaction. Unknown event types/payloads are skipped with a warning,
@@ -103,6 +148,12 @@ never fail the session (parser lenience for version drift).
    SKILL.md.
 5. **C5 — real-data validation**: stage→seal→verify→export round-trips on
    machines with real sessions for each source; counts recorded.
+6. **C6 — DeepSeek Harness**: `SourceKind::DeepSeek`, discovery over
+   `<home>/sessions/<projectKey>/<encodedId>/session*.jsonl[.zstd]`
+   (both `.jsonl` and `.jsonl.zstd`, all `vN` generations — read the newest
+   canonical generation per session dir), header + envelope parsing, fixtures
+   synthesized from the open-source schema, parser + tests. No observation
+   gate; real-data round-trip when a key is available.
 
 ## 4. Parser policy (shared)
 
@@ -119,6 +170,16 @@ never fail the session (parser lenience for version drift).
 - **Version drift**: pin observed versions in research notes; keep parsers
   tolerant; add regression fixtures per observed version.
 - **Claude unobserved**: highest risk; mitigated by the C3 observation gate.
+- **DeepSeek format drift**: the harness versions its log format
+  (`session.vN.jsonl` generations + migration packages); the parser reads the
+  newest canonical generation and tolerates older ones, and fixtures pin one
+  version at a time.
+- **DeepSeek backend choice**: JSONL artifacts are targeted; deployments on
+  the SQLite persistence backend fall out of scope for v1 (same stance as
+  opencode snapshot vs live DB).
+- **DeepSeek encodings**: `projectKey`/session-id path encoding is opaque;
+  discovery walks directories instead of decoding names, so encoded ids never
+  need reversing.
 - **Antigravity IDE vs CLI**: CLI first; IDE discovery added later behind the
   same kind or a new kind if formats diverge.
 - **Codex `event_msg`/`turn_context`**: decide store-vs-skip during C1
@@ -146,5 +207,7 @@ kinds. Two real-data findings were fixed during validation:
 ## 7. Order and effort
 
 Codex (small, data available) → Antigravity CLI (small, data available) →
-Claude Code (after observation gate). Each phase ends with fixtures + unit
-tests + one real-data round-trip; no archive contract changes anywhere.
+Claude Code (after observation gate) → DeepSeek Harness (C6: schema-public,
+fixtures synthesizable, no gate). Each phase ends with fixtures + unit tests +
+one real-data round-trip where real data exists; no archive contract changes
+anywhere.
