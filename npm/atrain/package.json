@@ -3,9 +3,12 @@
   "version": "0.1.0",
   "description": "Agentic Trajectory Information — a durable, queryable archive for local agent session histories. Immutable zstd shards in Git (LFS-aware), JSONL catalogs, and a disposable local SQLite index.",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/liyu1981/atrain.git"
+    "url": "git+https://github.com/liyu1981/atrain.git"
   },
   "homepage": "https://liyu1981.github.io/atrain/",
   "keywords": [
