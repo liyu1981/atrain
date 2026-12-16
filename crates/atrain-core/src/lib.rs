@@ -12,6 +12,7 @@ pub mod archive;
 pub mod canonical;
 pub mod catalog;
 pub mod chunks;
+pub mod claude;
 pub mod codex;
 pub mod config;
 pub mod diff;

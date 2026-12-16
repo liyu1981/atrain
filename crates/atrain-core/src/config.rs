@@ -293,6 +293,8 @@ pub struct SourceSet {
     pub codex: Option<SourceToggle>,
     #[serde(default)]
     pub antigravity: Option<SourceToggle>,
+    #[serde(default)]
+    pub claude: Option<SourceToggle>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
