@@ -37,7 +37,9 @@ cargo install --git https://github.com/liyu1981/atrain atrain-cli
 
 Verify with `atrain --version`. Every command accepts `--repo <ROOT>` (default:
 current git worktree root), `--json` (stable JSON envelope on stdout), and
-`--quiet`.
+`--quiet`. The canonical copy of this skill is embedded in the binary:
+`atrain skill` prints it to stdout (e.g.
+`atrain skill > ~/.pig/skills/atrain/SKILL.md`).
 
 ## Archive an agent session (the core loop)
 

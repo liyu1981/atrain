@@ -432,6 +432,7 @@ archive diff <a> <b>          structural turn/tool comparison of two sessions
 archive verify                re-hash every indexed shard against the catalogs
 archive repair                drop corrupt/missing shards, rebuild query DB
 
+skill                         print the embedded agent skill (SKILL.md)
 git check                     preflight: lock, git, LFS, shard caps, gitignore
 git hook-install              pre-commit (blocks on failed check) + pre-push (warns)
 git hook-uninstall            remove atrain-managed hooks (never user hooks)

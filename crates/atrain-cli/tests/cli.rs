@@ -585,3 +585,17 @@ fn cursors_reset_drops_tracked_files() {
     let text = std::fs::read_to_string(&cursors_path).unwrap();
     assert!(!text.contains("/x/a.jsonl"));
 }
+
+#[test]
+fn skill_command_prints_embedded_skill() {
+    let tmp = tempfile::tempdir().unwrap();
+    let out = atrain(&["--repo", tmp.path().to_str().unwrap(), "skill"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8_lossy(&out);
+    assert!(text.contains("name: atrain"));
+    assert!(text.contains("atrain stage"));
+}

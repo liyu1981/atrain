@@ -17,6 +17,9 @@ use serde_json::{Value, json};
 
 use atrain_core::error::Error;
 
+/// The agent skill shipped to agents via `atrain skill` (and the website).
+const SKILL_MD: &str = include_str!("../../../website/skills/atrain/SKILL.md");
+
 #[derive(Parser)]
 #[command(name = "atrain", version, about = "Agentic Trajectory Information")]
 struct Cli {
@@ -116,6 +119,8 @@ enum Command {
         #[command(subcommand)]
         action: ArchiveAction,
     },
+    /// Print the embedded agent skill (SKILL.md) to stdout.
+    Skill,
     /// Start the interactive terminal user interface.
     Tui {
         /// Repository root (default: current git worktree root).
@@ -346,6 +351,7 @@ fn command_name(cmd: &Command) -> &'static str {
             ArchiveAction::Verify => "archive verify",
             ArchiveAction::Repair => "archive repair",
         },
+        Command::Skill => "skill",
         Command::Tui { .. } => "tui",
     }
 }
@@ -587,6 +593,14 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                     let data = commands::repair(&repo, cli.json)?;
                     emit(cli, label, data, vec![]);
                 }
+            }
+            Ok(())
+        }
+        Command::Skill => {
+            if cli.json {
+                emit(cli, label, json!({ "content": SKILL_MD }), vec![]);
+            } else {
+                print!("{SKILL_MD}");
             }
             Ok(())
         }

@@ -10,7 +10,7 @@ sessions with the `archive` commands (`atrain archive ls` / `search` / `show` / 
 
 ## For agents
 
-- [Agent skill (SKILL.md)](https://liyu1981.github.io/atrain/skills/atrain/SKILL.md): instructions for agents to install, archive, and query with atrain. Download and follow it to operate the CLI.
+- [Agent skill (SKILL.md)](https://liyu1981.github.io/atrain/skills/atrain/SKILL.md): instructions for agents to install, archive, and query with atrain. Download and follow it to operate the CLI; the binary embeds it too — `atrain skill` prints it to stdout.
 - [Web viewer](https://liyu1981.github.io/atrain/app/): offline-first browser for published archives (OPFS-cached shards, no server).
 
 ## Documentation

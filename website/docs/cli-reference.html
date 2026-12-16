@@ -231,6 +231,14 @@ atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
 
 <p>Preflight checks and hook management; the LFS-aware commit lives at the top level as
 <code>atrain commit</code>. See <a href="git-automation.html">Git automation</a>.</p>
+<h3 id="cli-reference--skill"><code>skill</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>skill
+</code></pre></div>
+
+<p>Prints the embedded agent skill — the same <code>SKILL.md</code> published on the website —
+to stdout, so an agent can self-install it (for example into
+<code>~/.pig/skills/atrain/</code>). <code>--json</code> wraps it in the envelope as
+<code>data.content</code>.</p>
 <h2 id="cli-reference--cache">cache — local <code>.atrain</code> state</h2>
 <h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
