@@ -2473,6 +2473,7 @@ mod tests {
                 ok: true,
                 checks: vec![],
                 warnings: vec![],
+                shards: None,
             }),
             ..Default::default()
         };

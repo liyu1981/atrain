@@ -21,6 +21,121 @@ pub struct DoctorReport {
     pub ok: bool,
     pub checks: Vec<Check>,
     pub warnings: Vec<String>,
+    /// Shard-layout investigation (see `doc/compact-plan.md`); `None` when
+    /// the index does not parse.
+    pub shards: Option<ShardStats>,
+}
+
+/// Shards compressed smaller than this count as "small" for the compaction
+/// recommendation.
+const SMALL_SHARD_BYTES: u64 = 1 << 20; // 1 MiB
+/// More indexed shards than this, with a small median, triggers the
+/// `atrain compact` recommendation.
+const COMPACT_SHARD_COUNT: usize = 32;
+
+/// Shard-layout investigation: enough numbers to decide whether
+/// `atrain compact` is worth running, without recompressing anything.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ShardStats {
+    pub shard_count: usize,
+    pub compressed_bytes: u64,
+    pub uncompressed_bytes: u64,
+    /// uncompressed / compressed; 0 when there is nothing to compress.
+    pub ratio: f64,
+    pub min_compressed_bytes: u64,
+    pub median_compressed_bytes: u64,
+    pub max_compressed_bytes: u64,
+    pub small_shards: usize,
+    /// Shard files on disk that no catalog line references.
+    pub orphans: usize,
+    pub recommend_compact: bool,
+}
+
+fn mib(bytes: u64) -> String {
+    format!("{:.1} MiB", bytes as f64 / 1_048_576.0)
+}
+
+/// Collect shard-layout stats from the parsed index plus an orphan scan of
+/// the shard directory.
+pub fn shard_stats(repo: &crate::config::Repo, index: &[ShardIndexEntry]) -> ShardStats {
+    let mut sizes: Vec<u64> = index.iter().map(|e| e.bytes).collect();
+    let compressed_bytes: u64 = sizes.iter().sum();
+    let uncompressed_bytes: u64 = index.iter().map(|e| e.uncompressed_bytes).sum();
+    sizes.sort_unstable();
+    let median_compressed_bytes = if sizes.is_empty() {
+        0
+    } else {
+        sizes[sizes.len() / 2]
+    };
+
+    let referenced: std::collections::HashSet<&str> =
+        index.iter().map(|e| e.path.as_str()).collect();
+    let mut orphans = 0;
+    let mut stack = vec![repo.shard_dir()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let is_shard = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.ends_with(".jsonl.zst"));
+            if !is_shard {
+                continue;
+            }
+            let rel = match path.strip_prefix(&repo.root) {
+                Ok(p) => p.to_string_lossy().replace('\\', "/"),
+                Err(_) => continue,
+            };
+            if !referenced.contains(rel.as_str()) {
+                orphans += 1;
+            }
+        }
+    }
+
+    let small_shards = sizes.iter().filter(|b| **b < SMALL_SHARD_BYTES).count();
+    let recommend_compact =
+        index.len() > COMPACT_SHARD_COUNT && median_compressed_bytes < SMALL_SHARD_BYTES;
+    ShardStats {
+        shard_count: index.len(),
+        compressed_bytes,
+        uncompressed_bytes,
+        ratio: if compressed_bytes == 0 {
+            0.0
+        } else {
+            uncompressed_bytes as f64 / compressed_bytes as f64
+        },
+        min_compressed_bytes: sizes.first().copied().unwrap_or(0),
+        median_compressed_bytes,
+        max_compressed_bytes: sizes.last().copied().unwrap_or(0),
+        small_shards,
+        orphans,
+        recommend_compact,
+    }
+}
+
+fn shard_check_detail(s: &ShardStats) -> String {
+    let mut d = format!(
+        "{} shard(s), {} compressed / {} uncompressed (ratio {:.1}x), median {}, {} below {}, {} orphan(s)",
+        s.shard_count,
+        mib(s.compressed_bytes),
+        mib(s.uncompressed_bytes),
+        s.ratio,
+        mib(s.median_compressed_bytes),
+        s.small_shards,
+        mib(SMALL_SHARD_BYTES),
+        s.orphans,
+    );
+    if s.recommend_compact {
+        d.push_str("; consider `atrain compact`");
+    }
+    d
 }
 
 /// Run the doctor checks. `fix = true` applies safe repairs (create missing
@@ -40,7 +155,11 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
     push(
         "manifest",
         true,
-        repo.root.join("atrain").join("atrain.toml").display().to_string(),
+        repo.root
+            .join("atrain")
+            .join("atrain.toml")
+            .display()
+            .to_string(),
     );
 
     // Local state dirs.
@@ -240,11 +359,26 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
         }
     }
 
+    // Shard compactability investigation (doc/compact-plan.md D1): stats
+    // only, never auto-compacts.
+    let shards = index.as_ref().map(|entries| shard_stats(repo, entries));
+    if let Some(stats) = &shards {
+        push("shards", true, shard_check_detail(stats));
+        if stats.recommend_compact {
+            warnings.push(format!(
+                "shard layout: {} shards, median {} compressed — consider `atrain compact`",
+                stats.shard_count,
+                mib(stats.median_compressed_bytes)
+            ));
+        }
+    }
+
     let failed = checks.iter().filter(|c| !c.ok).count();
     Ok(DoctorReport {
         ok: failed == 0,
         checks,
         warnings,
+        shards,
     })
 }
 
@@ -328,7 +462,11 @@ mod tests {
     fn doctor_flags_missing_dirs_and_fixes() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         // No ensure_local_dirs, no .gitignore.
         let report = run(&repo, false).unwrap();
@@ -343,7 +481,11 @@ mod tests {
     fn doctor_flags_orphaned_scan_cursors() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         // Cursors that track files while nothing is staged and no shard is
@@ -355,7 +497,11 @@ mod tests {
         )
         .unwrap();
         let report = run(&repo, false).unwrap();
-        let c = report.checks.iter().find(|c| c.name == "stage cursors").unwrap();
+        let c = report
+            .checks
+            .iter()
+            .find(|c| c.name == "stage cursors")
+            .unwrap();
         assert!(!c.ok, "{:?}", c);
         assert!(c.detail.contains("atrain stage"), "{:?}", c);
         // Without cursors the check is not reported at all.
@@ -368,7 +514,11 @@ mod tests {
     fn prune_cache_only_touches_cache() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         let cache = repo.atrain_dir().join("cache");
@@ -390,7 +540,11 @@ mod tests {
     fn doctor_flags_dangling_media_refs() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
 
@@ -468,11 +622,111 @@ mod tests {
     fn media_lfs_state_reads() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-        std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
         let repo = crate::config::Repo::open(dir.path()).unwrap();
         repo.ensure_local_dirs().unwrap();
         let state = media_lfs_state(&repo).unwrap();
         assert_eq!(state.media_dir_bytes, 0);
         assert_eq!(state.media_index_entries, 0);
+    }
+}
+
+#[cfg(test)]
+mod shard_stats_tests {
+    use super::*;
+
+    fn index_entry(i: usize, bytes: u64) -> serde_json::Value {
+        serde_json::json!({
+            "shard_id": format!("shard-{i}"),
+            "path": format!("atrain/shards/hash/2026/01/shard-{i}.jsonl.zst"),
+            "record_codec": "jsonl",
+            "compression": "zstd",
+            "tool_version": "0.0.0",
+            "created_at": 1793109792000i64,
+            "source_kinds": ["pi"],
+            "logical_sha256": "l",
+            "file_sha256": "f",
+            "bytes": bytes,
+            "uncompressed_bytes": bytes * 4,
+            "record_count": 1,
+            "session_count": 1,
+            "session_first_started_at": 0,
+            "session_last_started_at": 0,
+        })
+    }
+
+    fn test_repo(dir: &std::path::Path) -> crate::config::Repo {
+        std::fs::create_dir_all(dir.join("atrain")).unwrap();
+        std::fs::write(
+            dir.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let repo = crate::config::Repo::open(dir).unwrap();
+        repo.ensure_local_dirs().unwrap();
+        repo
+    }
+
+    #[test]
+    fn doctor_reports_shard_stats_and_orphans() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = test_repo(dir.path());
+        let mut lines = Vec::new();
+        for i in 0..3 {
+            let e = index_entry(i, 512 * 1024);
+            let full = dir.path().join(e["path"].as_str().unwrap());
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(&full, vec![0u8; 16]).unwrap();
+            lines.push(e.to_string());
+        }
+        // An orphan shard file on disk that no catalog line references.
+        let stray = dir
+            .path()
+            .join("atrain/shards/hash/2026/01/stray.jsonl.zst");
+        std::fs::create_dir_all(stray.parent().unwrap()).unwrap();
+        std::fs::write(&stray, vec![0u8; 8]).unwrap();
+        std::fs::write(repo.index_path(), lines.join("\n") + "\n").unwrap();
+
+        let report = run(&repo, false).unwrap();
+        let stats = report.shards.as_ref().unwrap();
+        assert_eq!(stats.shard_count, 3);
+        assert_eq!(stats.small_shards, 3);
+        assert_eq!(stats.orphans, 1);
+        assert!(!stats.recommend_compact);
+        let c = report.checks.iter().find(|c| c.name == "shards").unwrap();
+        assert!(c.ok, "{c:?}");
+        assert!(c.detail.contains("1 orphan(s)"), "{c:?}");
+        assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    }
+
+    #[test]
+    fn doctor_recommends_compact_for_many_small_shards() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = test_repo(dir.path());
+        // 33 indexed but absent shards: the "shard files" check fails, which
+        // is fine — this test only cares about the shards investigation.
+        let lines: Vec<String> = (0..33)
+            .map(|i| index_entry(i, 256 * 1024).to_string())
+            .collect();
+        std::fs::write(repo.index_path(), lines.join("\n") + "\n").unwrap();
+
+        let report = run(&repo, false).unwrap();
+        let stats = report.shards.unwrap();
+        assert_eq!(stats.shard_count, 33);
+        assert!(stats.recommend_compact);
+        let c = report.checks.iter().find(|c| c.name == "shards").unwrap();
+        assert!(c.detail.contains("consider `atrain compact`"), "{c:?}");
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("consider `atrain compact`")),
+            "{:?}",
+            report.warnings
+        );
     }
 }
