@@ -250,7 +250,7 @@ fn scan_author_hash_selects_the_acting_committer() {
         "--author-hash",
         &hash,
     ]);
-    assert_eq!(v["data"]["author_hash"], Value::String(hash.clone().into()));
+    assert_eq!(v["data"]["author_hash"], Value::String(hash.clone()));
     assert_eq!(v["data"]["discovered"], Value::Number(0.into()));
 
     // A malformed hash is rejected outright.
@@ -401,12 +401,14 @@ fn synthetic_end_to_end() {
     assert!(text.contains("SYNTH-UNIQUE"), "{text}");
 
     // show --format jsonl emits canonical lines.
-    let out = atrain(&["--repo", root, "archive", "show", &first_id, "--format", "jsonl"])
-        .assert()
-        .success()
-        .get_output()
-        .stdout
-        .clone();
+    let out = atrain(&[
+        "--repo", root, "archive", "show", &first_id, "--format", "jsonl",
+    ])
+    .assert()
+    .success()
+    .get_output()
+    .stdout
+    .clone();
     let text = String::from_utf8_lossy(&out);
     let lines: Vec<&str> = text.trim().lines().collect();
     assert_eq!(lines.len(), 6); // 1 session + 2 messages + 3 parts
@@ -467,7 +469,9 @@ fn verify_detects_tampered_shard() {
     std::fs::write(&shard, bytes).unwrap();
 
     // verify must fail with exit code 3 (integrity).
-    atrain(&["--repo", root, "archive", "verify"]).assert().code(3);
+    atrain(&["--repo", root, "archive", "verify"])
+        .assert()
+        .code(3);
 }
 
 fn atrain_shard_path(root: &std::path::Path) -> std::path::PathBuf {
@@ -514,7 +518,13 @@ fn stats_command_reports_archive_totals() {
     // Stats should report the sealed archive.
     let out = assert_cmd::Command::cargo_bin("atrain")
         .unwrap()
-        .args(["--repo", repo.to_str().unwrap(), "--json", "archive", "stats"])
+        .args([
+            "--repo",
+            repo.to_str().unwrap(),
+            "--json",
+            "archive",
+            "stats",
+        ])
         .output()
         .unwrap();
     assert!(out.status.success());

@@ -14,7 +14,11 @@ use atrain_core::staging::SessionFragment;
 
 fn seed_sealed(dir: &std::path::Path, n: usize) -> (Repo, Vec<ShardIndexEntry>) {
     std::fs::create_dir_all(dir.join("atrain")).unwrap();
-    std::fs::write(dir.join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        dir.join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
     let repo = Repo::open(dir).unwrap();
     repo.ensure_local_dirs().unwrap();
     let base = 1_761_984_000_000i64;

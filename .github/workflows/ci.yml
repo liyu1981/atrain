@@ -2,8 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -11,6 +14,7 @@ env:
 jobs:
   check:
     name: fmt / clippy / test (${{ matrix.os }})
+    if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -33,9 +37,8 @@ jobs:
         run: cargo test --all
   cron-archive-loop:
     name: Cron archive loop (single writer, no network)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    schedule:
-      - cron: '0 */6 * * *'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +47,9 @@ jobs:
       - name: Build atrain
         run: cargo build --release --bin atrain
       - name: Simulate cron scan→seal→commit→push
+        env:
+          # stage-synthetics is a dev-only command.
+          ATRAIN_DEV: '1'
         run: |
           set -e
           WORK=$(mktemp -d)
@@ -55,15 +61,15 @@ jobs:
           git config user.email ci@atrain.local
           git config user.name "atrain CI"
           printf 'manifest_version = 1\n[sources.pi]\nenabled = false\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n' > atrain.toml
-          ../target/release/atrain init
+          ../target/release/atrain init --quiet
           ../target/release/atrain stage-synthetics --sessions 3
           echo "--- seal + commit ---"
           ../target/release/atrain seal --json
-          ../target/release/atrain git commit -m "ci: seal synthetic sessions" --json
+          ../target/release/atrain commit -m "ci: seal synthetic sessions" --json
           echo "--- push to local remote (plain git) ---"
           git remote add origin "$REMOTE"
           git push origin HEAD
           echo "--- second commit is a no-op (nothing pending) ---"
-          ../target/release/atrain git commit -m "ci: noop" --json
+          ../target/release/atrain commit -m "ci: noop" --json
           echo "--- remote received the commit ---"
           (cd "$REMOTE" && git log --oneline)

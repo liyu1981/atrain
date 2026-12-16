@@ -354,9 +354,8 @@ impl App {
             KeyCode::Tab => {
                 // If detail is open, cycle focus between the two panels.
                 // If detail is closed, cycle session selection forward.
-                if self.detail.is_some() {
+                if let Some(d) = self.detail.as_mut() {
                     // Toggle panel focus: messages <-> content.
-                    let d = self.detail.as_mut().unwrap();
                     d.set_panel(match d.focused_panel() {
                         Panel::Messages => Panel::Content,
                         Panel::Content => Panel::Messages,
@@ -377,9 +376,8 @@ impl App {
                 // If detail is open, cycle focus between the two panels in
                 // reverse. If detail is closed, cycle session selection
                 // backward.
-                if self.detail.is_some() {
+                if let Some(d) = self.detail.as_mut() {
                     // Toggle panel focus backward: content <-> messages.
-                    let d = self.detail.as_mut().unwrap();
                     d.set_panel(match d.focused_panel() {
                         Panel::Messages => Panel::Content,
                         Panel::Content => Panel::Messages,

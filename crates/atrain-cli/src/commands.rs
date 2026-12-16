@@ -574,7 +574,7 @@ pub fn register(
         text.push_str(&format!(
             "\n[sources.{hash}.{key}]\nenabled = true\nroot = \"{default_root}\"\n"
         ));
-        added.push(format!("sources.{key}").into());
+        added.push(format!("sources.{key}"));
     }
     std::fs::write(&path, text)?;
     // The result must still parse as a valid manifest.

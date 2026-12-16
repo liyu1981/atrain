@@ -137,7 +137,11 @@ fn synth_sessions(n: usize, text_len: usize) -> Vec<SessionFragment> {
 fn seed_sealed(n: usize, text_len: usize) -> (Repo, usize) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-    std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+    std::fs::write(
+        dir.path().join("atrain").join("atrain.toml"),
+        "manifest_version = 1\n",
+    )
+    .unwrap();
     let repo = Repo::open(dir.path()).unwrap();
     repo.ensure_local_dirs().unwrap();
     let sessions = synth_sessions(n, text_len);
@@ -242,11 +246,16 @@ fn bench_seal(c: &mut Criterion) {
             |b, sessions| {
                 let dir = tempfile::tempdir().unwrap();
                 std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
-                std::fs::write(dir.path().join("atrain").join("atrain.toml"), "manifest_version = 1\n").unwrap();
+                std::fs::write(
+                    dir.path().join("atrain").join("atrain.toml"),
+                    "manifest_version = 1\n",
+                )
+                .unwrap();
                 let repo = Repo::open(dir.path()).unwrap();
                 repo.ensure_local_dirs().unwrap();
                 b.iter(|| {
-                    write_shard(black_box(&repo), black_box("00000000"), black_box(sessions)).unwrap();
+                    write_shard(black_box(&repo), black_box("00000000"), black_box(sessions))
+                        .unwrap();
                 });
             },
         );

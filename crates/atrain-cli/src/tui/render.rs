@@ -1273,40 +1273,31 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                             content_lines.push(meta(format!("      {piece}"), no_color));
                         }
                     }
-                    if let Some(t) = &p.text {
-                        if !t.is_empty() {
-                            for piece in wrap_text(t, content_w.saturating_sub(6)) {
-                                content_lines.push(Line::from(Span::raw(truncate(
-                                    &format!("      {piece}"),
-                                    content_w,
-                                ))));
-                            }
+                    if let Some(t) = &p.text
+                        && !t.is_empty()
+                    {
+                        for piece in wrap_text(t, content_w.saturating_sub(6)) {
+                            content_lines.push(Line::from(Span::raw(truncate(
+                                &format!("      {piece}"),
+                                content_w,
+                            ))));
                         }
                     }
                     if p.chunked {
-                        content_lines.push(Line::from(meta(
-                            "      (payload chunked; use export to see the full text)".to_string(),
+                        content_lines.push(meta(
+                            "      (payload chunked; use export to see the full text)",
                             no_color,
-                        )));
+                        ));
                     }
                 }
             } else {
-                content_lines.push(Line::from(meta(
-                    "   (loading parts…)".to_string(),
-                    no_color,
-                )));
+                content_lines.push(meta("   (loading parts…)", no_color));
             }
         } else {
-            content_lines.push(Line::from(meta(
-                "   (press space to expand parts)".to_string(),
-                no_color,
-            )));
+            content_lines.push(meta("   (press space to expand parts)", no_color));
         }
     } else {
-        content_lines.push(Line::from(meta(
-            "(no message selected)".to_string(),
-            no_color,
-        )));
+        content_lines.push(meta("(no message selected)", no_color));
     }
 
     // Apply content scroll. Pad with empty lines so the panel is fully

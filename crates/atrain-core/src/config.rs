@@ -840,9 +840,7 @@ enabled = true
             "manifest_version = 1\n[sources.pizza.pi]\nenabled = true\n",
         )
         .unwrap();
-        let err = load_manifest(&tmp.path().join("atrain").join("atrain.toml"))
-            .err()
-            .expect("non-hex committer key must fail");
+        let err = load_manifest(&tmp.path().join("atrain").join("atrain.toml")).unwrap_err();
         assert!(err.to_string().contains("committer hash"), "{err}");
     }
 

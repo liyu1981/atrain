@@ -100,10 +100,10 @@ fn in_foreign_project_dir(
         return false;
     }
     // Also accept the canonicalised root's encoding (symlinked repo paths).
-    if let Ok(canon) = repo_root.canonicalize() {
-        if encoded_project_dir(&canon).as_deref() == Some(name) {
-            return false;
-        }
+    if let Ok(canon) = repo_root.canonicalize()
+        && encoded_project_dir(&canon).as_deref() == Some(name)
+    {
+        return false;
     }
     true
 }
