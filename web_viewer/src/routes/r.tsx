@@ -23,7 +23,6 @@ import { Button, Panel, Progress, Spinner } from '~/components/Glass';
 import { formatBytes, shortId } from '~/utils/format';
 import type { DownloadRow } from '~/sync/sync';
 import { SegmentedControl } from 'glisse';
-import { DashboardView } from '~/app/views/Dashboard';
 import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
 import { StatsView } from '~/app/views/StatsView';
@@ -210,7 +209,7 @@ function ArchiveRoute() {
     }
   }, [syncedArchive, localQuery.data]);
 
-  const tab: ArchiveTab = sp.tab ?? 'dashboard';
+  const tab: ArchiveTab = sp.tab ?? 'stats';
   // Only the tab changes: view state (search query, filters, paging) rides
   // along in the URL, so switching tabs and back keeps what was on screen.
   const goTab = (next: ArchiveTab) => {
@@ -222,10 +221,9 @@ function ArchiveRoute() {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === '1') goTab('dashboard');
+      if (e.key === '1') goTab('stats');
       if (e.key === '2') goTab('sessions');
       if (e.key === '3') goTab('search');
-      if (e.key === '4') goTab('stats');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -316,6 +314,11 @@ function ArchiveRoute() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {syncing ? (
+                <span className="atrain-muted flex items-center gap-2 text-xs">
+                  <Spinner /> syncing…
+                </span>
+              ) : null}
               <Button
                 size="sm"
                 variant="glass"
@@ -352,26 +355,6 @@ function ArchiveRoute() {
               </Button>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <SegmentedControl
-              aria-label="Archive views"
-              value={tab}
-              onValueChange={(v) => goTab(v as ArchiveTab)}
-              // Wide enough for the longest label ("Dashboard") without clipping.
-              style={{ '--lg-tab-width': '96px' } as React.CSSProperties}
-              items={[
-                { value: 'dashboard', label: 'Dashboard' },
-                { value: 'sessions', label: 'Sessions' },
-                { value: 'search', label: 'Search' },
-                { value: 'stats', label: 'Stats' },
-              ]}
-            />
-            {syncing ? (
-              <span className="atrain-muted flex items-center gap-2 text-xs">
-                <Spinner /> syncing…
-              </span>
-            ) : null}
-          </div>
           {syncing ? <SyncBanner owner={owner!} repo={repo!} /> : null}
           {syncError && archive ? (
             <p className="text-xs text-amber-600" role="status">
@@ -380,15 +363,30 @@ function ArchiveRoute() {
           ) : null}
           {evictError ? <p className="text-sm text-red-500">Delete failed: {evictError}</p> : null}
         </Panel>
-        {tab === 'sessions' ? (
-          <SessionViewer />
-        ) : tab === 'search' ? (
-          <SearchView />
-        ) : tab === 'stats' ? (
-          <StatsView />
-        ) : (
-          <DashboardView />
-        )}
+        {/* Tab triggers live with their content in one card, not the header. */}
+        <Panel className="flex flex-col gap-3">
+          <SegmentedControl
+            aria-label="Archive views"
+            value={tab}
+            onValueChange={(v) => goTab(v as ArchiveTab)}
+            // self-start: as a column-flex child it would otherwise stretch
+            // to full width and misplace the selection lens on later tabs.
+            className="self-start"
+            style={{ '--lg-tab-width': '96px' } as React.CSSProperties}
+            items={[
+              { value: 'stats', label: 'Stats' },
+              { value: 'sessions', label: 'Sessions' },
+              { value: 'search', label: 'Search' },
+            ]}
+          />
+          {tab === 'sessions' ? (
+            <SessionViewer />
+          ) : tab === 'search' ? (
+            <SearchView />
+          ) : (
+            <StatsView />
+          )}
+        </Panel>
       </div>
     </ArchiveContext.Provider>
   );

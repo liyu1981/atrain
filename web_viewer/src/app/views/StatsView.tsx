@@ -1,10 +1,11 @@
 
 import { Chart } from '@tanstack/charts/react';
+import { useNavigate } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { useDbQuery } from '~/app/hooks';
 import { useArchiveContext } from '~/app/context';
-import { getStats, getToolUsage } from '~/db/queries';
-import { formatBytes, formatCompact, formatNumber, formatUsd } from '~/utils/format';
+import { getOverview, getStats, getToolUsage, listShards } from '~/db/queries';
+import { formatBytes, formatCompact, formatDate, formatNumber, formatUsd } from '~/utils/format';
 import {
   useDailyStats,
   useModelStats,
@@ -22,18 +23,25 @@ import { ErrorPanel, LoadingPanel } from '~/components/States';
 const CHART_HEIGHT = 300;
 
 export function StatsView() {
+  const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const stats = useDbQuery('stats', getStats);
   const tools = useDbQuery('tools', getToolUsage);
+  const overview = useDbQuery('overview', getOverview);
+  const shards = useDbQuery('shards', listShards);
   const [modelMetric, setModelMetric] = useState<ModelMetric>('sessions');
   const source = useSourceStats(stats.data);
   const model = useModelStats(stats.data, modelMetric);
   const tool = useToolStats(tools.data);
   const daily = useDailyStats(stats.data);
 
-  if (stats.isLoading) return <LoadingPanel label="Computing stats…" />;
+  if (stats.isLoading || overview.isLoading) {
+    return <LoadingPanel label="Computing stats…" />;
+  }
   if (stats.error) return <ErrorPanel error={stats.error} />;
+  if (overview.error) return <ErrorPanel error={overview.error} />;
   const s = stats.data!;
+  const o = overview.data!;
 
   const totalSessions = s.bySource.reduce((n, r) => n + r.sessions, 0);
   const totalCost = s.bySource.reduce((n, r) => n + r.cost, 0);
@@ -56,6 +64,14 @@ export function StatsView() {
         <StatCard label="Models" value={formatNumber(s.byModel.length)} />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <StatCard
+          label="Date range"
+          value={
+            <span className="text-sm font-medium">
+              {formatDate(o.firstStartedAt)} → {formatDate(o.lastStartedAt)}
+            </span>
+          }
+        />
         <StatCard label="Shards" value={formatNumber(index.length)} />
         <StatCard
           label="Uncompressed"
@@ -69,6 +85,21 @@ export function StatsView() {
         />
         <StatCard label="Active days" value={formatNumber(s.byDay.length)} />
       </div>
+
+      <Panel>
+        <h2 className="text-base font-semibold">Tokens</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <StatCard label="Input" value={formatCompact(o.inputTokens)} />
+          <StatCard label="Output" value={formatCompact(o.outputTokens)} />
+          <StatCard label="Cache read" value={formatCompact(o.cacheReadTokens)} />
+          <StatCard label="Cache write" value={formatCompact(o.cacheWriteTokens)} />
+          <StatCard label="Total" value={formatCompact(o.totalTokens)} />
+        </div>
+        <p className="atrain-muted mt-2 text-xs">
+          Totals come from each session's recorded <code className="atrain-mono">tokens_json</code>{' '}
+          rollup; sources that don't report usage show no tokens.
+        </p>
+      </Panel>
 
       {/* Tile grid: one column on phones, two on tablets, three on wide screens. */}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -129,6 +160,53 @@ export function StatsView() {
           empty={tools.isLoading ? 'Counting tool calls…' : 'No tool calls recorded.'}
         />
       </div>
+
+      <Panel>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">Shards</h2>
+          <button
+            type="button"
+            onClick={() =>
+              // Functional form: keep repo/ref in the URL.
+              navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'sessions' }) })
+            }
+            className="text-sm underline"
+          >
+            Browse sessions →
+          </button>
+        </div>
+        {shards.isLoading ? (
+          <p className="atrain-muted mt-2 text-sm">Loading…</p>
+        ) : (
+          <div className="atrain-scroll mt-3 overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead className="atrain-muted text-xs uppercase">
+                <tr>
+                  <th className="py-1 pr-3 font-medium">Shard</th>
+                  <th className="py-1 pr-3 font-medium">Sessions</th>
+                  <th className="py-1 pr-3 font-medium">Records</th>
+                  <th className="py-1 pr-3 font-medium">Size</th>
+                  <th className="py-1 pr-3 font-medium">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(shards.data ?? []).map((sh) => (
+                  <tr key={sh.shard_id} className="border-t" style={{ borderColor: 'var(--atrain-border)' }}>
+                    <td className="py-1.5 pr-3">
+                      <span className="atrain-mono text-xs">{sh.shard_id.slice(0, 8)}</span>
+                      <span className="atrain-muted block truncate text-[11px]">{sh.path}</span>
+                    </td>
+                    <td className="atrain-mono py-1.5 pr-3">{sh.session_count}</td>
+                    <td className="atrain-mono py-1.5 pr-3">{formatNumber(sh.record_count)}</td>
+                    <td className="atrain-mono py-1.5 pr-3">{formatBytes(sh.bytes)}</td>
+                    <td className="atrain-mono py-1.5 pr-3 text-xs">{formatDate(sh.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }
