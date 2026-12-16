@@ -30,7 +30,12 @@ https://github.com/liyu1981/atrain
 ## Install
 
 ```sh
-npx atrain --version   # npm wrapper; downloads the release binary on install
+# one-line, latest release binary (Linux/macOS):
+curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash
+# Windows PowerShell:
+irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex
+# or the npm wrapper (downloads the release binary on install):
+npx @liyu1981/atrain --version
 # or from source:
 cargo install --git https://github.com/liyu1981/atrain atrain-cli
 ```

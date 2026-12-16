@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Launch the platform binary downloaded by scripts/install.js (postinstall).
-// Keeps `npx atrain …` working without bundling binaries in the tarball.
+// Keeps `npx @liyu1981/atrain …` working without bundling binaries in the tarball.
 'use strict';
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');

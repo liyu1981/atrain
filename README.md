@@ -14,7 +14,7 @@ Run it without installing (the npm wrapper downloads the release binary for
 your platform on install):
 
 ```
-npx atrain --version
+npx @liyu1981/atrain --version
 ```
 
 One-line install of the latest release binary:
