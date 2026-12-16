@@ -442,10 +442,24 @@ function DownloadLine({ row }: { row: DownloadRow }) {
   return (
     <div className="flex items-center gap-2">
       <span
-        className={row.status === 'verifying' ? 'atrain-muted w-16 shrink-0' : 'w-16 shrink-0'}
+        className={`w-16 shrink-0 ${
+          row.status === 'verifying'
+            ? 'atrain-muted'
+            : row.status === 'done'
+              ? 'text-emerald-500'
+              : row.status === 'failed'
+                ? 'text-red-500'
+                : ''
+        }`}
         style={row.status === 'downloading' ? { color: 'var(--atrain-accent, #2563eb)' } : undefined}
       >
-        {row.status === 'verifying' ? 'Verifying' : '↓ Downloading'}
+        {row.status === 'verifying'
+          ? 'Verifying'
+          : row.status === 'done'
+            ? 'Done'
+            : row.status === 'failed'
+              ? 'Failed'
+              : '↓ Downloading'}
       </span>
       <span className="atrain-muted w-20 shrink-0" title={row.shardId}>
         {shortId(row.shardId)}

@@ -29,7 +29,7 @@ export interface DownloadRow {
   bytes: number;
   /** Expected bytes, or null when the size is unknown. */
   totalBytes: number | null;
-  status: 'downloading' | 'verifying';
+  status: 'downloading' | 'verifying' | 'done' | 'failed';
 }
 
 export interface SyncProgress {
@@ -232,6 +232,9 @@ export async function syncRepo(
     // and the OPFS write happen inside the worker. Progress is emitted
     // docker-style: one row per in-flight download, throttled for byte ticks.
     const active = new Map<string, DownloadRow>();
+    // Completed rows stay in the list (marked done/failed) so the banner
+    // keeps a full receipt of what was downloaded.
+    const finished: DownloadRow[] = [];
     const totalBytes = toFetch.reduce((sum, e) => sum + e.bytes, 0);
     let fetchedBytes = 0;
     let fetched = 0;
@@ -255,7 +258,7 @@ export async function syncRepo(
         done: Math.min(fetchedBytes + activeReceived, totalBytes),
         total: totalBytes,
         message: `Downloading shards… (${fetched}/${toFetch.length} done)`,
-        downloads: [...active.values()],
+        downloads: [...finished, ...active.values()],
       });
     };
     try {
@@ -270,6 +273,7 @@ export async function syncRepo(
         };
         active.set(entry.shard_id, row);
         emitDownloads(true);
+        let ok = false;
         try {
           const bytes = await fetchLfsOrRawFile(ref, entry.path, signal, (received, total) => {
             row.bytes = received;
@@ -286,8 +290,11 @@ export async function syncRepo(
           await store.saveShard(entry.shard_id, bytes);
           fetchedBytes += row.totalBytes ?? bytes.byteLength;
           fetched += 1;
+          ok = true;
         } finally {
           active.delete(entry.shard_id);
+          row.status = ok ? 'done' : 'failed';
+          finished.push(row);
           emitDownloads(true);
         }
       });
