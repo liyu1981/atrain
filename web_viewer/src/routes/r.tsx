@@ -396,10 +396,10 @@ function ArchiveRoute() {
 
 function SyncBanner({ owner, repo }: { owner: string; repo: string }) {
   const progress = useAtomValue(syncProgressAtom);
-  const downloads = progress?.downloads ?? [];
+  const phases = progress?.phases ?? [];
   const pct =
-    progress && progress.total > 0
-      ? Math.min(100, Math.round((progress.done / progress.total) * 100))
+    progress && progress.overallTotal > 0
+      ? Math.min(100, Math.round((progress.overallDone / progress.overallTotal) * 100))
       : undefined;
   return (
     <div
@@ -407,25 +407,52 @@ function SyncBanner({ owner, repo }: { owner: string; repo: string }) {
       style={{ borderColor: 'var(--atrain-border)' }}
     >
       <div className="flex items-center justify-between gap-2">
-        <span>
-          {owner}/{repo}: {progress?.message ?? 'preparing…'}
-          {progress?.shardId ? (
-            <span className="atrain-muted atrain-mono ml-2 text-xs">{progress.shardId.slice(0, 8)}</span>
-          ) : null}
+        <span className="min-w-0 truncate">
+          <span className="font-medium">
+            {owner}/{repo}
+          </span>
+          {progress?.message ? <span className="atrain-muted">: {progress.message}</span> : null}
         </span>
-        <span className="atrain-muted atrain-mono text-xs">
-          {progress
-            ? progress.total > 1000 // byte-based phases: show MB instead of counts
-              ? `${formatBytes(progress.done)} / ${formatBytes(progress.total)}`
-              : `${progress.done}/${progress.total}`
-            : ''}
+        <span className="atrain-muted shrink-0 text-xs">
+          {progress ? `${progress.overallDone}/${progress.overallTotal}` : ''}
         </span>
       </div>
       <Progress className="mt-2" value={pct} max={100} />
-      {downloads.length > 0 ? (
-        <div className="atrain-mono mt-3 flex flex-col gap-1.5 text-xs">
-          {downloads.map((d) => (
-            <DownloadLine key={d.shardId} row={d} />
+      {phases.length > 0 ? (
+        <div className="mt-3 flex flex-col gap-2">
+          {phases.map((p) => (
+            <div
+              key={p.id}
+              className="rounded-lg border p-2"
+              style={{ borderColor: 'var(--atrain-border)' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  {p.status === 'done' ? (
+                    <span className="text-emerald-500">✓</span>
+                  ) : (
+                    <Spinner />
+                  )}
+                  <span className="truncate font-medium">{p.label}</span>
+                  {p.shardId ? (
+                    <span className="atrain-muted atrain-mono text-xs">{shortId(p.shardId)}</span>
+                  ) : null}
+                </span>
+                <span className="atrain-muted shrink-0 text-xs">
+                  {p.done}/{p.total}
+                </span>
+              </div>
+              {p.total > 0 ? (
+                <Progress className="mt-1.5" value={p.done} max={p.total} />
+              ) : null}
+              {p.rows && p.rows.length > 0 ? (
+                <div className="atrain-mono mt-2 flex flex-col gap-1.5 text-xs">
+                  {p.rows.map((row) => (
+                    <DownloadLine key={row.shardId} row={row} />
+                  ))}
+                </div>
+              ) : null}
+            </div>
           ))}
         </div>
       ) : null}

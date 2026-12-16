@@ -32,14 +32,27 @@ export interface DownloadRow {
   status: 'downloading' | 'verifying' | 'done' | 'failed';
 }
 
-export interface SyncProgress {
-  phase: 'catalog' | 'shards' | 'project' | 'save' | 'done';
+/** One phase card: labeled sub-progress within a sync run. Cards are kept
+ * (marked done) instead of disappearing when the phase finishes. */
+export interface PhaseProgress {
+  id: 'catalog' | 'shards' | 'project' | 'save';
+  label: string;
   done: number;
   total: number;
+  status: 'running' | 'done';
   message?: string;
+  /** Per-shard download rows (kept after completion). */
+  rows?: DownloadRow[];
+  /** Shard currently being projected (project phase). */
   shardId?: string;
-  /** Active parallel downloads while phase === 'shards'. */
-  downloads?: DownloadRow[];
+}
+
+export interface SyncProgress {
+  /** Phases started so far, in order. */
+  phases: PhaseProgress[];
+  overallDone: number;
+  overallTotal: number;
+  message?: string;
 }
 
 export interface SyncOptions {
@@ -179,8 +192,27 @@ export async function syncRepo(
 ): Promise<SyncResult> {
   const { signal, onProgress } = opts;
   await initAtrainWasm();
-  onProgress?.({ phase: 'catalog', done: 0, total: 1, message: 'Fetching archive catalogs…' });
+  // Phase cards: created when a phase starts, kept (marked done) afterwards.
+  const phases: PhaseProgress[] = [];
+  const emitAll = (message?: string) => {
+    onProgress?.({
+      phases: phases.map((p) => ({ ...p })),
+      overallDone: phases.reduce((s, p) => s + Math.min(p.done, p.total), 0),
+      overallTotal: phases.reduce((s, p) => s + p.total, 0),
+      message,
+    });
+  };
+  const startPhase = (id: PhaseProgress['id'], label: string, total: number) => {
+    const p: PhaseProgress = { id, label, done: 0, total, status: 'running' };
+    phases.push(p);
+    return p;
+  };
+
+  const catalogPhase = startPhase('catalog', 'Fetching archive catalogs', 1);
+  emitAll('Fetching archive catalogs…');
   const catalogs = await fetchCatalogs(ref, signal);
+  catalogPhase.done = 1;
+  catalogPhase.status = 'done';
 
   const store = await RepoStore.open(ref.owner, ref.repo, ref.ref);
   const result = await withRepoLock(store.slug, async () => {
@@ -235,8 +267,8 @@ export async function syncRepo(
     // Completed rows stay in the list (marked done/failed) so the banner
     // keeps a full receipt of what was downloaded.
     const finished: DownloadRow[] = [];
-    const totalBytes = toFetch.reduce((sum, e) => sum + e.bytes, 0);
-    let fetchedBytes = 0;
+    const shardsPhase =
+      toFetch.length > 0 ? startPhase('shards', 'Downloading shards', toFetch.length) : null;
     let fetched = 0;
     let lastEmit = 0;
     let emitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -252,14 +284,11 @@ export async function syncRepo(
         return;
       }
       lastEmit = now;
-      const activeReceived = [...active.values()].reduce((sum, d) => sum + d.bytes, 0);
-      onProgress?.({
-        phase: 'shards',
-        done: Math.min(fetchedBytes + activeReceived, totalBytes),
-        total: totalBytes,
-        message: `Downloading shards… (${fetched}/${toFetch.length} done)`,
-        downloads: [...finished, ...active.values()],
-      });
+      if (shardsPhase) {
+        shardsPhase.done = fetched;
+        shardsPhase.rows = [...finished, ...active.values()];
+      }
+      emitAll(`Downloading shards… (${fetched}/${toFetch.length} done)`);
     };
     try {
       await runPool(toFetch, DOWNLOAD_CONCURRENCY, async (entry) => {
@@ -288,7 +317,6 @@ export async function syncRepo(
             );
           }
           await store.saveShard(entry.shard_id, bytes);
-          fetchedBytes += row.totalBytes ?? bytes.byteLength;
           fetched += 1;
           ok = true;
         } finally {
@@ -301,9 +329,18 @@ export async function syncRepo(
     } finally {
       if (emitTimer) clearTimeout(emitTimer);
     }
+    if (shardsPhase) {
+      shardsPhase.done = toFetch.length;
+      shardsPhase.status = 'done';
+      emitAll();
+    }
 
     // Pass 3: project shards into the query DB sequentially (wa-sqlite +
     // wasm state is not concurrency-safe); reads now come from OPFS.
+    const projectPhase =
+      pending.length > 0
+        ? startPhase('project', 'Projecting shards into query DB', pending.length)
+        : null;
     let i = 0;
     for (const entry of pending) {
       if (signal?.aborted) throw new DOMException('sync aborted', 'AbortError');
@@ -311,17 +348,27 @@ export async function syncRepo(
       if (!bytes) {
         throw new Error(`shard ${entry.shard_id} missing from OPFS after sync`);
       }
-      onProgress?.({ phase: 'project', done: i, total, shardId: entry.shard_id });
+      if (projectPhase) {
+        projectPhase.shardId = entry.shard_id;
+        emitAll();
+      }
       await projectShardInto(db, bytes, entry);
       applied.set(entry.shard_id, entry.file_sha256);
       appliedNow += 1;
       dirty = true;
       i += 1;
+      if (projectPhase) {
+        projectPhase.done = i;
+        emitAll();
+      }
     }
 
     if (dirty) {
-      onProgress?.({ phase: 'save', done: total, total, message: 'Persisting query DB…' });
+      const savePhase = startPhase('save', 'Persisting query DB', 1);
+      emitAll('Persisting query DB…');
       await store.saveQueryDb(db.exportBytes());
+      savePhase.done = 1;
+      savePhase.status = 'done';
     }
     await store.writeCatalog('index', catalogs.index.map((e) => JSON.stringify(e)).join('\n') + '\n');
     await store.writeCatalog(
@@ -334,7 +381,8 @@ export async function syncRepo(
     (store.meta as unknown as { catalog?: ArchiveCatalogs }).catalog = catalogs;
     await store.saveMeta();
 
-    onProgress?.({ phase: 'done', done: total, total });
+    for (const p of phases) p.status = 'done';
+    emitAll('Sync complete');
     return {
       store,
       db,
