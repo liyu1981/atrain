@@ -122,6 +122,7 @@ function messagePreview(m: MessageRow & { parts: PartRecordRow[] }): string {
 function SessionDetail({ sessionId }: { sessionId: string }) {
   const search = useSearch({ from: '/r' });
   const stab = search.stab ?? 'messages';
+  const msgAnchor = search.msg;
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const [selected, setSelected] = useState(() => messageSelBySession.get(sessionId) ?? 0);
@@ -138,6 +139,19 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     messageSelBySession.set(sessionId, selected);
   }, [sessionId, selected]);
+
+  // A search-result deep link (?msg=<message id>): select and scroll to the
+  // exact matched message once the messages are loaded.
+  useEffect(() => {
+    if (!msgAnchor || messages.length === 0) return;
+    const idx = messages.findIndex((m) => m.id === msgAnchor);
+    if (idx < 0) return;
+    setSelected(idx);
+    const t = window.setTimeout(() => {
+      document.getElementById(`message-row-${idx}`)?.scrollIntoView({ block: 'center' });
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [msgAnchor, messages]);
 
   const setTab = (tab: SessionTab) =>
     navigate({ to: '/r', search: (prev) => ({ ...prev, stab: tab }) });

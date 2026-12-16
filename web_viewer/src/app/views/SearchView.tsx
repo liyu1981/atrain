@@ -173,7 +173,14 @@ export function SearchView() {
                       // Functional form: keep repo/ref (and the rest) in the URL.
                       navigate({
                         to: '/r',
-                        search: (prev) => ({ ...prev, tab: 'sessions', session: h.session_id }),
+                        search: (prev) => ({
+                          ...prev,
+                          tab: 'sessions',
+                          session: h.session_id,
+                          // Anchor the right pane on the exact matched message.
+                          msg: h.message_id ?? undefined,
+                          stab: 'messages',
+                        }),
                       })
                     }
                   >

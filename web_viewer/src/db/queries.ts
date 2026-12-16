@@ -286,6 +286,24 @@ export interface SearchHit {
   rank: number;
 }
 
+/**
+ * Quote each whitespace-separated token so FTS5 treats the input as literal
+ * words instead of a query expression. Without this, `sk-or-` parses `-` as
+ * an operator and unknown words as column names ("no such column: or").
+ * A trailing `*` keeps prefix-search semantics (`"sk-"*`).
+ */
+export function sanitizeFtsQuery(q: string): string {
+  return q
+    .trim()
+    .split(/\s+/)
+    .map((t) => {
+      const star = t.length > 1 && t.endsWith('*');
+      const core = (star ? t.slice(0, -1) : t).replaceAll('"', '""');
+      return `"${core}"${star ? '*' : ''}`;
+    })
+    .join(' ');
+}
+
 export async function searchParts(
   db: MemoryDatabase,
   req: SearchRequest,
@@ -295,7 +313,7 @@ export async function searchParts(
   const offset = req.offset ?? 0;
   const matchAll = req.query.trim() === '*';
   let where = matchAll ? '1=1' : 'parts_fts MATCH ?';
-  const args: unknown[] = matchAll ? [] : [req.query];
+  const args: unknown[] = matchAll ? [] : [sanitizeFtsQuery(req.query)];
   if (req.source_kind) {
     where += ' AND s.source_kind = ?';
     args.push(req.source_kind);

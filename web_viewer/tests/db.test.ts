@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { file_sha256, project_shard } from '../src/wasm/atrain';
 import { applyProjectedShard, type ShardProjection } from '../src/db/project';
-import { getOverview, getSession, listSessions, searchParts, getStats } from '../src/db/queries';
+import { getOverview, getSession, listSessions, sanitizeFtsQuery, searchParts, getStats } from '../src/db/queries';
 import { REPO_ROOT, newTestDb, SHARDS } from './helpers';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -78,6 +78,25 @@ describe('projection into wa-sqlite', () => {
     expect(stats.byDay.length).toBeGreaterThan(0);
     const filtered = await listSessions(db, { filter: { source_kind: 'pig' }, limit: 500 });
     expect(filtered.total).toBe(7);
+    await db.close();
+  });
+});
+
+describe('search query sanitizing', () => {
+  it('quotes tokens so FTS5 treats input as literal words', () => {
+    expect(sanitizeFtsQuery('sk-or-')).toBe('"sk-or-"');
+    expect(sanitizeFtsQuery('hello world')).toBe('"hello" "world"');
+    expect(sanitizeFtsQuery('pre*')).toBe('"pre"*');
+    expect(sanitizeFtsQuery('a "b" c')).toBe('"a" """b""" "c"');
+  });
+
+  it('searches dash-containing tokens without FTS syntax errors', async () => {
+    const db = await newTestDb();
+    const { projection } = loadShard(SHARDS[0]);
+    await applyProjectedShard(db, projection, { path: SHARDS[0], appliedAt: 1 });
+    // A raw `sk-or-` used to make FTS5 fail with a column error.
+    const hits = await searchParts(db, { query: 'sk-or-', limit: 10 });
+    expect(Array.isArray(hits)).toBe(true);
     await db.close();
   });
 });

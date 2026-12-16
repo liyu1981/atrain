@@ -19,6 +19,8 @@ export interface RSearch {
   // sessions tab
   /** Open session id (right pane); absent = "pick a session". */
   session?: string;
+  /** Message id to anchor to: the viewer scrolls to and selects it. */
+  msg?: string;
   source?: string;
   project?: string;
   agent?: string;
@@ -53,6 +55,7 @@ export function parseRSearch(search: Record<string, unknown>): RSearch {
     // Unknown or retired values (e.g. the old `dashboard`) fall back to stats.
     tab: ARCHIVE_TABS.includes(tab) ? tab : 'stats',
     session: str(search.session) || undefined,
+    msg: str(search.msg) || undefined,
     source: str(search.source),
     project: str(search.project),
     agent: str(search.agent),
