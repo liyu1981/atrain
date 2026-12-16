@@ -120,24 +120,24 @@ function Home() {
             No cached repos yet. Load one above while online — it will stay available offline.
           </p>
         ) : (
-          <ul className="mt-3 flex flex-col gap-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {cached.map((m) => (
-              <CachedRepoRow
+              <CachedRepoCard
                 key={`${m.owner}/${m.repo}@${m.ref}`}
                 meta={m}
                 evicting={evict.isPending}
                 onEvict={() => evict.mutate(m)}
               />
             ))}
-          </ul>
+          </div>
         )}
       </Panel>
     </div>
   );
 }
 
-/** One cached-repo row: open it, update it to the latest commit, or evict. */
-function CachedRepoRow({
+/** One cached-repo card: open it, update it to the latest commit, or evict. */
+function CachedRepoCard({
   meta,
   evicting,
   onEvict,
@@ -177,24 +177,24 @@ function CachedRepoRow({
   };
 
   return (
-    <li
-      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+    <div
+      className="atrain-glass flex flex-col gap-2 rounded-xl border p-3"
       style={{ borderColor: 'var(--atrain-border)' }}
     >
       <div className="min-w-0">
         <button
           type="button"
           onClick={open}
-          className="font-medium underline-offset-2 hover:underline"
+          className="block max-w-full truncate text-left font-medium underline-offset-2 hover:underline"
         >
           {meta.owner}/{meta.repo}
         </button>
-        <div className="atrain-muted text-xs">
+        <div className="atrain-muted truncate text-xs">
           ref {meta.ref} · last synced {formatTimestamp(meta.lastSyncAt)}
         </div>
         {msg ? <div className="mt-0.5 text-xs text-amber-600">{msg}</div> : null}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="mt-auto flex items-center gap-2">
         <Button size="sm" variant="filled" onClick={open}>
           Open
         </Button>
@@ -216,6 +216,6 @@ function CachedRepoRow({
           Evict
         </Button>
       </div>
-    </li>
+    </div>
   );
 }

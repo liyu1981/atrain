@@ -16,7 +16,7 @@ import {
   syncProgressAtom,
 } from '~/app/atoms';
 import { parseRSearch, type ArchiveTab } from '~/app/rSearch';
-import { parseRepoInput } from '~/github/github';
+import { fetchLatestCommitSha, parseRepoInput } from '~/github/github';
 import { RepoStore } from '~/storage/repoStore';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
@@ -61,6 +61,39 @@ function ArchiveRoute() {
   useEffect(() => {
     if (!repoRef || !ref) navigate({ to: '/', replace: true });
   }, [repoRef, ref, navigate]);
+
+  // `HEAD` is never a pinned ref: resolve it to the concrete commit hash while
+  // online and rewrite the URL, so the cache (and any shared link) pins the sha.
+  const [headSha, setHeadSha] = useState<string | null>(null);
+  const [headFailed, setHeadFailed] = useState(false);
+  useEffect(() => {
+    setHeadSha(null);
+    setHeadFailed(false);
+    if (!online || !parsed || ref !== 'HEAD') return;
+    let cancelled = false;
+    fetchLatestCommitSha(parsed.owner, parsed.repo)
+      .then((sha) => {
+        if (!cancelled) setHeadSha(sha);
+      })
+      .catch(() => {
+        // If the API is unreachable, fall back to the old HEAD behavior rather
+        // than bricking the view.
+        if (!cancelled) setHeadFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [online, parsed, ref]);
+
+  useEffect(() => {
+    if (headSha && ref === 'HEAD') {
+      navigate({ to: '/r', search: (prev) => ({ ...prev, ref: headSha }), replace: true });
+    }
+  }, [headSha, ref, navigate]);
+
+  // Hold the sync until HEAD has been resolved (or failed) so the cache key
+  // is always the concrete hash.
+  const headPending = online && ref === 'HEAD' && !headSha && !headFailed;
 
   // The cache list decides whether a deep link opens here or bounces home
   // with the repo prefilled (see the home page's Load button).
@@ -144,10 +177,10 @@ function ArchiveRoute() {
   useEffect(() => {
     if (syncStarted.done) return;
     if (localQuery.isLoading) return;
-    if (!online) return;
+    if (!online || headPending) return;
     syncStarted.done = true;
     syncMutation.mutate();
-  }, [localQuery.isLoading, online, syncMutation, syncStarted]);
+  }, [localQuery.isLoading, online, headPending, syncMutation, syncStarted]);
 
   const localArchive: ActiveArchive | null = useMemo(() => {
     const local = localQuery.data;

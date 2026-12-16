@@ -1,6 +1,6 @@
 // Golden test: projecting the real archive shards through atrain-wasm +
 // wa-sqlite must produce the same query DB rows as the CLI's
-// `atrain query rebuild`. Skips when the CLI binary has not been built.
+// `atrain cache rebuild`. Skips when the CLI binary has not been built.
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,7 +32,7 @@ describe.skipIf(!hasCli)('golden: wasm+wa-sqlite projection vs CLI query db', ()
   it('matches the CLI row-for-row for all shards', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atrain-golden-'));
     fs.cpSync(path.join(REPO_ROOT, 'atrain'), path.join(tmp, 'atrain'), { recursive: true });
-    const res = spawnSync(CLI, ['query', 'rebuild', '--repo', tmp], { encoding: 'utf8' });
+    const res = spawnSync(CLI, ['cache', 'rebuild', '--repo', tmp], { encoding: 'utf8' });
     expect(res.status, res.stderr).toBe(0);
     const goldenPath = path.join(tmp, '.atrain', 'query.db');
     const golden = new DatabaseSync(goldenPath);
