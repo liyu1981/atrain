@@ -8,7 +8,7 @@ import { fetchLatestCommitSha, parseRepoInput } from '~/github/github';
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
 import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
-import { formatTimestamp } from '~/utils/format';
+import { formatBytes, formatTimestamp } from '~/utils/format';
 
 export const Route = createFileRoute('/')({
   component: Home,
@@ -167,6 +167,22 @@ function CachedRepoCard({
   const [online] = useAtom(onlineAtom);
   const [updating, setUpdating] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [cacheBytes, setCacheBytes] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    RepoStore.open(meta.owner, meta.repo, meta.ref, { create: false })
+      .then((store) => store.sizeBytes())
+      .then((bytes) => {
+        if (!cancelled) setCacheBytes(bytes);
+      })
+      .catch(() => {
+        if (!cancelled) setCacheBytes(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [meta.owner, meta.repo, meta.ref]);
 
   const open = () =>
     navigate({ to: '/r', search: { repo: `${meta.owner}/${meta.repo}`, ref: meta.ref } });
@@ -206,8 +222,27 @@ function CachedRepoCard({
         >
           {meta.owner}/{meta.repo}
         </button>
-        <div className="atrain-muted truncate text-xs">
-          ref {meta.ref} · last synced {formatTimestamp(meta.lastSyncAt)}
+        <div className="atrain-muted mt-0.5 space-y-0.5 text-xs">
+          <div className="truncate">
+            •{' '}
+            <a
+              href={`https://github.com/${meta.owner}/${meta.repo}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline-offset-2 hover:underline"
+            >
+              https://github.com/{meta.owner}/{meta.repo}
+            </a>
+          </div>
+          <div className="truncate" title={meta.ref}>
+            • ref {meta.ref}
+          </div>
+          <div className="truncate">
+            • last synced {formatTimestamp(meta.lastSyncAt)}
+          </div>
+          <div className="truncate">
+            • cache {cacheBytes === null ? '…' : formatBytes(cacheBytes)}
+          </div>
         </div>
         {msg ? <div className="mt-0.5 text-xs text-amber-600">{msg}</div> : null}
       </div>
