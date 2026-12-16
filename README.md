@@ -8,6 +8,21 @@ local SQLite query DB for browsing and search.
 **Status: early development (Phase 0/1).** The design is settled; see the docs
 below before contributing.
 
+## Install
+
+Run it without installing (the npm wrapper downloads the release binary for
+your platform on install):
+
+```
+npx atrain --version
+```
+
+Or build from source:
+
+```
+cargo install --git https://github.com/liyu1981/atrain atrain-cli
+```
+
 ## Documentation
 
 - [Documentation site](https://liyu1981.github.io/atrain/) — user guide, CLI reference,

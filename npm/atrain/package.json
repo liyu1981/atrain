@@ -1,0 +1,37 @@
+{
+  "name": "atrain",
+  "version": "0.1.0",
+  "description": "Agent Trajectory Index — a durable, queryable archive for local agent session histories. Immutable zstd shards in Git (LFS-aware), JSONL catalogs, and a disposable local SQLite index.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/liyu1981/atrain.git"
+  },
+  "homepage": "https://liyu1981.github.io/atrain/",
+  "keywords": [
+    "agent",
+    "trajectory",
+    "archive",
+    "sqlite",
+    "ftts",
+    "cli",
+    "git-lfs",
+    "pi",
+    "pig"
+  ],
+  "bin": {
+    "atrain": "bin/atrain.js"
+  },
+  "files": [
+    "bin",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/install.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

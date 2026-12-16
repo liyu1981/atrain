@@ -29,7 +29,8 @@ https://github.com/liyu1981/atrain
 ## Install
 
 ```sh
-cargo install --path crates/atrain-cli   # from a checkout, or:
+npx atrain --version   # npm wrapper; downloads the release binary on install
+# or from source:
 cargo install --git https://github.com/liyu1981/atrain atrain-cli
 ```
 

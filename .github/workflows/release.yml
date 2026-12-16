@@ -34,3 +34,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+
+  # Publish the npm wrapper package (npx atrain). Its postinstall downloads
+  # the binaries attached above, so this job runs after the upload.
+  # Requires an npm automation token in the NPM_TOKEN secret.
+  publish-npm:
+    name: Publish npm package
+    needs: upload
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Sync package version with the release tag
+        working-directory: npm/atrain
+        run: npm pkg set version="${GITHUB_REF_NAME#v}"
+      - name: Publish
+        working-directory: npm/atrain
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public

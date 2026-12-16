@@ -10,6 +10,9 @@
 *.db-shm
 *.db-journal
 
+# npm package: the platform binary is downloaded at install time, never committed
+npm/atrain/vendor/
+
 # Editor/OS noise
 *.swp
 .DS_Store
