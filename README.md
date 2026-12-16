@@ -103,6 +103,9 @@ TUI: `atrain tui --repo <path>` — `?` shows the full keymap.
   audit escape hatch.
 - Credential/account tables are never read from opencode (only allowlisted
   tables: sessions, messages, parts).
+- No adapter reads credential stores (`~/.codex/auth.json`, Claude or
+  Antigravity tokens); codex/antigravity/claude-code sessions are scanned
+  with the same redaction as pi/PiG.
 - Cost is stored as a decimal string, never a float (`CAST(... AS REAL)` only
   for display rollups).
 - `.atrain/` (staging, query DB, locks, logs, cache) is gitignored and never

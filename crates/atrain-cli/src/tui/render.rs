@@ -957,7 +957,7 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
 
     let src = match st.source_cycle {
         0 => "all".to_string(),
-        i => vec!["pi", "pig", "opencode"][(i - 1) % 3].to_string(),
+        i => super::sessions::SOURCES[(i - 1) % super::sessions::SOURCES.len()].to_string(),
     };
     // While editing, the cursor sits inside the quotes, at the text end
     // (`filter: "fo▏"`), not after the closing quote.

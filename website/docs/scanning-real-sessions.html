@@ -145,11 +145,11 @@ parses them into canonical records, redacts secrets, and writes session fragment
 staging. Sealing (<code>atrain seal</code>) and committing (<code>atrain commit</code>) are
 separate, explicit steps.</p>
 <blockquote>
-<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source roots
-configured under <code>[sources.pi]</code> and <code>[sources.pig]</code>; both use the same JSONL
-session format. opencode support exists in core but is not yet wired into the CLI
-scan. This page documents the pipeline as it behaves today and marks the parts that
-are still landing.</p>
+<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source
+roots (the same JSONL session format) plus <strong>codex</strong>, <strong>antigravity</strong>, and
+<strong>claude-code</strong>, configured under <code>[sources.&lt;hash&gt;.&lt;kind&gt;]</code>. opencode support
+exists in core but is not yet wired into the CLI scan. This page documents the
+pipeline as it behaves today and marks the parts that are still landing.</p>
 </blockquote>
 <h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
 <p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
@@ -165,6 +165,18 @@ are still landing.</p>
 <span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 <span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
 <span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
 </code></pre></div>
 
 <p><code>~</code> is expanded. If <code>root</code> is omitted, atrain uses the default location for that
@@ -174,6 +186,26 @@ source. To archive from a non-standard directory, point <code>root</code> at it.
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
 atrain<span class="w"> </span>doctor
 </code></pre></div>
+
+<h2 id="scanning-real-sessions--other-agent-sources">Other agent sources</h2>
+<p>Besides pi/PiG, three more agent stores are discovered under their default
+roots (override with <code>root</code>):</p>
+<ul>
+<li><strong>codex</strong> — OpenAI Codex CLI rollouts:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (<code>session_meta</code>,
+<code>response_item</code> messages and tool calls, <code>token_count</code> usage).</li>
+<li><strong>antigravity</strong> — Google Antigravity CLI conversations:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+(<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code> steps; title and workspace come
+from <code>cache/conversation_metadata.json</code>).</li>
+<li><strong>claude-code</strong> — Claude Code sessions:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code> (user/assistant lines
+with text/thinking/tool_use/tool_result blocks; <code>summary</code> lines title the
+session). Implemented from the documented format; verify against a real
+install before relying on it.</li>
+</ul>
+<p>None of the adapters reads credential stores (for example
+<code>~/.codex/auth.json</code>); all text passes redaction like every other source.</p>
 
 <h2 id="scanning-real-sessions--scan-and-save">Scan and save</h2>
 <p>Ingest is a sequence of explicit steps:</p>

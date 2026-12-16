@@ -9,7 +9,8 @@ description: >
 
 # atrain — Agentic Trajectory Information
 
-atrain turns local agent session histories (pi, pig, opencode stores) into a
+atrain turns local agent session histories (pi, pig, opencode, codex,
+antigravity, claude-code stores) into a
 durable, queryable archive: immutable zstd-compressed shards in Git (optionally
 Git LFS), JSONL catalogs, and a disposable local SQLite query DB. Sessions are
 never modified; the archive is append-only and single-writer.

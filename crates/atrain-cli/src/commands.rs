@@ -507,20 +507,26 @@ pub fn register(
     let hash = Repo::author_hash(&name, &email);
 
     let path = repo.manifest_path();
+    let text = std::fs::read_to_string(&path)?;
     let has_author = repo.manifest.authors.iter().any(|a| a.hash == hash);
     let set = repo.manifest.sources.get(&hash);
     let has_pi = set.and_then(|s| s.pi.as_ref()).is_some()
-        || text_has_section(
-            &std::fs::read_to_string(&path)?,
-            &format!("[sources.{hash}.pi]"),
-        );
+        || text_has_section(&text, &format!("[sources.{hash}.pi]"));
     let has_pig = set.and_then(|s| s.pig.as_ref()).is_some()
-        || text_has_section(
-            &std::fs::read_to_string(&path)?,
-            &format!("[sources.{hash}.pig]"),
-        );
+        || text_has_section(&text, &format!("[sources.{hash}.pig]"));
+    // Newer sources register with their well-known default roots.
+    let extra_kinds = [
+        ("codex", "~/.codex/sessions"),
+        ("antigravity", "~/.gemini/antigravity-cli/brain"),
+        ("claude", "~/.claude/projects"),
+    ];
+    let missing_extra: Vec<(&str, &str)> = extra_kinds
+        .iter()
+        .copied()
+        .filter(|(key, _)| !text_has_section(&text, &format!("[sources.{hash}.{key}]")))
+        .collect();
 
-    if has_author && has_pi && has_pig {
+    if has_author && has_pi && has_pig && missing_extra.is_empty() {
         if !quiet && !json_mode {
             println!("\"{name} <{email}>\" ({hash}) is already registered with sources");
         }
@@ -562,6 +568,12 @@ pub fn register(
             .unwrap_or_else(|| "root = \"~/.pig/agent/sessions\"".into());
         text.push_str(&format!("\n[sources.{hash}.pig]\nenabled = true\n{root}\n"));
         added.push("sources.pig".into());
+    }
+    for (key, default_root) in &missing_extra {
+        text.push_str(&format!(
+            "\n[sources.{hash}.{key}]\nenabled = true\nroot = \"{default_root}\"\n"
+        ));
+        added.push(format!("sources.{key}").into());
     }
     std::fs::write(&path, text)?;
     // The result must still parse as a valid manifest.

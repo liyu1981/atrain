@@ -19,7 +19,7 @@ sessions with the `archive` commands (`atrain archive ls` / `search` / `show` / 
 - [Quick start](https://liyu1981.github.io/atrain/docs/quick-start.html): init a repository, stage, seal, commit, query.
 - [CLI reference](https://liyu1981.github.io/atrain/docs/cli-reference.html): every subcommand and flag.
 - [JSON output and exit codes](https://liyu1981.github.io/atrain/docs/json-output-and-exit-codes.html): the stable `--json` envelope, stdout/stderr contract.
-- [Scanning real sessions](https://liyu1981.github.io/atrain/docs/scanning-real-sessions.html): pi/pig/opencode sources and configuration.
+- [Scanning real sessions](https://liyu1981.github.io/atrain/docs/scanning-real-sessions.html): pi/pig/opencode plus codex/antigravity/claude-code sources and configuration.
 - [Searching](https://liyu1981.github.io/atrain/docs/searching.html): FTS5 queries over part text and tool names.
 - [Inspecting a session](https://liyu1981.github.io/atrain/docs/inspecting-a-session.html): show/export/diff workflows.
 - [Terminal UI](https://liyu1981.github.io/atrain/docs/terminal-ui.html): interactive TUI for browsing archives.

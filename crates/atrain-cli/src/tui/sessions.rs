@@ -39,7 +39,7 @@ pub struct SessionsState {
     /// True while the filter input is being edited.
     pub inputting: bool,
     pub selected: usize,
-    /// Source filter cycle: None = all, then pi, pig, opencode.
+    /// Source filter cycle: None = all, then every known source kind.
     pub source_cycle: usize,
     pub error: Option<String>,
 }
@@ -61,7 +61,7 @@ impl Default for SessionsState {
     }
 }
 
-const SOURCES: [&str; 3] = ["pi", "pig", "opencode"];
+pub(crate) const SOURCES: [&str; 6] = ["pi", "pig", "opencode", "codex", "antigravity", "claude-code"];
 
 /// Sort a merged page in memory like the SQL ORDER BY (staged rows never
 /// pass through SQL). Ties break on session id for a stable display.
@@ -297,9 +297,9 @@ mod tests {
         assert_eq!(st.sort, SortOrder::TitleAsc);
         st.cycle_sort();
         assert_eq!(st.sort, SortOrder::StartedDesc);
-        st.cycle_source();
-        st.cycle_source();
-        st.cycle_source();
+        for _ in 0..SOURCES.len() {
+            st.cycle_source();
+        }
         st.cycle_source(); // wraps to all
         assert_eq!(st.source_cycle, 0);
     }
