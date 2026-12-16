@@ -61,13 +61,14 @@ impl Default for SessionsState {
     }
 }
 
-pub(crate) const SOURCES: [&str; 6] = [
+pub(crate) const SOURCES: [&str; 7] = [
     "pi",
     "pig",
     "opencode",
     "codex",
     "antigravity",
     "claude-code",
+    "deepseek-harness",
 ];
 
 /// Sort a merged page in memory like the SQL ORDER BY (staged rows never

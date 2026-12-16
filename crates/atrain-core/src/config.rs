@@ -295,6 +295,8 @@ pub struct SourceSet {
     pub antigravity: Option<SourceToggle>,
     #[serde(default)]
     pub claude: Option<SourceToggle>,
+    #[serde(default)]
+    pub deepseek: Option<SourceToggle>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

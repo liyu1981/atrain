@@ -519,6 +519,7 @@ pub fn register(
         ("codex", "~/.codex/sessions"),
         ("antigravity", "~/.gemini/antigravity-cli/brain"),
         ("claude", "~/.claude/projects"),
+        ("deepseek", "~/.dsh/sessions"),
     ];
     let missing_extra: Vec<(&str, &str)> = extra_kinds
         .iter()

@@ -16,6 +16,7 @@ pub mod claude;
 pub mod codex;
 pub mod compact;
 pub mod config;
+pub mod deepseek;
 pub mod diff;
 #[cfg(feature = "native")]
 pub mod doctor;

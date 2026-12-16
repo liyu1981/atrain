@@ -1,6 +1,6 @@
 # Plan: Claude Code, Codex, Antigravity, and DeepSeek Harness sources
 
-Status: C1–C5 **implemented**; C6 (DeepSeek Harness) **planned**. Scope: add
+Status: C1–C6 **implemented** (C6 built from the open-source dsh schema; real-data round-trip pending). Scope: add
 source adapters (claude-code, codex, antigravity, deepseek-harness) to the
 existing ingest pipeline without changing the archive, query, or seal
 contracts. Claude Code remains observation-gated: its parser follows the
@@ -148,7 +148,7 @@ never fail the session (parser lenience for version drift).
    SKILL.md.
 5. **C5 — real-data validation**: stage→seal→verify→export round-trips on
    machines with real sessions for each source; counts recorded.
-6. **C6 — DeepSeek Harness**: `SourceKind::DeepSeek`, discovery over
+6. **C6 — DeepSeek Harness (implemented)**: `SourceKind::DeepSeek`, discovery over
    `<home>/sessions/<projectKey>/<encodedId>/session*.jsonl[.zstd]`
    (both `.jsonl` and `.jsonl.zstd`, all `vN` generations — read the newest
    canonical generation per session dir), header + envelope parsing, fixtures

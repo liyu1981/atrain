@@ -157,8 +157,8 @@ staging. Sealing (<code>atrain seal</code>) and committing (<code>atrain commit<
 separate, explicit steps.</p>
 <blockquote>
 <p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source
-roots (the same JSONL session format) plus <strong>codex</strong>, <strong>antigravity</strong>, and
-<strong>claude-code</strong>, configured under <code>[sources.&lt;hash&gt;.&lt;kind&gt;]</code>. opencode support
+roots (the same JSONL session format) plus <strong>codex</strong>, <strong>antigravity</strong>,
+<strong>claude-code</strong>, and <strong>deepseek-harness</strong>, configured under <code>[sources.&lt;hash&gt;.&lt;kind&gt;]</code>. opencode support
 exists in core but is not yet wired into the CLI scan. This page documents the
 pipeline as it behaves today and marks the parts that are still landing.</p>
 </blockquote>
@@ -214,6 +214,11 @@ from <code>cache/conversation_metadata.json</code>).</li>
 with text/thinking/tool_use/tool_result blocks; <code>summary</code> lines title the
 session). Implemented from the documented format; verify against a real
 install before relying on it.</li>
+<li><strong>deepseek-harness</strong> — DeepSeek Harness sessions:
+<code>$DSH_HOME</code> (else <code>~/.dsh</code>) under
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code>; the newest
+canonical generation per session directory wins. User/assistant messages, tool
+results, and titles are mapped; unknown event types are skipped with a warning.</li>
 </ul>
 <p>None of the adapters reads credential stores (for example
 <code>~/.codex/auth.json</code>); all text passes redaction like every other source.</p>

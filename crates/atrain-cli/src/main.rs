@@ -170,7 +170,7 @@ enum ArchiveAction {
         /// Skip this many rows (pagination).
         #[arg(long, default_value_t = 0)]
         offset: u64,
-        /// Restrict to one source kind (pi, pig, opencode, codex, antigravity, claude-code).
+        /// Restrict to one source kind (pi, pig, opencode, codex, antigravity, claude-code, deepseek-harness).
         #[arg(long)]
         source: Option<String>,
         /// Restrict to one project id.

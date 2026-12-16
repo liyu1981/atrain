@@ -34,6 +34,9 @@ pub enum SourceKind {
     Antigravity,
     /// Claude Code: `~/.claude/projects/<path-slug>/<session-uuid>.jsonl`
     Claude,
+    /// DeepSeek Harness (dsh): `$DSH_HOME`/`~/.dsh` sessions under
+    /// `<root>/sessions/<projectKey>/<encodedId>/session[.vN].jsonl[.zstd]`
+    DeepSeek,
 }
 
 impl SourceKind {
@@ -45,6 +48,7 @@ impl SourceKind {
             SourceKind::Codex => "codex",
             SourceKind::Antigravity => "antigravity",
             SourceKind::Claude => "claude-code",
+            SourceKind::DeepSeek => "deepseek-harness",
         }
     }
 
@@ -56,6 +60,7 @@ impl SourceKind {
             "codex" => Some(SourceKind::Codex),
             "antigravity" => Some(SourceKind::Antigravity),
             "claude-code" => Some(SourceKind::Claude),
+            "deepseek-harness" => Some(SourceKind::DeepSeek),
             _ => None,
         }
     }
@@ -135,7 +140,16 @@ impl PiAdapter {
             SourceKind::Codex => ".codex/sessions",
             SourceKind::Antigravity => ".gemini/antigravity-cli/brain",
             SourceKind::Claude => ".claude/projects",
+            SourceKind::DeepSeek => ".dsh/sessions",
         };
+        if kind == SourceKind::DeepSeek {
+            // dsh honours $DSH_HOME over ~/.dsh (packages/util/home-paths).
+            let home = std::env::var_os("DSH_HOME")
+                .filter(|v| !v.is_empty())
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| expand_tilde("~/.dsh"));
+            return home.join("sessions");
+        }
         expand_tilde(rel)
     }
 
@@ -201,6 +215,16 @@ impl PiAdapter {
             let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
             out.push(Box::new(
                 AntigravityAdapter::new(root).with_extra_roots(extra_roots),
+            ));
+        }
+        if let Some(toggle) = set.deepseek.as_ref().filter(|t| t.enabled) {
+            let root = match &toggle.root {
+                Some(r) => expand_tilde(r),
+                None => Self::default_root(SourceKind::DeepSeek),
+            };
+            let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
+            out.push(Box::new(
+                DeepSeekAdapter::new(root).with_extra_roots(extra_roots),
             ));
         }
         if let Some(toggle) = set.codex.as_ref().filter(|t| t.enabled) {
@@ -499,6 +523,159 @@ impl SourceAdapter for ClaudeAdapter {
     }
 }
 
+/// Adapter for DeepSeek Harness (dsh) session logs: `<sessions>/<projectKey>/
+/// <encodedSessionId>/session[.vN].jsonl[.zstd]`. One session per session
+/// directory; the newest canonical generation wins (v0 keeps `session.jsonl`).
+#[derive(Debug, Clone)]
+pub struct DeepSeekAdapter {
+    root: PathBuf,
+    extra_roots: Vec<PathBuf>,
+}
+
+impl DeepSeekAdapter {
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            extra_roots: Vec::new(),
+        }
+    }
+
+    pub fn with_extra_roots(mut self, extra_roots: Vec<PathBuf>) -> Self {
+        self.extra_roots = extra_roots;
+        self
+    }
+
+    /// Stable source identity for this adapter's root (doc/plan.md §6).
+    pub fn source_id(&self) -> uuid::Uuid {
+        let canonical = self
+            .root
+            .canonicalize()
+            .unwrap_or_else(|_| self.root.clone())
+            .display()
+            .to_string();
+        ids::source_id(self.kind().as_str(), &canonical)
+    }
+}
+
+/// Canonical log name -> (generation, zstd). v0 is `session.jsonl`, later
+/// generations `session.vN.jsonl` (no leading zeros, no suffixes); anything
+/// else (temp writes, uppercase variants) is not a session log.
+fn parse_generation(name: &str) -> Option<(u64, bool)> {
+    let (base, zstd) = name
+        .strip_suffix(".jsonl.zstd")
+        .map(|b| (b, true))
+        .or_else(|| name.strip_suffix(".jsonl").map(|b| (b, false)))?;
+    let rest = base.strip_prefix("session")?;
+    let version = if rest.is_empty() {
+        0
+    } else {
+        let v = rest.strip_prefix(".v")?;
+        if v.is_empty() || !v.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        if v.len() > 1 && v.starts_with('0') {
+            return None;
+        }
+        v.parse().ok()?
+    };
+    Some((version, zstd))
+}
+
+impl SourceAdapter for DeepSeekAdapter {
+    fn kind(&self) -> SourceKind {
+        SourceKind::DeepSeek
+    }
+
+    fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
+    fn discover(&self) -> Result<Vec<DiscoveredSession>> {
+        let roots: Vec<(&PathBuf, bool)> = std::iter::once((&self.root, false))
+            .chain(self.extra_roots.iter().map(|r| (r, true)))
+            .collect();
+        // Session directory -> its canonical generations, newest wins.
+        let mut by_dir: std::collections::BTreeMap<
+            PathBuf,
+            Vec<(u64, std::path::PathBuf, u64, bool)>,
+        > = std::collections::BTreeMap::new();
+        for (root, legacy) in roots {
+            if !root.is_dir() {
+                continue;
+            }
+            for entry in WalkDir::new(root).follow_links(false) {
+                let entry = entry.map_err(|e| Error::Io(std::io::Error::other(e)))?;
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+                let Some(name) = entry.file_name().to_str() else {
+                    continue;
+                };
+                let Some((version, _zstd)) = parse_generation(name) else {
+                    continue;
+                };
+                let meta = entry.metadata().map_err(|e| {
+                    Error::Io(std::io::Error::other(format!(
+                        "stat {}: {e}",
+                        entry.path().display()
+                    )))
+                })?;
+                let dir = entry
+                    .path()
+                    .parent()
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_else(|| entry.path().to_path_buf());
+                by_dir.entry(dir).or_default().push((
+                    version,
+                    entry.path().to_path_buf(),
+                    meta.len(),
+                    legacy,
+                ));
+            }
+        }
+        let mut out = Vec::new();
+        for generations in by_dir.values() {
+            let (_, path, _, legacy) = generations
+                .iter()
+                .max_by(|a, b| (a.0, a.2).cmp(&(b.0, b.2)))
+                .cloned()
+                .expect("non-empty generations");
+            let meta = std::fs::metadata(&path).map_err(|e| {
+                Error::Io(std::io::Error::other(format!(
+                    "stat {}: {e}",
+                    path.display()
+                )))
+            })?;
+            #[cfg(unix)]
+            let (size, mtime_ns, inode) = {
+                use std::os::unix::fs::MetadataExt;
+                (
+                    meta.len(),
+                    meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
+                    meta.ino(),
+                )
+            };
+            #[cfg(not(unix))]
+            let (size, mtime_ns, inode) = (meta.len(), 0u128, 0u64);
+            out.push(DiscoveredSession {
+                path,
+                source_kind: SourceKind::DeepSeek,
+                size,
+                mtime_ns,
+                inode,
+                legacy,
+            });
+        }
+        Ok(out)
+    }
+
+    fn read_session(&self, d: &DiscoveredSession) -> Result<(SessionFragment, MediaBlobs)> {
+        let parser = crate::deepseek::DeepSeekParser::new(self.source_id());
+        let parsed = parser.parse_file(&d.path)?;
+        Ok((parsed.fragment, parsed.media))
+    }
+}
+
 /// A rollout file name is `rollout-<ISO-ts>-<uuid>.jsonl`.
 fn is_rollout_file(name: &str) -> bool {
     name.starts_with("rollout-") && name.ends_with(".jsonl")
@@ -683,6 +860,23 @@ mod tests {
     }
 
     #[test]
+    fn deepseek_discovery_picks_newest_generation() {
+        let dir = tempfile::tempdir().unwrap();
+        let sess = dir.path().join("proj").join("abc123");
+        touch(&sess.join("session.jsonl"));
+        touch(&sess.join("session.v4.jsonl"));
+        std::fs::write(sess.join("session.v4.jsonl.tmp"), b"partial").unwrap();
+        let adapter = DeepSeekAdapter::new(dir.path().to_path_buf());
+        let found = adapter.discover().unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].path.file_name().unwrap().to_str().unwrap(),
+            "session.v4.jsonl"
+        );
+        assert_eq!(found[0].source_kind, SourceKind::DeepSeek);
+    }
+
+    #[test]
     fn kind_round_trip_and_detection() {
         for k in [
             SourceKind::Pi,
@@ -691,6 +885,7 @@ mod tests {
             SourceKind::Codex,
             SourceKind::Antigravity,
             SourceKind::Claude,
+            SourceKind::DeepSeek,
         ] {
             assert_eq!(SourceKind::parse(k.as_str()), Some(k));
         }
