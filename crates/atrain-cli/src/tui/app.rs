@@ -43,7 +43,7 @@ impl View {
             View::Dashboard => "Dashboard",
             View::Sessions => "Sessions",
             View::Search => "Search",
-            View::Stats => "Stats & budget",
+            View::Stats => "Stats",
         }
     }
 

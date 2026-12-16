@@ -110,7 +110,7 @@ fn snapshot_stats() {
     press(&mut app, KeyCode::Char('t'));
     assert_eq!(app.view, View::Stats);
     let s = snap(&app);
-    assert!(s.contains("atrain · Stats & budget"));
+    assert!(s.contains("atrain · Stats"));
     assert!(s.contains("Storage"));
 }
 

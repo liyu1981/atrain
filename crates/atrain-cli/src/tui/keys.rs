@@ -11,7 +11,7 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("1 / d", "dashboard (stats, operations, doctor)"),
     ("2 / s", "session list"),
     ("3 / f", "search"),
-    ("4 / t", "stats & budget"),
+    ("4 / t", "stats"),
     ("1-4", "jump to a view (tab-bar order)"),
     ("Tab / Shift-Tab", "cycle through the tab bar"),
     (
