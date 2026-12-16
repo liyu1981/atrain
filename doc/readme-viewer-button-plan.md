@@ -77,6 +77,11 @@ reads "View Agentic Trajectory" and the colored message half reads "Atrain":
   the two-tone separation this label/message split gives for free).
 - The prose sentence at line ~52 keeps its short label; the badge above is the
   prominent entry point.
+- **New-tab opening is not possible on the README**: markdown links carry no
+  target attribute and GitHub's README sanitizer strips `target="_blank"'
+  from inline HTML, so the badge behaves like every GitHub link (same tab;
+  cmd/middle-click for new tab). A guaranteed new-tab button would belong on
+  pages we serve (website topbar/docs home), not in the README.
 
 ## Dependency
 
