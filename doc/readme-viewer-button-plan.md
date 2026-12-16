@@ -54,26 +54,29 @@ entry point. Rejected (keep as a possible future nicety for the home form).
 
 ## Button rendering
 
-GitHub renders markdown links as plain text links, so a "button" look needs an
-image badge. Two variants:
+The label is **"View Agentic Trajectory"** plus the **Atrain** word mark
+(`^Atrain` in plan shorthand). shields.io cannot render superscript/trademark
+typography, so the word mark becomes the badge's **message half**: one static
+badge in the `badge/<label>-<message>-<color>` form (the
+`img.shields.io/badge/any%20text-you%20like-blue` shape), where the label half
+reads "View Agentic Trajectory" and the colored message half reads "Atrain":
 
-1. **shields.io static badge** (button-like, one line):
+```md
+[![View Agentic Trajectory Atrain](https://img.shields.io/badge/View%20Agentic%20Trajectory-Atrain-4f7cff?style=for-the-badge)](https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&ref=HEAD)
+```
 
-   ```md
-   [![Open in Web Viewer](https://img.shields.io/badge/Open_in_Web_Viewer-4f7cff?style=for-the-badge)](https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&ref=HEAD)
-   ```
-
-   Color `#4f7cff` matches the site's `--accent-strong`. Downside: depends on
-   shields.io being up (alt text shows otherwise).
-
-2. **Pure-markdown fallback** (no third-party dependency):
-
-   ```md
-   [**▶ Open the web viewer**](https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&ref=HEAD)
-   ```
-
-Recommendation: variant 1, with variant 2's text kept inside the existing
-prose sentence at line ~52 so the link survives even if badges fail to render.
+- Label half `View Agentic Trajectory` on shields' default grey; message half
+  `Atrain` on the site's accent blue `#4f7cff` (`--accent-strong`) so the word
+  mark pops as the trademark-style element. Spaces as `%20` per the shields
+  static-badge form.
+- Alt text `View Agentic Trajectory Atrain` keeps the full label readable if
+  shields.io is unreachable; the short prose link at line ~52 ("…the [web
+  viewer](…)") remains the text fallback.
+- Rejected along the way: superscript `<sup>` link (not badge-styled), two
+  adjacent badges (splits one button), and a pipe-joined single label (loses
+  the two-tone separation this label/message split gives for free).
+- The prose sentence at line ~52 keeps its short label; the badge above is the
+  prominent entry point.
 
 ## Dependency
 
@@ -85,8 +88,8 @@ button second — the button then uses the canonical form once and never changes
 
 ## Changes (when approved)
 
-1. `README.md`: add the badge line directly under the H1 / status paragraph
-   (before `## Install`).
+1. `README.md`: add the badge line (markup above) directly under the H1 /
+   status paragraph (before `## Install`).
 2. `README.md` line ~52: keep the prose link but point it at the same deep link
    (or leave it at the app root — decide at implementation; deep link is
    consistent).
