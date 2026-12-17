@@ -13,6 +13,7 @@ dark-mode text colors on light backgrounds. */
   --atrain-muted: #526077;
   --atrain-card: rgba(255, 255, 255, 0.62);
   --atrain-border: rgba(15, 23, 42, 0.1);
+  --atrain-surface: #ffffff; /* opaque popover background */
   --atrain-max-w: 1680px;
   /* Hero backdrop (mirrors the website hero's accent glows). Spread across the
      viewport: corners plus mid-edge and centre washes so no area is flat. */
@@ -36,6 +37,7 @@ dark-mode text colors on light backgrounds. */
     --atrain-muted: #93a4c0;
     --atrain-card: rgba(15, 23, 42, 0.58);
     --atrain-border: rgba(226, 232, 240, 0.12);
+    --atrain-surface: #0f172a; /* opaque popover background */
     --atrain-glow-a: rgba(59, 130, 246, 0.55);
     --atrain-glow-b: rgba(20, 184, 166, 0.42);
     --atrain-glow-c: rgba(139, 92, 246, 0.4);
@@ -269,4 +271,29 @@ mark {
 }
 [data-part-kind="text"] {
   border-left: 3px solid #10b981;
+}
+
+/* Thin, theme-aware scrollbars on every scrollable container (diagram,
+   commit picker, session lists, …): Firefox via scrollbar-width/color,
+   Chromium/WebKit via the ::-webkit pseudo elements. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--atrain-fg) 24%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--atrain-fg) 24%, transparent);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--atrain-fg) 38%, transparent);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }

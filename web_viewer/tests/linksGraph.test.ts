@@ -75,7 +75,7 @@ describe('buildLinksGraph', () => {
 describe('session colors', () => {
   it('maps harnesses to fixed colors with a slate fallback', () => {
     expect(harnessColor('codex')).not.toBe(harnessColor('pi'));
-    expect(harnessColor('deepseek-harness')).toBe('#7c3aed');
+    expect(harnessColor('deepseek-harness')).toBe('#a855f7');
     expect(harnessColor('some-future-harness')).toBe(UNKNOWN_COLOR);
     expect(harnessColor(null)).toBe(UNKNOWN_COLOR);
   });

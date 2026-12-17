@@ -74,13 +74,13 @@ export interface LinksGraph {
 
 /** One color per harness; unknown harnesses fall back to slate. */
 export const HARNESS_COLORS: Record<string, string> = {
-  pi: '#4f7cff',
-  pig: '#6366f1',
-  codex: '#0d9488',
-  'claude-code': '#d97706',
-  'deepseek-harness': '#7c3aed',
-  antigravity: '#db2777',
-  opencode: '#0284c7',
+  pi: '#f97316',
+  pig: '#ef4444',
+  codex: '#ec4899',
+  'claude-code': '#f59e0b',
+  'deepseek-harness': '#a855f7',
+  antigravity: '#6366f1',
+  opencode: '#0ea5e9',
 };
 
 export const UNKNOWN_COLOR = '#64748b';
@@ -92,16 +92,16 @@ export function harnessColor(kind: string | null | undefined): string {
 
 /** Categorical palette for model coloring (stable by sorted model id). */
 export const MODEL_PALETTE = [
-  '#4f7cff',
-  '#0d9488',
-  '#d97706',
-  '#7c3aed',
-  '#db2777',
-  '#0284c7',
+  '#f97316',
+  '#ef4444',
+  '#ec4899',
+  '#f59e0b',
+  '#a855f7',
   '#6366f1',
-  '#16a34a',
-  '#e11d48',
-  '#ca8a04',
+  '#0ea5e9',
+  '#14b8a6',
+  '#84cc16',
+  '#64748b',
 ];
 
 /** Stable palette rank per model id (sorted first-appearance order). */
