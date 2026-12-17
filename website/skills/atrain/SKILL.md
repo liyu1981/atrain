@@ -68,8 +68,8 @@ with `atrain init` if needed).
 
 ```sh
 atrain stage    # stage new/changed sessions from configured sources
-atrain seal     # seal staged sessions into immutable shards + append catalogs
-atrain commit -m "seal session …"   # LFS-aware commit of shards/catalogs
+atrain seal     # seal staged sessions into immutable shards + append catalogs (+ refresh atrain/links)
+atrain commit -m "seal session …"   # LFS-aware commit of shards/catalogs/links
 ```
 
 Notes:

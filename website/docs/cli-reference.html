@@ -209,12 +209,13 @@ cursors. <code>--author-hash</code> acts as a registered committer. See <a href=
 <p>Stages <code>N</code> deterministic synthetic sessions (default 3) for demos and tests. This is
 not the real ingest path.</p>
 <h3 id="cli-reference--seal"><code>seal</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-links<span class="o">]</span>
 </code></pre></div>
 
 <p>Seals staged sessions into immutable shards and appends catalog lines.
 <code>--max-sessions</code> caps the number of sessions sealed in one run. <code>--dry-run</code> prints the
-plan and writes nothing. On a terminal, a live progress line (per shard) is
+plan and writes nothing. After sealing, the commit-mention map is regenerated
+automatically (<code>atrain links</code>); <code>--no-links</code> skips that step. On a terminal, a live progress line (per shard) is
 drawn on stderr; it is suppressed when output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
 <h3 id="cli-reference--compact"><code>compact</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
@@ -280,6 +281,15 @@ the substring.</p>
 <p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards. On a terminal, a
 self-updating stderr line reports progress per shard; it is suppressed when
 output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
+<h3 id="cli-reference--links"><code>links</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>links<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+</code></pre></div>
+
+<p>Regenerates the commit ↔ conversation mention map: scans sealed shard text for
+commit-hash mentions, validates them against <code>git rev-list</code>, and writes
+<code>atrain/links/messages.jsonl</code> (forward) and <code>atrain/links/commits.jsonl</code> (reverse).
+<code>--out</code> overrides the output directory (relative to the repo root). Errors when the
+repo has no sealed shards. Run automatically after <code>seal</code> unless <code>--no-links</code> is given.</p>
 <h2 id="cli-reference--archive">archive — sealed data</h2>
 <h3 id="cli-reference--ls"><code>archive ls</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>

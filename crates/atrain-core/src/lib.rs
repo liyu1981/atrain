@@ -26,6 +26,7 @@ pub mod git;
 pub mod ids;
 pub mod ingest;
 #[cfg(feature = "native")]
+pub mod links;
 pub mod listing;
 pub mod media;
 pub mod model;

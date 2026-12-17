@@ -1,0 +1,548 @@
+//! Commit ↔ conversation mention map (doc/commit-session-link-research.md,
+//! approach M).
+//!
+//! Scans the human-visible text of canonical parts inside sealed shards for
+//! hex tokens that look like commit hashes, validates them against the repo's
+//! git history, and emits two generated files under `links/`:
+//!
+//! - `messages.jsonl`: one line per mentioning message,
+//!   `{message_id, session_id, ts, mentions: [{token, form, sha, kind}]}`
+//! - `commits.jsonl`: the reverse map, `{sha, messages: [message_id, …]}`
+//!
+//! Matching is lexical + vocabulary-validated, never fuzzy: long forms must
+//! be exactly-40 hex runs present in `git rev-list --all`; short forms (7–12
+//! hex runs) resolve only when the prefix is unique among commits. Boundary-
+//! aware lookarounds make the scan language-agnostic and exclude sha256 runs.
+//! v1 rescans every shard per run; the per-session incremental cache is a
+//! documented follow-up.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use regex::Regex;
+use serde_json::{Value, json};
+use walkdir::WalkDir;
+
+use crate::error::{Error, Result};
+
+/// Maximal hex runs of >=7 chars. The run *is* the boundary: lookarounds are
+/// unnecessary (and unsupported by the regex crate), and length classification
+/// splits forms — exactly 40 = long, 7..=12 = short, anything else (5-runs
+/// never match, 64-runs are sha256, 13-runs are noise) is dropped.
+pub const RUN_RE: &str = "[0-9a-fA-F]{7,}";
+
+/// One hash-like token found in message text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mention {
+    /// Token as written, lowercased.
+    pub token: String,
+    /// `"long"` (40 hex) or `"short"` (7–12 hex).
+    pub form: &'static str,
+    /// Resolved commit sha, or null when unresolved/ambiguous.
+    pub sha: Option<String>,
+    /// `"url"` when the token sits right after `/commit/`, else `"text"`.
+    pub kind: &'static str,
+}
+
+/// All mentions found in one conversation message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MessageMentions {
+    pub message_id: String,
+    pub session_id: Option<String>,
+    pub ts: Option<i64>,
+    pub mentions: Vec<Mention>,
+}
+
+/// Sorted commit shas the map resolves against (doc rev 3, step 1).
+#[derive(Debug, Clone, Default)]
+pub struct CommitVocab {
+    shas: Vec<String>,
+}
+
+impl CommitVocab {
+    /// The repo's commit vocabulary from `git rev-list --all`.
+    pub fn from_git(repo: &Path) -> Result<Self> {
+        let out = std::process::Command::new("git")
+            .args(["rev-list", "--all"])
+            .current_dir(repo)
+            .output()
+            .map_err(|e| Error::Io(std::io::Error::other(format!("git rev-list: {e}"))))?;
+        if !out.status.success() {
+            return Err(Error::Io(std::io::Error::other(format!(
+                "git rev-list failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))));
+        }
+        let mut shas: Vec<String> = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            .map(str::to_string)
+            .collect();
+        shas.sort();
+        shas.dedup();
+        Ok(Self { shas })
+    }
+
+    /// Test vocabulary from explicit shas (tests).
+    pub fn from_shas(shas: &[&str]) -> Self {
+        let mut v: Vec<String> = shas.iter().map(|s| (*s).to_string()).collect();
+        v.sort();
+        v.dedup();
+        Self { shas: v }
+    }
+
+    /// Long-form membership: exact sha in the vocabulary.
+    pub fn contains(&self, sha: &str) -> bool {
+        self.shas.binary_search(&sha.to_string()).is_ok()
+    }
+
+    /// Short-form resolution: unique prefix wins (git's abbreviation rule);
+    /// ambiguous or unknown prefixes yield None.
+    pub fn resolve_short(&self, token: &str) -> Option<String> {
+        let start = self.shas.partition_point(|s| s.as_str() < token);
+        let mut found: Option<&String> = None;
+        for s in &self.shas[start..] {
+            if !s.starts_with(token) {
+                break;
+            }
+            if found.is_some() {
+                return None;
+            }
+            found = Some(s);
+        }
+        found.cloned()
+    }
+}
+
+/// One extracted candidate token before resolution.
+struct RawToken {
+    start: usize,
+    token: String,
+    form: &'static str,
+    url: bool,
+}
+
+/// Hex-run extraction over one text, classified by run length. No word
+/// boundaries are involved, so CJK- or emoji-adjacent tokens still match.
+fn extract_tokens(text: &str, run: &Regex) -> Vec<RawToken> {
+    run.find_iter(text)
+        .filter_map(|m| {
+            let len = m.as_str().len();
+            let form = if len == 40 {
+                Some("long")
+            } else if (7..=12).contains(&len) {
+                Some("short")
+            } else {
+                None
+            }?;
+            Some(RawToken {
+                start: m.start(),
+                token: m.as_str().to_ascii_lowercase(),
+                form,
+                url: text[..m.start()].ends_with("/commit/"),
+            })
+        })
+        .collect()
+}
+
+/// Resolve raw candidates against the vocabulary; unresolved tokens are
+/// dropped (the reverse map only ever carries validated shas).
+fn resolve_tokens(tokens: Vec<RawToken>, vocab: &CommitVocab) -> Vec<(Mention, usize)> {
+    let mut out = Vec::new();
+    for t in tokens {
+        let sha = if t.form == "long" {
+            vocab.contains(&t.token).then(|| t.token.clone())
+        } else {
+            vocab.resolve_short(&t.token)
+        };
+        if sha.is_none() {
+            continue;
+        }
+        out.push((
+            Mention {
+                token: t.token,
+                form: t.form,
+                sha,
+                kind: if t.url { "url" } else { "text" },
+            },
+            t.start,
+        ));
+    }
+    out
+}
+
+/// Scan every sealed shard under `<repo>/atrain/shards` for validated commit
+/// mentions, aggregated per message id (deterministic order).
+pub fn scan_shards(repo: &Path, vocab: &CommitVocab) -> Result<Vec<MessageMentions>> {
+    let run = Regex::new(RUN_RE).expect("valid run regex");
+    // message_id -> (session_id, ts) from message records; parts follow messages.
+    let mut messages: BTreeMap<String, (Option<String>, Option<i64>)> = BTreeMap::new();
+    let mut mentions: PendingMentions = BTreeMap::new();
+
+    let shards = repo.join("atrain").join("shards");
+    if shards.is_dir() {
+        for entry in WalkDir::new(&shards).follow_links(false) {
+            let entry = entry.map_err(|e| Error::Io(std::io::Error::other(e)))?;
+            if !entry.file_type().is_file() {
+                continue;
+            }
+            let path = entry.path();
+            if !path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .is_some_and(|n| n.ends_with(".jsonl.zst"))
+            {
+                continue;
+            }
+            let file = std::fs::File::open(path)?;
+            let mut decoder = zstd::Decoder::new(file).map_err(|e| {
+                Error::Io(std::io::Error::other(format!("{}: {e}", path.display())))
+            })?;
+            let mut reader = std::io::BufReader::new(&mut decoder);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                let n = std::io::BufRead::read_line(&mut reader, &mut line)?;
+                if n == 0 {
+                    break;
+                }
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let rec: Value = match serde_json::from_str(trimmed) {
+                    Ok(v) => v,
+                    Err(_) => continue,
+                };
+                let rec_type = rec.get("v").and_then(Value::as_u64);
+                let kind = rec.get("kind").and_then(Value::as_str);
+                match kind {
+                    Some(_) => {
+                        // Part record: scan its human-visible text only.
+                        let Some(message_id) = rec.get("message_id").and_then(Value::as_str) else {
+                            continue;
+                        };
+                        let Some(text) = rec.get("text").and_then(Value::as_str) else {
+                            continue;
+                        };
+                        if text.is_empty() {
+                            continue;
+                        }
+                        let session_id = rec
+                            .get("session_id")
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
+                        let resolved = resolve_tokens(extract_tokens(text, &run), vocab);
+                        if resolved.is_empty() {
+                            continue;
+                        }
+                        let (msg_session, ts) = messages
+                            .get(message_id)
+                            .cloned()
+                            .unwrap_or((session_id.clone(), None));
+                        let entry = mentions.entry(message_id.to_string()).or_insert((
+                            msg_session.or(session_id),
+                            ts,
+                            Vec::new(),
+                        ));
+                        entry.2.extend(resolved);
+                    }
+                    None => {
+                        // Not a part; look for message records carrying ts.
+                        if rec_type.is_some()
+                            && rec.get("role").is_some()
+                            && let Some(id) = rec.get("id").and_then(Value::as_str)
+                        {
+                            messages.insert(
+                                id.to_string(),
+                                (
+                                    rec.get("session_id")
+                                        .and_then(Value::as_str)
+                                        .map(str::to_string),
+                                    rec.get("timestamp").and_then(Value::as_i64),
+                                ),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut out: Vec<MessageMentions> = Vec::new();
+    for (message_id, (session_id, ts, mut resolved)) in mentions {
+        resolved.sort_by_key(|(_, start)| *start);
+        out.push(MessageMentions {
+            message_id,
+            session_id,
+            ts,
+            mentions: resolved.into_iter().map(|(m, _)| m).collect(),
+        });
+    }
+    Ok(out)
+}
+
+/// message_id -> (session_id, ts, resolved mentions with positions).
+type PendingMentions = BTreeMap<String, (Option<String>, Option<i64>, Vec<(Mention, usize)>)>;
+
+/// What a links run produced.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct LinksReport {
+    pub messages: usize,
+    pub commits: usize,
+    pub mentions: usize,
+    pub out_dir: String,
+}
+
+/// Scan + write `messages.jsonl` and `commits.jsonl` under
+/// `<repo>/atrain/links` (default) or `<repo>/<out>`.
+///
+/// Errors when the repo has no sealed shards: an empty map is meaningless and
+/// silently writing one would mask a misconfigured repo.
+/// True when the repo has at least one sealed shard file.
+pub fn any_shards(repo: &Path) -> bool {
+    let shards = repo.join("atrain").join("shards");
+    shards.is_dir()
+        && WalkDir::new(&shards)
+            .into_iter()
+            .filter_map(std::result::Result::ok)
+            .any(|e| {
+                e.file_type().is_file()
+                    && e.path()
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .is_some_and(|n| n.ends_with(".jsonl.zst"))
+            })
+}
+
+pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
+    if !any_shards(repo) {
+        return Err(Error::Config(
+            "no sealed shards found under atrain/shards; stage and commit sessions first".into(),
+        ));
+    }
+    let vocab = CommitVocab::from_git(repo)?;
+    let messages = scan_shards(repo, &vocab)?;
+    let out_dir = match out_rel {
+        Some(out) => repo.join(out),
+        None => repo.join("atrain").join("links"),
+    };
+    std::fs::create_dir_all(&out_dir)?;
+
+    // Forward map.
+    let mut forward = String::new();
+    let mut mention_count = 0usize;
+    for m in &messages {
+        mention_count += m.mentions.len();
+        let line = json!({
+            "message_id": m.message_id,
+            "session_id": m.session_id,
+            "ts": m.ts,
+            "mentions": m.mentions.iter().map(|x| json!({
+                "token": x.token,
+                "form": x.form,
+                "sha": x.sha,
+                "kind": x.kind,
+            })).collect::<Vec<_>>(),
+        });
+        forward.push_str(&serde_json::to_string(&line)?);
+        forward.push('\n');
+    }
+    std::fs::write(out_dir.join("messages.jsonl"), forward)?;
+
+    // Reverse map: sha -> sorted message ids.
+    let mut reverse: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for m in &messages {
+        for x in &m.mentions {
+            if let Some(sha) = &x.sha {
+                reverse
+                    .entry(sha.clone())
+                    .or_default()
+                    .push(m.message_id.clone());
+            }
+        }
+    }
+    let commit_count = reverse.len();
+    let mut reverse_text = String::new();
+    for (sha, mut ids) in reverse {
+        ids.sort();
+        ids.dedup();
+        let line = json!({ "sha": sha, "messages": ids });
+        reverse_text.push_str(&serde_json::to_string(&line)?);
+        reverse_text.push('\n');
+    }
+    std::fs::write(out_dir.join("commits.jsonl"), reverse_text)?;
+
+    Ok(LinksReport {
+        messages: messages.len(),
+        commits: commit_count,
+        mentions: mention_count,
+        out_dir: out_dir.display().to_string(),
+    })
+}
+
+/// Run the map only when sealed shards exist; `None` when the repo has none
+/// yet (fresh repo), so post-seal automation stays silent instead of noisy.
+pub fn run_if_sealed(repo: &Path, out_rel: Option<&str>) -> Result<Option<LinksReport>> {
+    if !any_shards(repo) {
+        return Ok(None);
+    }
+    run(repo, out_rel).map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn vocab() -> CommitVocab {
+        CommitVocab::from_shas(&[
+            "ff107c069e2626625678428533acaa43b0783a31",
+            "20b8077619b6348baed9686e4155bd5544ed9bbd",
+            "20b8077619b6348baed9686e4155bd5544ed9bbd"
+                .replace("20b8", "20b9")
+                .as_str(),
+        ])
+    }
+
+    #[test]
+    fn extraction_splits_forms_and_ignores_sha256() {
+        let run = Regex::new(RUN_RE).unwrap();
+        let text = "sealed ff107c069e2626625678428533acaa43b0783a31 and short 20b8077; \
+                    hash 提交abc1234def完成; sha256 0000000000000000000000000000000000000000000000000000000000000000 \
+                    date 20261216 here";
+        let tokens = extract_tokens(text, &run);
+        let forms: Vec<&str> = tokens.iter().map(|t| t.form).collect();
+        assert_eq!(
+            forms,
+            vec!["long", "short", "short", "short"],
+            "sha256 run excluded, date kept as short candidate"
+        );
+        assert!(tokens.iter().any(|t| t.token == "abc1234def"));
+    }
+
+    #[test]
+    fn resolution_requires_unique_known_prefix() {
+        let v = vocab();
+        assert!(v.contains("ff107c069e2626625678428533acaa43b0783a31"));
+        assert!(!v.contains("0000000000000000000000000000000000000000"));
+        assert_eq!(
+            v.resolve_short("20b8077").as_deref(),
+            Some("20b8077619b6348baed9686e4155bd5544ed9bbd")
+        );
+        assert_eq!(
+            v.resolve_short("ff107c0").as_deref(),
+            Some("ff107c069e2626625678428533acaa43b0783a31")
+        );
+        // Unknown prefix and ambiguous prefix both resolve to None.
+        assert_eq!(v.resolve_short("2026121"), None);
+        assert_eq!(v.resolve_short("deadbee"), None);
+        let dup = CommitVocab::from_shas(&[
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+        ]);
+        assert_eq!(dup.resolve_short("aaaaaaaa"), None);
+    }
+
+    #[test]
+    fn url_kind_detected_after_commit_slash() {
+        let run = Regex::new(RUN_RE).unwrap();
+        let tokens = extract_tokens(
+            "see https://github.com/o/r/commit/20b8077619b6348baed9686e4155bd5544ed9bbd thanks",
+            &run,
+        );
+        assert_eq!(tokens.len(), 1);
+        assert!(tokens[0].url);
+    }
+
+    #[test]
+    fn scan_reads_parts_from_shards() {
+        let dir = tempfile::tempdir().unwrap();
+        let shards = dir.path().join("atrain/shards/aa");
+        std::fs::create_dir_all(&shards).unwrap();
+        let lines = [
+            json!({"v": 1, "id": "m-1", "session_id": "s-1", "role": "user", "timestamp": 100}),
+            json!({"v": 1, "id": "p-1", "message_id": "m-1", "session_id": "s-1", "kind": "text",
+                   "text": "committed 20b8077 and nothing else"}),
+            json!({"v": 1, "id": "p-2", "message_id": "m-2", "session_id": "s-1", "kind": "text",
+                   "text": "no hashes here"}),
+        ];
+        let raw: String = lines
+            .iter()
+            .map(|l| serde_json::to_string(l).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n";
+        std::fs::write(
+            shards.join("shard-1.jsonl.zst"),
+            zstd::bulk::compress(raw.as_bytes(), 3).unwrap(),
+        )
+        .unwrap();
+        let found = scan_shards(dir.path(), &vocab()).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].message_id, "m-1");
+        assert_eq!(found[0].ts, Some(100));
+        assert_eq!(found[0].mentions.len(), 1);
+        assert_eq!(
+            found[0].mentions[0].sha.as_deref(),
+            Some("20b8077619b6348baed9686e4155bd5544ed9bbd")
+        );
+    }
+
+    #[test]
+    fn run_errors_without_sealed_shards() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        let err = run(dir.path(), None).unwrap_err();
+        assert!(err.to_string().contains("no sealed shards"));
+    }
+
+    #[test]
+    fn run_writes_both_maps() {
+        let dir = tempfile::tempdir().unwrap();
+        // Minimal git repo so from_git works.
+        let git = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(dir.path())
+                .output()
+                .unwrap()
+        };
+        git(&["init", "-q"]);
+        git(&["config", "user.email", "t@t.t"]);
+        git(&["config", "user.name", "t"]);
+        std::fs::write(dir.path().join("f.txt"), b"x").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "init"]);
+        let sha = String::from_utf8_lossy(
+            &std::process::Command::new("git")
+                .args(["rev-parse", "HEAD"])
+                .current_dir(dir.path())
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .trim()
+        .to_string();
+        let shards = dir.path().join("atrain/shards/aa");
+        std::fs::create_dir_all(&shards).unwrap();
+        let raw = format!(
+            "{{\"v\":1,\"id\":\"m-1\",\"session_id\":\"s-1\",\"role\":\"user\",\"timestamp\":100}}\n\
+             {{\"v\":1,\"id\":\"p-1\",\"message_id\":\"m-1\",\"session_id\":\"s-1\",\"kind\":\"text\",\"text\":\"done in {sha}\"}}\n"
+        );
+        std::fs::write(
+            shards.join("shard-1.jsonl.zst"),
+            zstd::bulk::compress(raw.as_bytes(), 3).unwrap(),
+        )
+        .unwrap();
+        let report = run(dir.path(), None).unwrap();
+        assert_eq!(report.messages, 1);
+        assert_eq!(report.commits, 1);
+        assert_eq!(report.mentions, 1);
+        let msgs = std::fs::read_to_string(dir.path().join("atrain/links/messages.jsonl")).unwrap();
+        assert!(msgs.contains("\"m-1\""));
+        let commits =
+            std::fs::read_to_string(dir.path().join("atrain/links/commits.jsonl")).unwrap();
+        assert!(commits.contains(&sha));
+        assert!(commits.contains("\"m-1\""));
+    }
+}

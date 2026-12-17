@@ -85,6 +85,9 @@ enum Command {
         /// Plan only; write nothing.
         #[arg(long)]
         dry_run: bool,
+        /// Skip the automatic mention-map regeneration after sealing.
+        #[arg(long)]
+        no_links: bool,
         /// Prefix shards as this committer (8-char hash). Default: the
         /// current git user.
         #[arg(long, value_name = "HASH")]
@@ -99,6 +102,13 @@ enum Command {
     },
     /// Report staged vs sealed state, catalogs, and query DB health.
     Status,
+    /// Map commit hashes mentioned in conversation text to message ids.
+    Links {
+        /// Output directory for the generated maps, relative to the repo root
+        /// (default `atrain/links`).
+        #[arg(long)]
+        out: Option<String>,
+    },
     /// Check repo-local state, manifest/catalog drift, and shard integrity.
     Doctor {
         /// Apply safe repairs (create missing local state).
@@ -336,6 +346,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Seal { .. } => "seal",
         Command::Compact { .. } => "compact",
         Command::Status => "status",
+        Command::Links { .. } => "links",
         Command::Doctor { .. } => "doctor",
         Command::Commit { .. } => "commit",
         Command::Git { action } => match action {
@@ -411,18 +422,20 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
         Command::Seal {
             max_sessions,
             dry_run,
+            no_links,
             author_hash,
         } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::seal(
+            let (data, warnings) = commands::seal(
                 &repo,
                 *max_sessions,
                 *dry_run,
+                *no_links,
                 author_hash.as_deref(),
                 cli.quiet,
                 cli.json,
             )?;
-            emit(cli, label, data, vec![]);
+            emit(cli, label, data, warnings);
             Ok(())
         }
         Command::Compact { dry_run } => {
@@ -435,6 +448,12 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::status(&repo, cli.json)?;
             emit(cli, label, data, vec![]);
+            Ok(())
+        }
+        Command::Links { out } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            let (data, warnings) = commands::links(&repo, out.as_deref(), cli.quiet, cli.json)?;
+            emit(cli, label, data, warnings);
             Ok(())
         }
         Command::Doctor { fix } => {

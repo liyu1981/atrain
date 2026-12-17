@@ -166,7 +166,7 @@ sync server and no real-time multi-writer merge.</p>
 <tr>
 <td><code>atrain commit</code></td>
 <td>The LFS-aware archive commit: installs the git-lfs repo config
-(idempotent), runs preflight, stages pending shards/catalogs/<code>.gitattributes</code>,
+(idempotent), runs preflight, stages pending shards/catalogs, the generated <code>atrain/links</code> maps, and <code>.gitattributes</code>,
 and commits. With <code>-m</code> the message is used; without it, git opens the
 editor. Nothing pending ⇒ no commit.</td>
 </tr>

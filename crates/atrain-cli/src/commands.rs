@@ -835,10 +835,11 @@ pub fn seal(
     repo: &Repo,
     max_sessions: Option<usize>,
     dry_run: bool,
+    no_links: bool,
     author_hash: Option<&str>,
     quiet: bool,
     json_mode: bool,
-) -> Result<Value> {
+) -> Result<(Value, Vec<String>)> {
     let acting = resolve_acting_committer(repo, author_hash)?;
     let mut progress = crate::progress::stderr_progress(quiet, json_mode);
     let report: SealReport = seal::seal_staged_with_progress(
@@ -862,12 +863,16 @@ pub fn seal(
                 println!("nothing to seal");
             }
         }
-        return Ok(json!({
-            "sealed": 0,
-            "sessions": 0,
-            "duplicates": report.duplicate_sessions,
-            "dry_run": false
-        }));
+        return Ok((
+            json!({
+                "sealed": 0,
+                "sessions": 0,
+                "duplicates": report.duplicate_sessions,
+                "dry_run": false,
+                "links": Value::Null
+            }),
+            Vec::new(),
+        ));
     }
     if !quiet && !json_mode {
         for w in &report.shards {
@@ -894,7 +899,25 @@ pub fn seal(
         }
         println!();
     }
-    Ok(json!({
+    // Automatic mention-map regeneration after sealing (unless --no-links).
+    let mut links_value = Value::Null;
+    let mut warnings = Vec::new();
+    if !no_links && !dry_run && !report.shards.is_empty() {
+        match atrain_core::links::run_if_sealed(&repo.root, None) {
+            Ok(Some(r)) => {
+                if !quiet && !json_mode {
+                    println!(
+                        "links: {} mentioning message(s), {} commit(s), {} validated mention(s) -> {}",
+                        r.messages, r.commits, r.mentions, r.out_dir
+                    );
+                }
+                links_value = serde_json::to_value(&r)?;
+            }
+            Ok(None) => {}
+            Err(e) => warnings.push(format!("links skipped: {e}")),
+        }
+    }
+    let mut data = json!({
         "sealed": if dry_run { 0 } else { report.shards.len() },
         "sessions": report.sessions_sealed,
         "duplicates": report.duplicate_sessions,
@@ -908,7 +931,9 @@ pub fn seal(
             "file_sha256": w.file_sha256,
             "logical_sha256": w.logical_sha256,
         })).collect::<Vec<_>>(),
-    }))
+    });
+    data["links"] = links_value;
+    Ok((data, warnings))
 }
 
 pub fn compact(repo: &Repo, dry_run: bool, quiet: bool, json_mode: bool) -> Result<Value> {
@@ -981,6 +1006,25 @@ pub fn status(repo: &Repo, json_mode: bool) -> Result<Value> {
         }
     }
     Ok(data)
+}
+
+/// Generate the commit ↔ conversation mention map (approach M in
+/// doc/commit-session-link-research.md): links/messages.jsonl + links/commits.jsonl.
+pub fn links(
+    repo: &Repo,
+    out: Option<&str>,
+    quiet: bool,
+    json_mode: bool,
+) -> Result<(Value, Vec<String>)> {
+    let report = atrain_core::links::run(&repo.root, out)?;
+    let data = serde_json::to_value(&report)?;
+    if !quiet && !json_mode {
+        println!(
+            "links: {} mentioning message(s), {} commit(s), {} validated mention(s) -> {}",
+            report.messages, report.commits, report.mentions, report.out_dir
+        );
+    }
+    Ok((data, vec![]))
 }
 
 pub fn doctor(

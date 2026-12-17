@@ -1,6 +1,7 @@
 # Conversation ↔ commit link research (rev 2)
 
-Status: **research only** (no code). Rev 1 proposed a shard-structural anchor;
+Status: approach M **implemented** (`atrain links`, `crates/atrain-core/src/links.rs`);
+maker model still research-only. Rev 1 proposed a shard-structural anchor;
 the owner rejected it and restated the goal. Rev 2.1 clarifies scope: **normal
 git commits are the first-class citizens**; atrain seal commits are ordinary
 commits in this model, not a special case. Rev 3 adds the owner's alternative:
@@ -195,6 +196,28 @@ stays in the maker-model layer on top.
 - Alternative placement: flat root files (`mention-messages.jsonl`,
   `mention-commits.jsonl`). A `links/` directory keeps the root clean and has
   room for future link kinds. Recommended: `links/`.
+
+### Implementation status (rev 3.1)
+
+- `crates/atrain-core/src/links.rs`: `CommitVocab` (git rev-list + range
+  queries), `extract_tokens` (maximal hex runs), `scan_shards`, `run`; CLI
+  `atrain links [--json] [--out <dir>]` writes `links/messages.jsonl` +
+  `links/commits.jsonl`. Unit tests cover form splitting, sha256 exclusion,
+  CJK-adjacent matches, unique/ambiguous prefix resolution, shard scan, and
+  the writer.
+- **Deviation from the regexes above**: the Rust `regex` crate has no
+  look-around, so extraction matches maximal hex runs (`[0-9a-fA-F]{7,}`) and
+  classifies by run length (40 = long, 7–12 = short, else dropped). The run
+  *is* the boundary, so CJK-adjacency and sha256 exclusion behave exactly as
+  specified.
+- **v1 rescans every shard per run**; the per-session incremental cache stays
+  a follow-up (archive is small enough today).
+- Measured on this repo: 496 mentioning messages, 197 commits, 1597 validated
+  mentions; duplicate tokens within one message are kept per occurrence.
+- **Rev 3.2 automation**: `atrain seal` regenerates the map after sealing
+  (skippable with `--no-links`; the TUI seal action does the same, best
+  effort with a "links skipped" note), and `atrain commit` stages
+  `atrain/links/` alongside shards/catalogs when present.
 
 ## Output form and placement
 

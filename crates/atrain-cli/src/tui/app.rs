@@ -980,17 +980,25 @@ fn execute_action(
             })
             .map_err(|e| format!("stage failed: {e}")),
         ConfirmAction::Seal => {
-            atrain_core::seal::seal_staged_with_progress(repo, None, false, sink, None)
-                .map(|report| {
-                    format!(
-                        "sealed {} session(s) into {} shard(s): {} -> {} bytes",
-                        report.sessions_sealed,
-                        report.shards.len(),
-                        report.uncompressed_bytes,
-                        report.compressed_bytes
-                    )
-                })
-                .map_err(|e| format!("seal failed: {e}"))
+            let report = atrain_core::seal::seal_staged_with_progress(repo, None, false, sink, None)
+                .map_err(|e| format!("seal failed: {e}"))?;
+            let mut msg = format!(
+                "sealed {} session(s) into {} shard(s): {} -> {} bytes",
+                report.sessions_sealed,
+                report.shards.len(),
+                report.uncompressed_bytes,
+                report.compressed_bytes
+            );
+            // Mention-map regeneration mirrors `atrain seal` (auto, best effort).
+            match atrain_core::links::run_if_sealed(&repo.root, None) {
+                Ok(Some(r)) => msg.push_str(&format!(
+                    "; links: {} message(s) -> {} commit(s)",
+                    r.messages, r.commits
+                )),
+                Ok(None) => {}
+                Err(e) => msg.push_str(&format!("; links skipped: {e}")),
+            }
+            Ok(msg)
         }
         ConfirmAction::DoctorFix => atrain_core::doctor::run(repo, true)
             .map(|report| {

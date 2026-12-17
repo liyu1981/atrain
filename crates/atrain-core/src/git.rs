@@ -140,6 +140,12 @@ pub fn git_commit_cmd(repo: &Repo, message: Option<&str>) -> Result<CommitReport
     if media_dir.is_dir() {
         push_staged(&mut to_add, repo_path(repo, &media_dir)?);
     }
+    // Generated mention maps (atrain links): derived archive artifacts that
+    // ship with the archive so viewers can read them without regenerating.
+    let links_dir = repo.root.join("atrain").join("links");
+    if links_dir.is_dir() {
+        push_staged(&mut to_add, repo_path(repo, &links_dir)?);
+    }
     let gitattributes = repo.root.join(".gitattributes");
     if gitattributes.exists() {
         push_staged(&mut to_add, ".gitattributes".into());
