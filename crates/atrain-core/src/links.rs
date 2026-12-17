@@ -381,12 +381,37 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
     })
 }
 
-/// Loaded mention maps for UI consumers: forward (message -> mentions) and
-/// reverse (commit -> message ids).
+/// Loaded mention maps for UI consumers: forward (message -> mentions),
+/// reverse (commit -> message ids), plus commit subjects from git.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LinksData {
     pub by_message: BTreeMap<String, Vec<Mention>>,
     pub by_commit: BTreeMap<String, Vec<String>>,
+    /// Commit sha -> subject line (one `git log` pass; empty off-git).
+    pub subjects: BTreeMap<String, String>,
+}
+
+/// Commit subjects for the whole repo in one `git log` pass
+/// (`%H %x1f %s`); missing/non-git repos yield an empty map.
+pub fn commit_subjects(repo: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let Ok(output) = std::process::Command::new("git")
+        .args(["log", "--all", "--format=%H%x1f%s"])
+        .current_dir(repo)
+        .output()
+    else {
+        return out;
+    };
+    if !output.status.success() {
+        return out;
+    }
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let Some((sha, subject)) = line.split_once('\x1f') else {
+            continue;
+        };
+        out.insert(sha.to_string(), subject.to_string());
+    }
+    out
 }
 
 /// Load `atrain/links/{messages,commits}.jsonl`. Missing or malformed lines
@@ -459,6 +484,7 @@ pub fn load(repo: &Path) -> LinksData {
             }
         }
     }
+    data.subjects = commit_subjects(repo);
     data
 }
 

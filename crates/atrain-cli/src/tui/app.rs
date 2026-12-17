@@ -234,20 +234,30 @@ impl App {
         View::TABS[((((idx + delta) % n) + n) % n) as usize]
     }
 
+    /// Open the query DB connection on first use (any view may need it:
+    /// sessions, search, and the links tab all read through it).
+    pub fn ensure_query_conn(&mut self) -> Result<(), String> {
+        if self.query_conn.is_some() {
+            return Ok(());
+        }
+        let Some(repo) = self.repo.clone() else {
+            return Err("no repo open".to_string());
+        };
+        match atrain_core::query::QueryDb::connect(&repo) {
+            Ok(conn) => {
+                self.query_conn = Some(conn);
+                Ok(())
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
     /// Re-run the sessions listing (SQL filter/sort/page), connecting the
     /// query DB on first use.
     pub fn reload_sessions(&mut self) {
-        if self.query_conn.is_none() {
-            let Some(repo) = self.repo.clone() else {
-                return;
-            };
-            match atrain_core::query::QueryDb::connect(&repo) {
-                Ok(conn) => self.query_conn = Some(conn),
-                Err(e) => {
-                    self.sessions.error = Some(e.to_string());
-                    return;
-                }
-            }
+        if let Err(e) = self.ensure_query_conn() {
+            self.sessions.error = Some(e);
+            return;
         }
         if let Some(conn) = self.query_conn.as_ref() {
             // Staged sessions ride along with the DB listing; the staging
@@ -827,6 +837,10 @@ impl App {
             self.status = "no linked commits".into();
             return;
         };
+        if let Err(e) = self.ensure_query_conn() {
+            self.status = format!("query db unavailable: {e}");
+            return;
+        }
         let Some(conn) = self.query_conn.as_ref() else {
             self.status = "query db unavailable".into();
             return;
@@ -1321,6 +1335,7 @@ mod tests {
         app.links = atrain_core::links::LinksData {
             by_message,
             by_commit,
+            subjects: std::collections::BTreeMap::new(),
         };
         assert!(app.on_key(key(KeyCode::Char('l'))));
         assert_eq!(app.view, View::Links);
@@ -1330,6 +1345,34 @@ mod tests {
         app.on_key(key(KeyCode::Enter));
         assert!(app.detail.is_none());
         assert!(app.status.contains("query db unavailable"));
+    }
+
+    #[test]
+    fn links_enter_connects_query_db_on_first_use() {
+        // Regression: entering the Links tab without visiting Sessions used
+        // to leave the query connection unopened ("query db unavailable").
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(
+            dir.path().join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n",
+        )
+        .unwrap();
+        let mut app = App::new();
+        app.open_repo(dir.path().to_path_buf());
+        app.goto(View::Links);
+        let mut by_commit = std::collections::BTreeMap::new();
+        by_commit.insert("a".repeat(40), vec!["m-1".to_string()]);
+        app.links = atrain_core::links::LinksData {
+            by_message: std::collections::BTreeMap::new(),
+            by_commit,
+            subjects: std::collections::BTreeMap::new(),
+        };
+        app.on_key(key(KeyCode::Enter));
+        // Connection opened on first use; the message is simply not sealed.
+        assert!(app.query_conn.is_some());
+        assert!(app.detail.is_none());
+        assert!(app.status.contains("not sealed"), "{}", app.status);
     }
 
     #[test]

@@ -1482,11 +1482,14 @@ fn render_links(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let right_w = cols[1].width as usize;
     let right_lines = match entries.get(app.links_sel) {
         Some((sha, ids)) => {
-            let mut v = vec![
-                Line::from(truncate(&format!("sha: {sha}"), right_w)),
-                Line::from(format!("messages: {}", ids.len())),
-                Line::from(""),
-            ];
+            let mut v = vec![Line::from(truncate(&format!("sha: {sha}"), right_w))];
+            if let Some(subject) = app.links.subjects.get(sha.as_str())
+                && !subject.is_empty()
+            {
+                v.push(Line::from(truncate(&format!("title: {subject}"), right_w)));
+            }
+            v.push(Line::from(format!("messages: {}", ids.len())));
+            v.push(Line::from(""));
             for id in ids.iter().take(6) {
                 v.push(Line::from(truncate(&format!("  {id}"), right_w)));
             }
@@ -2054,14 +2057,22 @@ mod tests {
         // Links tab: commit list left, commit detail right. goto() reloads
         // the maps from the repo first, so seed them afterwards.
         app.goto(View::Links);
+        let mut subjects = std::collections::BTreeMap::new();
+        subjects.insert(
+            "ff107c069e2626625678428533acaa43b0783a31".to_string(),
+            "feat: example subject".to_string(),
+        );
         app.links = atrain_core::links::LinksData {
             by_message,
             by_commit,
+            subjects,
         };
         let buf = render_app(&app, true);
         let text = rows_text(&buf, 0..24);
         assert!(text.contains("commits (1)"), "{text}");
         assert!(text.contains("ff107c0"));
+        // The commit subject renders in the right panel only.
+        assert!(text.contains("title: feat: example subject"), "{text}");
 
         // Drawer over a mentioning message: bottom card lists the commit.
         app.detail = Some(manual_detail());
