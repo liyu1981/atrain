@@ -363,11 +363,18 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
         }
     }
     let commit_count = reverse.len();
+    // Subjects ride along so a single commits.jsonl download gives viewers
+    // (and the web graph) a glanceable title without a git round-trip.
+    let subjects = commit_subjects(repo);
     let mut reverse_text = String::new();
     for (sha, mut ids) in reverse {
         ids.sort();
         ids.dedup();
-        let line = json!({ "sha": sha, "messages": ids });
+        let line = json!({
+            "sha": sha,
+            "subject": subjects.get(&sha).cloned().unwrap_or_default(),
+            "messages": ids,
+        });
         reverse_text.push_str(&serde_json::to_string(&line)?);
         reverse_text.push('\n');
     }
@@ -458,6 +465,7 @@ pub fn load(repo: &Path) -> LinksData {
             }
         }
     }
+    let mut file_subjects: BTreeMap<String, String> = BTreeMap::new();
     if let Ok(text) = std::fs::read_to_string(links_dir.join("commits.jsonl")) {
         for line in text.lines() {
             if line.trim().is_empty() {
@@ -482,9 +490,20 @@ pub fn load(repo: &Path) -> LinksData {
             if !ids.is_empty() {
                 data.by_commit.insert(sha.to_string(), ids);
             }
+            if let Some(subject) = v.get("subject").and_then(Value::as_str)
+                && !subject.is_empty()
+            {
+                file_subjects.insert(sha.to_string(), subject.to_string());
+            }
         }
     }
-    data.subjects = commit_subjects(repo);
+    // Prefer the subjects embedded in commits.jsonl (keeps one download
+    // self-contained for viewers); older map files fall back to a git pass.
+    data.subjects = if file_subjects.is_empty() {
+        commit_subjects(repo)
+    } else {
+        file_subjects
+    };
     data
 }
 

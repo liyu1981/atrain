@@ -191,11 +191,14 @@ stays in the maker-model layer on top.
 
 - `links/messages.jsonl`: one line per mentioning message:
   `{message_id, session_id, ts, mentions: [{token, form, resolved, sha?, kind}]}`
-- `links/commits.jsonl`: reverse: `{sha, messages: [message_id, …]}`
+- `links/commits.jsonl`: reverse: `{sha, subject, messages: [message_id, …]}`.
+  The commit subject rides along so a viewer (web graph included) gets a
+  glanceable title from one file download, with no git round-trip.
 - Both generated and committed; regenerated incrementally.
 - Alternative placement: flat root files (`mention-messages.jsonl`,
   `mention-commits.jsonl`). A `links/` directory keeps the root clean and has
-  room for future link kinds. Recommended: `links/`.
+  room for future link kinds. Recommended: `links/` (rev 3.1 places it under
+  the repo's atrain folder: `atrain/links/`).
 
 ### Implementation status (rev 3.1)
 
