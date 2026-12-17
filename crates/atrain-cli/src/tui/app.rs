@@ -106,6 +106,13 @@ pub struct App {
     pub actions: ActionsState,
     /// Stats/budget snapshot (P5-7), same source as `atrain stats --json`.
     pub stats_snapshot: Option<StatsSnapshot>,
+    /// Committer rollup rows (author hash → sessions/messages), refreshed
+    /// with the stats snapshot; only registered authors are displayed.
+    pub committer_rows: Vec<atrain_core::listing::CommitterRow>,
+    /// Registered committers: hash → display label (name <email> (hash7)).
+    pub committer_labels: std::collections::BTreeMap<String, String>,
+    /// Registered committer hashes in manifest order (filter cycles).
+    pub committer_hashes: Vec<String>,
     /// Mention maps loaded from `atrain/links` (Commits tab + drawer card).
     pub links: atrain_core::links::LinksData,
     /// Selected commit index in the Commits tab list.
@@ -191,6 +198,9 @@ impl App {
             search: SearchState::default(),
             actions: ActionsState::default(),
             stats_snapshot: None,
+            committer_rows: Vec::new(),
+            committer_labels: Default::default(),
+            committer_hashes: Vec::new(),
             links: atrain_core::links::LinksData::default(),
             links_sel: 0,
             maintenance: MaintenanceState::default(),
@@ -281,6 +291,33 @@ impl App {
         match Repo::resolve(Some(&root)) {
             Ok(repo) => {
                 self.repo_root = root;
+                // Registered committers drive every committer filter cycle
+                // and the by-committer stats card (strictly registered-only).
+                self.committer_hashes = repo
+                    .manifest
+                    .authors
+                    .iter()
+                    .map(|a| a.hash.clone())
+                    .filter(|h| !h.is_empty())
+                    .collect();
+                self.sessions.authors = self.committer_hashes.clone();
+                self.committer_labels = repo
+                    .manifest
+                    .authors
+                    .iter()
+                    .filter(|a| !a.hash.is_empty())
+                    .map(|a| {
+                        (
+                            a.hash.clone(),
+                            format!(
+                                "{} <{}> ({})",
+                                a.name,
+                                a.email,
+                                crate::tui::util::hash7(&a.hash)
+                            ),
+                        )
+                    })
+                    .collect();
                 self.repo = Some(repo);
                 self.status = format!("repo: {}", self.repo_root.display());
                 self.refresh();
@@ -573,6 +610,10 @@ impl App {
             if let Ok(snap) = atrain_core::status::stats_snapshot(repo) {
                 self.stats_snapshot = Some(snap);
             }
+            if let Some(conn) = self.query_conn.as_ref() {
+                self.committer_rows =
+                    atrain_core::listing::committer_rollup(conn).unwrap_or_default();
+            }
         }
     }
 
@@ -588,6 +629,14 @@ impl App {
         if self.repo.is_some() && self.status_snapshot.is_none() {
             self.refresh();
         }
+    }
+
+    /// Display label for a committer hash: `name <email> (hash7)`.
+    pub fn committer_label(&self, hash: &str) -> String {
+        self.committer_labels
+            .get(hash)
+            .cloned()
+            .unwrap_or_else(|| crate::tui::util::hash7(hash))
     }
 
     /// Run the search query against the query layer.
@@ -644,15 +693,21 @@ impl App {
                     % crate::tui::search::FILTER_FIELDS.len();
             }
             KeyCode::Right => {
-                self.search
-                    .filters
-                    .cycle(self.search.focus, &self.search.options, 1);
+                self.search.filters.cycle(
+                    self.search.focus,
+                    &self.search.options,
+                    &self.committer_hashes,
+                    1,
+                );
                 self.run_search();
             }
             KeyCode::Left => {
-                self.search
-                    .filters
-                    .cycle(self.search.focus, &self.search.options, -1);
+                self.search.filters.cycle(
+                    self.search.focus,
+                    &self.search.options,
+                    &self.committer_hashes,
+                    -1,
+                );
                 self.run_search();
             }
             KeyCode::Enter => {
@@ -1072,6 +1127,10 @@ impl App {
             }
             KeyCode::Char('c') if !key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.sessions.cycle_source();
+                self.reload_sessions();
+            }
+            KeyCode::Char('a') => {
+                self.sessions.cycle_author();
                 self.reload_sessions();
             }
             KeyCode::Enter => {

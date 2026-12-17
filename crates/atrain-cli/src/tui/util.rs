@@ -14,6 +14,11 @@ pub fn now_hhmm() -> String {
 }
 
 /// Truncate `s` to `width` columns, appending an ellipsis when cut.
+/// First seven characters of a content hash (short display form).
+pub fn hash7(hash: &str) -> String {
+    hash.chars().take(7).collect()
+}
+
 pub fn truncate(s: &str, width: usize) -> String {
     if width == 0 {
         return String::new();

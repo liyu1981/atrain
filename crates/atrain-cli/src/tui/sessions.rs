@@ -41,6 +41,11 @@ pub struct SessionsState {
     pub selected: usize,
     /// Source filter cycle: None = all, then every known source kind.
     pub source_cycle: usize,
+    /// Registered author hashes (manifest order); the committer cycle
+    /// indexes into this list, 0 = all.
+    pub authors: Vec<String>,
+    /// Committer filter cycle: 0 = all, then one registered author each.
+    pub author_cycle: usize,
     pub error: Option<String>,
 }
 
@@ -56,6 +61,8 @@ impl Default for SessionsState {
             inputting: false,
             selected: 0,
             source_cycle: 0,
+            authors: Vec::new(),
+            author_cycle: 0,
             error: None,
         }
     }
@@ -105,6 +112,14 @@ impl SessionsState {
             0 => None,
             i => Some(SOURCES[(i - 1) % SOURCES.len()].to_string()),
         };
+        self.filter.author = if self.authors.is_empty() {
+            None
+        } else {
+            match self.author_cycle {
+                0 => None,
+                i => Some(self.authors[(i - 1) % self.authors.len()].clone()),
+            }
+        };
         let req = atrain_core::listing::ListRequest {
             filter: self.filter.clone(),
             sort: self.sort,
@@ -113,12 +128,19 @@ impl SessionsState {
         };
         match atrain_core::listing::list_sessions(conn, &req) {
             Ok(mut rows) => {
-                let staged_rows: Vec<SessionRow> = store
-                    .map(|s| atrain_core::listing::staged_session_rows(s).unwrap_or_default())
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter(|r| atrain_core::listing::row_matches_filter(r, &self.filter))
-                    .collect();
+                // Staged sessions carry no committer attribution (the author
+                // hash comes from the shard path at seal time), so a committer
+                // filter excludes them rather than guessing.
+                let staged_rows: Vec<SessionRow> = if self.filter.author.is_some() {
+                    Vec::new()
+                } else {
+                    store
+                        .map(|s| atrain_core::listing::staged_session_rows(s).unwrap_or_default())
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|r| atrain_core::listing::row_matches_filter(r, &self.filter))
+                        .collect()
+                };
                 self.total = atrain_core::listing::count_sessions(conn, &self.filter)
                     .unwrap_or(rows.len() as u64)
                     + staged_rows.len() as u64;
@@ -167,6 +189,17 @@ impl SessionsState {
 
     pub fn cycle_source(&mut self) {
         self.source_cycle = (self.source_cycle + 1) % (SOURCES.len() + 1);
+        self.offset = 0;
+        self.selected = 0;
+    }
+
+    /// Cycle the committer filter through the registered authors; no-op
+    /// while no authors are registered.
+    pub fn cycle_author(&mut self) {
+        if self.authors.is_empty() {
+            return;
+        }
+        self.author_cycle = (self.author_cycle + 1) % (self.authors.len() + 1);
         self.offset = 0;
         self.selected = 0;
     }
@@ -310,6 +343,17 @@ mod tests {
         }
         st.cycle_source(); // wraps to all
         assert_eq!(st.source_cycle, 0);
+        // The committer cycle is a no-op until authors are registered, then
+        // wraps through all → authors → all.
+        st.cycle_author();
+        assert_eq!(st.author_cycle, 0);
+        st.authors = vec!["aaaaaaaa".into(), "bbbbbbbb".into()];
+        st.cycle_author();
+        assert_eq!(st.author_cycle, 1);
+        st.cycle_author();
+        assert_eq!(st.author_cycle, 2);
+        st.cycle_author();
+        assert_eq!(st.author_cycle, 0);
     }
 
     #[test]

@@ -960,6 +960,11 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         0 => "all".to_string(),
         i => super::sessions::SOURCES[(i - 1) % super::sessions::SOURCES.len()].to_string(),
     };
+    let comm = if st.authors.is_empty() || st.author_cycle == 0 {
+        "all".to_string()
+    } else {
+        app.committer_label(&st.authors[(st.author_cycle - 1) % st.authors.len()])
+    };
     // While editing, the cursor sits inside the quotes, at the text end
     // (`filter: "fo▏"`), not after the closing quote.
     let filter = if st.inputting {
@@ -968,12 +973,12 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         format!("{:?}", st.input)
     };
     let toolbar = Line::from(format!(
-        "source: {src} [c] · sort: {:?} [o] · filter: {filter} [/] · page {} of {} [n/p]",
-        st.sort,
+        "page {} of {} [n/p] · source: {src} [c] · committer: {comm} [a] · sort: {:?} [o] · filter: {filter} [/]",
         st.offset / crate::tui::sessions::PAGE_SIZE as u64 + 1,
         (st.total as usize)
             .div_ceil(crate::tui::sessions::PAGE_SIZE)
             .max(1),
+        st.sort,
     ));
     card_lines(
         frame,
@@ -1581,7 +1586,14 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         .iter()
         .enumerate()
         .map(|(i, f)| {
-            let label = format!("{}:{}", f, st.filters.value(i).unwrap_or("all"));
+            let raw = st.filters.value(i);
+            let shown = if *f == "committer" {
+                raw.map(|h| app.committer_label(h))
+                    .unwrap_or_else(|| "all".to_string())
+            } else {
+                raw.unwrap_or("all").to_string()
+            };
+            let label = format!("{}:{shown}", f);
             if i == st.focus {
                 format!("[{label}]")
             } else {
@@ -1796,7 +1808,7 @@ fn render_stats(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     };
     let cols2 = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Ratio(1, 2); 2])
+        .constraints([Constraint::Ratio(1, 3); 3])
         .split(rows[1]);
 
     // by_source/by_model rollups are `{"sessions": [row…], "messages":
@@ -1880,7 +1892,36 @@ fn render_stats(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             ));
         }
     }
-    card_lines(frame, cols2[1], "tools & activity", right, false, no_color);
+    // By-committer card: strictly registered authors only; unregistered
+    // shard hashes are excluded and `atrain doctor` warns about them.
+    let committer = match &app.repo {
+        None => vec![meta("(no repo)".to_string(), no_color)],
+        Some(repo) if !repo.manifest.authors.iter().any(|a| !a.hash.is_empty()) => {
+            vec![meta("(no registered committers)".to_string(), no_color)]
+        }
+        Some(repo) => repo
+            .manifest
+            .authors
+            .iter()
+            .filter(|a| !a.hash.is_empty())
+            .map(|a| {
+                let row = app.committer_rows.iter().find(|r| r.hash == a.hash);
+                meta(
+                    format!(
+                        "{} <{}> ({}): {} session(s), {} message(s)",
+                        a.name,
+                        a.email,
+                        crate::tui::util::hash7(&a.hash),
+                        row.map(|r| r.sessions).unwrap_or(0),
+                        row.map(|r| r.messages).unwrap_or(0)
+                    ),
+                    no_color,
+                )
+            })
+            .collect(),
+    };
+    card_lines(frame, cols2[1], "by committer", committer, false, no_color);
+    card_lines(frame, cols2[2], "tools & activity", right, false, no_color);
 }
 
 /// The last operation's result as a centered popup dialog. Any key or
@@ -2596,6 +2637,7 @@ mod tests {
         let buf = terminal.backend().buffer().clone();
         let body = rows_text(&buf, 3..22);
         assert!(body.contains("by source:"), "{body}");
+        assert!(body.contains("by committer"), "{body}");
         // Source rows merge the sessions/messages lists per key.
         assert!(body.contains("pi: 2 session(s), 10 message(s)"), "{body}");
         assert!(body.contains("by model:"), "{body}");

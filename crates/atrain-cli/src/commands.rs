@@ -1382,6 +1382,7 @@ pub fn ls(repo: &Repo, args: LsArgs, json_mode: bool) -> Result<Value> {
         project_id: args.project,
         model_id: args.model,
         model_provider: None,
+        author: None,
         since: args.since,
         until: args.until,
         title_contains: args.title,

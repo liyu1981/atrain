@@ -56,19 +56,30 @@ fn search_filter_focus_and_cycle() {
         source_kind: vec!["pi".into(), "pig".into()],
         ..Default::default()
     };
-    // Tab moves the focus brackets across the six filter fields.
+    app.committer_hashes = vec!["aaaaaaaa".into(), "bbbbbbbb".into()];
+    // Tab moves the focus brackets across the seven filter fields.
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.search.focus, 1);
     press(&mut app, KeyCode::BackTab);
     press(&mut app, KeyCode::BackTab);
-    assert_eq!(app.search.focus, 5);
+    assert_eq!(app.search.focus, 6);
     // Left/Right cycle the focused field's value, wrapping through "all".
     press(&mut app, KeyCode::Char('3'));
     assert_eq!(app.view, View::Commits);
     app.view = View::Search;
     app.search.inputting = false;
+    // The committer field cycles the registered authors.
     press(&mut app, KeyCode::Right);
-    assert_eq!(app.search.filters.value(5), None); // kind has no options
+    assert_eq!(app.search.filters.value(6), Some("aaaaaaaa"));
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.search.filters.value(6), Some("bbbbbbbb"));
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.search.filters.value(6), None);
+    // kind has no distinct values, so it stays on "all".
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.search.focus, 5);
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.search.filters.value(5), None);
     press(&mut app, KeyCode::BackTab);
     press(&mut app, KeyCode::BackTab);
     press(&mut app, KeyCode::BackTab);

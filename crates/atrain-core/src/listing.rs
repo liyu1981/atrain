@@ -78,6 +78,10 @@ pub struct SessionFilter {
     pub model_id: Option<String>,
     /// Exact model provider.
     pub model_provider: Option<String>,
+    /// Exact committer: author hash from the shard path (a registered
+    /// `[[authors]]` entry). Staged sessions carry no attribution and are
+    /// excluded by callers when this is set.
+    pub author: Option<String>,
     /// Inclusive lower bound on started_at (epoch ms).
     pub since: Option<i64>,
     /// Inclusive upper bound on started_at (epoch ms).
@@ -333,6 +337,15 @@ fn push_filters(
     if let Some(provider) = &filter.model_provider {
         sql.push_str(" AND model_provider = ?");
         args.push(Box::new(provider.clone()));
+    }
+    if let Some(author) = &filter.author {
+        // Author hash is the path component after `shards/`.
+        sql.push_str(
+            " AND id IN (SELECT s2.id FROM sessions s2 \
+             JOIN shards sh ON sh.shard_id = s2.shard_id \
+             WHERE substr(sh.path, 15, instr(substr(sh.path, 15), '/') - 1) = ?)",
+        );
+        args.push(Box::new(author.clone()));
     }
     if let Some(since) = filter.since {
         sql.push_str(" AND started_at >= ?");

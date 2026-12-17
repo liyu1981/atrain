@@ -17,7 +17,7 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("Tab / Shift-Tab", "cycle through the tab bar"),
     (
         "Tab / ← →  (search)",
-        "focus a filter field and cycle its value (source, project, agent, provider, role, kind)",
+        "focus a filter field and cycle its value (source, project, agent, provider, role, kind, committer)",
     ),
     (
         "/  (drawer)",
@@ -29,7 +29,10 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ),
     ("r", "refresh current view"),
     ("(sessions)", "/ filter · j/k or ↑/↓ move · n/p pages"),
-    ("(sessions)", "o cycle sort · c cycle source · Enter open"),
+    (
+        "(sessions)",
+        "o cycle sort · c cycle source · a cycle committer · Enter open",
+    ),
     (
         "(drawer)",
         "Enter open · j/k move · space expand · c canonical · n/p pages · Esc close",

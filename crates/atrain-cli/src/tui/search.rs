@@ -14,7 +14,15 @@ use atrain_core::staging::StagingStore;
 pub const PAGE: u64 = 20;
 
 /// The six filter fields of the search view, in Tab-focus order.
-pub const FILTER_FIELDS: [&str; 6] = ["source", "project", "agent", "provider", "role", "kind"];
+pub const FILTER_FIELDS: [&str; 7] = [
+    "source",
+    "project",
+    "agent",
+    "provider",
+    "role",
+    "kind",
+    "committer",
+];
 
 /// Search-view filter selections (None = all).
 #[derive(Default, Clone)]
@@ -25,6 +33,7 @@ pub struct SearchFilters {
     pub provider: Option<String>,
     pub role: Option<String>,
     pub kind: Option<String>,
+    pub author: Option<String>,
 }
 
 impl SearchFilters {
@@ -36,7 +45,8 @@ impl SearchFilters {
             2 => self.agent.as_deref(),
             3 => self.provider.as_deref(),
             4 => self.role.as_deref(),
-            _ => self.kind.as_deref(),
+            5 => self.kind.as_deref(),
+            _ => self.author.as_deref(),
         }
     }
 
@@ -47,7 +57,8 @@ impl SearchFilters {
             2 => &mut self.agent,
             3 => &mut self.provider,
             4 => &mut self.role,
-            _ => &mut self.kind,
+            5 => &mut self.kind,
+            _ => &mut self.author,
         }
     }
 
@@ -57,6 +68,7 @@ impl SearchFilters {
         &mut self,
         i: usize,
         options: &atrain_core::search::SearchFilterOptions,
+        authors: &[String],
         dir: isize,
     ) {
         let values: &[String] = match i {
@@ -65,7 +77,8 @@ impl SearchFilters {
             2 => &options.agent,
             3 => &options.provider,
             4 => &options.role,
-            _ => &options.kind,
+            5 => &options.kind,
+            _ => authors,
         };
         let cur = match self.value(i) {
             None => 0usize,
@@ -118,6 +131,7 @@ impl SearchState {
             provider: self.filters.provider.clone(),
             role: self.filters.role.clone(),
             kind: self.filters.kind.clone(),
+            author: self.filters.author.clone(),
             limit: Some(PAGE),
             offset: Some(self.offset),
             ..Default::default()
@@ -128,10 +142,10 @@ impl SearchState {
         };
         match result {
             Ok(hits) => {
-                let count_req = SearchRequest {
-                    query: req.query.clone(),
-                    ..Default::default()
-                };
+                // The count must honour every filter, not just the query.
+                let mut count_req = req.clone();
+                count_req.limit = None;
+                count_req.offset = None;
                 self.total = match store {
                     Some(store) => {
                         atrain_core::search::count_matches_with_staged(conn, store, &count_req)
