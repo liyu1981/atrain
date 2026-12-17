@@ -10,6 +10,7 @@ export type { HostAdapter, RepoRef } from './types';
 export {
   dedupeShardIndex,
   fetchCatalogs,
+  fetchRawText,
   fetchLfsOrRawFile,
   parseJsonl,
   parseLfsPointer,

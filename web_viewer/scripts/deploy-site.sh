@@ -27,6 +27,11 @@ echo "==> staging website/app"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -R web_viewer/dist/client/. "$OUT"/
+# The SPA build (no SSR, no prerendered routes) emits its shell as
+# _shell.html; serve it as index.html so Pages picks it up.
+if [ ! -f "$OUT/index.html" ] && [ -f "$OUT/_shell.html" ]; then
+  cp "$OUT/_shell.html" "$OUT/index.html"
+fi
 
 # GitHub Pages has no server-side rewrites: deep links such as
 # /atrain/app/r/owner/repo/sessions/<id> 404, and Pages then serves 404.html.

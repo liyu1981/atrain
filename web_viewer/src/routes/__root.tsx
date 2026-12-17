@@ -88,14 +88,32 @@ function RootLayout({ children }: { children: React.ReactNode }) {
     };
   }, [setOnline]);
 
+  // The inline script sets data-theme before first paint; echoing the live
+  // DOM value into the render output keeps hydration from flagging the
+  // attribute the server HTML (correctly) lacks.
+  const domTheme =
+    typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined;
+
+  // 100% client-side rendering: the server (and the first client pass, which
+  // must match it) renders only the splash; the chrome and route tree mount
+  // right after hydration. No app markup ever exists in served HTML, so
+  // nothing can hydrate-mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   return (
-    <html lang="en">
+    <html lang="en" data-theme={domTheme}>
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
+          {!mounted ? (
+            <div className="atrain-muted mx-auto mt-24 text-center text-sm">
+              Loading atrain viewer…
+            </div>
+          ) : (
           <div className="atrain-shell mx-auto flex min-h-screen flex-col gap-4 p-4 sm:p-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
               <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
@@ -118,6 +136,7 @@ function RootLayout({ children }: { children: React.ReactNode }) {
               atrain archive viewer · data stays in your browser
             </footer>
           </div>
+          )}
         </QueryClientProvider>
         <Scripts />
       </body>

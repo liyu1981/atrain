@@ -7,7 +7,11 @@
 //!
 //! - `messages.jsonl`: one line per mentioning message,
 //!   `{message_id, session_id, ts, mentions: [{token, form, sha, kind}]}`
-//! - `commits.jsonl`: the reverse map, `{sha, messages: [message_id, …]}`
+//! - `commits.jsonl`: the reverse map,
+//!   `{sha, subject, date, parents, messages: [message_id, …]}` — `date` is
+//!   the ISO-8601 commit date and `parents` the parent shas, both stamped
+//!   from one `git log --all` pass so viewers can order history (and show
+//!   lineage) without a git round-trip.
 //!
 //! Matching is lexical + vocabulary-validated, never fuzzy: long forms must
 //! be exactly-40 hex runs present in `git rev-list --all`; short forms (7–12
@@ -363,16 +367,35 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
         }
     }
     let commit_count = reverse.len();
-    // Subjects ride along so a single commits.jsonl download gives viewers
-    // (and the web graph) a glanceable title without a git round-trip.
-    let subjects = commit_subjects(repo);
+    // Subjects, dates and parents ride along so a single commits.jsonl
+    // download gives viewers (and the web graph) a glanceable, orderable
+    // history without a git round-trip. Rows sort newest-commit-date first.
+    let meta = commit_meta(repo);
+    /// One commits.jsonl row: (sha, message ids, subject, date, parents).
+    type CommitRow = (String, Vec<String>, String, String, Vec<String>);
+    let mut rows: Vec<CommitRow> = reverse
+        .into_iter()
+        .map(|(sha, mut ids)| {
+            ids.sort();
+            ids.dedup();
+            let m = meta.get(&sha);
+            (
+                sha.clone(),
+                ids,
+                m.map(|m| m.subject.clone()).unwrap_or_default(),
+                m.map(|m| m.date.clone()).unwrap_or_default(),
+                m.map(|m| m.parents.clone()).unwrap_or_default(),
+            )
+        })
+        .collect();
+    rows.sort_by(|a, b| b.3.cmp(&a.3).then(a.0.cmp(&b.0)));
     let mut reverse_text = String::new();
-    for (sha, mut ids) in reverse {
-        ids.sort();
-        ids.dedup();
+    for (sha, ids, subject, date, parents) in rows {
         let line = json!({
             "sha": sha,
-            "subject": subjects.get(&sha).cloned().unwrap_or_default(),
+            "subject": subject,
+            "date": date,
+            "parents": parents,
             "messages": ids,
         });
         reverse_text.push_str(&serde_json::to_string(&line)?);
@@ -401,9 +424,25 @@ pub struct LinksData {
 /// Commit subjects for the whole repo in one `git log` pass
 /// (`%H %x1f %s`); missing/non-git repos yield an empty map.
 pub fn commit_subjects(repo: &Path) -> BTreeMap<String, String> {
+    commit_meta(repo)
+        .into_iter()
+        .map(|(sha, meta)| (sha, meta.subject))
+        .collect()
+}
+
+/// Per-commit metadata stamped into commits.jsonl: subject, ISO-8601 commit
+/// date, and parent shas. One `git log --all` pass; empty off-git.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CommitMeta {
+    pub subject: String,
+    pub date: String,
+    pub parents: Vec<String>,
+}
+
+pub fn commit_meta(repo: &Path) -> BTreeMap<String, CommitMeta> {
     let mut out = BTreeMap::new();
     let Ok(output) = std::process::Command::new("git")
-        .args(["log", "--all", "--format=%H%x1f%s"])
+        .args(["log", "--all", "--format=%H%x1f%cI%x1f%P%x1f%s"])
         .current_dir(repo)
         .output()
     else {
@@ -413,10 +452,23 @@ pub fn commit_subjects(repo: &Path) -> BTreeMap<String, String> {
         return out;
     }
     for line in String::from_utf8_lossy(&output.stdout).lines() {
-        let Some((sha, subject)) = line.split_once('\x1f') else {
+        let mut fields = line.splitn(4, '\x1f');
+        let (Some(sha), Some(date), Some(parents), Some(subject)) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
             continue;
         };
-        out.insert(sha.to_string(), subject.to_string());
+        if sha.len() != 40 {
+            continue;
+        }
+        out.insert(
+            sha.to_string(),
+            CommitMeta {
+                subject: subject.to_string(),
+                date: date.to_string(),
+                parents: parents.split_whitespace().map(str::to_string).collect(),
+            },
+        );
     }
     out
 }
@@ -691,15 +743,54 @@ mod tests {
             zstd::bulk::compress(raw.as_bytes(), 3).unwrap(),
         )
         .unwrap();
+        // Second commit so the stamped map carries a parent and two dates.
+        std::fs::write(dir.path().join("f.txt"), b"xy").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "second"]);
+        let sha2 = String::from_utf8_lossy(
+            &std::process::Command::new("git")
+                .args(["rev-parse", "HEAD"])
+                .current_dir(dir.path())
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .trim()
+        .to_string();
+        let shards = dir.path().join("atrain/shards/aa");
+        std::fs::write(
+            shards.join("shard-1.jsonl.zst"),
+            zstd::bulk::compress(
+                format!(
+                    "{{\"v\":1,\"id\":\"m-1\",\"session_id\":\"s-1\",\"role\":\"user\",\"timestamp\":100}}\n\
+                     {{\"v\":1,\"id\":\"p-1\",\"message_id\":\"m-1\",\"session_id\":\"s-1\",\"kind\":\"text\",\"text\":\"done in {sha} and {sha2}\"}}\n"
+                )
+                .as_bytes(),
+                3,
+            )
+            .unwrap(),
+        )
+        .unwrap();
         let report = run(dir.path(), None).unwrap();
         assert_eq!(report.messages, 1);
-        assert_eq!(report.commits, 1);
-        assert_eq!(report.mentions, 1);
+        assert_eq!(report.commits, 2);
+        assert_eq!(report.mentions, 2);
         let msgs = std::fs::read_to_string(dir.path().join("atrain/links/messages.jsonl")).unwrap();
         assert!(msgs.contains("\"m-1\""));
         let commits =
             std::fs::read_to_string(dir.path().join("atrain/links/commits.jsonl")).unwrap();
-        assert!(commits.contains(&sha));
+        let lines: Vec<serde_json::Value> = commits
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(lines.len(), 2);
+        // Newest commit first; its parents carry the first commit's sha.
+        assert_eq!(lines[0]["sha"].as_str().unwrap(), sha2);
+        assert_eq!(lines[0]["parents"][0].as_str().unwrap(), sha);
+        assert!(lines[0]["date"].as_str().unwrap().len() > 10);
+        assert_eq!(lines[1]["sha"].as_str().unwrap(), sha);
+        assert_eq!(lines[1]["parents"].as_array().unwrap().len(), 0);
         assert!(commits.contains("\"m-1\""));
     }
 }

@@ -25,6 +25,7 @@ import type { DownloadRow } from '~/sync/sync';
 import { SegmentedControl } from 'glisse';
 import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
+import { LinksView } from '~/app/views/LinksView';
 import { StatsView } from '~/app/views/StatsView';
 
 export const Route = createFileRoute('/r')({
@@ -397,12 +398,15 @@ function ArchiveRoute() {
               { value: 'stats', label: 'Stats' },
               { value: 'sessions', label: 'Sessions' },
               { value: 'search', label: 'Search' },
+              { value: 'links', label: 'Links' },
             ]}
           />
           {tab === 'sessions' ? (
             <SessionViewer />
           ) : tab === 'search' ? (
             <SearchView />
+          ) : tab === 'links' ? (
+            <LinksView />
           ) : (
             <StatsView />
           )}
