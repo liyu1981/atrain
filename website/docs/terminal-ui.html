@@ -181,17 +181,22 @@ report, and every operation (scan, seal, save, verify, rebuild, prune)</td>
 <tr>
 <td><code>s</code> / <code>2</code></td>
 <td>Sessions</td>
-<td>SQL-composed filters, fuzzy filter, sort/source cycling, paging</td>
+<td>SQL-composed filters, fuzzy filter, sort/source/committer cycling, paging</td>
 </tr>
 <tr>
-<td><code>f</code> / <code>3</code></td>
+<td><code>c</code> / <code>3</code></td>
+<td>Commits</td>
+<td>Commit ↔ message graph from the links maps; Enter opens the commit's messages</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</code></td>
 <td>Search</td>
-<td>FTS5 query with snippets; jump to the matching message</td>
+<td>FTS5 query with snippets, seven filter fields (source, project, agent, provider, role, kind, committer); jump to the matching message</td>
 </tr>
 <tr>
-<td><code>t</code> / <code>4</code></td>
+<td><code>t</code> / <code>5</code></td>
 <td>Stats &amp; budget</td>
-<td>Rollups by source/model/tool, compression, projected LFS growth</td>
+<td>Rollups by source/model/tool/committer, compression, projected LFS growth</td>
 </tr>
 </tbody>
 </table>
@@ -206,7 +211,7 @@ confirms; some terminals or multiplexers must allow clipboard access, e.g. tmux'
 <code>set-clipboard</code>). <code>r</code> refreshes the current view. <code>?</code> toggles
 the in-app help overlay.</p>
 <p>A tab bar below the title shows every view with its number trigger
-(<code>1 Dashboard │ 2 Sessions │ 3 Search │ 4 Stats &amp; budget</code>).
+(<code>1 Dashboard │ 2 Sessions │ 3 Commits │ 4 Search │ 5 Stats &amp; budget</code>).
 <code>Tab</code> / <code>Shift-Tab</code> cycle through it. The mouse works too: click a tab to
 switch views, click a session row to open it, click an operation to get the
 y/N confirmation, click the words <code>help</code>, <code>refresh</code> and <code>quit</code> in the
@@ -219,16 +224,20 @@ Ctrl-C       quit from anywhere
 Ctrl-Y       copy the current screen to the clipboard
 1 / d        dashboard (stats, operations, doctor)
 2 / s        session list
-3 / f        search
-4 / t        stats &amp; budget
-1-4          jump to a view (tab-bar order)
+3 / c        commits (commit ↔ message mention maps)
+4 / f        search
+5 / t        stats
+1-5          jump to a view (tab-bar order)
 Tab / Shift-Tab cycle through the tab bar
+Tab / ← →  (search)  focus a filter field and cycle its value (source, project, agent, provider, role, kind, committer)
+/  (drawer)  filter messages inside the open session; n/p walk the matches
 mouse        click tabs, cards and labels · wheel moves the selection
 r            refresh current view
 (sessions)   / filter · j/k or ↑/↓ move · n/p pages
-(sessions)   o cycle sort · c cycle source · Enter open
+(sessions)   o cycle sort · c cycle source · a cycle committer · Enter open
 (drawer)     Enter open · j/k move · space expand · c canonical · n/p pages · Esc close
 (search)     / edit query · Enter run · j/k select · Enter jump
+(commits)    j/k move · Enter opens the commit's messages in the drawer
 (dashboard)  j/k select an operation · Enter ask y/N (never pushes)
 y / n        answer a confirmation prompt
 any key      close the operation result dialog
@@ -240,6 +249,7 @@ any key      close the operation result dialog
 <li><code>j</code>/<code>k</code> or arrows move; <code>n</code>/<code>p</code> page.</li>
 <li><code>o</code> cycles sort order (<code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code>).</li>
 <li><code>c</code> cycles source (<code>all</code>, <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...).</li>
+<li><code>a</code> cycles the committer — strictly the registered <code>[[authors]]</code> of <code>atrain.toml</code>; staged sessions carry no attribution and drop out while a committer filter is active.</li>
 <li><code>Enter</code> opens the session drawer.</li>
 </ul>
 <h2 id="terminal-ui--session-detail">Session drawer</h2>
@@ -249,13 +259,26 @@ The timeline is virtualized: one page of messages at a time, with parts loaded l
 per message. <code>space</code> expands or collapses the selected message — expanded text is
 <strong>word-wrapped</strong> to the drawer width instead of truncated — <code>c</code> opens the canonical
 record inspector, <code>n</code>/<code>p</code> page through messages, and <code>j</code>/<code>k</code> (or the mouse wheel)
-scroll so the selection stays in view. The header's <code>close</code> and the
+scroll so the selection stays in view. <code>/</code> filters messages inside the open session:
+the header shows the match count and <code>n</code>/<code>p</code> walk the matches (paging across message
+pages as needed); <code>Esc</code> while typing cancels the input without closing the drawer. The header's <code>close</code> and the
 <code>message (&lt;[p] 1/19 [n]&gt;</code> pager are clickable, and clicking another session
 card on the left switches the drawer to that session.</p>
+<h2 id="terminal-ui--commits-view">Commits view</h2>
+<p>Renders the commit ↔ message graph from the archive's links maps: one lane per
+branch, curved child→parent ribbons, commit rows in map order. <code>j</code>/<code>k</code> move the
+selection; <code>Enter</code> opens the commit's mentioning messages in the session drawer. The
+layout is loop-free and works in any commit order, so merge-heavy maps render
+without spinning.</p>
 <h2 id="terminal-ui--search-view">Search view</h2>
 <p>Type a query and press <code>Enter</code>. Results show snippets; <code>j</code>/<code>k</code> select and <code>Enter</code> opens the session drawer at
 the exact message row. FTS5 syntax applies, including quoted
 phrases and <code>"*"</code> for everything.</p>
+<p>Below the query, a filter row cycles seven fields — source, project, agent,
+provider, role, kind and committer (the registered <code>[[authors]]</code>). <code>Tab</code>/<code>Shift-Tab</code>
+move the focus brackets, <code>←</code>/<code>→</code> cycle the focused field's value through the distinct
+values plus <code>all</code>, and the search re-runs on every step. The committer field follows the
+same registered-only rule as everywhere else.</p>
 <h2 id="terminal-ui--operations">Operations on the dashboard</h2>
 <p>The dashboard lists every operation in one card (the old Scan/Seal/Save and
 Maintenance views merged into it), with the staged/sealed byte counts, the seal

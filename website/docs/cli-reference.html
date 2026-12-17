@@ -242,7 +242,10 @@ the seal trigger, and warnings. JSON data is the <code>status::snapshot</code> o
 
 <p>Checks local state, manifest/catalog drift, and shard integrity. It also runs a
 shard-layout investigation (counts, sizes, compression ratio, orphan files) and
-warns when <code>atrain compact</code> is worth running. <code>--fix</code> applies safe
+warns when <code>atrain compact</code> is worth running. It also warns about shard
+author hashes without a registered <code>[[authors]]</code> entry — an unregistered
+committer, which should never happen on a healthy repo; register their sources
+with <code>atrain setup register</code>. <code>--fix</code> applies safe
 repairs (creating missing local state); it never compacts automatically.</p>
 <h3 id="cli-reference--commit"><code>commit</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
