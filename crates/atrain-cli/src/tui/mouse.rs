@@ -358,13 +358,13 @@ mod tests {
             &mut app,
             mouse(MouseEventKind::Down(MouseButton::Left), 31, TAB_ROW),
         );
-        assert_eq!(app.view, View::Search);
+        assert_eq!(app.view, View::Commits);
         // Clicks outside the tab bar do not switch views.
         on_mouse(
             &mut app,
             mouse(MouseEventKind::Down(MouseButton::Left), 15, 0),
         );
-        assert_eq!(app.view, View::Search);
+        assert_eq!(app.view, View::Commits);
     }
 
     #[test]
@@ -436,6 +436,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         });
         // The wheel over the content panel scrolls the content.
         on_mouse(&mut app, mouse(MouseEventKind::ScrollDown, 60, 20));
@@ -507,6 +510,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         });
 
         // The title row and the pager cells, read back from the rendered
@@ -584,6 +590,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         });
         app
     }

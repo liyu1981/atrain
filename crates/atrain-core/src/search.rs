@@ -37,6 +37,40 @@ pub struct SearchHit {
     pub staged: bool,
 }
 
+/// Distinct values behind the search filters, for picker rows.
+#[derive(Debug, Clone, Default)]
+pub struct SearchFilterOptions {
+    pub source_kind: Vec<String>,
+    pub project: Vec<String>,
+    pub agent: Vec<String>,
+    pub provider: Vec<String>,
+    pub role: Vec<String>,
+    pub kind: Vec<String>,
+}
+
+/// Distinct filter values present in the query DB (sorted, NULLs dropped).
+pub fn filter_options(conn: &Connection) -> Result<SearchFilterOptions> {
+    check_schema(conn)?;
+    let distinct = |sql: &str| -> Result<Vec<String>> {
+        let mut stmt = conn.prepare(sql).map_err(rusqlite_err)?;
+        let rows = stmt
+            .query_map([], |r| r.get::<_, Option<String>>(0))
+            .map_err(rusqlite_err)?;
+        let mut out: Vec<String> = rows.filter_map(|r| r.ok().flatten()).collect();
+        out.sort();
+        out.dedup();
+        Ok(out)
+    };
+    Ok(SearchFilterOptions {
+        source_kind: distinct("SELECT DISTINCT source_kind FROM sessions")?,
+        project: distinct("SELECT DISTINCT project_id FROM sessions")?,
+        agent: distinct("SELECT DISTINCT agent FROM sessions")?,
+        provider: distinct("SELECT DISTINCT model_provider FROM sessions")?,
+        role: distinct("SELECT DISTINCT role FROM messages")?,
+        kind: distinct("SELECT DISTINCT kind FROM parts")?,
+    })
+}
+
 /// Search request: an FTS5 match expression plus optional filters.
 #[derive(Debug, Clone, Default)]
 pub struct SearchRequest {
@@ -44,6 +78,12 @@ pub struct SearchRequest {
     pub query: String,
     /// Restrict to one source kind (`pi`, `pig`, `opencode`).
     pub source_kind: Option<String>,
+    /// Restrict to one project id.
+    pub project: Option<String>,
+    /// Restrict to one agent/harness name.
+    pub agent: Option<String>,
+    /// Restrict to one model provider.
+    pub provider: Option<String>,
     /// Restrict to one session.
     pub session_id: Option<String>,
     /// Restrict to message roles (`user`, `assistant`, ...).
@@ -100,6 +140,18 @@ pub fn search(conn: &Connection, req: &SearchRequest) -> Result<Vec<SearchHit>> 
     if let Some(kind) = &req.source_kind {
         sql.push_str(" AND s.source_kind = ?");
         args.push(Box::new(kind.clone()));
+    }
+    if let Some(project) = &req.project {
+        sql.push_str(" AND s.project_id = ?");
+        args.push(Box::new(project.clone()));
+    }
+    if let Some(agent) = &req.agent {
+        sql.push_str(" AND s.agent = ?");
+        args.push(Box::new(agent.clone()));
+    }
+    if let Some(provider) = &req.provider {
+        sql.push_str(" AND s.model_provider = ?");
+        args.push(Box::new(provider.clone()));
     }
     if let Some(sid) = &req.session_id {
         sql.push_str(" AND p.session_id = ?");
@@ -187,6 +239,18 @@ pub fn count_matches(conn: &Connection, req: &SearchRequest) -> Result<u64> {
         sql.push_str(" AND s.source_kind = ?");
         args.push(Box::new(kind.clone()));
     }
+    if let Some(project) = &req.project {
+        sql.push_str(" AND s.project_id = ?");
+        args.push(Box::new(project.clone()));
+    }
+    if let Some(agent) = &req.agent {
+        sql.push_str(" AND s.agent = ?");
+        args.push(Box::new(agent.clone()));
+    }
+    if let Some(provider) = &req.provider {
+        sql.push_str(" AND s.model_provider = ?");
+        args.push(Box::new(provider.clone()));
+    }
     if let Some(sid) = &req.session_id {
         sql.push_str(" AND p.session_id = ?");
         args.push(Box::new(sid.clone()));
@@ -238,6 +302,27 @@ pub fn search_staged(store: &StagingStore, req: &SearchRequest) -> Result<Vec<Se
             .source_kind
             .as_deref()
             .is_some_and(|kind| kind != s.source_kind)
+        {
+            continue;
+        }
+        if req
+            .project
+            .as_deref()
+            .is_some_and(|p| s.project_id.as_deref() != Some(p))
+        {
+            continue;
+        }
+        if req
+            .agent
+            .as_deref()
+            .is_some_and(|a| s.agent.as_deref() != Some(a))
+        {
+            continue;
+        }
+        if req
+            .provider
+            .as_deref()
+            .is_some_and(|v| s.model_provider.as_deref() != Some(v))
         {
             continue;
         }

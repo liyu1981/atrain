@@ -51,14 +51,15 @@ impl View {
         }
     }
 
-    /// Views shown in the tab bar, in trigger-key order (1-4). The session
+    /// Views shown in the tab bar, in trigger-key order (1-5): Commits sits
+    /// after Sessions and before Search, matching the web viewer. The session
     /// drawer (opened with Enter from the session list) overlays these.
     pub const TABS: [View; 5] = [
         View::Dashboard,
         View::Sessions,
+        View::Commits,
         View::Search,
         View::Stats,
-        View::Commits,
     ];
 
     /// Compact tab-bar label.
@@ -210,6 +211,10 @@ impl App {
         match view {
             View::Sessions => self.reload_sessions(),
             View::Search => {
+                if let Some(conn) = self.query_conn.as_ref() {
+                    self.search.options =
+                        atrain_core::search::filter_options(conn).unwrap_or_default();
+                }
                 self.search.inputting = self.search.hits.is_empty();
                 if !self.search.inputting {
                     self.run_search();
@@ -422,16 +427,16 @@ impl App {
             }
             KeyCode::F(1) => Some(View::Dashboard),
             KeyCode::F(2) => Some(View::Sessions),
-            KeyCode::F(3) => Some(View::Search),
-            KeyCode::F(4) => Some(View::Stats),
-            KeyCode::F(5) => Some(View::Commits),
+            KeyCode::F(3) => Some(View::Commits),
+            KeyCode::F(4) => Some(View::Search),
+            KeyCode::F(5) => Some(View::Stats),
             code if !search_typing && key.modifiers.is_empty() => {
                 match code {
                     KeyCode::Char('1') => Some(View::Dashboard),
                     KeyCode::Char('2') => Some(View::Sessions),
-                    KeyCode::Char('3') => Some(View::Search),
-                    KeyCode::Char('4') => Some(View::Stats),
-                    KeyCode::Char('5') => Some(View::Commits),
+                    KeyCode::Char('3') => Some(View::Commits),
+                    KeyCode::Char('4') => Some(View::Search),
+                    KeyCode::Char('5') => Some(View::Stats),
                     KeyCode::Char('d') => Some(View::Dashboard),
                     KeyCode::Char('s') => Some(View::Sessions),
                     KeyCode::Char('f') => Some(View::Search),
@@ -628,6 +633,28 @@ impl App {
             KeyCode::Char('/') => {
                 self.search.inputting = true;
             }
+            // Filter row: Tab focuses a field, Left/Right cycle its value.
+            KeyCode::Tab => {
+                self.search.focus =
+                    (self.search.focus + 1) % crate::tui::search::FILTER_FIELDS.len();
+            }
+            KeyCode::BackTab => {
+                self.search.focus = (self.search.focus + crate::tui::search::FILTER_FIELDS.len()
+                    - 1)
+                    % crate::tui::search::FILTER_FIELDS.len();
+            }
+            KeyCode::Right => {
+                self.search
+                    .filters
+                    .cycle(self.search.focus, &self.search.options, 1);
+                self.run_search();
+            }
+            KeyCode::Left => {
+                self.search
+                    .filters
+                    .cycle(self.search.focus, &self.search.options, -1);
+                self.run_search();
+            }
             KeyCode::Enter => {
                 // Jump to the hit's session and select its message.
                 if let Some(hit) = self.search.selected_hit().cloned() {
@@ -703,12 +730,133 @@ impl App {
         }
     }
 
+    /// Recompute the drawer's in-session match list (sealed: query DB,
+    /// staged: fragment scan) and jump to the first match.
+    fn apply_drawer_filter(&mut self) {
+        let needle = self
+            .detail
+            .as_ref()
+            .map(|d| d.filter.clone())
+            .unwrap_or_default();
+        let ids = if needle.trim().is_empty() {
+            Vec::new()
+        } else if self.detail.as_ref().is_some_and(|d| d.staged) {
+            let lower = needle.to_lowercase();
+            let mut out = Vec::new();
+            if let Some(frag) = self.detail.as_ref().and_then(|d| d.fragment.as_ref()) {
+                for rec in &frag.records {
+                    if let atrain_core::model::Record::Message(m) = rec {
+                        let hit = frag.records.iter().any(|r| {
+                            matches!(r, atrain_core::model::Record::Part(p)
+                                if p.message_id == m.id && p.text.as_deref().is_some_and(|t| t.to_lowercase().contains(&lower)))
+                        });
+                        if hit && !out.contains(&m.id) {
+                            out.push(m.id.clone());
+                        }
+                    }
+                }
+            }
+            out
+        } else {
+            self.query_conn
+                .as_ref()
+                .and_then(|conn| {
+                    let sid = self.detail.as_ref().map(|d| d.session_id.clone())?;
+                    atrain_core::listing::search_message_ids(conn, &sid, &needle).ok()
+                })
+                .unwrap_or_default()
+        };
+        if let Some(d) = self.detail.as_mut() {
+            d.match_ids = ids;
+        }
+        if self
+            .detail
+            .as_ref()
+            .is_some_and(|d| !d.match_ids.is_empty())
+        {
+            self.walk_drawer_match(1);
+        }
+    }
+
+    /// Move the drawer selection to the next/previous in-session match,
+    /// paging to it when it lives on another page.
+    fn walk_drawer_match(&mut self, dir: isize) {
+        let Some(d) = self.detail.as_ref() else {
+            return;
+        };
+        let ids = d.match_ids.clone();
+        if ids.is_empty() {
+            return;
+        }
+        let sel_id = d.selected_message().map(|m| m.id.clone());
+        let n = ids.len() as isize;
+        let pos = sel_id
+            .as_deref()
+            .and_then(|id| ids.iter().position(|x| x == id));
+        let next = match pos {
+            Some(p) => (p as isize + dir).rem_euclid(n) as usize,
+            None if dir > 0 => 0,
+            None => n.saturating_sub(1) as usize,
+        };
+        let msg_id = ids[next].clone();
+        let seq = if self.detail.as_ref().is_some_and(|d| d.staged) {
+            self.detail
+                .as_ref()
+                .and_then(|d| d.message_seq(&msg_id))
+                .unwrap_or(0)
+        } else {
+            self.query_conn
+                .as_ref()
+                .and_then(|conn| atrain_core::listing::message_seq(conn, &msg_id).ok())
+                .unwrap_or(0)
+        };
+        if let Some(d) = self.detail.as_mut() {
+            d.offset = (seq / crate::tui::detail::PAGE).max(0) * crate::tui::detail::PAGE;
+            d.reload_page(self.query_conn.as_ref());
+            if let Some(i) = crate::tui::search::locate_message_in_page(&d.messages, &msg_id) {
+                d.selected = i;
+            }
+        }
+        self.scroll_detail_to_selection();
+    }
+
     /// Keys owned by the session drawer (P5-4).
     fn on_detail_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
         use crossterm::event::{KeyCode, KeyModifiers};
         if key.code == KeyCode::Esc {
+            // Esc while editing the in-session filter cancels the input;
+            // otherwise it closes the drawer.
+            if self.detail.as_ref().is_some_and(|d| d.filter_inputting) {
+                if let Some(d) = self.detail.as_mut() {
+                    d.filter_inputting = false;
+                }
+                return true;
+            }
             self.detail = None;
             return !self.quit;
+        }
+        // In-session search input: printable keys type the filter.
+        if self.detail.as_ref().is_some_and(|d| d.filter_inputting) {
+            match key.code {
+                KeyCode::Enter => {
+                    if let Some(d) = self.detail.as_mut() {
+                        d.filter_inputting = false;
+                    }
+                    self.apply_drawer_filter();
+                }
+                KeyCode::Backspace => {
+                    if let Some(d) = self.detail.as_mut() {
+                        d.filter.pop();
+                    }
+                }
+                KeyCode::Char(c) => {
+                    if let Some(d) = self.detail.as_mut() {
+                        d.filter.push(c);
+                    }
+                }
+                _ => {}
+            }
+            return true;
         }
         // Scroll keys follow panel focus: up/down move the focused panel
         // (selection in the message list, scroll offset in the content
@@ -752,6 +900,17 @@ impl App {
                 if let Some(i) = self.detail.as_ref().map(|d| d.selected) {
                     self.detail_as_mut().toggle_canonical(i);
                 }
+            }
+            KeyCode::Char('/') => {
+                if let Some(d) = self.detail.as_mut() {
+                    d.filter_inputting = true;
+                }
+            }
+            KeyCode::Char('n') if self.detail.as_ref().is_some_and(|d| !d.filter.is_empty()) => {
+                self.walk_drawer_match(1);
+            }
+            KeyCode::Char('p') if self.detail.as_ref().is_some_and(|d| !d.filter.is_empty()) => {
+                self.walk_drawer_match(-1);
             }
             KeyCode::Char('n') => {
                 self.detail_as_mut().next_page();
@@ -807,6 +966,9 @@ impl App {
             error: Some("no session open".into()),
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         })
     }
 
@@ -880,6 +1042,9 @@ impl App {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         });
     }
 
@@ -1250,6 +1415,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         }
     }
 
@@ -1267,7 +1435,7 @@ mod tests {
         assert_eq!(app.view, View::Sessions);
         // Reopen; switching views closes it.
         app.detail = Some(manual_detail(20));
-        app.on_key(key(KeyCode::Char('3')));
+        app.on_key(key(KeyCode::Char('4')));
         assert_eq!(app.view, View::Search);
         assert!(app.detail.is_none());
     }
@@ -1483,7 +1651,7 @@ mod tests {
         // Number keys still jump directly; they match the tab-bar order.
         app.on_key(key(KeyCode::Char('1')));
         assert_eq!(app.view, View::Dashboard);
-        app.on_key(key(KeyCode::Char('4')));
+        app.on_key(key(KeyCode::Char('5')));
         assert_eq!(app.view, View::Stats);
         // Letters still work.
         app.on_key(key(KeyCode::Char('d')));

@@ -1439,6 +1439,9 @@ pub fn search(repo: &Repo, args: SearchArgs, json_mode: bool) -> Result<Value> {
 
     let conn = query_conn(repo)?;
     let req = SearchRequest {
+        agent: None,
+        project: None,
+        provider: None,
         query: args.query,
         source_kind: args.source,
         session_id: args.session,

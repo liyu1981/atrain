@@ -13,6 +13,78 @@ use atrain_core::staging::StagingStore;
 /// Hits per page in the results list.
 pub const PAGE: u64 = 20;
 
+/// The six filter fields of the search view, in Tab-focus order.
+pub const FILTER_FIELDS: [&str; 6] = ["source", "project", "agent", "provider", "role", "kind"];
+
+/// Search-view filter selections (None = all).
+#[derive(Default, Clone)]
+pub struct SearchFilters {
+    pub source_kind: Option<String>,
+    pub project: Option<String>,
+    pub agent: Option<String>,
+    pub provider: Option<String>,
+    pub role: Option<String>,
+    pub kind: Option<String>,
+}
+
+impl SearchFilters {
+    /// Current value of field `i` (None = all).
+    pub fn value(&self, i: usize) -> Option<&str> {
+        match i {
+            0 => self.source_kind.as_deref(),
+            1 => self.project.as_deref(),
+            2 => self.agent.as_deref(),
+            3 => self.provider.as_deref(),
+            4 => self.role.as_deref(),
+            _ => self.kind.as_deref(),
+        }
+    }
+
+    fn slot_mut(&mut self, i: usize) -> &mut Option<String> {
+        match i {
+            0 => &mut self.source_kind,
+            1 => &mut self.project,
+            2 => &mut self.agent,
+            3 => &mut self.provider,
+            4 => &mut self.role,
+            _ => &mut self.kind,
+        }
+    }
+
+    /// Move field `i` one step through ["all", ...distinct values...],
+    /// wrapping; 0 means "all".
+    pub fn cycle(
+        &mut self,
+        i: usize,
+        options: &atrain_core::search::SearchFilterOptions,
+        dir: isize,
+    ) {
+        let values: &[String] = match i {
+            0 => &options.source_kind,
+            1 => &options.project,
+            2 => &options.agent,
+            3 => &options.provider,
+            4 => &options.role,
+            _ => &options.kind,
+        };
+        let cur = match self.value(i) {
+            None => 0usize,
+            Some(v) => values.iter().position(|x| x == v).map_or(0, |p| p + 1),
+        };
+        let n = values.len() + 1;
+        let next = (cur as isize + dir).rem_euclid(n as isize) as usize;
+        *self.slot_mut(i) = if next == 0 {
+            None
+        } else {
+            Some(values[next - 1].clone())
+        };
+    }
+
+    pub fn is_active(&self) -> bool {
+        (0..FILTER_FIELDS.len()).any(|i| self.value(i).is_some())
+    }
+}
+
 #[derive(Default)]
 pub struct SearchState {
     pub query: String,
@@ -22,6 +94,12 @@ pub struct SearchState {
     pub offset: u64,
     pub selected: usize,
     pub error: Option<String>,
+    /// Filter selections cycled with Tab/←/→.
+    pub filters: SearchFilters,
+    /// Distinct filter values (loaded on view entry).
+    pub options: atrain_core::search::SearchFilterOptions,
+    /// Which filter field Tab focuses.
+    pub focus: usize,
 }
 
 impl SearchState {
@@ -34,6 +112,12 @@ impl SearchState {
             } else {
                 self.query.clone()
             },
+            source_kind: self.filters.source_kind.clone(),
+            project: self.filters.project.clone(),
+            agent: self.filters.agent.clone(),
+            provider: self.filters.provider.clone(),
+            role: self.filters.role.clone(),
+            kind: self.filters.kind.clone(),
             limit: Some(PAGE),
             offset: Some(self.offset),
             ..Default::default()

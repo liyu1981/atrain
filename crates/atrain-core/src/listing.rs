@@ -1200,3 +1200,35 @@ pub fn message_seq(conn: &Connection, message_id: &str) -> Result<i64> {
     )
     .map_err(rusqlite_err)
 }
+
+/// Message ids whose parts contain `needle` (case-insensitive substring),
+/// in message order — the drawer's in-session search.
+pub fn search_message_ids(
+    conn: &rusqlite::Connection,
+    session_id: &str,
+    needle: &str,
+) -> Result<Vec<String>> {
+    let escaped = needle
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    let mut stmt = conn
+        .prepare(
+            "SELECT p.message_id, m.seq FROM parts p JOIN messages m ON m.id = p.message_id
+             WHERE p.session_id = ?1 AND p.text LIKE '%' || ?2 || '%' ESCAPE '\\'
+             ORDER BY m.seq",
+        )
+        .map_err(rusqlite_err)?;
+    let rows = stmt
+        .query_map(rusqlite::params![session_id, escaped], |r| {
+            r.get::<_, String>(0)
+        })
+        .map_err(rusqlite_err)?;
+    let mut out: Vec<String> = Vec::new();
+    for id in rows.filter_map(|r| r.ok()) {
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}

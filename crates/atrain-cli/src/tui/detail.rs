@@ -62,6 +62,13 @@ pub struct DetailState {
     pub staged: bool,
     /// The staging fragment backing a staged session (None otherwise).
     pub fragment: Option<SessionFragment>,
+    /// In-session search: substring filter text (empty = off).
+    pub filter: String,
+    /// True while the filter input is being edited.
+    pub filter_inputting: bool,
+    /// Message ids matching the filter, in message order (recomputed on
+    /// Enter; n/p walk them).
+    pub match_ids: Vec<String>,
 }
 
 impl DetailState {
@@ -83,6 +90,9 @@ impl DetailState {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         };
         st.total = atrain_core::listing::session_message_count(conn, session_id).unwrap_or(0);
         st.reload_page(Some(conn));
@@ -120,6 +130,9 @@ impl DetailState {
             error: None,
             staged: true,
             fragment: Some(fragment),
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         })
     }
 
@@ -429,6 +442,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         };
         st.toggle_expand(0);
         assert!(st.expanded.contains("m0"));
@@ -462,6 +478,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         };
         st.next_page();
         st.next_page();
@@ -492,6 +511,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         }
     }
 

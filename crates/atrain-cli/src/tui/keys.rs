@@ -10,11 +10,19 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("Ctrl-Y", "copy the current screen to the clipboard"),
     ("1 / d", "dashboard (stats, operations, doctor)"),
     ("2 / s", "session list"),
-    ("3 / f", "search"),
-    ("4 / t", "stats"),
-    ("5 / c", "commits (commit ↔ message mention maps)"),
+    ("3 / c", "commits (commit ↔ message mention maps)"),
+    ("4 / f", "search"),
+    ("5 / t", "stats"),
     ("1-5", "jump to a view (tab-bar order)"),
     ("Tab / Shift-Tab", "cycle through the tab bar"),
+    (
+        "Tab / ← →  (search)",
+        "focus a filter field and cycle its value (source, project, agent, provider, role, kind)",
+    ),
+    (
+        "/  (drawer)",
+        "filter messages inside the open session; n/p walk the matches",
+    ),
     (
         "mouse",
         "click tabs, cards and labels · wheel moves the selection",

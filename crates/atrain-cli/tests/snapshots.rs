@@ -48,6 +48,42 @@ fn seeded_app() -> App {
 }
 
 #[test]
+fn search_filter_focus_and_cycle() {
+    let mut app = seeded_app();
+    app.view = View::Search;
+    app.search.inputting = false;
+    app.search.options = atrain_core::search::SearchFilterOptions {
+        source_kind: vec!["pi".into(), "pig".into()],
+        ..Default::default()
+    };
+    // Tab moves the focus brackets across the six filter fields.
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.search.focus, 1);
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.search.focus, 5);
+    // Left/Right cycle the focused field's value, wrapping through "all".
+    press(&mut app, KeyCode::Char('3'));
+    assert_eq!(app.view, View::Commits);
+    app.view = View::Search;
+    app.search.inputting = false;
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.search.filters.value(5), None); // kind has no options
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.search.focus, 0);
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.search.filters.value(0), Some("pi"));
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.search.filters.value(0), Some("pig"));
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.search.filters.value(0), None);
+}
+
+#[test]
 fn snapshot_dashboard() {
     let app = seeded_app();
     let s = snap(&app);
@@ -239,6 +275,9 @@ fn manual_detail() -> atrain_cli::tui::detail::DetailState {
         error: None,
         staged: false,
         fragment: None,
+        filter: String::new(),
+        filter_inputting: false,
+        match_ids: Vec::new(),
     }
 }
 
@@ -250,7 +289,7 @@ fn every_documented_key_is_bound() {
         .map(|(k, _)| *k)
         .collect();
     for required in [
-        "?", "q / Esc", "Ctrl-C", "1 / d", "2 / s", "3 / f", "4 / t", "r", "y / n",
+        "?", "q / Esc", "Ctrl-C", "1 / d", "2 / s", "3 / c", "4 / f", "5 / t", "r", "y / n",
     ] {
         assert!(
             documented.contains(&required),
@@ -290,8 +329,9 @@ fn every_view_reachable_by_number_and_letter_keys() {
     for (fkey, view) in [
         (crossterm::event::KeyCode::F(1), View::Dashboard),
         (crossterm::event::KeyCode::F(2), View::Sessions),
-        (crossterm::event::KeyCode::F(3), View::Search),
-        (crossterm::event::KeyCode::F(4), View::Stats),
+        (crossterm::event::KeyCode::F(3), View::Commits),
+        (crossterm::event::KeyCode::F(4), View::Search),
+        (crossterm::event::KeyCode::F(5), View::Stats),
     ] {
         press(&mut app, fkey);
         assert_eq!(app.view, view);

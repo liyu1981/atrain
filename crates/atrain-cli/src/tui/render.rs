@@ -40,7 +40,7 @@ pub const SHELL_ROWS: u16 = 5;
 /// Card geometry shared with `tui::mouse`.
 pub const SESSION_TOOLBAR_H: u16 = 3;
 pub const SESSION_CARD_H: u16 = 5;
-pub const SEARCH_QUERY_H: u16 = 4;
+pub const SEARCH_QUERY_H: u16 = 5;
 pub const SEARCH_HIT_H: u16 = 4;
 /// Height of the dashboard's media/LFS card.
 pub const DASHBOARD_MEDIA_H: u16 = 3;
@@ -1090,7 +1090,18 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         return;
     }
     let content_w = inner_width(area);
-    let head = drawer_header_line(&d.session_id, d.staged, d.total, content_w);
+    let mut head = drawer_header_line(&d.session_id, d.staged, d.total, content_w);
+    // In-session search state rides in the header line.
+    if d.filter_inputting || !d.filter.is_empty() {
+        let mark = if d.filter_inputting { "▏" } else { "" };
+        let n = d.match_ids.len();
+        head = format!(
+            "{head} · filter: {}{} ({n} match{})",
+            d.filter,
+            mark,
+            if n == 1 { "" } else { "es" }
+        );
+    }
     // Commit hashes mentioned by the selected message (links forward map);
     // the bottom card collapses to zero height when there are none.
     let mentions: Vec<atrain_core::links::Mention> = d
@@ -1565,12 +1576,29 @@ fn render_search(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         .split(area);
     let mark = if st.inputting { "▏" } else { "" };
     let pages = ((st.total as usize).div_ceil(crate::tui::search::PAGE as usize)).max(1);
+    // Filter chips: [Tab] moves the focus brackets, [← →] cycles the value.
+    let chips: Vec<String> = crate::tui::search::FILTER_FIELDS
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let label = format!("{}:{}", f, st.filters.value(i).unwrap_or("all"));
+            if i == st.focus {
+                format!("[{label}]")
+            } else {
+                label
+            }
+        })
+        .collect();
     card_lines(
         frame,
         rows[0],
         "search",
         vec![
             Line::from(format!("query: {}{}", st.query, mark)),
+            meta(
+                format!("filters {} [Tab] field · [← →] value", chips.join(" · ")),
+                no_color,
+            ),
             meta(
                 format!(
                     "{} hit(s) · page {}/{} [n/p] · / edit · Enter run",
@@ -2127,8 +2155,9 @@ mod tests {
             .collect();
         assert!(tabs.contains("1 Dashboard"), "{tabs}");
         assert!(tabs.contains("2 Sessions"), "{tabs}");
-        assert!(tabs.contains("3 Search"), "{tabs}");
-        assert!(tabs.contains("4 Stats"), "{tabs}");
+        assert!(tabs.contains("3 Commits"), "{tabs}");
+        assert!(tabs.contains("4 Search"), "{tabs}");
+        assert!(tabs.contains("5 Stats"), "{tabs}");
         // Hit-testing agrees with the drawn spans (byte offsets → cells:
         // the tab separator `│` is multi-byte).
         let col_of = |needle: &str| {
@@ -2138,8 +2167,9 @@ mod tests {
         };
         assert_eq!(tab_at(80, col_of("1 Dashboard")), Some(View::Dashboard));
         assert_eq!(tab_at(80, col_of("2 Sessions")), Some(View::Sessions));
-        assert_eq!(tab_at(80, col_of("3 Search")), Some(View::Search));
-        assert_eq!(tab_at(80, col_of("4 Stats")), Some(View::Stats));
+        assert_eq!(tab_at(80, col_of("3 Commits")), Some(View::Commits));
+        assert_eq!(tab_at(80, col_of("4 Search")), Some(View::Search));
+        assert_eq!(tab_at(80, col_of("5 Stats")), Some(View::Stats));
     }
 
     #[test]
@@ -2380,6 +2410,9 @@ mod tests {
             error: None,
             staged: false,
             fragment: None,
+            filter: String::new(),
+            filter_inputting: false,
+            match_ids: Vec::new(),
         }
     }
 
