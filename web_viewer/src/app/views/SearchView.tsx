@@ -25,15 +25,20 @@ export function SearchView() {
   const role = sp.role ?? '';
   const kind = sp.kind ?? '';
   const page = sp.page ?? 0;
+  // Optional scope: restrict the FTS pass to one session (search-within-a-
+  // session); reuses the sessions tab's `session` param so opening a session
+  // elsewhere and coming back keeps the scope.
+  const session = sp.session ?? '';
 
   const hits = useDbQuery(
-    `search:${JSON.stringify({ q, source, role, kind, page })}`,
+    `search:${JSON.stringify({ q, source, role, kind, page, session })}`,
     (db) =>
       searchParts(db, {
         query: q,
         source_kind: source || undefined,
         role: role || undefined,
         kind: kind || undefined,
+        session_id: session || undefined,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
       }),
@@ -59,6 +64,7 @@ export function SearchView() {
             <SearchField
               aria-label="Full-text search"
               placeholder='Search parts (FTS5): "parse error", token*, a AND b, * for all'
+              className="w-full"
               value={draft}
               onValueChange={(v) => setDraft(v)}
             />
@@ -68,6 +74,24 @@ export function SearchView() {
           </Button>
         </form>
         <div className="mt-3 flex flex-wrap items-end gap-2">
+          <div className="min-w-[160px] flex-1">
+            <label className="atrain-muted mb-1 block text-xs">Session</label>
+            <Select
+              aria-label="Filter session"
+              size="sm"
+              items={[
+                { value: '', label: 'All sessions' },
+                ...(archive.catalogs?.sessions ?? [])
+                  .map((s) => ({
+                    value: s.session_id,
+                    label: (s.title ?? s.session_id).slice(0, 48),
+                  }))
+                  .filter((v, i, a) => a.findIndex((x) => x.value === v.value) === i),
+              ]}
+              value={session}
+              onValueChange={(v) => setParam({ session: v })}
+            />
+          </div>
           <div className="min-w-[140px] flex-1">
             <label className="atrain-muted mb-1 block text-xs">Source</label>
             <Select

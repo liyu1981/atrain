@@ -297,3 +297,21 @@ mark {
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* glisse ships no stylesheet in this bundle, so its Input's inner <input>
+   keeps its intrinsic width. Make the wrapper a flex row (icon + input) and
+   let the input fill it, so search fields stretch across their flex row. */
+.lg-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg-input > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.lg-input-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--atrain-muted);
+}
