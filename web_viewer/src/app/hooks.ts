@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useArchiveContext } from './context';
-import { buildLinksGraph } from './linksGraph';
+import { assembleLinksGraph } from './linksGraph';
 import { fetchRawText, type RepoRef } from '~/hosts';
+import { ingestLinks, linkCommitRows, linkMessageRows } from '~/db/linksDb';
 import type { MemoryDatabase } from '~/db/sqlite';
 
 /** Run a read-only query against the active archive DB via TanStack Query. */
@@ -39,24 +40,23 @@ export function useLinksGraph() {
   const q = useQuery({
     queryKey: ['links', archive.key, archive.ref],
     queryFn: async ({ signal }) => {
-      // Both maps are small generated JSONL; fetch raw (404 → null).
+      // Both maps are small generated JSONL; fetch raw (404 → null), localise
+      // them into the archive DB, then assemble from SQL rows so views never
+      // re-parse the JSONL.
       const [commits, messages] = await Promise.all([
         fetchRawText(ref, 'atrain/links/commits.jsonl', signal).catch(() => null),
         fetchRawText(ref, 'atrain/links/messages.jsonl', signal).catch(() => null),
       ]);
-      return { commits, messages };
+      await ingestLinks(archive.db, commits, messages, `${archive.key}@${archive.ref}`);
+      const [commitRows, messageRows] = await Promise.all([
+        linkCommitRows(archive.db),
+        linkMessageRows(archive.db),
+      ]);
+      return assembleLinksGraph(commitRows, messageRows, archive.catalogs?.sessions ?? []);
     },
     staleTime: Infinity,
     gcTime: Infinity,
   });
-  const graph = useMemo(
-    () =>
-      buildLinksGraph(
-        q.data?.commits ?? null,
-        q.data?.messages ?? null,
-        archive.catalogs?.sessions ?? [],
-      ),
-    [q.data, archive.catalogs],
-  );
+  const graph = useMemo(() => q.data ?? assembleLinksGraph([], [], []), [q.data]);
   return { graph, q };
 }

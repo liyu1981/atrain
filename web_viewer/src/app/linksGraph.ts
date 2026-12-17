@@ -135,8 +135,20 @@ export function buildLinksGraph(
   messageText: string | null,
   catalog: SessionInfo[],
 ): LinksGraph {
-  const rawCommits = commitText ? parseJsonl<RawCommitLine>(commitText) : [];
-  const rawMessages = messageText ? parseJsonl<RawMessageLine>(messageText) : [];
+  return assembleLinksGraph(
+    commitText ? parseJsonl<RawCommitLine>(commitText) : [],
+    messageText ? parseJsonl<RawMessageLine>(messageText) : [],
+    catalog,
+  );
+}
+
+/** Graph assembly from already-decoded rows (e.g. queried from the archive
+ *  SQLite DB instead of freshly parsed JSONL). */
+export function assembleLinksGraph(
+  rawCommits: RawCommitLine[],
+  rawMessages: RawMessageLine[],
+  catalog: SessionInfo[],
+): LinksGraph {
 
   const commits: CommitNode[] = rawCommits
     .filter((c) => typeof c.sha === 'string' && (c.messages?.length ?? 0) > 0)

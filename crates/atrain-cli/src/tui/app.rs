@@ -552,7 +552,7 @@ impl App {
         let Some(repo) = &self.repo else {
             return;
         };
-        self.links = atrain_core::links::load(&repo.root);
+        self.links = atrain_core::links::load_prefer_query(&repo.root);
         let n = self.links.by_commit.len();
         self.links_sel = self.links_sel.min(n.saturating_sub(1));
     }

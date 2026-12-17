@@ -1197,7 +1197,13 @@ pub fn link_commits(
             report.messages, report.commits, report.mentions, report.out_dir
         );
     }
-    Ok((data, vec![]))
+    // Mirror the fresh maps into `.atrain/query.db` so TUI/CLI refreshes can
+    // query them; a missing db is fine (`atrain cache rebuild` recreates it).
+    let mut warnings = vec![];
+    if let Err(e) = atrain_core::links::rebuild_query_links(&repo.root) {
+        warnings.push(format!("query db link mirror skipped: {e}"));
+    }
+    Ok((data, warnings))
 }
 
 pub fn doctor(
@@ -1330,10 +1336,13 @@ pub fn query_rebuild(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value>
     if let Some(p) = progress.as_mut() {
         p.finish();
     }
+    // The query db is the only home of the link tables; refresh them from
+    // the committed JSONL maps while we are here.
+    let links = atrain_core::links::rebuild_query_links(&repo.root)?;
     if !quiet && !json_mode {
         println!(
-            "rebuilt query db: {} shard(s), {} sessions, {} messages, {} parts",
-            stats.shards_applied, stats.sessions, stats.messages, stats.parts
+            "rebuilt query db: {} shard(s), {} sessions, {} messages, {} parts, {} link commit(s), {} link message(s)",
+            stats.shards_applied, stats.sessions, stats.messages, stats.parts, links.0, links.1
         );
     }
     Ok(json!({
@@ -1341,6 +1350,8 @@ pub fn query_rebuild(repo: &Repo, quiet: bool, json_mode: bool) -> Result<Value>
         "sessions": stats.sessions,
         "messages": stats.messages,
         "parts": stats.parts,
+        "links_commits": links.0,
+        "links_messages": links.1,
     }))
 }
 

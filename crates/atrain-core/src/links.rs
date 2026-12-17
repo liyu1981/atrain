@@ -568,6 +568,205 @@ pub fn run_if_sealed(repo: &Path, out_rel: Option<&str>) -> Result<Option<LinksR
     run(repo, out_rel).map(Some)
 }
 
+// ---------------------------------------------------------------------------
+// Query-DB mirror: the same maps live in `.atrain/query.db` as tables so
+// consumers query SQLite instead of re-parsing the JSONL maps per refresh.
+// The DB stays derived and disposable: `atrain cache rebuild` recreates it
+// from the JSONL maps (the source of truth committed to the repo).
+// ---------------------------------------------------------------------------
+
+const LINKS_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS link_commits (
+  sha TEXT PRIMARY KEY,
+  subject TEXT NOT NULL DEFAULT '',
+  date TEXT,
+  parents TEXT NOT NULL DEFAULT '[]',
+  messages TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS link_messages (
+  id TEXT PRIMARY KEY,
+  session TEXT NOT NULL DEFAULT '',
+  ts INTEGER
+);
+CREATE TABLE IF NOT EXISTS link_mentions (
+  message_id TEXT NOT NULL,
+  commit_sha TEXT,
+  token TEXT NOT NULL DEFAULT '',
+  form TEXT NOT NULL DEFAULT 'short',
+  kind TEXT NOT NULL DEFAULT 'text'
+);
+CREATE INDEX IF NOT EXISTS link_mentions_sha ON link_mentions(commit_sha);
+CREATE INDEX IF NOT EXISTS link_mentions_msg ON link_mentions(message_id);
+";
+
+fn sql_err(context: &str, e: rusqlite::Error) -> Error {
+    Error::Config(format!("{context}: {e}"))
+}
+
+/// Create the link tables in an open query-db connection.
+pub fn ensure_links_schema(conn: &rusqlite::Connection) -> Result<()> {
+    conn.execute_batch(LINKS_SCHEMA)
+        .map_err(|e| sql_err("links schema", e))
+}
+
+/// Rebuild the link tables from `atrain/links/*.jsonl`. Returns
+/// `(commits, messages)`. A no-op `(0, 0)` when the query db or the links
+/// directory is absent: the DB is derived, never a reason to create shards.
+pub fn rebuild_query_links(repo: &Path) -> Result<(usize, usize)> {
+    let links_dir = repo.join("atrain").join("links");
+    let db_path = repo.join(".atrain").join("query.db");
+    if !db_path.exists() || !links_dir.exists() {
+        return Ok((0, 0));
+    }
+    let conn = rusqlite::Connection::open(&db_path).map_err(|e| sql_err("open query db", e))?;
+    ensure_links_schema(&conn)?;
+    conn.execute("DELETE FROM link_commits", [])
+        .map_err(|e| sql_err("clear", e))?;
+    conn.execute("DELETE FROM link_messages", [])
+        .map_err(|e| sql_err("clear", e))?;
+    conn.execute("DELETE FROM link_mentions", [])
+        .map_err(|e| sql_err("clear", e))?;
+
+    let mut commits = 0usize;
+    if let Ok(text) = std::fs::read_to_string(links_dir.join("commits.jsonl")) {
+        for line in text.lines() {
+            let Ok(v) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            let Some(sha) = v.get("sha").and_then(Value::as_str) else {
+                continue;
+            };
+            let subject = v.get("subject").and_then(Value::as_str).unwrap_or("");
+            let date = v.get("date").and_then(Value::as_str);
+            let parents = v.get("parents").unwrap_or(&json!([])).to_string();
+            let messages = v.get("messages").unwrap_or(&json!([])).to_string();
+            conn.execute(
+                "INSERT OR REPLACE INTO link_commits (sha, subject, date, parents, messages) VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![sha, subject, date, parents, messages],
+            )
+            .map_err(|e| sql_err("insert commit", e))?;
+            commits += 1;
+        }
+    }
+
+    let mut messages = 0usize;
+    if let Ok(text) = std::fs::read_to_string(links_dir.join("messages.jsonl")) {
+        for line in text.lines() {
+            let Ok(v) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            let Some(id) = v.get("message_id").and_then(Value::as_str) else {
+                continue;
+            };
+            let session = v.get("session_id").and_then(Value::as_str).unwrap_or("");
+            let ts = v.get("ts").and_then(Value::as_i64);
+            conn.execute(
+                "INSERT OR REPLACE INTO link_messages (id, session, ts) VALUES (?1, ?2, ?3)",
+                rusqlite::params![id, session, ts],
+            )
+            .map_err(|e| sql_err("insert message", e))?;
+            messages += 1;
+            let Some(mentions) = v.get("mentions").and_then(Value::as_array) else {
+                continue;
+            };
+            for m in mentions {
+                let token = m.get("token").and_then(Value::as_str).unwrap_or("");
+                let form = m.get("form").and_then(Value::as_str).unwrap_or("short");
+                let kind = m.get("kind").and_then(Value::as_str).unwrap_or("text");
+                let sha = m.get("sha").and_then(Value::as_str);
+                conn.execute(
+                    "INSERT INTO link_mentions (message_id, commit_sha, token, form, kind) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    rusqlite::params![id, sha, token, form, kind],
+                )
+                .map_err(|e| sql_err("insert mention", e))?;
+            }
+        }
+    }
+    Ok((commits, messages))
+}
+
+/// [`LinksData`] read back from the query db; `None` when the db is absent
+/// or carries no link rows (callers fall back to the JSONL maps).
+pub fn load_query_links(repo: &Path) -> Result<Option<LinksData>> {
+    let db_path = repo.join(".atrain").join("query.db");
+    if !db_path.exists() {
+        return Ok(None);
+    }
+    let conn = rusqlite::Connection::open(&db_path).map_err(|e| sql_err("open query db", e))?;
+    let n: i64 = match conn.query_row("SELECT count(*) FROM link_commits", [], |r| r.get(0)) {
+        Ok(n) => n,
+        // Tables missing (db predates the links schema): fall back.
+        Err(_) => return Ok(None),
+    };
+    if n == 0 {
+        return Ok(None);
+    }
+    let mut data = LinksData::default();
+    {
+        let mut st = conn
+            .prepare("SELECT sha, subject FROM link_commits ORDER BY sha")
+            .map_err(|e| sql_err("subjects", e))?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(|e| sql_err("subjects", e))?;
+        for (sha, subject) in rows.filter_map(|r| r.ok()) {
+            data.subjects.insert(sha, subject);
+        }
+    }
+    {
+        let mut st = conn
+            .prepare("SELECT sha, messages FROM link_commits ORDER BY sha")
+            .map_err(|e| sql_err("by_commit", e))?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(|e| sql_err("by_commit", e))?;
+        for (sha, raw) in rows.filter_map(|r| r.ok()) {
+            let ids: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
+            if !ids.is_empty() {
+                data.by_commit.insert(sha, ids);
+            }
+        }
+    }
+    {
+        let mut st = conn
+            .prepare(
+                "SELECT message_id, token, form, kind, commit_sha FROM link_mentions ORDER BY message_id, token",
+            )
+            .map_err(|e| sql_err("by_message", e))?;
+        let rows = st
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                ))
+            })
+            .map_err(|e| sql_err("by_message", e))?;
+        for (mid, token, form, kind, sha) in rows.filter_map(|r| r.ok()) {
+            data.by_message
+                .entry(mid)
+                .or_insert_with(Vec::new)
+                .push(Mention {
+                    token,
+                    form: if form == "long" { "long" } else { "short" },
+                    sha,
+                    kind: if kind == "url" { "url" } else { "text" },
+                });
+        }
+    }
+    Ok(Some(data))
+}
+
+/// Query db first (fast, no JSONL parse), JSONL maps as fallback.
+pub fn load_prefer_query(repo: &Path) -> LinksData {
+    load_query_links(repo)
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| load(repo))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -703,6 +902,40 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
         let err = run(dir.path(), None).unwrap_err();
         assert!(err.to_string().contains("no sealed shards"));
+    }
+
+    #[test]
+    fn query_db_mirror_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let links = root.join("atrain").join("links");
+        std::fs::create_dir_all(&links).unwrap();
+        std::fs::write(
+            links.join("commits.jsonl"),
+            "{\"sha\":\"aaa\",\"subject\":\"first\",\"date\":\"2020-01-01T00:00:00+00:00\",\"parents\":[],\"messages\":[\"m1\"]}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            links.join("messages.jsonl"),
+            "{\"message_id\":\"m1\",\"session_id\":\"s1\",\"ts\":1,\"mentions\":[{\"token\":\"aaa\",\"form\":\"short\",\"sha\":\"aaa\",\"kind\":\"text\"}]}\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join(".atrain")).unwrap();
+        rusqlite::Connection::open(root.join(".atrain").join("query.db")).unwrap();
+        let (commits, messages) = super::rebuild_query_links(root).unwrap();
+        assert_eq!((commits, messages), (1, 1));
+        let from_db = super::load_query_links(root).unwrap().unwrap();
+        let from_json = super::load(root);
+        assert_eq!(from_db.by_commit, from_json.by_commit);
+        assert_eq!(from_db.subjects, from_json.subjects);
+        assert_eq!(from_db.by_message, from_json.by_message);
+        // Absent db falls back to the JSONL maps.
+        assert!(
+            super::load_query_links(dir.path().join("nope").as_path())
+                .unwrap()
+                .is_none()
+        );
+        let _ = super::load_prefer_query(root);
     }
 
     #[test]

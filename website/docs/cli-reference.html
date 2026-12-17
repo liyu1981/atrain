@@ -297,7 +297,7 @@ the substring.</p>
 
 <p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards. On a terminal, a
 self-updating stderr line reports progress per shard; it is suppressed when
-output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
+output is piped or <code>--json</code>/<code>--quiet</code> is used. The rebuild also refreshes the link tables (<code>link_commits</code>, <code>link_messages</code>, <code>link_mentions</code>) from <code>atrain/links/*.jsonl</code>, so the TUI and CLI query the maps from SQLite instead of re-parsing them.</p>
 <h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
 <p>Merges every indexed shard into one; the top-level <code>compact</code> is a
 shortcut. See the <code>compact</code> entry above.</p>
