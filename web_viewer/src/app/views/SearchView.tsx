@@ -7,6 +7,7 @@ import { searchParts } from '~/db/queries';
 import { formatTimestamp, shortId } from '~/utils/format';
 import { Panel, Button } from '~/components/Glass';
 import { SearchField, Select } from 'glisse';
+import { authorLabel, parseAuthors } from '~/app/authors';
 import { HighlightSnippet } from '~/components/HighlightSnippet';
 import { ErrorPanel } from '~/components/States';
 
@@ -51,6 +52,9 @@ export function SearchView() {
   const source = sp.source ?? '';
   const role = sp.role ?? '';
   const kind = sp.kind ?? '';
+  const committer = sp.committer ?? '';
+  // Strictly registered-only committer options (manifest `[[authors]]`).
+  const authors = parseAuthors(archive.catalogs?.toml);
   const page = sp.page ?? 0;
   // Optional scope: restrict the FTS pass to one session (search-within-a-
   // session); reuses the sessions tab's `session` param so opening a session
@@ -58,11 +62,12 @@ export function SearchView() {
   const session = sp.session ?? '';
 
   const hits = useDbQuery(
-    `search:${JSON.stringify({ q, source, role, kind, page, session })}`,
+    `search:${JSON.stringify({ q, source, role, kind, committer, page, session })}`,
     (db) =>
       searchParts(db, {
         query: q,
         source_kind: source || undefined,
+        author: committer || undefined,
         role: role || undefined,
         kind: kind || undefined,
         session_id: session || undefined,
@@ -133,6 +138,19 @@ export function SearchView() {
               ]}
               value={source}
               onValueChange={(v) => setParam({ source: v })}
+            />
+          </div>
+          <div className="min-w-[140px] flex-1">
+            <label className="atrain-muted mb-1 block text-xs">Committer</label>
+            <Select
+              aria-label="Filter committer"
+              size="sm"
+              items={[
+                { value: '', label: 'Any committer' },
+                ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
+              ]}
+              value={committer}
+              onValueChange={(v) => setParam({ committer: v })}
             />
           </div>
           <div className="min-w-[140px] flex-1">

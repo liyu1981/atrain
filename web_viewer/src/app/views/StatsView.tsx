@@ -4,7 +4,15 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { useDbQuery } from '~/app/hooks';
 import { useArchiveContext } from '~/app/context';
-import { getOverview, getStats, getToolUsage, listShards } from '~/db/queries';
+import {
+  getCommitStats,
+  getOverview,
+  getStats,
+  getToolUsage,
+  listShards,
+} from '~/db/queries';
+import { authorLabel, parseAuthors, type AuthorEntry } from '~/app/authors';
+import type { CommitterStatRow } from '~/db/queries';
 import { formatBytes, formatCompact, formatDate, formatNumber, formatUsd } from '~/utils/format';
 import {
   useDailyStats,
@@ -22,6 +30,52 @@ import { ErrorPanel, LoadingPanel } from '~/components/States';
 /** Every chart panel draws at this height so the grid rows line up. */
 const CHART_HEIGHT = 300;
 
+/** Registered committers with their sealed session/message counts. */
+function CommitterList({
+  stats,
+  authors,
+}: {
+  stats: CommitterStatRow[] | undefined;
+  authors: AuthorEntry[];
+}) {
+  if (authors.length === 0) {
+    return (
+      <p className="atrain-muted mt-2 text-sm">
+        No registered committers — run <code className="atrain-mono">atrain setup register</code>.
+      </p>
+    );
+  }
+  const byHash = new Map((stats ?? []).map((r) => [r.hash, r]));
+  const max = Math.max(1, ...(stats ?? []).map((r) => r.sessions));
+  return (
+    <ul className="mt-2 flex flex-col gap-1.5">
+      {authors.map((a) => {
+        const row = byHash.get(a.hash);
+        const sessions = row?.sessions ?? 0;
+        return (
+          <li key={a.hash} className="flex items-center gap-2 text-sm">
+            <span className="w-64 shrink-0 truncate" title={authorLabel(a)}>
+              {authorLabel(a)}
+            </span>
+            <span className="atrain-mono w-24 shrink-0 text-right text-xs">
+              {formatNumber(sessions)} session(s)
+            </span>
+            <span className="atrain-mono w-24 shrink-0 text-right text-xs">
+              {formatNumber(row?.messages ?? 0)} message(s)
+            </span>
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+              <span
+                className="block h-full rounded-full bg-emerald-500/70"
+                style={{ width: `${(sessions / max) * 100}%` }}
+              />
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function StatsView() {
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
@@ -30,6 +84,8 @@ export function StatsView() {
   const overview = useDbQuery('overview', getOverview);
   const shards = useDbQuery('shards', listShards);
   const [modelMetric, setModelMetric] = useState<ModelMetric>('sessions');
+  const committerStats = useDbQuery('commit-stats', getCommitStats);
+  const committerAuthors = parseAuthors(archive.catalogs?.toml);
   const source = useSourceStats(stats.data);
   const model = useModelStats(stats.data, modelMetric);
   const tool = useToolStats(tools.data);
@@ -99,6 +155,17 @@ export function StatsView() {
           Totals come from each session's recorded <code className="atrain-mono">tokens_json</code>{' '}
           rollup; sources that don't report usage show no tokens.
         </p>
+      </Panel>
+
+      <Panel>
+        <h2 className="text-base font-semibold">By committer</h2>
+        <p className="atrain-muted mt-1 text-xs">
+          Registered authors only (<code className="atrain-mono">atrain.toml</code>{' '}
+          <code className="atrain-mono">[[authors]]</code>); unregistered shard
+          hashes are excluded and <code className="atrain-mono">atrain doctor</code>{' '}
+          warns about them.
+        </p>
+        <CommitterList stats={committerStats.data} authors={committerAuthors} />
       </Panel>
 
       {/* Tile grid: one column on phones, two on tablets, three on wide screens. */}

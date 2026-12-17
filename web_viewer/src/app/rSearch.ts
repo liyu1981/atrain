@@ -28,6 +28,8 @@ export interface RSearch {
   project?: string;
   agent?: string;
   provider?: string;
+  /** Registered committer hash (manifest author) filter. */
+  committer?: string;
   page?: number;
   /** Right-pane tab of the open session. */
   stab?: SessionTab;
@@ -63,6 +65,7 @@ export function parseRSearch(search: Record<string, unknown>): RSearch {
     project: str(search.project),
     agent: str(search.agent),
     provider: str(search.provider),
+    committer: str(search.committer) || undefined,
     page: Number.isFinite(page) && page > 0 ? page : 0,
     stab: SESSION_TABS.includes(stab) ? stab : 'messages',
     q: str(search.q),

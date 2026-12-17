@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SegmentedControl } from 'glisse';
+import { SegmentedControl, Select } from 'glisse';
+import { authorLabel, parseAuthors } from '~/app/authors';
 import { useArchiveContext } from '~/app/context';
 import {
   harnessColor,
@@ -10,7 +11,8 @@ import {
   type SessionNode,
 } from '~/app/linksGraph';
 import { buildGraphLayout } from '~/app/gitGraph';
-import { useLinksGraph } from '~/app/hooks';
+import { useDbQuery, useLinksGraph } from '~/app/hooks';
+import { getCommitsByCommitter } from '~/db/queries';
 import { Panel } from '~/components/Glass';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 
@@ -80,6 +82,13 @@ export function CommitsView() {
   // Cross-links from search results carry `sel=<sha,sha>`: adopt it as the
   // selection (and remember it in the per-archive cache).
   const sp = useSearch({ from: '/r' });
+  // Committer filter: shas whose mentioning messages belong to the selected
+  // registered author's sessions (link tables → sessions → shard path).
+  const committer = sp.committer ?? '';
+  const committerAuthors = parseAuthors(archive.catalogs?.toml);
+  const committerShas = useDbQuery(`commits-by-committer:${committer}`, (db) =>
+    committer ? getCommitsByCommitter(db, committer) : Promise.resolve([] as string[]),
+  );
   const selParam = sp.sel ?? '';
   useEffect(() => {
     if (!selParam) return;
@@ -129,20 +138,26 @@ export function CommitsView() {
     return [...seen.entries()];
   }, [colorMode, graph.sessions, ranks]);
 
-  // Diagram content: everything when nothing is picked, else only the
-  // selected commits' messages and their sessions.
+  // Diagram content: the committer filter first, then the picked subset.
+  const committerSet = useMemo(
+    () => new Set(committerShas.data ?? []),
+    [committerShas.data],
+  );
   const view = useMemo(() => {
+    const base = committer
+      ? graph.commits.filter((c) => committerSet.has(c.sha))
+      : graph.commits;
     if (selected.size === 0) {
-      return { commits: graph.commits, messages: graph.messages, sessions: graph.sessions };
+      return { commits: base, messages: graph.messages, sessions: graph.sessions };
     }
-    const commits = graph.commits.filter((c) => selected.has(c.sha));
+    const commits = base.filter((c) => selected.has(c.sha));
     const keepMsgs = new Set<string>();
     for (const c of commits) for (const id of c.messages) keepMsgs.add(id);
     const messages = graph.messages.filter((m) => keepMsgs.has(m.id));
     const sessIds = new Set(messages.map((m) => m.session).filter((s): s is string => !!s));
     const sessions = graph.sessions.filter((s) => sessIds.has(s.id));
     return { commits, messages, sessions };
-  }, [graph, selected]);
+  }, [graph, selected, committer, committerSet]);
 
   const commitIdx = useMemo(
     () => new Map(view.commits.map((c, i) => [c.sha, i] as const)),
@@ -510,6 +525,18 @@ export function CommitsView() {
             </svg>
           </button>
         ) : null}
+        <Select
+          aria-label="Filter committer"
+          size="sm"
+          items={[
+            { value: '', label: 'All committers' },
+            ...committerAuthors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
+          ]}
+          value={committer}
+          onValueChange={(v) =>
+            navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'commits', committer: v }) })
+          }
+        />
         <SegmentedControl
           aria-label="Session color mode"
           value={colorMode}

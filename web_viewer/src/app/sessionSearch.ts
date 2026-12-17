@@ -9,6 +9,7 @@ export interface SessionSearch {
   project: string;
   agent: string;
   provider: string;
+  committer: string;
   page: number;
   tab: SessionTab;
 }
@@ -23,6 +24,7 @@ export function sessionSearchFrom(s: RSearch): SessionSearch {
     project: s.project ?? '',
     agent: s.agent ?? '',
     provider: s.provider ?? '',
+    committer: s.committer ?? '',
     page: s.page ?? 0,
     tab: s.stab ?? 'messages',
   };
@@ -30,5 +32,5 @@ export function sessionSearchFrom(s: RSearch): SessionSearch {
 
 /** Query key fragment for the session list (filters + page). */
 export function sessionListKey(s: SessionSearch): string {
-  return `sessions:${s.source}|${s.project}|${s.agent}|${s.provider}:${s.page}`;
+  return `sessions:${s.source}|${s.project}|${s.agent}|${s.provider}|${s.committer}:${s.page}`;
 }

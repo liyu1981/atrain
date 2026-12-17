@@ -103,6 +103,8 @@ export interface SessionFilter {
   agent?: string;
   model_provider?: string;
   model_id?: string;
+  /** Registered committer: author hash from the shard path. */
+  author?: string;
 }
 
 export async function listSessions(
@@ -124,6 +126,14 @@ export async function listSessions(
       where.push(`${key} = ?`);
       args.push(v);
     }
+  }
+  if (f.author) {
+    // Author hash is the path component after `shards/`.
+    where.push(
+      `id IN (SELECT s2.id FROM sessions s2 JOIN shards sh ON sh.shard_id = s2.shard_id
+               WHERE substr(sh.path, 15, instr(substr(sh.path, 15), '/') - 1) = ?)`,
+    );
+    args.push(f.author);
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const totalRows = await db.query<{ n: number }>(
@@ -268,6 +278,8 @@ export interface SearchRequest {
   session_id?: string;
   role?: string;
   kind?: string;
+  /** Registered committer: author hash from the shard path. */
+  author?: string;
   limit?: number;
   offset?: number;
 }
@@ -317,6 +329,12 @@ export async function searchParts(
   if (req.source_kind) {
     where += ' AND s.source_kind = ?';
     args.push(req.source_kind);
+  }
+  if (req.author) {
+    where +=
+      ` AND s.id IN (SELECT s2.id FROM sessions s2 JOIN shards sh ON sh.shard_id = s2.shard_id
+                      WHERE substr(sh.path, 15, instr(substr(sh.path, 15), '/') - 1) = ?)`;
+    args.push(req.author);
   }
   if (req.session_id) {
     where += ' AND p.session_id = ?';
@@ -455,4 +473,61 @@ export async function listShards(
     `SELECT shard_id, path, bytes, record_count, session_count, created_at
      FROM shards ORDER BY shard_id`,
   );
+}
+
+/** One committer row: sealed session and message counts per author hash. */
+export interface CommitterStatRow {
+  hash: string;
+  sessions: number;
+  messages: number;
+}
+
+/** Committer rollup derived from shard paths (like the Rust `committer_rollup`). */
+export async function getCommitStats(db: MemoryDatabase): Promise<CommitterStatRow[]> {
+  const paths = await db.query<{ path: string }>(
+    'SELECT sh.path AS path FROM sessions s JOIN shards sh ON sh.shard_id = s.shard_id',
+  );
+  const msgPaths = await db.query<{ path: string }>(
+    `SELECT sh.path AS path FROM messages m
+     JOIN sessions s ON s.id = m.session_id
+     JOIN shards sh ON sh.shard_id = s.shard_id`,
+  );
+  const hashOf = (path: string): string | null => {
+    const comps = path.split('/');
+    const pos = comps.indexOf('shards');
+    return pos >= 0 ? (comps[pos + 1] ?? null) : null;
+  };
+  const sessions = new Map<string, number>();
+  for (const { path } of paths) {
+    const h = hashOf(path);
+    if (h) sessions.set(h, (sessions.get(h) ?? 0) + 1);
+  }
+  const messages = new Map<string, number>();
+  for (const { path } of msgPaths) {
+    const h = hashOf(path);
+    if (h) messages.set(h, (messages.get(h) ?? 0) + 1);
+  }
+  const hashes = [...new Set([...sessions.keys(), ...messages.keys()])].sort();
+  return hashes.map((hash) => ({
+    hash,
+    sessions: sessions.get(hash) ?? 0,
+    messages: messages.get(hash) ?? 0,
+  }));
+}
+
+/** Commit shas whose mentioning messages belong to one committer's sessions. */
+export async function getCommitsByCommitter(
+  db: MemoryDatabase,
+  hash: string,
+): Promise<string[]> {
+  const rows = await db.query<{ sha: string }>(
+    `SELECT DISTINCT lm.commit_sha AS sha
+     FROM link_mentions lm
+     JOIN link_messages lm2 ON lm2.id = lm.message_id
+     JOIN sessions s ON s.id = lm2.session_id
+     JOIN shards sh ON sh.shard_id = s.shard_id
+     WHERE substr(sh.path, 15, instr(substr(sh.path, 15), '/') - 1) = ?`,
+    [hash],
+  );
+  return rows.map((r) => r.sha);
 }

@@ -13,9 +13,14 @@ import {
 import { formatDuration, formatNumber, formatTimestamp, formatUsd, safeJsonParse } from '~/utils/format';
 import { Button, Glass } from '~/components/Glass';
 import { Select } from 'glisse';
+import { useArchiveContext } from '~/app/context';
+import { authorLabel, parseAuthors } from '~/app/authors';
 
 export function SessionListPane({ selectedId }: { selectedId?: string | null }) {
   const search = useSearch({ from: '/r' });
+  const { archive } = useArchiveContext();
+  // Strictly registered-only committer options (manifest `[[authors]]`).
+  const authors = parseAuthors(archive.catalogs?.toml);
   const ss = sessionSearchFrom(search);
   const navigate = useNavigate();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -29,8 +34,9 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       project_id: search.project || undefined,
       agent: search.agent || undefined,
       model_provider: search.provider || undefined,
+      author: search.committer || undefined,
     }),
-    [search.source, search.project, search.agent, search.provider],
+    [search.source, search.project, search.agent, search.provider, search.committer],
   );
 
   const list = useDbQuery(sessionListKey(ss), (db) =>
@@ -59,7 +65,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
   }, [selectedId, rows, list.isLoading, navigate]);
 
   const setSearch = useCallback(
-    (patch: Partial<Pick<SessionSearch, 'source' | 'project' | 'agent' | 'provider'>>) => {
+    (patch: Partial<Pick<SessionSearch, 'source' | 'project' | 'agent' | 'provider' | 'committer'>>) => {
       navigate({
         to: '/r',
         search: (prev) => ({ ...prev, tab: 'sessions', page: 0, ...patch }),
@@ -164,6 +170,16 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           ]}
           value={ss.provider}
           onValueChange={(v) => setSearch({ provider: v })}
+        />
+        <Select
+          aria-label="Filter by committer"
+          size="sm"
+          items={[
+            { value: '', label: 'All committers' },
+            ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
+          ]}
+          value={ss.committer}
+          onValueChange={(v) => setSearch({ committer: v })}
         />
       </div>
 
