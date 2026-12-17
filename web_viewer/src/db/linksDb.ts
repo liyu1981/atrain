@@ -7,7 +7,7 @@
 // viewer. `links_meta` remembers what was ingested so repeated loads skip
 // the write path.
 import { withTransaction, type MemoryDatabase } from './sqlite';
-import { parseJsonl } from '~/hosts';
+import { parseJsonl } from '../hosts';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS link_commits (
@@ -174,7 +174,7 @@ export async function linkMessageRows(db: MemoryDatabase): Promise<LinkMessageRo
     form: string;
     sha: string | null;
     kind: string;
-  }>('SELECT message_id, token, form, sha, kind FROM link_mentions ORDER BY message_id, token');
+  }>('SELECT message_id, token, form, commit_sha AS sha, kind FROM link_mentions ORDER BY message_id, token');
   const byMessage = new Map<string, LinkMentionRow[]>();
   for (const m of mentions) {
     const list = byMessage.get(m.message_id) ?? [];

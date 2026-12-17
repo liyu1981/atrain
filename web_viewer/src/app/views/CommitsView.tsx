@@ -163,28 +163,9 @@ export function CommitsView() {
     [view.sessions],
   );
 
-  // Topological order (child before parent, seeded newest-first) — the
-  // vscode-git-graph lane search assumes parents never precede children,
-  // which date order on a partial commit map violates (infinite re-entry).
-  const orderedCommits = useMemo(() => {
-    const bySha = new Map(graph.commits.map((c) => [c.sha, c] as const));
-    const order: typeof graph.commits = [];
-    const seen = new Set<string>();
-    for (const seed of graph.commits) {
-      if (seen.has(seed.sha)) continue;
-      const stack = [seed];
-      while (stack.length > 0) {
-        const c = stack.pop() as (typeof graph.commits)[number];
-        if (seen.has(c.sha)) continue;
-        seen.add(c.sha);
-        order.push(c);
-        for (const parent of c.parents) {
-          if (bySha.has(parent) && !seen.has(parent)) stack.push(bySha.get(parent) as (typeof graph.commits)[number]);
-        }
-      }
-    }
-    return order;
-  }, [graph.commits]);
+  // Date order (newest first) straight from the map: the lane layout links
+  // parents lazily, so any order renders — no topological pre-pass needed.
+  const orderedCommits = graph.commits;
 
   // Git-graph gutter layout: lane per branch, curved child→parent edges.
   const gitLayout = useMemo(
