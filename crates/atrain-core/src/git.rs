@@ -207,6 +207,9 @@ pub fn git_commit_cmd(repo: &Repo, message: Option<&str>) -> Result<CommitReport
     // fine for a single-writer archive).
     let mut cmd = Command::new("git");
     cmd.arg("-C").arg(&repo.root).arg("commit");
+    // Marker for the pre-commit hook's `atrain git check`: the lock below is
+    // held by *this* commit, so the hook must not read it as contention.
+    cmd.env("ATRAIN_GIT_COMMIT", "1");
     if let Some(msg) = message {
         cmd.arg("-m").arg(msg);
         let out = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).output()?;
@@ -274,9 +277,13 @@ pub fn git_check(repo: &Repo) -> Result<CheckReport> {
         });
     };
 
-    // Lock not held by another process.
+    // Lock not held by another process. A commit's pre-commit hook runs
+    // inside a held lock; the marker env says so.
     match LockGuard::acquire(repo) {
         Ok(_guard) => push("lock", true, "free".into()),
+        Err(_) if std::env::var_os("ATRAIN_GIT_COMMIT").is_some() => {
+            push("lock", true, "held by the calling atrain commit".into())
+        }
         Err(_) => push("lock", false, "held by another atrain process".into()),
     }
 
