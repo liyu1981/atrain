@@ -35,6 +35,9 @@ pub enum View {
     Search,
     /// Stats rollups and archive budget (P5-7).
     Stats,
+    /// Commit ↔ message mention maps (atrain/links): commit list plus, per
+    /// commit, the mentioning messages in the drawer's left panel.
+    Links,
 }
 
 impl View {
@@ -44,12 +47,19 @@ impl View {
             View::Sessions => "Sessions",
             View::Search => "Search",
             View::Stats => "Stats",
+            View::Links => "Links",
         }
     }
 
     /// Views shown in the tab bar, in trigger-key order (1-4). The session
     /// drawer (opened with Enter from the session list) overlays these.
-    pub const TABS: [View; 4] = [View::Dashboard, View::Sessions, View::Search, View::Stats];
+    pub const TABS: [View; 5] = [
+        View::Dashboard,
+        View::Sessions,
+        View::Search,
+        View::Stats,
+        View::Links,
+    ];
 
     /// Compact tab-bar label.
     pub fn tab_label(self) -> &'static str {
@@ -95,6 +105,10 @@ pub struct App {
     pub actions: ActionsState,
     /// Stats/budget snapshot (P5-7), same source as `atrain stats --json`.
     pub stats_snapshot: Option<StatsSnapshot>,
+    /// Mention maps loaded from `atrain/links` (Links tab + drawer card).
+    pub links: atrain_core::links::LinksData,
+    /// Selected commit index in the Links tab list.
+    pub links_sel: usize,
     /// Maintenance view state (P5-8).
     pub maintenance: MaintenanceState,
     /// Lazily-opened query DB connection (the UI reads only the query
@@ -176,6 +190,8 @@ impl App {
             search: SearchState::default(),
             actions: ActionsState::default(),
             stats_snapshot: None,
+            links: atrain_core::links::LinksData::default(),
+            links_sel: 0,
             maintenance: MaintenanceState::default(),
             query_conn: None,
             progress: None,
@@ -200,6 +216,7 @@ impl App {
                 }
             }
             View::Stats => self.refresh_quiet(),
+            View::Links => self.reload_links(),
             View::Dashboard => {
                 // The dashboard carries the doctor report and the
                 // operations, so entering it refreshes both.
@@ -397,15 +414,18 @@ impl App {
             KeyCode::F(2) => Some(View::Sessions),
             KeyCode::F(3) => Some(View::Search),
             KeyCode::F(4) => Some(View::Stats),
+            KeyCode::F(5) => Some(View::Links),
             code if !search_typing => match code {
                 KeyCode::Char('1') => Some(View::Dashboard),
                 KeyCode::Char('2') => Some(View::Sessions),
                 KeyCode::Char('3') => Some(View::Search),
                 KeyCode::Char('4') => Some(View::Stats),
+                KeyCode::Char('5') => Some(View::Links),
                 KeyCode::Char('d') => Some(View::Dashboard),
                 KeyCode::Char('s') => Some(View::Sessions),
                 KeyCode::Char('f') => Some(View::Search),
                 KeyCode::Char('t') => Some(View::Stats),
+                KeyCode::Char('l') => Some(View::Links),
                 _ => None,
             },
             _ => None,
@@ -452,6 +472,9 @@ impl App {
         }
         if self.view == View::Sessions {
             return self.on_sessions_key(key);
+        }
+        if self.view == View::Links {
+            return self.on_links_key(key);
         }
 
         match key.code {
@@ -505,6 +528,18 @@ impl App {
         // The dashboard renders the doctor report and the media/LFS state
         // alongside the stats, so a refresh updates those too.
         self.maintenance.refresh(&repo);
+        self.reload_links();
+    }
+
+    /// Reload the mention maps from `atrain/links` (generated artifacts);
+    /// clamps the commit-list selection.
+    pub fn reload_links(&mut self) {
+        let Some(repo) = &self.repo else {
+            return;
+        };
+        self.links = atrain_core::links::load(&repo.root);
+        let n = self.links.by_commit.len();
+        self.links_sel = self.links_sel.min(n.saturating_sub(1));
     }
 
     /// Quiet refresh: update the snapshot without touching the status line
@@ -758,6 +793,75 @@ impl App {
             staged: false,
             fragment: None,
         })
+    }
+
+    /// Keys owned by the links list view: move commits, open their messages.
+    fn on_links_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        use crossterm::event::KeyCode;
+        match key.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.links_sel = self.links_sel.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                let n = self.links.by_commit.len();
+                if n > 0 {
+                    self.links_sel = (self.links_sel + 1).min(n - 1);
+                }
+            }
+            KeyCode::Enter => self.open_commit_detail(),
+            _ => {}
+        }
+        true
+    }
+
+    /// Open the session drawer on a commit's mentioning messages: the
+    /// drawer's left panel lists them, the right shows the selected one.
+    pub fn open_commit_detail(&mut self) {
+        let entries: Vec<(String, Vec<String>)> = self
+            .links
+            .by_commit
+            .iter()
+            .map(|(sha, ids)| (sha.clone(), ids.clone()))
+            .collect();
+        let Some((sha, ids)) = entries.get(self.links_sel) else {
+            self.status = "no linked commits".into();
+            return;
+        };
+        let Some(conn) = self.query_conn.as_ref() else {
+            self.status = "query db unavailable".into();
+            return;
+        };
+        let rows = match atrain_core::listing::message_rows_by_ids(conn, ids) {
+            Ok(rows) if !rows.is_empty() => rows,
+            Ok(_) => {
+                self.status = "linked messages are not sealed".into();
+                return;
+            }
+            Err(e) => {
+                self.status = format!("links query failed: {e}");
+                return;
+            }
+        };
+        let short = &sha[..7.min(sha.len())];
+        self.status = format!("commit {short}: {} message(s)", rows.len());
+        self.detail = Some(DetailState {
+            session_id: rows[0].session_id.clone(),
+            title: Some(format!("commit {short}")),
+            total: rows.len() as u64,
+            offset: 0,
+            messages: rows,
+            parts: std::collections::HashMap::new(),
+            tool_calls: std::collections::HashMap::new(),
+            selected: 0,
+            msg_scroll: 0,
+            expanded: std::collections::HashSet::new(),
+            canonical: None,
+            content_scroll: 0,
+            panel_focus: 0,
+            error: None,
+            staged: false,
+            fragment: None,
+        });
     }
 
     /// Keys owned by the sessions list view (P5-3).
@@ -1194,6 +1298,38 @@ mod tests {
         let d = app.detail.as_ref().unwrap();
         assert_eq!(d.selected, 1);
         assert_eq!(d.content_scroll, 0); // reset by selection change
+    }
+
+    #[test]
+    fn links_tab_lists_commits_and_open_needs_query_db() {
+        let mut app = App::new();
+        let mut by_message = std::collections::BTreeMap::new();
+        by_message.insert(
+            "m-1".to_string(),
+            vec![atrain_core::links::Mention {
+                token: "ff107c0".to_string(),
+                form: "short",
+                sha: Some("ff107c069e2626625678428533acaa43b0783a31".to_string()),
+                kind: "text",
+            }],
+        );
+        let mut by_commit = std::collections::BTreeMap::new();
+        by_commit.insert(
+            "ff107c069e2626625678428533acaa43b0783a31".to_string(),
+            vec!["m-1".to_string()],
+        );
+        app.links = atrain_core::links::LinksData {
+            by_message,
+            by_commit,
+        };
+        assert!(app.on_key(key(KeyCode::Char('l'))));
+        assert_eq!(app.view, View::Links);
+        // j/k move the commit list; Enter without a query db explains itself.
+        app.on_key(key(KeyCode::Char('j')));
+        assert_eq!(app.links_sel, 0); // clamped: single commit
+        app.on_key(key(KeyCode::Enter));
+        assert!(app.detail.is_none());
+        assert!(app.status.contains("query db unavailable"));
     }
 
     #[test]

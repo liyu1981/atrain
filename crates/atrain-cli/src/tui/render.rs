@@ -638,6 +638,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         View::Sessions => render_sessions(frame, area, app, no_color),
         View::Search => render_search(frame, area, app, no_color),
         View::Stats => render_stats(frame, area, app, no_color),
+        View::Links => render_links(frame, area, app, no_color),
     }
 }
 // ---------------------------------------------------------------------------
@@ -1090,14 +1091,39 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     }
     let content_w = inner_width(area);
     let head = drawer_header_line(&d.session_id, d.staged, d.total, content_w);
+    // Commit hashes mentioned by the selected message (links forward map);
+    // the bottom card collapses to zero height when there are none.
+    let mentions: Vec<atrain_core::links::Mention> = d
+        .selected_message()
+        .and_then(|m| app.links.by_message.get(&m.id).cloned())
+        .unwrap_or_default();
+    let link_card_h = if mentions.is_empty() {
+        0
+    } else {
+        mentions.len() as u16 + 2
+    };
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(DRAWER_HEADER_H),    // header card
             Constraint::Length(DRAWER_MSG_PANEL_H), // message list panel
             Constraint::Min(0),                     // message content panel (gets the rest)
+            Constraint::Length(link_card_h),        // linked commits card
         ])
         .split(area);
+    if !mentions.is_empty() {
+        let lines: Vec<Line> = mentions
+            .iter()
+            .map(|m| {
+                let short = m.sha.as_deref().unwrap_or(&m.token);
+                Line::from(truncate(
+                    &format!("{} {} ({})", &short[..7.min(short.len())], m.form, m.kind),
+                    content_w,
+                ))
+            })
+            .collect();
+        card_lines(frame, rows[3], "linked commits", lines, false, no_color);
+    }
 
     // Header card.
     card_lines(
@@ -1396,6 +1422,86 @@ pub(crate) fn detail_message_lines(
 /// breaking at whitespace where possible; words longer than `w` are
 /// hard-split. An empty line wraps to a single empty chunk (so blank lines
 /// survive).
+/// Links tab: commit list on the left (reverse mention map), commit detail
+/// on the right. Enter opens the commit's mentioning messages in the drawer.
+fn render_links(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
+    let entries: Vec<(&String, &Vec<String>)> = app.links.by_commit.iter().collect();
+    let cols = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Min(48), Constraint::Min(0)])
+        .split(area);
+    if entries.is_empty() {
+        card_lines(
+            frame,
+            cols[0],
+            "commits",
+            vec![meta("(no linked commits — run atrain links)", no_color)],
+            false,
+            no_color,
+        );
+    } else {
+        let fit = cols[0].height.saturating_sub(2) as usize;
+        let scroll = app.links_sel.saturating_sub(fit.saturating_sub(1));
+        let lines: Vec<Line> = entries
+            .iter()
+            .enumerate()
+            .skip(scroll)
+            .take(fit)
+            .map(|(i, (sha, ids))| {
+                let selected = i == app.links_sel;
+                let short = &sha[..7.min(sha.len())];
+                let mut line = Line::from(truncate(
+                    &format!(
+                        "{}{short}  {} message(s)",
+                        if selected { "▸ " } else { "  " },
+                        ids.len()
+                    ),
+                    cols[0].width as usize,
+                ));
+                if selected {
+                    line = line.style(if no_color {
+                        Style::default().add_modifier(Modifier::REVERSED)
+                    } else {
+                        Style::default()
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD)
+                    });
+                }
+                line
+            })
+            .collect();
+        card_lines(
+            frame,
+            cols[0],
+            &format!("commits ({})", entries.len()),
+            lines,
+            false,
+            no_color,
+        );
+    }
+    let right_w = cols[1].width as usize;
+    let right_lines = match entries.get(app.links_sel) {
+        Some((sha, ids)) => {
+            let mut v = vec![
+                Line::from(truncate(&format!("sha: {sha}"), right_w)),
+                Line::from(format!("messages: {}", ids.len())),
+                Line::from(""),
+            ];
+            for id in ids.iter().take(6) {
+                v.push(Line::from(truncate(&format!("  {id}"), right_w)));
+            }
+            if ids.len() > 6 {
+                v.push(Line::from(format!("  … {} more", ids.len() - 6)));
+            }
+            v.push(Line::from(""));
+            v.push(Line::from("j/k move · Enter opens messages").dim());
+            v
+        }
+        None => vec![meta("(select a commit)", no_color)],
+    };
+    card_lines(frame, cols[1], "commit", right_lines, false, no_color);
+}
+
 fn wrap_text(line: &str, w: usize) -> Vec<String> {
     if w == 0 {
         return vec![line.to_string()];
@@ -1925,6 +2031,44 @@ mod tests {
         app.open_repo(dir.path().to_path_buf());
         std::mem::forget(dir);
         app
+    }
+
+    #[test]
+    fn links_tab_lists_commits_and_drawer_shows_linked_commits_card() {
+        let mut app = seeded_app();
+        let mut by_message = std::collections::BTreeMap::new();
+        by_message.insert(
+            "m0".to_string(),
+            vec![atrain_core::links::Mention {
+                token: "ff107c0".to_string(),
+                form: "short",
+                sha: Some("ff107c069e2626625678428533acaa43b0783a31".to_string()),
+                kind: "text",
+            }],
+        );
+        let mut by_commit = std::collections::BTreeMap::new();
+        by_commit.insert(
+            "ff107c069e2626625678428533acaa43b0783a31".to_string(),
+            vec!["m0".to_string()],
+        );
+        // Links tab: commit list left, commit detail right. goto() reloads
+        // the maps from the repo first, so seed them afterwards.
+        app.goto(View::Links);
+        app.links = atrain_core::links::LinksData {
+            by_message,
+            by_commit,
+        };
+        let buf = render_app(&app, true);
+        let text = rows_text(&buf, 0..24);
+        assert!(text.contains("commits (1)"), "{text}");
+        assert!(text.contains("ff107c0"));
+
+        // Drawer over a mentioning message: bottom card lists the commit.
+        app.detail = Some(manual_detail());
+        let buf = render_app(&app, true);
+        let text = rows_text(&buf, 0..24);
+        assert!(text.contains("linked commits"), "{text}");
+        assert!(text.contains("ff107c0"));
     }
 
     #[test]

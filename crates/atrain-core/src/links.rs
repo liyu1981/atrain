@@ -381,6 +381,87 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
     })
 }
 
+/// Loaded mention maps for UI consumers: forward (message -> mentions) and
+/// reverse (commit -> message ids).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LinksData {
+    pub by_message: BTreeMap<String, Vec<Mention>>,
+    pub by_commit: BTreeMap<String, Vec<String>>,
+}
+
+/// Load `atrain/links/{messages,commits}.jsonl`. Missing or malformed lines
+/// are skipped: the maps are generated artifacts, never hard state.
+pub fn load(repo: &Path) -> LinksData {
+    let mut data = LinksData::default();
+    let links_dir = repo.join("atrain").join("links");
+    if let Ok(text) = std::fs::read_to_string(links_dir.join("messages.jsonl")) {
+        for line in text.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let Ok(v) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            let Some(message_id) = v.get("message_id").and_then(Value::as_str) else {
+                continue;
+            };
+            // Owned strings first: Mention's form/kind are `&'static str`.
+            #[derive(serde::Deserialize)]
+            struct RawMention {
+                token: String,
+                form: String,
+                sha: Option<String>,
+                kind: String,
+            }
+            let mentions: Vec<Mention> = v
+                .get("mentions")
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|m| serde_json::from_value::<RawMention>(m.clone()).ok())
+                        .map(|m| Mention {
+                            token: m.token,
+                            form: if m.form == "long" { "long" } else { "short" },
+                            sha: m.sha,
+                            kind: if m.kind == "url" { "url" } else { "text" },
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !mentions.is_empty() {
+                data.by_message.insert(message_id.to_string(), mentions);
+            }
+        }
+    }
+    if let Ok(text) = std::fs::read_to_string(links_dir.join("commits.jsonl")) {
+        for line in text.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let Ok(v) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            let Some(sha) = v.get("sha").and_then(Value::as_str) else {
+                continue;
+            };
+            let ids: Vec<String> = v
+                .get("messages")
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !ids.is_empty() {
+                data.by_commit.insert(sha.to_string(), ids);
+            }
+        }
+    }
+    data
+}
+
 /// Run the map only when sealed shards exist; `None` when the repo has none
 /// yet (fresh repo), so post-seal automation stays silent instead of noisy.
 pub fn run_if_sealed(repo: &Path, out_rel: Option<&str>) -> Result<Option<LinksReport>> {
@@ -485,6 +566,37 @@ mod tests {
         assert_eq!(
             found[0].mentions[0].sha.as_deref(),
             Some("20b8077619b6348baed9686e4155bd5544ed9bbd")
+        );
+    }
+
+    #[test]
+    fn load_reads_both_maps_and_skips_garbage() {
+        let dir = tempfile::tempdir().unwrap();
+        let links = dir.path().join("atrain/links");
+        std::fs::create_dir_all(&links).unwrap();
+        std::fs::write(
+            links.join("messages.jsonl"),
+            "{\"message_id\":\"m-1\",\"session_id\":\"s-1\",\"ts\":1,\
+             \"mentions\":[{\"token\":\"ff107c0\",\"form\":\"short\",\
+             \"sha\":\"ff107c069e2626625678428533acaa43b0783a31\",\"kind\":\"text\"}]}\n             garbage line\n",
+        )
+        .unwrap();
+        std::fs::write(
+            links.join("commits.jsonl"),
+            "{\"sha\":\"ff107c069e2626625678428533acaa43b0783a31\",\"messages\":[\"m-1\"]}\n",
+        )
+        .unwrap();
+        let data = load(dir.path());
+        assert_eq!(data.by_message.len(), 1);
+        assert_eq!(data.by_message["m-1"][0].token, "ff107c0");
+        assert_eq!(
+            data.by_commit["ff107c069e2626625678428533acaa43b0783a31"],
+            vec!["m-1".to_string()]
+        );
+        // Missing files yield empty maps, not an error.
+        assert_eq!(
+            load(std::path::Path::new("/nonexistent")),
+            LinksData::default()
         );
     }
 

@@ -970,6 +970,40 @@ pub fn session_messages(
     Ok(out)
 }
 
+/// Message rows for explicit ids, in the order given (missing ids skipped).
+/// Used by the TUI links tab: commit -> mentioning messages.
+pub fn message_rows_by_ids(conn: &Connection, ids: &[String]) -> Result<Vec<MessageRow>> {
+    let mut out = Vec::new();
+    for id in ids {
+        let row = conn
+            .prepare(
+                "SELECT id, session_id, seq, role, timestamp, model_id,
+                        input_tokens, output_tokens, cost_usd, metadata_json
+                 FROM messages WHERE id = ?1",
+            )
+            .map_err(rusqlite_err)?
+            .query_row(rusqlite::params![id], |r| {
+                Ok(MessageRow {
+                    id: r.get(0)?,
+                    session_id: r.get(1)?,
+                    seq: r.get(2)?,
+                    role: r.get(3)?,
+                    timestamp: r.get(4)?,
+                    model_id: r.get(5)?,
+                    input_tokens: r.get(6)?,
+                    output_tokens: r.get(7)?,
+                    cost_usd: r.get(8)?,
+                    metadata_json: r.get(9)?,
+                })
+            })
+            .ok();
+        if let Some(row) = row {
+            out.push(row);
+        }
+    }
+    Ok(out)
+}
+
 /// Parts of one message, in part order. Text is truncated to `max_text`
 /// characters (None when the whole payload is chunked out of the part).
 pub fn message_parts(conn: &Connection, message_id: &str, max_text: usize) -> Result<Vec<PartRow>> {
