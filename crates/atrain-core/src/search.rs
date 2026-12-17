@@ -84,6 +84,10 @@ pub struct SearchRequest {
     pub agent: Option<String>,
     /// Restrict to one model provider.
     pub provider: Option<String>,
+    /// Restrict to one committer: the author hash from the shard path
+    /// (registered `[[authors]]` entry). Staged fragments have no attribution
+    /// yet and are excluded when this is set.
+    pub author: Option<String>,
     /// Restrict to one session.
     pub session_id: Option<String>,
     /// Restrict to message roles (`user`, `assistant`, ...).
@@ -152,6 +156,15 @@ pub fn search(conn: &Connection, req: &SearchRequest) -> Result<Vec<SearchHit>> 
     if let Some(provider) = &req.provider {
         sql.push_str(" AND s.model_provider = ?");
         args.push(Box::new(provider.clone()));
+    }
+    if let Some(author) = &req.author {
+        // Author hash is the path component after `shards/`.
+        sql.push_str(
+            " AND s.id IN (SELECT s2.id FROM sessions s2 \
+             JOIN shards sh ON sh.shard_id = s2.shard_id \
+             WHERE substr(sh.path, 15, instr(substr(sh.path, 15), '/') - 1) = ?)",
+        );
+        args.push(Box::new(author.clone()));
     }
     if let Some(sid) = &req.session_id {
         sql.push_str(" AND p.session_id = ?");
@@ -251,6 +264,15 @@ pub fn count_matches(conn: &Connection, req: &SearchRequest) -> Result<u64> {
         sql.push_str(" AND s.model_provider = ?");
         args.push(Box::new(provider.clone()));
     }
+    if let Some(author) = &req.author {
+        // Author hash is the path component after `shards/`.
+        sql.push_str(
+            " AND s.id IN (SELECT s2.id FROM sessions s2 \
+             JOIN shards sh ON sh.shard_id = s2.shard_id \
+             WHERE substr(sh.path, 15, instr(substr(sh.path, 15), '/') - 1) = ?)",
+        );
+        args.push(Box::new(author.clone()));
+    }
     if let Some(sid) = &req.session_id {
         sql.push_str(" AND p.session_id = ?");
         args.push(Box::new(sid.clone()));
@@ -298,6 +320,12 @@ pub fn search_staged(store: &StagingStore, req: &SearchRequest) -> Result<Vec<Se
         let Some(Record::Session(s)) = frag.records.first() else {
             continue;
         };
+        // Staged fragments carry no committer attribution (the author hash
+        // comes from the shard path at seal time), so a committer filter
+        // excludes them rather than guessing.
+        if req.author.is_some() {
+            continue;
+        }
         if req
             .source_kind
             .as_deref()
@@ -621,6 +649,79 @@ mod tests {
         db.apply_shard(&repo, &path, None).unwrap();
         drop(db);
         (repo, path)
+    }
+
+    #[test]
+    fn author_filter_restricts_hits_to_one_committer() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let w1 = archive::write_shard(
+            &repo,
+            "aaaaaaaa",
+            &[fragment(
+                "s1",
+                100,
+                "pi",
+                "the parser hit a parse error on line 9",
+                Some("bash"),
+            )],
+        )
+        .unwrap();
+        let w2 = archive::write_shard(
+            &repo,
+            "bbbbbbbb",
+            &[fragment(
+                "s2",
+                200,
+                "pig",
+                "the parser hit a parse error again",
+                None,
+            )],
+        )
+        .unwrap();
+        catalog::append_entries(
+            &repo.index_path(),
+            &[
+                catalog::ShardIndexEntry::from_written(&w1[0]),
+                catalog::ShardIndexEntry::from_written(&w2[0]),
+            ],
+        )
+        .unwrap();
+        QueryDb::rebuild(&repo).unwrap();
+        let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
+        let all = search(
+            &conn,
+            &SearchRequest {
+                query: "parse error".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(all.len(), 2);
+        let mine = search(
+            &conn,
+            &SearchRequest {
+                query: "parse error".into(),
+                author: Some("bbbbbbbb".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0].session_id, "s2");
+        assert_eq!(
+            count_matches(
+                &conn,
+                &SearchRequest {
+                    query: "parse error".into(),
+                    author: Some("bbbbbbbb".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+            1
+        );
     }
 
     #[test]

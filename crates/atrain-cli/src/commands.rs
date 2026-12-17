@@ -1442,6 +1442,7 @@ pub fn search(repo: &Repo, args: SearchArgs, json_mode: bool) -> Result<Value> {
         agent: None,
         project: None,
         provider: None,
+        author: None,
         query: args.query,
         source_kind: args.source,
         session_id: args.session,

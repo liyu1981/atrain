@@ -358,6 +358,86 @@ fn push_filters(
     }
 }
 
+/// Author hash from a shard path: `atrain/shards/<hash>/YYYY/MM/<id>.jsonl.zst`.
+/// Lenient: takes the component after the `shards` directory, so legacy or
+/// relocated layouts still attribute when the component is present.
+pub fn author_hash_from_shard_path(path: &str) -> Option<String> {
+    let comps: Vec<&str> = path.split('/').collect();
+    let pos = comps.iter().position(|c| *c == "shards")?;
+    comps.get(pos + 1).map(|c| (*c).to_string())
+}
+
+/// Author hash owning a session (via its shard path); `None` when unknown.
+pub fn session_author_hash(conn: &Connection, session_id: &str) -> Result<Option<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT sh.path FROM sessions s JOIN shards sh ON sh.shard_id = s.shard_id WHERE s.id = ?1",
+    )
+    .map_err(rusqlite_err)?;
+    let path: String = match stmt.query_row(rusqlite::params![session_id], |r| r.get(0)) {
+        Ok(p) => p,
+        Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(None),
+        Err(e) => return Err(rusqlite_err(e)),
+    };
+    Ok(author_hash_from_shard_path(&path))
+}
+
+/// One committer row: sealed session and message counts for one author hash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommitterRow {
+    pub hash: String,
+    pub sessions: u64,
+    pub messages: u64,
+}
+
+/// Committers derived from shard paths, sorted by hash. Registered or not —
+/// callers join with the manifest `[[authors]]` for display names; the committer
+/// dimension shows registered authors only.
+pub fn committer_rollup(conn: &Connection) -> Result<Vec<CommitterRow>> {
+    let mut sessions: std::collections::BTreeMap<String, u64> = Default::default();
+    {
+        let mut stmt = conn
+            .prepare("SELECT sh.path FROM sessions s JOIN shards sh ON sh.shard_id = s.shard_id")
+            .map_err(rusqlite_err)?;
+        let rows = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(rusqlite_err)?;
+        for path in rows {
+            if let Some(h) = author_hash_from_shard_path(&path.map_err(rusqlite_err)?) {
+                *sessions.entry(h).or_default() += 1;
+            }
+        }
+    }
+    let mut messages: std::collections::BTreeMap<String, u64> = Default::default();
+    {
+        let mut stmt = conn
+            .prepare(
+                "SELECT sh.path FROM messages m \
+                 JOIN sessions s ON s.id = m.session_id \
+                 JOIN shards sh ON sh.shard_id = s.shard_id",
+            )
+            .map_err(rusqlite_err)?;
+        let rows = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(rusqlite_err)?;
+        for path in rows {
+            if let Some(h) = author_hash_from_shard_path(&path.map_err(rusqlite_err)?) {
+                *messages.entry(h).or_default() += 1;
+            }
+        }
+    }
+    let mut hashes: Vec<&String> = sessions.keys().chain(messages.keys()).collect();
+    hashes.sort();
+    hashes.dedup();
+    Ok(hashes
+        .into_iter()
+        .map(|h| CommitterRow {
+            hash: h.clone(),
+            sessions: sessions.get(h).copied().unwrap_or(0),
+            messages: messages.get(h).copied().unwrap_or(0),
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -817,6 +897,68 @@ mod tests {
             has_messages: Some(false),
             ..Default::default()
         }));
+    }
+
+    #[test]
+    fn committer_helpers_attribute_sessions_to_author_hashes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+        let w1 = archive::write_shard(
+            &repo,
+            "aaaaaaaa",
+            &[fragment("s-a", 100, "pi", "model-a", "A")],
+        )
+        .unwrap();
+        let w2 = archive::write_shard(
+            &repo,
+            "bbbbbbbb",
+            &[
+                fragment("s-b", 200, "pig", "model-b", "B"),
+                fragment("s-c", 300, "pi", "model-a", "C"),
+            ],
+        )
+        .unwrap();
+        catalog::append_entries(
+            &repo.index_path(),
+            &[
+                catalog::ShardIndexEntry::from_written(&w1[0]),
+                catalog::ShardIndexEntry::from_written(&w2[0]),
+            ],
+        )
+        .unwrap();
+        QueryDb::rebuild(&repo).unwrap();
+        let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
+        assert_eq!(
+            session_author_hash(&conn, "s-a").unwrap().as_deref(),
+            Some("aaaaaaaa")
+        );
+        assert_eq!(
+            session_author_hash(&conn, "s-b").unwrap().as_deref(),
+            Some("bbbbbbbb")
+        );
+        assert_eq!(session_author_hash(&conn, "s-missing").unwrap(), None);
+        let roll = committer_rollup(&conn).unwrap();
+        assert_eq!(
+            roll,
+            vec![
+                CommitterRow {
+                    hash: "aaaaaaaa".into(),
+                    sessions: 1,
+                    messages: 1
+                },
+                CommitterRow {
+                    hash: "bbbbbbbb".into(),
+                    sessions: 2,
+                    messages: 2
+                },
+            ]
+        );
+        assert_eq!(
+            author_hash_from_shard_path("atrain/shards/cccc/2026/01/x.jsonl.zst").as_deref(),
+            Some("cccc")
+        );
+        assert_eq!(author_hash_from_shard_path("elsewhere/x"), None);
     }
 
     #[test]

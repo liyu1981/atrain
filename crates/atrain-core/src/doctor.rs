@@ -373,6 +373,31 @@ pub fn run(repo: &crate::config::Repo, fix: bool) -> Result<DoctorReport> {
         }
     }
 
+    // Unregistered committers: shard author hashes without a manifest entry.
+    // This should never fire on a healthy repo; it is the safety net for the
+    // committer dimension (only registered authors form breakdowns/filters).
+    let shards_dir = repo.root.join("atrain").join("shards");
+    if let Ok(entries) = std::fs::read_dir(&shards_dir) {
+        let mut hashes: Vec<String> = entries
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().is_dir())
+            .filter_map(|e| e.file_name().to_str().map(str::to_string))
+            .collect();
+        hashes.sort();
+        for h in hashes {
+            if !repo
+                .manifest
+                .authors
+                .iter()
+                .any(|a| !a.hash.is_empty() && a.hash == h)
+            {
+                warnings.push(format!(
+                    "unregistered committer {h} found in shards; run `atrain setup register` for their sources"
+                ));
+            }
+        }
+    }
+
     let failed = checks.iter().filter(|c| !c.ok).count();
     Ok(DoctorReport {
         ok: failed == 0,
@@ -663,7 +688,7 @@ mod shard_stats_tests {
         std::fs::create_dir_all(dir.join("atrain")).unwrap();
         std::fs::write(
             dir.join("atrain").join("atrain.toml"),
-            "manifest_version = 1\n",
+            "manifest_version = 1\n\n[[authors]]\nname = \"Test Author\"\nemail = \"test@example.com\"\nhash = \"hash\"\n",
         )
         .unwrap();
         let repo = crate::config::Repo::open(dir).unwrap();
@@ -701,6 +726,29 @@ mod shard_stats_tests {
         assert!(c.ok, "{c:?}");
         assert!(c.detail.contains("1 orphan(s)"), "{c:?}");
         assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    }
+
+    #[test]
+    fn doctor_warns_about_unregistered_committer() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = test_repo(dir.path());
+        // A shard directory whose author hash has no manifest entry: should
+        // never happen on a healthy repo, but doctor must flag it.
+        let stray = dir
+            .path()
+            .join("atrain/shards/deadbbee/2026/01/stray.jsonl.zst");
+        std::fs::create_dir_all(stray.parent().unwrap()).unwrap();
+        std::fs::write(&stray, vec![0u8; 8]).unwrap();
+
+        let report = run(&repo, false).unwrap();
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("unregistered committer deadbbee")),
+            "{:?}",
+            report.warnings
+        );
     }
 
     #[test]
