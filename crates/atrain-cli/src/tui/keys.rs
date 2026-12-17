@@ -12,7 +12,7 @@ pub const KEY_HELP: &[(&str, &str)] = &[
     ("2 / s", "session list"),
     ("3 / f", "search"),
     ("4 / t", "stats"),
-    ("5 / l", "links (commit ↔ message mention maps)"),
+    ("5 / c", "commits (commit ↔ message mention maps)"),
     ("1-5", "jump to a view (tab-bar order)"),
     ("Tab / Shift-Tab", "cycle through the tab bar"),
     (
@@ -31,7 +31,7 @@ pub const KEY_HELP: &[(&str, &str)] = &[
         "/ edit query · Enter run · j/k select · Enter jump",
     ),
     (
-        "(links)",
+        "(commits)",
         "j/k move · Enter opens the commit's messages in the drawer",
     ),
     (

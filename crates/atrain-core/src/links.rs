@@ -716,12 +716,23 @@ mod tests {
                 .output()
                 .unwrap()
         };
+        // Pinned dates: without them both commits can land in the same
+        // second and the newest-first tie-break becomes sha order.
+        let git_at = |args: &[&str], date: &str| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(dir.path())
+                .env("GIT_AUTHOR_DATE", date)
+                .env("GIT_COMMITTER_DATE", date)
+                .output()
+                .unwrap()
+        };
         git(&["init", "-q"]);
         git(&["config", "user.email", "t@t.t"]);
         git(&["config", "user.name", "t"]);
         std::fs::write(dir.path().join("f.txt"), b"x").unwrap();
         git(&["add", "."]);
-        git(&["commit", "-q", "-m", "init"]);
+        git_at(&["commit", "-q", "-m", "init"], "2020-01-01T00:00:00+00:00");
         let sha = String::from_utf8_lossy(
             &std::process::Command::new("git")
                 .args(["rev-parse", "HEAD"])
@@ -746,7 +757,10 @@ mod tests {
         // Second commit so the stamped map carries a parent and two dates.
         std::fs::write(dir.path().join("f.txt"), b"xy").unwrap();
         git(&["add", "."]);
-        git(&["commit", "-q", "-m", "second"]);
+        git_at(
+            &["commit", "-q", "-m", "second"],
+            "2021-01-01T00:00:00+00:00",
+        );
         let sha2 = String::from_utf8_lossy(
             &std::process::Command::new("git")
                 .args(["rev-parse", "HEAD"])

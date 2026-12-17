@@ -1010,7 +1010,7 @@ pub fn status(repo: &Repo, json_mode: bool) -> Result<Value> {
 
 /// Generate the commit ↔ conversation mention map (approach M in
 /// doc/commit-session-link-research.md): links/messages.jsonl + links/commits.jsonl.
-pub fn links(
+pub fn link_commits(
     repo: &Repo,
     out: Option<&str>,
     quiet: bool,

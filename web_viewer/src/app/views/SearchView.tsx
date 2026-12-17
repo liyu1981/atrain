@@ -1,7 +1,7 @@
 // Search tab of the /r viewer: FTS5 over message parts.
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
-import { useDbQuery } from '~/app/hooks';
+import { useEffect, useMemo, useState } from 'react';
+import { useDbQuery, useLinksGraph } from '~/app/hooks';
 import { useArchiveContext } from '~/app/context';
 import { searchParts } from '~/db/queries';
 import { formatTimestamp, shortId } from '~/utils/format';
@@ -14,6 +14,33 @@ const PAGE_SIZE = 25;
 
 export function SearchView() {
   const sp = useSearch({ from: '/r' });
+  const { graph } = useLinksGraph();
+  /** message id → position within its session's message order. */
+  const sessionMsgOrder = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const msg of graph.messages) {
+      if (!msg.session) continue;
+      const list = m.get(msg.session) ?? [];
+      list.push(msg.id);
+      m.set(msg.session, list);
+    }
+    return m;
+  }, [graph.messages]);
+  /** Commits for a hit: its own mentions, else the first following
+   *  message in the session that mentions commits (bounded scan). */
+  const linkedCommitsFor = (hit: { session_id: string; message_id: string | null }): string[] => {
+    const mid = hit.message_id;
+    if (!mid) return [];
+    const order = sessionMsgOrder.get(hit.session_id) ?? [];
+    const start = Math.max(order.indexOf(mid), 0);
+    for (let i = start; i < Math.min(start + 50, order.length); i += 1) {
+      const shas = (graph.messageIndex.get(order[i])?.mentions ?? [])
+        .map((mm) => mm.sha)
+        .filter((x): x is string => Boolean(x));
+      if (shas.length > 0) return shas;
+    }
+    return [];
+  };
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const [draft, setDraft] = useState(sp.q ?? '');
@@ -163,7 +190,9 @@ export function SearchView() {
       ) : (
         <Panel className="p-2">
           <ul className="flex flex-col gap-2">
-            {rows.map((h) => (
+            {rows.map((h) => {
+            const linked = linkedCommitsFor(h);
+            return (
               <li
                 key={`${h.part_id}`}
                 className="rounded-xl border p-3"
@@ -187,6 +216,26 @@ export function SearchView() {
                   <HighlightSnippet text={h.snippet} />
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                  {linked.length > 0 ? (
+                    <button
+                      type="button"
+                      className="underline"
+                      title={linked.join(' ')}
+                      onClick={() =>
+                        navigate({
+                          to: '/r',
+                          search: (prev) => ({
+                            ...prev,
+                            tab: 'commits',
+                            sel: linked.join(','),
+                          }),
+                        })
+                      }
+                    >
+                      view by commit {linked[0]?.slice(0, 7)}
+                      {linked.length > 1 ? ' …' : ''} ↗
+                    </button>
+                  ) : null}
                   {h.session_title ? (
                     <span className="truncate font-medium">{h.session_title}</span>
                   ) : null}
@@ -208,11 +257,12 @@ export function SearchView() {
                       })
                     }
                   >
-                    open session {shortId(h.session_id)} →
+                    open in session {shortId(h.session_id)} →
                   </button>
                 </div>
               </li>
-            ))}
+            );
+            })}
           </ul>
           <div className="flex items-center justify-between gap-2 px-2 py-2">
             <Button

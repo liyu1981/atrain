@@ -1,17 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SegmentedControl } from 'glisse';
 import { useArchiveContext } from '~/app/context';
 import {
-  buildLinksGraph,
   harnessColor,
   modelColor,
   modelRanks,
   UNKNOWN_COLOR,
   type SessionNode,
 } from '~/app/linksGraph';
-import { fetchRawText, type RepoRef } from '~/hosts';
+import { buildGraphLayout } from '~/app/gitGraph';
+import { useLinksGraph } from '~/app/hooks';
 import { Panel } from '~/components/Glass';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 
@@ -28,6 +27,9 @@ const X1 = 150; // commits column centre (labels live to the left)
 const X2 = 420; // messages column centre
 const X3 = 700; // sessions column centre (titles to the right)
 const K0 = 1.5; // initial zoom — big on first paint, scroll from there
+// Row pitch of the commit list; the git-graph gutter (vscode-git-graph
+// algorithm ported in app/gitGraph.ts) aligns its lanes to these rows.
+const ROWH = 50;
 
 // Column identity colours: commits stay blue, messages a fixed yellow, both
 // outside the warm-first harness/model palette so the three streams never
@@ -48,36 +50,11 @@ const DEFAULT_SELECTION_COUNT = 10;
  */
 const selectionCache = new Map<string, Set<string>>();
 
-export function LinksView() {
+export function CommitsView() {
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
-  const ref = useMemo<RepoRef>(
-    () => ({ host: archive.host, owner: archive.owner, repo: archive.repo, ref: archive.ref }),
-    [archive.host, archive.owner, archive.repo, archive.ref],
-  );
-  const q = useQuery({
-    queryKey: ['links', archive.key, archive.ref],
-    queryFn: async ({ signal }) => {
-      // Both maps are small generated JSONL; fetch raw (404 → null).
-      const [commits, messages] = await Promise.all([
-        fetchRawText(ref, 'atrain/links/commits.jsonl', signal).catch(() => null),
-        fetchRawText(ref, 'atrain/links/messages.jsonl', signal).catch(() => null),
-      ]);
-      return { commits, messages };
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
+  const { graph, q } = useLinksGraph();
 
-  const graph = useMemo(
-    () =>
-      buildLinksGraph(
-        q.data?.commits ?? null,
-        q.data?.messages ?? null,
-        archive.catalogs?.sessions ?? [],
-      ),
-    [q.data, archive.catalogs],
-  );
   const ranks = useMemo(() => modelRanks(graph.sessions), [graph.sessions]);
 
   const [colorMode, setColorMode] = useState<'harness' | 'model'>('harness');
@@ -100,6 +77,20 @@ export function LinksView() {
     selectionCache.set(selKey, next);
     setSelected(next);
   }, [graph, selKey]);
+  // Cross-links from search results carry `sel=<sha,sha>`: adopt it as the
+  // selection (and remember it in the per-archive cache).
+  const sp = useSearch({ from: '/r' });
+  const selParam = sp.sel ?? '';
+  useEffect(() => {
+    if (!selParam) return;
+    const shas = selParam.split(',').map((x) => x.trim()).filter(Boolean);
+    if (shas.length === 0) return;
+    const next = new Set(shas);
+    pickedRef.current = true;
+    setSelected(next);
+    selectionCache.set(selKey, next);
+  }, [selParam, selKey]);
+
   const [hover, setHover] = useState<Hover>(null);
   // Click pins a node's card (click again or × closes it); the card then
   // stays put even as the mouse moves or the canvas scrolls.
@@ -171,6 +162,50 @@ export function LinksView() {
     () => new Map(view.sessions.map((s, i) => [s.id, i] as const)),
     [view.sessions],
   );
+
+  // Topological order (child before parent, seeded newest-first) — the
+  // vscode-git-graph lane search assumes parents never precede children,
+  // which date order on a partial commit map violates (infinite re-entry).
+  const orderedCommits = useMemo(() => {
+    const bySha = new Map(graph.commits.map((c) => [c.sha, c] as const));
+    const order: typeof graph.commits = [];
+    const seen = new Set<string>();
+    for (const seed of graph.commits) {
+      if (seen.has(seed.sha)) continue;
+      const stack = [seed];
+      while (stack.length > 0) {
+        const c = stack.pop() as (typeof graph.commits)[number];
+        if (seen.has(c.sha)) continue;
+        seen.add(c.sha);
+        order.push(c);
+        for (const parent of c.parents) {
+          if (bySha.has(parent) && !seen.has(parent)) stack.push(bySha.get(parent) as (typeof graph.commits)[number]);
+        }
+      }
+    }
+    return order;
+  }, [graph.commits]);
+
+  // Git-graph gutter layout: lane per branch, curved child→parent edges.
+  const gitLayout = useMemo(
+    () =>
+      buildGraphLayout(
+        orderedCommits.map((c) => ({
+          hash: c.sha,
+          parents: c.parents,
+          author: '',
+          date: 0,
+          message: c.subject,
+          heads: [],
+          tags: [],
+          remotes: [],
+          stash: null,
+        })),
+        { x: 16, y: ROWH, offsetX: 10, offsetY: ROWH / 2 },
+      ),
+    [orderedCommits],
+  );
+  const gutterW = Math.max(gitLayout.width, 40);
 
   if (q.isLoading) return <LoadingPanel label="Loading links…" />;
   if (q.error) return <ErrorPanel error={q.error} />;
@@ -307,10 +342,10 @@ export function LinksView() {
   // Text filter over hash + title; the diagram still follows `selected`.
   const filter = commitFilter.trim().toLowerCase();
   const filteredCommits = filter
-    ? graph.commits.filter(
+    ? orderedCommits.filter(
         (c) => c.sha.toLowerCase().includes(filter) || c.subject.toLowerCase().includes(filter),
       )
-    : graph.commits;
+    : orderedCommits;
 
   const hoverNode =
     active?.kind === 'commit'
@@ -322,77 +357,149 @@ export function LinksView() {
           : null;
 
   const pos = pinned ? pinPos : mouse;
-  const edgeDim = active ? 0.05 : 0.16;
-  const edgeOn = 0.85;
+  // Ribbons read as solid by default; hover/selection thickens the matching
+  // ones and fades the rest so the path stays legible.
+  const edgeDim = active ? 0.08 : 0;
 
   return (
     <div className="flex gap-3">
         {/* Left panel: commit picker (hash + title, truncated). */}
         <aside
-          className="w-72 shrink-0 overflow-auto rounded-xl border"
+          className="flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border"
           style={{
             borderColor: 'var(--atrain-border)',
             height: '72vh',
             background: 'var(--atrain-card)',
           }}
         >
-          <div
-            className="sticky top-0 z-10 flex items-center gap-1 border-b px-2 py-1.5"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
-          >
-            <input
-              type="search"
-              value={commitFilter}
-              onChange={(e) => setCommitFilter(e.target.value)}
-              placeholder="Filter commits (hash or title)"
-              aria-label="Filter commits"
-              className="w-full min-w-0 rounded-lg border px-2 py-1 text-xs"
-              style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-bg)' }}
-            />
-            {commitFilter ? (
-              <button
-                type="button"
-                aria-label="Clear commit filter"
-                title="Clear filter"
-                onClick={() => setCommitFilter('')}
-                className="atrain-glass h-6 w-6 shrink-0 rounded-lg border text-xs leading-none"
-                style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
+          <div className="min-h-0 flex-1 overflow-auto">
+            <div className="relative">
+              <div
+                className="sticky top-0 z-10 flex items-center gap-1 border-b py-1.5 pr-2"
+                style={{
+                  borderColor: 'var(--atrain-border)',
+                  background: 'var(--atrain-card)',
+                  paddingLeft: gutterW + 6,
+                }}
               >
-                ×
-              </button>
-            ) : null}
-          </div>
-          <ul className="flex flex-col py-1">
-            {filteredCommits.map((c) => {
-              const on = selected.has(c.sha);
-              return (
-                <li key={c.sha}>
+                <input
+                  type="search"
+                  value={commitFilter}
+                  onChange={(e) => setCommitFilter(e.target.value)}
+                  placeholder="Filter commits (hash or title)"
+                  aria-label="Filter commits"
+                  className="w-full min-w-0 rounded-lg border px-2 py-1 text-xs"
+                  style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-bg)' }}
+                />
+                {commitFilter ? (
                   <button
                     type="button"
-                    onClick={() => toggleCommit(c.sha)}
-                    title={`${c.sha}\n${c.date ?? ''}\n${c.subject}`}
-                    className="flex w-full flex-col gap-0.5 px-2 py-1.5 text-left"
-                    style={on ? { background: 'rgba(79, 124, 255, 0.14)' } : undefined}
+                    aria-label="Clear commit filter"
+                    title="Clear filter"
+                    onClick={() => setCommitFilter('')}
+                    className="atrain-glass h-6 w-6 shrink-0 rounded-lg border text-xs leading-none"
+                    style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
                   >
-                    <span
-                      className="flex w-full items-center gap-2 text-xs"
-                      style={{ color: 'var(--atrain-muted)' }}
-                    >
-                      <span className="shrink-0 font-mono">{c.sha.slice(0, 7)}</span>
-                      {c.date ? (
-                        <span className="truncate font-mono">
-                          {c.date.slice(0, 16).replace('T', ' ')}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="w-full truncate text-sm">
-                      {c.subject || '(no subject)'}
-                    </span>
+                    ×
                   </button>
-                </li>
-              );
-            })}
-          </ul>
+                ) : null}
+              </div>
+              <div className="relative">
+              {filter === '' ? (
+              <svg
+                className="absolute left-0 top-0"
+                width={gitLayout.width}
+                height={gitLayout.height}
+                viewBox={`0 0 ${gitLayout.width} ${gitLayout.height}`}
+                role="img"
+                aria-label="Commit history tree"
+              >
+                {gitLayout.edges.map((e, i) => (
+                  <path
+                    key={i}
+                    d={e.path}
+                    fill="none"
+                    stroke={e.color}
+                    strokeWidth={1.6}
+                    strokeOpacity={0.9}
+                  />
+                ))}
+                {gitLayout.nodes.map((n) => {
+                  const on = selected.has(n.hash);
+                  return (
+                    <g key={n.hash}>
+                      {on ? (
+                        <circle
+                          cx={n.x}
+                          cy={n.y}
+                          r={7}
+                          fill="none"
+                          stroke={COMMIT_COLOR}
+                          strokeWidth={1.6}
+                        />
+                      ) : null}
+                      <circle
+                        cx={n.x}
+                        cy={n.y}
+                        r={on ? 4.5 : 3.5}
+                        fill={n.color}
+                        stroke="var(--atrain-card)"
+                        strokeWidth={1}
+                      />
+                      <circle
+                        cx={n.x}
+                        cy={n.y}
+                        r={9}
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onClick={() => toggleCommit(n.hash)}
+                      >
+                        <title>{`${n.hash.slice(0, 7)}  ${
+                          graph.commits.find((c) => c.sha === n.hash)?.subject ?? ''
+                        }`}</title>
+                      </circle>
+                    </g>
+                  );
+                })}
+              </svg>
+              ) : null}
+              <ul className="flex flex-col">
+                {filteredCommits.map((c) => {
+                  const on = selected.has(c.sha);
+                  return (
+                    <li key={c.sha}>
+                      <button
+                        type="button"
+                        onClick={() => toggleCommit(c.sha)}
+                        title={`${c.sha}\n${c.date ?? ''}\n${c.subject}`}
+                        className="flex w-full flex-col gap-0.5 py-1.5 pr-2 text-left"
+                        style={{
+                          paddingLeft: gutterW + 6,
+                          ...(on ? { background: 'rgba(79, 124, 255, 0.14)' } : {}),
+                        }}
+                      >
+                        <span
+                          className="flex w-full items-center gap-2 text-xs"
+                          style={{ color: 'var(--atrain-muted)' }}
+                        >
+                          <span className="shrink-0 font-mono">{c.sha.slice(0, 7)}</span>
+                          {c.date ? (
+                            <span className="truncate font-mono">
+                              {c.date.slice(0, 16).replace('T', ' ')}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="w-full truncate text-sm">
+                          {c.subject || '(no subject)'}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              </div>
+            </div>
+          </div>
         </aside>
       <section
         ref={panelRef}
@@ -403,30 +510,6 @@ export function LinksView() {
           className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-xs"
           style={{ borderColor: 'var(--atrain-border)', color: 'var(--atrain-muted)' }}
         >
-        <span>
-          {nC} commits · {nM} messages · {nS} sessions
-          {selected.size > 0 ? ` · ${selected.size} selected` : ''}
-        </span>
-        <span className="flex flex-wrap items-center gap-2" aria-label="Shape legend">
-          <span className="inline-flex items-center gap-1">
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-              <rect x="1" y="1" width="8" height="8" rx="2" fill={COMMIT_COLOR} />
-            </svg>
-            commit
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-              <circle cx="5" cy="5" r="4" fill={MESSAGE_COLOR} />
-            </svg>
-            message
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-              <path d="M5,0.5L9.5,5L5,9.5L0.5,5Z" fill="var(--atrain-muted)" />
-            </svg>
-            session
-          </span>
-        </span>
         {selected.size > 0 ? (
           <button
             type="button"
@@ -435,10 +518,15 @@ export function LinksView() {
               setSelected(new Set());
               selectionCache.set(selKey, new Set());
             }}
-            className="atrain-glass h-7 rounded-lg border px-2 text-xs leading-none"
+            className="atrain-glass inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
+            aria-label="Clear commits selection"
+            title="Clear commits selection"
           >
-            clear selection
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+              <circle cx="8" cy="8" r="6" />
+              <path d="M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2" />
+            </svg>
           </button>
         ) : null}
         <SegmentedControl
@@ -452,14 +540,6 @@ export function LinksView() {
             { value: 'model', label: 'Model' },
           ]}
         />
-        <span className="flex flex-wrap items-center gap-2">
-          {legend.map(([name, color]) => (
-            <span key={name} className="inline-flex items-center gap-1">
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />
-              {name}
-            </span>
-          ))}
-        </span>
         <span className="ml-auto flex items-center gap-1">
           <button
             type="button"
@@ -483,13 +563,15 @@ export function LinksView() {
           </button>
           <button
             type="button"
-            aria-label="Fit in area"
-            title="Fit in area"
+            aria-label="Fit diagram in area"
+            title="Fit diagram in area"
             onClick={fitArea}
-            className="atrain-glass h-7 rounded-lg border px-2 text-xs leading-none"
+            className="atrain-glass inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
-            fit
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+              <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+            </svg>
           </button>
           <span>drag or scroll to move · click a node to pin its card</span>
         </span>
@@ -529,9 +611,9 @@ export function LinksView() {
                   key={`c-${m.id}`}
                   d={ribbon(X1 + 6, commitY(ci), X2 - 5, messageY(i))}
                   fill="none"
-                  stroke={sessionColor(session)}
-                  strokeOpacity={active ? (on ? edgeOn : edgeDim) : 0.16}
-                  strokeWidth={on ? 1.8 : 1}
+                  style={{ stroke: 'var(--atrain-ribbon)' }}
+                  strokeOpacity={active ? (on ? 1 : edgeDim) : 1}
+                  strokeWidth={on ? 2.6 : 1.2}
                 />
               );
             })}
@@ -551,9 +633,9 @@ export function LinksView() {
                   key={`s-${m.id}`}
                   d={ribbon(X2 + 5, messageY(i), X3 - 6, sessionY(si))}
                   fill="none"
-                  stroke={sessionColor(session)}
-                  strokeOpacity={active ? (on ? 0.7 : 0.04) : 0.12}
-                  strokeWidth={on ? 1.4 : 0.8}
+                  style={{ stroke: 'var(--atrain-ribbon)' }}
+                  strokeOpacity={active ? (on ? 1 : edgeDim) : 1}
+                  strokeWidth={on ? 2.2 : 1.2}
                 />
               );
             })}
@@ -564,10 +646,20 @@ export function LinksView() {
                 <g key={c.sha}>
                   <text
                     x={X1 - 10}
-                    y={commitY(i) + 4}
+                    y={commitY(i) - 1}
                     textAnchor="end"
                     fontSize={11}
                     fill={on ? 'var(--atrain-fg)' : 'var(--atrain-muted)'}
+                  >
+                    {(c.subject || '(no subject)').slice(0, 24)}
+                  </text>
+                  <text
+                    x={X1 - 10}
+                    y={commitY(i) + 10}
+                    textAnchor="end"
+                    fontSize={9}
+                    fill="var(--atrain-muted)"
+                    fillOpacity={0.7}
                   >
                     {c.sha.slice(0, 7)}
                   </text>
@@ -609,7 +701,10 @@ export function LinksView() {
             {/* sessions column */}
             {view.sessions.map((s, i) => {
               const on = active?.kind === 'session' ? active.id === s.id : false;
-              const title = (s.title ?? s.id).slice(0, 26);
+              // Label follows the colour mode: harness name or model name,
+              // with the session's short hash as second-line subtext.
+              const name =
+                colorMode === 'harness' ? s.harness : (s.model || 'unknown');
               return (
                 <g key={s.id}>
                   <path
@@ -625,11 +720,20 @@ export function LinksView() {
                   />
                   <text
                     x={X3 + 10}
-                    y={sessionY(i) + 4}
+                    y={sessionY(i) - 1}
                     fontSize={11}
                     fill={on ? 'var(--atrain-fg)' : 'var(--atrain-muted)'}
                   >
-                    {title}
+                    {name}
+                  </text>
+                  <text
+                    x={X3 + 10}
+                    y={sessionY(i) + 10}
+                    fontSize={9}
+                    fill="var(--atrain-muted)"
+                    fillOpacity={0.7}
+                  >
+                    {s.id.slice(0, 7)}
                   </text>
                 </g>
               );
@@ -717,7 +821,7 @@ export function LinksView() {
                     )
                   }
                 >
-                  open session ↗
+                  open in session ↗
                 </button>
               ) : null}
               {active.kind === 'session' ? (
@@ -726,11 +830,50 @@ export function LinksView() {
                   className="mt-1 underline"
                   onClick={() => openInSessions((hoverNode as { id: string }).id)}
                 >
-                  open session ↗
+                  open in session ↗
                 </button>
               ) : null}
             </div>
           ) : null}
+
+        {/* Status bar: counts and legends live here, not in the header. */}
+        <div
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-1.5 text-xs"
+          style={{ borderColor: 'var(--atrain-border)', color: 'var(--atrain-muted)' }}
+        >
+        <span>
+          {nC} commits · {nM} messages · {nS} sessions
+          {selected.size > 0 ? ` · ${selected.size} selected` : ''}
+        </span>
+        <span className="flex flex-wrap items-center gap-2" aria-label="Shape legend">
+          <span className="inline-flex items-center gap-1">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+              <rect x="1" y="1" width="8" height="8" rx="2" fill={COMMIT_COLOR} />
+            </svg>
+            commit
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+              <circle cx="5" cy="5" r="4" fill={MESSAGE_COLOR} />
+            </svg>
+            message
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+              <path d="M5,0.5L9.5,5L5,9.5L0.5,5Z" fill="var(--atrain-muted)" />
+            </svg>
+            session
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          {legend.map(([name, color]) => (
+            <span key={name} className="inline-flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />
+              {name}
+            </span>
+          ))}
+        </span>
+        </div>
       </section>
     </div>
   );

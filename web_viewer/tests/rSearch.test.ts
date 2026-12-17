@@ -3,7 +3,7 @@ import { parseRSearch } from '../src/app/rSearch';
 
 describe('parseRSearch tab whitelist', () => {
   it('keeps every registered tab, links included', () => {
-    for (const tab of ['stats', 'sessions', 'search', 'links'] as const) {
+    for (const tab of ['stats', 'sessions', 'commits', 'search'] as const) {
       expect(parseRSearch({ tab }).tab).toBe(tab);
     }
   });

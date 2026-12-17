@@ -37,7 +37,7 @@ pub enum View {
     Stats,
     /// Commit ↔ message mention maps (atrain/links): commit list plus, per
     /// commit, the mentioning messages in the drawer's left panel.
-    Links,
+    Commits,
 }
 
 impl View {
@@ -47,7 +47,7 @@ impl View {
             View::Sessions => "Sessions",
             View::Search => "Search",
             View::Stats => "Stats",
-            View::Links => "Links",
+            View::Commits => "Commits",
         }
     }
 
@@ -58,7 +58,7 @@ impl View {
         View::Sessions,
         View::Search,
         View::Stats,
-        View::Links,
+        View::Commits,
     ];
 
     /// Compact tab-bar label.
@@ -105,9 +105,9 @@ pub struct App {
     pub actions: ActionsState,
     /// Stats/budget snapshot (P5-7), same source as `atrain stats --json`.
     pub stats_snapshot: Option<StatsSnapshot>,
-    /// Mention maps loaded from `atrain/links` (Links tab + drawer card).
+    /// Mention maps loaded from `atrain/links` (Commits tab + drawer card).
     pub links: atrain_core::links::LinksData,
-    /// Selected commit index in the Links tab list.
+    /// Selected commit index in the Commits tab list.
     pub links_sel: usize,
     /// Maintenance view state (P5-8).
     pub maintenance: MaintenanceState,
@@ -216,7 +216,7 @@ impl App {
                 }
             }
             View::Stats => self.refresh_quiet(),
-            View::Links => self.reload_links(),
+            View::Commits => self.reload_links(),
             View::Dashboard => {
                 // The dashboard carries the doctor report and the
                 // operations, so entering it refreshes both.
@@ -235,7 +235,7 @@ impl App {
     }
 
     /// Open the query DB connection on first use (any view may need it:
-    /// sessions, search, and the links tab all read through it).
+    /// sessions, search, and the commits tab all read through it).
     pub fn ensure_query_conn(&mut self) -> Result<(), String> {
         if self.query_conn.is_some() {
             return Ok(());
@@ -424,20 +424,25 @@ impl App {
             KeyCode::F(2) => Some(View::Sessions),
             KeyCode::F(3) => Some(View::Search),
             KeyCode::F(4) => Some(View::Stats),
-            KeyCode::F(5) => Some(View::Links),
-            code if !search_typing => match code {
-                KeyCode::Char('1') => Some(View::Dashboard),
-                KeyCode::Char('2') => Some(View::Sessions),
-                KeyCode::Char('3') => Some(View::Search),
-                KeyCode::Char('4') => Some(View::Stats),
-                KeyCode::Char('5') => Some(View::Links),
-                KeyCode::Char('d') => Some(View::Dashboard),
-                KeyCode::Char('s') => Some(View::Sessions),
-                KeyCode::Char('f') => Some(View::Search),
-                KeyCode::Char('t') => Some(View::Stats),
-                KeyCode::Char('l') => Some(View::Links),
-                _ => None,
-            },
+            KeyCode::F(5) => Some(View::Commits),
+            code if !search_typing && key.modifiers.is_empty() => {
+                match code {
+                    KeyCode::Char('1') => Some(View::Dashboard),
+                    KeyCode::Char('2') => Some(View::Sessions),
+                    KeyCode::Char('3') => Some(View::Search),
+                    KeyCode::Char('4') => Some(View::Stats),
+                    KeyCode::Char('5') => Some(View::Commits),
+                    KeyCode::Char('d') => Some(View::Dashboard),
+                    KeyCode::Char('s') => Some(View::Sessions),
+                    KeyCode::Char('f') => Some(View::Search),
+                    KeyCode::Char('t') => Some(View::Stats),
+                    // Plain `c` belongs to the drawer's canonical inspector
+                    // while it is up, so the jump only fires with the drawer
+                    // closed.
+                    KeyCode::Char('c') if self.detail.is_none() => Some(View::Commits),
+                    _ => None,
+                }
+            }
             _ => None,
         };
         if let Some(view) = target {
@@ -483,7 +488,7 @@ impl App {
         if self.view == View::Sessions {
             return self.on_sessions_key(key);
         }
-        if self.view == View::Links {
+        if self.view == View::Commits {
             return self.on_links_key(key);
         }
 
@@ -1315,7 +1320,7 @@ mod tests {
     }
 
     #[test]
-    fn links_tab_lists_commits_and_open_needs_query_db() {
+    fn commits_tab_lists_commits_and_open_needs_query_db() {
         let mut app = App::new();
         let mut by_message = std::collections::BTreeMap::new();
         by_message.insert(
@@ -1337,8 +1342,8 @@ mod tests {
             by_commit,
             subjects: std::collections::BTreeMap::new(),
         };
-        assert!(app.on_key(key(KeyCode::Char('l'))));
-        assert_eq!(app.view, View::Links);
+        assert!(app.on_key(key(KeyCode::Char('c'))));
+        assert_eq!(app.view, View::Commits);
         // j/k move the commit list; Enter without a query db explains itself.
         app.on_key(key(KeyCode::Char('j')));
         assert_eq!(app.links_sel, 0); // clamped: single commit
@@ -1349,7 +1354,7 @@ mod tests {
 
     #[test]
     fn links_enter_connects_query_db_on_first_use() {
-        // Regression: entering the Links tab without visiting Sessions used
+        // Regression: entering the Commits tab without visiting Sessions used
         // to leave the query connection unopened ("query db unavailable").
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
@@ -1360,7 +1365,7 @@ mod tests {
         .unwrap();
         let mut app = App::new();
         app.open_repo(dir.path().to_path_buf());
-        app.goto(View::Links);
+        app.goto(View::Commits);
         let mut by_commit = std::collections::BTreeMap::new();
         by_commit.insert("a".repeat(40), vec!["m-1".to_string()]);
         app.links = atrain_core::links::LinksData {

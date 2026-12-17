@@ -638,7 +638,7 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         View::Sessions => render_sessions(frame, area, app, no_color),
         View::Search => render_search(frame, area, app, no_color),
         View::Stats => render_stats(frame, area, app, no_color),
-        View::Links => render_links(frame, area, app, no_color),
+        View::Commits => render_links(frame, area, app, no_color),
     }
 }
 // ---------------------------------------------------------------------------
@@ -1422,7 +1422,7 @@ pub(crate) fn detail_message_lines(
 /// breaking at whitespace where possible; words longer than `w` are
 /// hard-split. An empty line wraps to a single empty chunk (so blank lines
 /// survive).
-/// Links tab: commit list on the left (reverse mention map), commit detail
+/// Commits tab: commit list on the left (reverse mention map), commit detail
 /// on the right. Enter opens the commit's mentioning messages in the drawer.
 fn render_links(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let entries: Vec<(&String, &Vec<String>)> = app.links.by_commit.iter().collect();
@@ -2054,9 +2054,9 @@ mod tests {
             "ff107c069e2626625678428533acaa43b0783a31".to_string(),
             vec!["m0".to_string()],
         );
-        // Links tab: commit list left, commit detail right. goto() reloads
+        // Commits tab: commit list left, commit detail right. goto() reloads
         // the maps from the repo first, so seed them afterwards.
-        app.goto(View::Links);
+        app.goto(View::Commits);
         let mut subjects = std::collections::BTreeMap::new();
         subjects.insert(
             "ff107c069e2626625678428533acaa43b0783a31".to_string(),

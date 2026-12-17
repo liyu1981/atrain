@@ -25,7 +25,7 @@ import type { DownloadRow } from '~/sync/sync';
 import { SegmentedControl } from 'glisse';
 import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
-import { LinksView } from '~/app/views/LinksView';
+import { CommitsView } from '~/app/views/CommitsView';
 import { StatsView } from '~/app/views/StatsView';
 
 export const Route = createFileRoute('/r')({
@@ -341,9 +341,13 @@ function ArchiveRoute() {
                 onClick={() => value.resync()}
                 loading={syncing}
                 disabled={!online}
-                title={online ? 'Check GitHub for new shards' : 'Offline — cannot sync'}
+                aria-label="Check for updates"
+                title={online ? 'Check for updates — check GitHub for new shards' : 'Offline — cannot sync'}
               >
-                Check for updates
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                  <path d="M13.6 8a5.6 5.6 0 1 1-1.7-4" />
+                  <path d="M13.8 1.8v3.4h-3.4" />
+                </svg>
               </Button>
               <Button
                 size="sm"
@@ -371,8 +375,14 @@ function ArchiveRoute() {
                     setEvicting(false);
                   }
                 }}
+                aria-label="Delete cache"
+                title="Delete cache — remove the locally cached archive (OPFS)"
               >
-                Delete cache
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                  <path d="M2.5 4.2h11" />
+                  <path d="M6.4 4.2V2.6h3.2v1.6" />
+                  <path d="M4.4 4.2l.7 9.2h5.8l.7-9.2" />
+                </svg>
               </Button>
             </div>
           </div>
@@ -397,16 +407,16 @@ function ArchiveRoute() {
             items={[
               { value: 'stats', label: 'Stats' },
               { value: 'sessions', label: 'Sessions' },
+              { value: 'commits', label: 'Commits' },
               { value: 'search', label: 'Search' },
-              { value: 'links', label: 'Links' },
             ]}
           />
           {tab === 'sessions' ? (
             <SessionViewer />
+          ) : tab === 'commits' ? (
+            <CommitsView />
           ) : tab === 'search' ? (
             <SearchView />
-          ) : tab === 'links' ? (
-            <LinksView />
           ) : (
             <StatsView />
           )}

@@ -14,6 +14,8 @@ dark-mode text colors on light backgrounds. */
   --atrain-card: rgba(255, 255, 255, 0.62);
   --atrain-border: rgba(15, 23, 42, 0.1);
   --atrain-surface: #ffffff; /* opaque popover background */
+  --atrain-ribbon: #0f766e; /* diagram connectors: teal, calm against the
+                             blue/yellow node shapes */
   --atrain-max-w: 1680px;
   /* Hero backdrop (mirrors the website hero's accent glows). Spread across the
      viewport: corners plus mid-edge and centre washes so no area is flat. */
@@ -38,6 +40,7 @@ dark-mode text colors on light backgrounds. */
     --atrain-card: rgba(15, 23, 42, 0.58);
     --atrain-border: rgba(226, 232, 240, 0.12);
     --atrain-surface: #0f172a; /* opaque popover background */
+    --atrain-ribbon: #2dd4bf; /* diagram connectors on dark */
     --atrain-glow-a: rgba(59, 130, 246, 0.55);
     --atrain-glow-b: rgba(20, 184, 166, 0.42);
     --atrain-glow-c: rgba(139, 92, 246, 0.4);

@@ -215,7 +215,7 @@ not the real ingest path.</p>
 <p>Seals staged sessions into immutable shards and appends catalog lines.
 <code>--max-sessions</code> caps the number of sessions sealed in one run. <code>--dry-run</code> prints the
 plan and writes nothing. After sealing, the commit-mention map is regenerated
-automatically (<code>atrain links</code>); <code>--no-links</code> skips that step. On a terminal, a live progress line (per shard) is
+automatically (<code>atrain link-commits</code>); <code>--no-links</code> skips that step. On a terminal, a live progress line (per shard) is
 drawn on stderr; it is suppressed when output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
 <h3 id="cli-reference--compact"><code>compact</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
@@ -281,8 +281,8 @@ the substring.</p>
 <p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards. On a terminal, a
 self-updating stderr line reports progress per shard; it is suppressed when
 output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
-<h3 id="cli-reference--links"><code>links</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>links<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+<h3 id="cli-reference--link-commits"><code>link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
 </code></pre></div>
 
 <p>Regenerates the commit ↔ conversation mention map: scans sealed shard text for

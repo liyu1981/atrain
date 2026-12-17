@@ -103,7 +103,7 @@ enum Command {
     /// Report staged vs sealed state, catalogs, and query DB health.
     Status,
     /// Map commit hashes mentioned in conversation text to message ids.
-    Links {
+    LinkCommits {
         /// Output directory for the generated maps, relative to the repo root
         /// (default `atrain/links`).
         #[arg(long)]
@@ -346,7 +346,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Seal { .. } => "seal",
         Command::Compact { .. } => "compact",
         Command::Status => "status",
-        Command::Links { .. } => "links",
+        Command::LinkCommits { .. } => "link-commits",
         Command::Doctor { .. } => "doctor",
         Command::Commit { .. } => "commit",
         Command::Git { action } => match action {
@@ -450,9 +450,10 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             emit(cli, label, data, vec![]);
             Ok(())
         }
-        Command::Links { out } => {
+        Command::LinkCommits { out } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let (data, warnings) = commands::links(&repo, out.as_deref(), cli.quiet, cli.json)?;
+            let (data, warnings) =
+                commands::link_commits(&repo, out.as_deref(), cli.quiet, cli.json)?;
             emit(cli, label, data, warnings);
             Ok(())
         }
