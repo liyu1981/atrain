@@ -245,7 +245,13 @@ fn cli_verify_reports_corrupt_shard() {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/atrain")
         });
     let ok = Command::new(&atrain)
-        .args(["--repo", dir.path().to_str().unwrap(), "verify", "--json"])
+        .args([
+            "--repo",
+            dir.path().to_str().unwrap(),
+            "archive",
+            "verify",
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(ok.status.success(), "verify should pass on healthy shard");
@@ -256,7 +262,13 @@ fn cli_verify_reports_corrupt_shard() {
 
     // Verify now fails with a clear error (non-zero exit).
     let bad = Command::new(&atrain)
-        .args(["--repo", dir.path().to_str().unwrap(), "verify", "--json"])
+        .args([
+            "--repo",
+            dir.path().to_str().unwrap(),
+            "archive",
+            "verify",
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(!bad.status.success(), "verify should fail on corrupt shard");

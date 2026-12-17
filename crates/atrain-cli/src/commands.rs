@@ -205,7 +205,7 @@ fts = "local"
 
 # Sources are per-committer, keyed by committer hash
 # blake3(name|email)[:8]. This archive's first committer (the git user that
-# ran init) is registered below; add other committers with `atrain register`.
+# ran init) is registered below; add other committers with `atrain setup register`.
 [sources.{author_hash}.pi]
 enabled = true
 root = "~/.pi/agent/sessions"
@@ -440,12 +440,12 @@ fn resolve_acting_committer(repo: &Repo, explicit: Option<&str>) -> Result<Strin
         }
         if !repo.knows_author_hash(h) {
             return Err(Error::Config(format!(
-                "author hash {h} is not registered in atrain/atrain.toml; register them with `atrain register --name <name> --email <email>` (the hash is blake3(name|email)[:8])"
+                "author hash {h} is not registered in atrain/atrain.toml; register them with `atrain setup register --name <name> --email <email>` (the hash is blake3(name|email)[:8])"
             )));
         }
         if repo.source_set(h).is_none() {
             eprintln!(
-                "warning: author {h} has no [sources.{h}.*] section; stage runs will find nothing — run `atrain register` to add their sources"
+                "warning: author {h} has no [sources.{h}.*] section; stage runs will find nothing — run `atrain setup register` to add their sources"
             );
         }
         return Ok(h.to_string());
@@ -455,18 +455,18 @@ fn resolve_acting_committer(repo: &Repo, explicit: Option<&str>) -> Result<Strin
             let hash = Repo::author_hash(&name, &email);
             if !repo.knows_author_hash(&hash) {
                 return Err(Error::Config(format!(
-                    "git identity \"{name} <{email}>\" (hash {hash}) is not registered in atrain/atrain.toml; run `atrain register` to register it with session sources"
+                    "git identity \"{name} <{email}>\" (hash {hash}) is not registered in atrain/atrain.toml; run `atrain setup register` to register it with session sources"
                 )));
             }
             if repo.source_set(&hash).is_none() {
                 eprintln!(
-                    "warning: \"{name} <{email}>\" ({hash}) is registered but has no [sources.{hash}.*] section; stage runs will find nothing — run `atrain register` to add their sources"
+                    "warning: \"{name} <{email}>\" ({hash}) is registered but has no [sources.{hash}.*] section; stage runs will find nothing — run `atrain setup register` to add their sources"
                 );
             }
             Ok(hash)
         }
         None => Err(Error::Config(
-            "could not resolve a git identity (set git config user.name/user.email, or pass --author-hash); register the committer with `atrain register --name <name> --email <email>`"
+            "could not resolve a git identity (set git config user.name/user.email, or pass --author-hash); register the committer with `atrain setup register --name <name> --email <email>`"
                 .into(),
         )),
     }
@@ -601,6 +601,179 @@ pub fn register(
 fn text_has_section(text: &str, header: &str) -> bool {
     text.lines()
         .any(|l| l.trim() == header || l.trim().starts_with(&format!("{header}.")))
+}
+
+/// Well-known adapter store locations scanned by `setup update-sources`
+/// (directory, except where the flag says false).
+const ADAPTER_STORES: [(&str, &str, bool); 7] = [
+    ("pi", "~/.pi/agent/sessions", true),
+    ("pig", "~/.pig/agent/sessions", true),
+    ("codex", "~/.codex/sessions", true),
+    ("antigravity", "~/.gemini/antigravity-cli/brain", true),
+    ("claude", "~/.claude/projects", true),
+    ("deepseek", "~/.dsh/sessions", true),
+    ("opencode", "~/.local/share/opencode/opencode.db", false),
+];
+
+fn expand_tilde_simple(path: &str) -> String {
+    if !(path == "~" || path.starts_with("~/")) {
+        return path.to_string();
+    }
+    if let Ok(home) = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")) {
+        return format!("{home}{}", &path[1..]);
+    }
+    path.to_string()
+}
+
+/// Drop a `[sources.<hash>.<kind>]` block (header plus its body) from the
+/// manifest text, leaving everything else (and comments) untouched.
+fn remove_section(text: &str, header: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut skipping = false;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed == header || trimmed.starts_with(&format!("{header}.")) {
+            skipping = true;
+            continue;
+        }
+        if skipping && trimmed.starts_with('[') {
+            skipping = false;
+        }
+        if !skipping {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+fn prompt_yes_no(question: &str) -> bool {
+    use std::io::Write;
+    print!("{question} [y/N] ");
+    std::io::stdout().flush().ok();
+    let mut line = String::new();
+    if std::io::stdin().read_line(&mut line).unwrap_or(0) == 0 {
+        return false;
+    }
+    matches!(line.trim().to_lowercase().as_str(), "y" | "yes")
+}
+
+/// Discover adapter folders on this machine: add well-known stores that exist
+/// but are not registered, and drop (prompting, or --clean-not-found) sources
+/// whose folder vanished.
+pub fn update_sources(
+    repo: &Repo,
+    clean_not_found: bool,
+    quiet: bool,
+    json_mode: bool,
+) -> Result<Value> {
+    let git = repo.git_identity();
+    let (name, email) = git
+        .as_ref()
+        .filter(|(n, e)| !n.is_empty() && !e.is_empty())
+        .cloned()
+        .ok_or_else(|| {
+            Error::Config(
+                "setup update-sources: no git identity found; set user.name/user.email".into(),
+            )
+        })?;
+    let hash = Repo::author_hash(&name, &email);
+    let path = repo.manifest_path();
+    let mut text = std::fs::read_to_string(&path)?;
+    let manifest = config::load_manifest(&path)?;
+    let set = manifest.sources.get(&hash);
+
+    let mut added: Vec<String> = Vec::new();
+    let mut removed: Vec<String> = Vec::new();
+    let mut missing: Vec<(String, String)> = Vec::new();
+
+    for (key, default, is_dir) in ADAPTER_STORES {
+        let header = format!("[sources.{hash}.{key}]");
+        let registered = text_has_section(&text, &header);
+        let configured = match key {
+            "pi" => set.and_then(|s| s.pi.as_ref()).and_then(|t| t.root.clone()),
+            "pig" => set
+                .and_then(|s| s.pig.as_ref())
+                .and_then(|t| t.root.clone()),
+            "codex" => set
+                .and_then(|s| s.codex.as_ref())
+                .and_then(|t| t.root.clone()),
+            "antigravity" => set
+                .and_then(|s| s.antigravity.as_ref())
+                .and_then(|t| t.root.clone()),
+            "claude" => set
+                .and_then(|s| s.claude.as_ref())
+                .and_then(|t| t.root.clone()),
+            "deepseek" => set
+                .and_then(|s| s.deepseek.as_ref())
+                .and_then(|t| t.root.clone()),
+            _ => set
+                .and_then(|s| s.opencode.as_ref())
+                .and_then(|o| o.db.clone()),
+        };
+        let target = expand_tilde_simple(configured.as_deref().unwrap_or(default));
+        let target_path = std::path::Path::new(&target);
+        let exists = if is_dir {
+            target_path.is_dir()
+        } else {
+            target_path.is_file()
+        };
+        if registered && !exists {
+            missing.push((key.to_string(), target.clone()));
+        }
+        if !registered && exists {
+            if key == "opencode" {
+                text.push_str(&format!("\n{header}\nenabled = true\ndb = \"{target}\"\n"));
+            } else {
+                text.push_str(&format!(
+                    "\n{header}\nenabled = true\nroot = \"{target}\"\n"
+                ));
+            }
+            added.push(format!("sources.{key}"));
+        }
+    }
+
+    for (key, target) in &missing {
+        let drop = clean_not_found
+            || prompt_yes_no(&format!(
+                "source {key} ({target}) not found on disk; remove it from the manifest?"
+            ));
+        if drop {
+            text = remove_section(&text, &format!("[sources.{hash}.{key}]"));
+            removed.push(format!("sources.{key}"));
+        }
+    }
+
+    std::fs::write(&path, text)?;
+    // The result must still parse as a valid manifest.
+    config::load_manifest(&path)?;
+
+    if !quiet && !json_mode {
+        println!("update-sources for \"{name}\" ({hash})");
+        for a in &added {
+            println!("  added {a}");
+        }
+        for r in &removed {
+            println!("  removed {r}");
+        }
+        let kept: Vec<&str> = missing
+            .iter()
+            .filter(|(k, _)| !removed.contains(&format!("sources.{k}")))
+            .map(|(k, _)| k.as_str())
+            .collect();
+        if !kept.is_empty() {
+            println!("  kept despite missing folders: {}", kept.join(", "));
+        }
+        if added.is_empty() && removed.is_empty() {
+            println!("  nothing to change");
+        }
+    }
+    Ok(json!({
+        "hash": hash,
+        "added": added,
+        "removed": removed,
+        "missing": missing,
+    }))
 }
 
 /// Stage configured sources into the ingest staging area.

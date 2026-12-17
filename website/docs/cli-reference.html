@@ -195,7 +195,7 @@
 
 <p>Creates <code>atrain.toml</code>, <code>.gitignore</code> entries, <code>.gitattributes</code>, the catalog files, and
 <code>.atrain/</code> local state. <code>--git-lfs</code> runs <code>git lfs install</code> and tracks shard/media
-patterns when <code>git-lfs</code> is available.</p>
+patterns when <code>git-lfs</code> is available.</p> <p class="atrain-muted">Shortcut for <code>atrain setup init</code>.</p>
 <h3 id="cli-reference--stage"><code>stage</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
 </code></pre></div>
@@ -229,7 +229,7 @@ plan (new shard id, sizes, ratio) without writing. With one or zero shards it
 is a no-op that still removes orphan shard files. <code>atrain doctor</code> reports the
 shard layout and suggests <code>compact</code> when the archive has many small shards.
 The next <code>atrain commit</code> records the deletions; old LFS objects stay in history
-until pruned or rewritten (see the Git LFS page).</p>
+until pruned or rewritten (see the Git LFS page). as well as <code>cache compact</code>.</p>
 <h3 id="cli-reference--status"><code>status</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
 </code></pre></div>
@@ -266,6 +266,23 @@ atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
 to stdout, so an agent can self-install it (for example into
 <code>~/.pig/skills/atrain/</code>). <code>--json</code> wraps it in the envelope as
 <code>data.content</code>.</p>
+<h2 id="cli-reference--setup">setup — repository setup</h2>
+<h3 id="cli-reference--setup-init"><code>setup init</code></h3>
+<p>Creates <code>atrain.toml</code>, the catalogs and <code>.atrain/</code> local state; the
+top-level <code>init</code> is a shortcut. See the <code>init</code> entry above.</p>
+<h3 id="cli-reference--setup-register"><code>setup register</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--email<span class="w"> </span>EMAIL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pi-root<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pig-root<span class="w"> </span>PATH<span class="o">]</span>
+</code></pre></div>
+<p>Registers the current git user (or <code>--name</code>/<code>--email</code>) as an author with
+their session sources in <code>atrain/atrain.toml</code>; idempotent.</p>
+<h3 id="cli-reference--setup-update-sources"><code>setup update-sources</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>update-sources<span class="w"> </span><span class="o">[</span>--clean-not-found<span class="o">]</span>
+</code></pre></div>
+<p>Scans the well-known adapter folders of the current user (pi, pig, codex,
+antigravity, claude, deepseek, opencode) and adds the missing ones to
+<code>atrain/atrain.toml</code>. Registered sources whose folder has vanished are
+reported; without <code>--clean-not-found</code> the command prompts per source, with
+the flag it drops them without prompting.</p>
 <h2 id="cli-reference--cache">cache — local <code>.atrain</code> state</h2>
 <h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
@@ -275,14 +292,17 @@ to stdout, so an agent can self-install it (for example into
 media after a parser fix). <code>--path</code> only resets cursors whose source path contains
 the substring.</p>
 <h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>query<span class="w"> </span>rebuild
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 </code></pre></div>
 
 <p>Deletes and rebuilds <code>.atrain/query.db</code> from all shards. On a terminal, a
 self-updating stderr line reports progress per shard; it is suppressed when
 output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
-<h3 id="cli-reference--link-commits"><code>link-commits</code></h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+<h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
+<p>Merges every indexed shard into one; the top-level <code>compact</code> is a
+shortcut. See the <code>compact</code> entry above.</p>
+<h3 id="cli-reference--cache-link-commits"><code>cache link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
 </code></pre></div>
 
 <p>Regenerates the commit ↔ conversation mention map: scans sealed shard text for

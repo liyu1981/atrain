@@ -26,8 +26,10 @@ https://github.com/liyu1981/atrain
   `archive show`, `archive diff`, `archive stats`, `archive export` — over the
   query DB (fast, local, read-only).
 - **Maintain the archive**: `status`, `doctor`, `cache rebuild`,
-  `archive verify`, `archive repair`, `cache cursors`, and `compact`
-  (merges many small shards into one; `doctor` suggests it).
+  `archive verify`, `archive repair`, `cache cursors`, `compact`
+  (merges many small shards into one; `doctor` suggests it), and
+  `setup update-sources` (adds adapter folders found on this machine;
+  `--clean-not-found` drops vanished ones).
 
 ## Install
 
@@ -79,7 +81,7 @@ Notes:
   mid-session captures everything up to that point.
 - `seal --dry-run` plans without writing; `--max-sessions N` caps a run.
 - Author identity: default is the current git user; `--author-hash <8-char>`
-  selects a configured `[sources.<hash>.*]` block (see `atrain register`).
+  selects a configured `[sources.<hash>.*]` block (see `atrain setup register`).
 - After sealing, the query DB is stale until `atrain cache rebuild` (or
   `atrain sync`); `atrain status` warns when they disagree.
 - `atrain git hook-install` adds pre-commit/pre-push hooks that block on a
@@ -111,6 +113,7 @@ Prefer `--json` when parsing in scripts.
 ```sh
 atrain doctor --fix   # repo-local state + manifest/catalog drift + shard-layout report
 atrain compact        # merge all shards into one when doctor suggests it
+atrain setup update-sources   # add adapter stores found on this machine
 atrain archive verify         # hash-check every indexed shard against catalogs
 atrain cache rebuild  # rebuild the SQLite DB from all shards
 atrain archive repair         # drop corrupt/missing shards, rebuild DB

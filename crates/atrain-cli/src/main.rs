@@ -54,21 +54,10 @@ enum Command {
         #[arg(long, value_name = "HASH")]
         author_hash: Option<String>,
     },
-    /// Register the current git user (or --name/--email) as an author with
-    /// their session sources in atrain/atrain.toml.
-    Register {
-        /// Author name (default: git user.name).
-        #[arg(long, value_name = "NAME")]
-        name: Option<String>,
-        /// Author email (default: git user.email).
-        #[arg(long, value_name = "EMAIL")]
-        email: Option<String>,
-        /// pi session store root (default: ~/.pi/agent/sessions).
-        #[arg(long, value_name = "PATH")]
-        pi_root: Option<String>,
-        /// pig session store root (default: ~/.pig/agent/sessions).
-        #[arg(long, value_name = "PATH")]
-        pig_root: Option<String>,
+    /// Setup: initialize the archive, register authors, keep sources in sync.
+    Setup {
+        #[command(subcommand)]
+        action: SetupAction,
     },
     /// Stage synthetic sessions into staging (dev/test aid; real ingest is P2).
     #[command(hide = true)]
@@ -102,13 +91,6 @@ enum Command {
     },
     /// Report staged vs sealed state, catalogs, and query DB health.
     Status,
-    /// Map commit hashes mentioned in conversation text to message ids.
-    LinkCommits {
-        /// Output directory for the generated maps, relative to the repo root
-        /// (default `atrain/links`).
-        #[arg(long)]
-        out: Option<String>,
-    },
     /// Check repo-local state, manifest/catalog drift, and shard integrity.
     Doctor {
         /// Apply safe repairs (create missing local state).
@@ -166,6 +148,56 @@ enum CacheAction {
     },
     /// Delete and rebuild .atrain/query.db from all shards.
     Rebuild,
+    /// Map commit hashes mentioned in conversation text to message ids.
+    LinkCommits {
+        /// Output directory for the generated maps, relative to the repo root
+        /// (default `atrain/links`).
+        #[arg(long)]
+        out: Option<String>,
+    },
+    /// Merge all shards into one big shard (rewrites catalogs, deletes the
+    /// old shard files, rebuilds the query DB).
+    Compact {
+        /// Plan only; write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+/// One-off repository setup: manifest init, author registration, and
+/// source-folder discovery.
+#[derive(Subcommand)]
+enum SetupAction {
+    /// Create the archive manifest, catalogs, and local state directories.
+    Init {
+        /// Run `git lfs install` and track shards/ and media/ (when git-lfs exists).
+        #[arg(long)]
+        git_lfs: bool,
+    },
+    /// Register the current git user (or --name/--email) as an author with
+    /// their session sources in atrain/atrain.toml.
+    Register {
+        /// Author name (default: git user.name).
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+        /// Author email (default: git user.email).
+        #[arg(long, value_name = "EMAIL")]
+        email: Option<String>,
+        /// pi session store root (default: ~/.pi/agent/sessions).
+        #[arg(long, value_name = "PATH")]
+        pi_root: Option<String>,
+        /// pig session store root (default: ~/.pig/agent/sessions).
+        #[arg(long, value_name = "PATH")]
+        pig_root: Option<String>,
+    },
+    /// Scan well-known adapter folders for the current user and add the ones
+    /// missing from atrain/atrain.toml. Registered sources whose folder
+    /// vanished are reported; --clean-not-found drops them without prompting.
+    UpdateSources {
+        /// Drop registered sources whose folder is gone (no prompting).
+        #[arg(long)]
+        clean_not_found: bool,
+    },
 }
 
 /// Sealed-archive operations: reads over the query DB / shards, and shard
@@ -341,12 +373,15 @@ fn command_name(cmd: &Command) -> &'static str {
     match cmd {
         Command::Init { .. } => "init",
         Command::Stage { .. } => "stage",
-        Command::Register { .. } => "register",
+        Command::Setup { action } => match action {
+            SetupAction::Init { .. } => "setup init",
+            SetupAction::Register { .. } => "setup register",
+            SetupAction::UpdateSources { .. } => "setup update-sources",
+        },
         Command::StageSynthetics { .. } => "stage-synthetics",
         Command::Seal { .. } => "seal",
         Command::Compact { .. } => "compact",
         Command::Status => "status",
-        Command::LinkCommits { .. } => "link-commits",
         Command::Doctor { .. } => "doctor",
         Command::Commit { .. } => "commit",
         Command::Git { action } => match action {
@@ -357,6 +392,8 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Cache { action } => match action {
             CacheAction::Cursors { .. } => "cache cursors",
             CacheAction::Rebuild => "cache rebuild",
+            CacheAction::LinkCommits { .. } => "cache link-commits",
+            CacheAction::Compact { .. } => "cache compact",
         },
         Command::Archive { action } => match action {
             ArchiveAction::Ls { .. } => "archive ls",
@@ -389,23 +426,37 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             emit(cli, label, data, vec![]);
             Ok(())
         }
-        Command::Register {
-            name,
-            email,
-            pi_root,
-            pig_root,
-        } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::register(
-                &repo,
-                name.as_deref(),
-                email.as_deref(),
-                pi_root.as_deref(),
-                pig_root.as_deref(),
-                cli.quiet,
-                cli.json,
-            )?;
-            emit(cli, label, data, vec![]);
+        Command::Setup { action } => {
+            match action {
+                SetupAction::Init { git_lfs } => {
+                    let data = commands::init(cli.repo.as_deref(), *git_lfs, cli.quiet, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+                SetupAction::Register {
+                    name,
+                    email,
+                    pi_root,
+                    pig_root,
+                } => {
+                    let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+                    let data = commands::register(
+                        &repo,
+                        name.as_deref(),
+                        email.as_deref(),
+                        pi_root.as_deref(),
+                        pig_root.as_deref(),
+                        cli.quiet,
+                        cli.json,
+                    )?;
+                    emit(cli, label, data, vec![]);
+                }
+                SetupAction::UpdateSources { clean_not_found } => {
+                    let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+                    let data =
+                        commands::update_sources(&repo, *clean_not_found, cli.quiet, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+            }
             Ok(())
         }
         Command::StageSynthetics { sessions } => {
@@ -450,13 +501,6 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             emit(cli, label, data, vec![]);
             Ok(())
         }
-        Command::LinkCommits { out } => {
-            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let (data, warnings) =
-                commands::link_commits(&repo, out.as_deref(), cli.quiet, cli.json)?;
-            emit(cli, label, data, warnings);
-            Ok(())
-        }
         Command::Doctor { fix } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let (data, warnings) = commands::doctor(&repo, *fix, cli.quiet, cli.json)?;
@@ -497,6 +541,15 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 }
                 CacheAction::Rebuild => {
                     let data = commands::query_rebuild(&repo, cli.quiet, cli.json)?;
+                    emit(cli, label, data, vec![]);
+                }
+                CacheAction::LinkCommits { out } => {
+                    let (data, warnings) =
+                        commands::link_commits(&repo, out.as_deref(), cli.quiet, cli.json)?;
+                    emit(cli, label, data, warnings);
+                }
+                CacheAction::Compact { dry_run } => {
+                    let data = commands::compact(&repo, *dry_run, cli.quiet, cli.json)?;
                     emit(cli, label, data, vec![]);
                 }
             }

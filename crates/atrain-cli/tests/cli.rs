@@ -233,7 +233,13 @@ fn scan_author_hash_selects_the_acting_committer() {
         .success();
     // init registered the current git user; `register` is idempotent and
     // reports that committer's hash.
-    let v = run_json(&["--repo", root.to_str().unwrap(), "--json", "register"]);
+    let v = run_json(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "setup",
+        "register",
+    ]);
     let hash = v["data"]["hash"].as_str().unwrap().to_string();
     assert_eq!(hash.len(), 8);
     // Disable every source so the scan never touches the real ~/.pi or
@@ -277,7 +283,7 @@ fn scan_author_hash_selects_the_acting_committer() {
     .stderr
     .clone();
     let err = String::from_utf8_lossy(&out).to_string();
-    assert!(err.contains("atrain register"), "{err}");
+    assert!(err.contains("atrain setup register"), "{err}");
 }
 
 #[test]
@@ -292,6 +298,7 @@ fn register_adds_author_and_sources_idempotently() {
         "--repo",
         root.to_str().unwrap(),
         "--json",
+        "setup",
         "register",
         "--name",
         "Test Person",
@@ -309,6 +316,7 @@ fn register_adds_author_and_sources_idempotently() {
         "--repo",
         root.to_str().unwrap(),
         "--json",
+        "setup",
         "register",
         "--name",
         "Test Person",
@@ -608,4 +616,77 @@ fn skill_command_prints_embedded_skill() {
     let text = String::from_utf8_lossy(&out);
     assert!(text.contains("name: atrain"));
     assert!(text.contains("atrain stage"));
+}
+
+#[test]
+fn update_sources_discovers_stores_and_cleans_missing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+    // A fake home with only the pi store present; its .gitconfig gives the
+    // git identity update-sources reads (the fake HOME hides the real one).
+    let home = tmp.path().join("home");
+    std::fs::create_dir_all(home.join(".pi/agent/sessions")).unwrap();
+    std::fs::write(
+        home.join(".gitconfig"),
+        "[user]\n\tname = Update Tester\n\temail = update@example.com\n",
+    )
+    .unwrap();
+    let out = atrain(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "setup",
+        "update-sources",
+    ])
+    .env("HOME", &home)
+    .assert()
+    .success()
+    .get_output()
+    .stdout
+    .clone();
+    let v: Value = serde_json::from_slice(&out).unwrap();
+    let hash = v["data"]["hash"].as_str().unwrap().to_string();
+    let added = v["data"]["added"].as_array().unwrap();
+    assert!(
+        added.iter().any(|a| a == "sources.pi"),
+        "pi store should be discovered: {added:?}"
+    );
+
+    // A registered source whose folder vanished: --clean-not-found drops it
+    // without prompting.
+    let manifest = root.join("atrain").join("atrain.toml");
+    let mut text = std::fs::read_to_string(&manifest).unwrap();
+    text.push_str(&format!(
+        "\n[sources.{hash}.codex]\nenabled = true\nroot = \"~/nope/codex\"\n"
+    ));
+    std::fs::write(&manifest, text).unwrap();
+    let out = atrain(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "setup",
+        "update-sources",
+        "--clean-not-found",
+    ])
+    .env("HOME", &home)
+    .assert()
+    .success()
+    .get_output()
+    .stdout
+    .clone();
+    let v: Value = serde_json::from_slice(&out).unwrap();
+    let removed = v["data"]["removed"].as_array().unwrap();
+    assert!(
+        removed.iter().any(|r| r == "sources.codex"),
+        "vanished source should be cleaned: {removed:?}"
+    );
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    assert!(!text.contains(&format!("[sources.{hash}.codex]")));
+    // Still a valid manifest.
+    atrain(&["--repo", root.to_str().unwrap(), "status"])
+        .assert()
+        .success();
 }
