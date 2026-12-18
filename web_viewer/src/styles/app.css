@@ -62,6 +62,7 @@ dark-mode text colors on light backgrounds. */
   --atrain-muted: #93a4c0;
   --atrain-card: rgba(15, 23, 42, 0.58);
   --atrain-border: rgba(226, 232, 240, 0.12);
+  --atrain-surface: #0f172a; /* opaque popover background */
   --atrain-glow-a: rgba(59, 130, 246, 0.55);
   --atrain-glow-b: rgba(20, 184, 166, 0.42);
   --atrain-glow-c: rgba(139, 92, 246, 0.4);
@@ -319,12 +320,21 @@ mark {
   color: var(--atrain-muted);
 }
 
-/* A native select shows the selected option inside the select box, whose
-   intrinsic width follows the longest option. Cap it so long labels
-   (committer `name <email> (hash7)`) cannot render outside their panel;
-   the dropdown popup still lists every option at full width. */
-select.atrain-select-clip {
-  max-width: 100%;
+/* Pickers stay readable over the glassy backdrop: an opaque trigger fill
+   (no frost) and an opaque dropdown, instead of the translucent glass
+   field. Same specificity as `.lg-glass`, and app.css loads after the
+   injected glisse styles, so these win. */
+.atrain-picker-trigger {
+  background-color: var(--atrain-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  /* The control never grows past its box: the selected label ellipsizes
+     inside it instead of rendering outside. */
   min-width: 0;
-  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.atrain-picker-trigger > span {
+  min-width: 0;
+  max-width: 100%;
 }

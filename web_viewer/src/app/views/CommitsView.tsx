@@ -1,7 +1,8 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SegmentedControl, Select } from 'glisse';
+import { SegmentedControl } from 'glisse';
 import { authorLabel, parseAuthors } from '~/app/authors';
+import { Picker } from '~/components/Picker';
 import { useArchiveContext } from '~/app/context';
 import {
   harnessColor,
@@ -551,10 +552,9 @@ export function CommitsView() {
             </svg>
           </button>
         ) : null}
-        <Select
+        <Picker
           aria-label="Filter committer"
-          size="sm"
-          className="atrain-select-clip"
+          className="w-56"
           items={[
             { value: '', label: 'All committers' },
             ...committerAuthors.map((a) => ({ value: a.hash, label: authorLabel(a) })),

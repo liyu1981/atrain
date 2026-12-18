@@ -6,8 +6,9 @@ import { useArchiveContext } from '~/app/context';
 import { searchParts } from '~/db/queries';
 import { formatTimestamp, shortId } from '~/utils/format';
 import { Panel, Button } from '~/components/Glass';
-import { SearchField, Select } from 'glisse';
+import { SearchField } from 'glisse';
 import { authorLabel, parseAuthors } from '~/app/authors';
+import { Picker } from '~/components/Picker';
 import { HighlightSnippet } from '~/components/HighlightSnippet';
 import { ErrorPanel } from '~/components/States';
 
@@ -108,9 +109,8 @@ export function SearchView() {
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <div className="min-w-[160px] flex-1">
             <label className="atrain-muted mb-1 block text-xs">Session</label>
-            <Select
+            <Picker
               aria-label="Filter session"
-              size="sm"
               items={[
                 { value: '', label: 'All sessions' },
                 ...(archive.catalogs?.sessions ?? [])
@@ -126,9 +126,8 @@ export function SearchView() {
           </div>
           <div className="min-w-[140px] flex-1">
             <label className="atrain-muted mb-1 block text-xs">Source</label>
-            <Select
+            <Picker
               aria-label="Filter source"
-              size="sm"
               items={[
                 { value: '', label: 'Any source' },
                 ...(archive.catalogs?.sessions ?? [])
@@ -142,10 +141,8 @@ export function SearchView() {
           </div>
           <div className="min-w-[140px] flex-1">
             <label className="atrain-muted mb-1 block text-xs">Committer</label>
-            <Select
+            <Picker
               aria-label="Filter committer"
-              size="sm"
-              className="atrain-select-clip"
               items={[
                 { value: '', label: 'Any committer' },
                 ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
@@ -156,9 +153,8 @@ export function SearchView() {
           </div>
           <div className="min-w-[140px] flex-1">
             <label className="atrain-muted mb-1 block text-xs">Role</label>
-            <Select
+            <Picker
               aria-label="Filter role"
-              size="sm"
               items={[
                 { value: '', label: 'Any role' },
                 { value: 'user', label: 'user' },
@@ -172,9 +168,8 @@ export function SearchView() {
           </div>
           <div className="min-w-[140px] flex-1">
             <label className="atrain-muted mb-1 block text-xs">Part kind</label>
-            <Select
+            <Picker
               aria-label="Filter part kind"
-              size="sm"
               items={[
                 { value: '', label: 'Any kind' },
                 { value: 'text', label: 'text' },
@@ -285,7 +280,6 @@ export function SearchView() {
           </ul>
           <div className="flex items-center justify-between gap-2 px-2 py-2">
             <Button
-              size="sm"
               variant="glass"
               disabled={page <= 0}
               onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, page: Math.max(0, page - 1) }) })}
@@ -297,7 +291,6 @@ export function SearchView() {
               {rows.length === PAGE_SIZE ? '' : ' (last page)'}
             </span>
             <Button
-              size="sm"
               variant="glass"
               disabled={rows.length < PAGE_SIZE}
               onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, page: page + 1 }) })}

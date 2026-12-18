@@ -12,7 +12,7 @@ import {
 } from '~/app/sessionSearch';
 import { formatDuration, formatNumber, formatTimestamp, formatUsd, safeJsonParse } from '~/utils/format';
 import { Button, Glass } from '~/components/Glass';
-import { Select } from 'glisse';
+import { Picker } from '~/components/Picker';
 import { useArchiveContext } from '~/app/context';
 import { authorLabel, parseAuthors } from '~/app/authors';
 
@@ -131,9 +131,9 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Select
+        <Picker
           aria-label="Filter by source"
-          size="sm"
+          className="min-w-0"
           items={[
             { value: '', label: 'All sources' },
             ...dedupe(opts?.source_kinds ?? []).map((v) => ({ value: v, label: v })),
@@ -141,9 +141,9 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           value={ss.source}
           onValueChange={(v) => setSearch({ source: v })}
         />
-        <Select
+        <Picker
           aria-label="Filter by project"
-          size="sm"
+          className="min-w-0"
           items={[
             { value: '', label: 'All projects' },
             ...dedupe(opts?.projects ?? []).map((v) => ({ value: v, label: v })),
@@ -151,9 +151,9 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           value={ss.project}
           onValueChange={(v) => setSearch({ project: v })}
         />
-        <Select
+        <Picker
           aria-label="Filter by agent"
-          size="sm"
+          className="min-w-0"
           items={[
             { value: '', label: 'All agents' },
             ...dedupe(opts?.agents ?? []).map((v) => ({ value: v, label: v })),
@@ -161,9 +161,9 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           value={ss.agent}
           onValueChange={(v) => setSearch({ agent: v })}
         />
-        <Select
+        <Picker
           aria-label="Filter by provider"
-          size="sm"
+          className="min-w-0"
           items={[
             { value: '', label: 'All providers' },
             ...dedupe(opts?.providers ?? []).map((v) => ({ value: v, label: v })),
@@ -171,10 +171,9 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           value={ss.provider}
           onValueChange={(v) => setSearch({ provider: v })}
         />
-        <Select
+        <Picker
           aria-label="Filter by committer"
-          size="sm"
-          className="atrain-select-clip"
+          className="min-w-0"
           items={[
             { value: '', label: 'All committers' },
             ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
