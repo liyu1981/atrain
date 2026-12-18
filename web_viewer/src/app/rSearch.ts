@@ -26,7 +26,6 @@ export interface RSearch {
   sel?: string;
   source?: string;
   project?: string;
-  agent?: string;
   provider?: string;
   /** Registered committer hash (manifest author) filter. */
   committer?: string;
@@ -63,7 +62,6 @@ export function parseRSearch(search: Record<string, unknown>): RSearch {
     msg: str(search.msg) || undefined,
     source: str(search.source),
     project: str(search.project),
-    agent: str(search.agent),
     provider: str(search.provider),
     committer: str(search.committer) || undefined,
     page: Number.isFinite(page) && page > 0 ? page : 0,

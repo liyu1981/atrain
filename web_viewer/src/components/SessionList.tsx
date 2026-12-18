@@ -32,11 +32,10 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
     () => ({
       source_kind: search.source || undefined,
       project_id: search.project || undefined,
-      agent: search.agent || undefined,
       model_provider: search.provider || undefined,
       author: search.committer || undefined,
     }),
-    [search.source, search.project, search.agent, search.provider, search.committer],
+    [search.source, search.project, search.provider, search.committer],
   );
 
   const list = useDbQuery(sessionListKey(ss), (db) =>
@@ -65,7 +64,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
   }, [selectedId, rows, list.isLoading, navigate]);
 
   const setSearch = useCallback(
-    (patch: Partial<Pick<SessionSearch, 'source' | 'project' | 'agent' | 'provider' | 'committer'>>) => {
+    (patch: Partial<Pick<SessionSearch, 'source' | 'project' | 'provider' | 'committer'>>) => {
       navigate({
         to: '/r',
         search: (prev) => ({ ...prev, tab: 'sessions', page: 0, ...patch }),
@@ -150,16 +149,6 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           ]}
           value={ss.project}
           onValueChange={(v) => setSearch({ project: v })}
-        />
-        <Picker
-          aria-label="Filter by agent"
-          className="min-w-0"
-          items={[
-            { value: '', label: 'All agents' },
-            ...dedupe(opts?.agents ?? []).map((v) => ({ value: v, label: v })),
-          ]}
-          value={ss.agent}
-          onValueChange={(v) => setSearch({ agent: v })}
         />
         <Picker
           aria-label="Filter by provider"

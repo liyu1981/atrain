@@ -100,7 +100,6 @@ export interface SessionSummary {
 export interface SessionFilter {
   source_kind?: string;
   project_id?: string;
-  agent?: string;
   model_provider?: string;
   model_id?: string;
   /** Registered committer: author hash from the shard path. */
@@ -120,7 +119,7 @@ export async function listSessions(
   const where: string[] = [];
   const args: unknown[] = [];
   const f = opts.filter ?? {};
-  for (const key of ['source_kind', 'project_id', 'agent', 'model_provider', 'model_id'] as const) {
+  for (const key of ['source_kind', 'project_id', 'model_provider', 'model_id'] as const) {
     const v = f[key];
     if (v) {
       where.push(`${key} = ?`);
@@ -155,7 +154,6 @@ export async function listSessions(
 export async function getFilterOptions(db: MemoryDatabase): Promise<{
   source_kinds: string[];
   projects: string[];
-  agents: string[];
   providers: string[];
 }> {
   const distinct = async (col: string): Promise<string[]> => {
@@ -167,7 +165,6 @@ export async function getFilterOptions(db: MemoryDatabase): Promise<{
   return {
     source_kinds: await distinct('source_kind'),
     projects: await distinct('project_id'),
-    agents: await distinct('agent'),
     providers: await distinct('model_provider'),
   };
 }
