@@ -16,6 +16,19 @@ import { Picker } from '~/components/Picker';
 import { useArchiveContext } from '~/app/context';
 import { authorLabel, parseAuthors } from '~/app/authors';
 
+function sourcePillClass(source: string): string {
+  const colors: Record<string, string> = {
+    pi: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    pig: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
+    codex: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
+    'claude-code': 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+    opencode: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+    antigravity: 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300',
+    'deepseek-harness': 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  };
+  return colors[source] ?? 'bg-slate-500/15 text-slate-700 dark:text-slate-300';
+}
+
 export function SessionListPane({ selectedId }: { selectedId?: string | null }) {
   const search = useSearch({ from: '/r' });
   const { archive } = useArchiveContext();
@@ -209,7 +222,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
                     {s.title || <span className="atrain-muted">{formatTimestamp(s.started_at)}</span>}
                   </div>
                   <div className="atrain-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                    <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300">
+                    <span className={`rounded-full px-1.5 py-0.5 ${sourcePillClass(s.source_kind)}`}>
                       {s.source_kind}
                     </span>
                     <span className="atrain-mono">{formatTimestamp(s.started_at)}</span>
