@@ -211,7 +211,7 @@ fn snapshot_help_overlay() {
     let tall = snap_sized(&app, 80, 40);
     assert!(tall.contains("atrain ·"), "title bar hidden by help");
     assert!(
-        tall.contains("? help · Tab or 1-4 views"),
+        tall.contains("? help · Tab or 1-5 views"),
         "hint line hidden by help"
     );
 }

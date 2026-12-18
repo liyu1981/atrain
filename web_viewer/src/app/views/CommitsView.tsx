@@ -60,6 +60,22 @@ export function CommitsView() {
   const ranks = useMemo(() => modelRanks(graph.sessions), [graph.sessions]);
 
   const [colorMode, setColorMode] = useState<'harness' | 'model'>('harness');
+  // Commit picker panel width, draggable via the right-edge handle.
+  const [panelW, setPanelW] = useState(288);
+  const panelDrag = useRef<{ startX: number; startW: number } | null>(null);
+  const startPanelDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    panelDrag.current = { startX: e.clientX, startW: panelW };
+  };
+  const onPanelDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = panelDrag.current;
+    if (!d) return;
+    setPanelW(Math.min(640, Math.max(200, d.startW + (e.clientX - d.startX))));
+  };
+  const endPanelDrag = () => {
+    panelDrag.current = null;
+  };
   const [commitFilter, setCommitFilter] = useState('');
   const selKey = `${archive.key}@${archive.ref}`;
   const [selected, setSelected] = useState<Set<string>>(
@@ -197,11 +213,11 @@ export function CommitsView() {
           remotes: [],
           stash: null,
         })),
-        { x: 16, y: ROWH, offsetX: 10, offsetY: ROWH / 2 },
+        { x: 10, y: ROWH, offsetX: 6, offsetY: ROWH / 2 },
       ),
     [orderedCommits],
   );
-  const gutterW = Math.max(gitLayout.width, 40);
+  const gutterW = Math.max(gitLayout.width, 24);
 
   if (q.isLoading) return <LoadingPanel label="Loading links…" />;
   if (q.error) return <ErrorPanel error={q.error} />;
@@ -361,13 +377,23 @@ export function CommitsView() {
     <div className="flex gap-3">
         {/* Left panel: commit picker (hash + title, truncated). */}
         <aside
-          className="flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border"
+          className="relative flex shrink-0 flex-col overflow-hidden rounded-xl border"
           style={{
             borderColor: 'var(--atrain-border)',
             height: '72vh',
             background: 'var(--atrain-card)',
+            width: panelW,
           }}
         >
+          {/* Drag handle: resize the commit picker panel. */}
+          <div
+            role="separator"
+            aria-label="Resize commits panel"
+            onPointerDown={startPanelDrag}
+            onPointerMove={onPanelDragMove}
+            onPointerUp={endPanelDrag}
+            className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize"
+          />
           <div className="min-h-0 flex-1 overflow-auto">
             <div className="relative">
               <div
@@ -528,6 +554,7 @@ export function CommitsView() {
         <Select
           aria-label="Filter committer"
           size="sm"
+          className="atrain-select-clip"
           items={[
             { value: '', label: 'All committers' },
             ...committerAuthors.map((a) => ({ value: a.hash, label: authorLabel(a) })),

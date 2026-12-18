@@ -174,6 +174,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
         <Select
           aria-label="Filter by committer"
           size="sm"
+          className="atrain-select-clip"
           items={[
             { value: '', label: 'All committers' },
             ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),

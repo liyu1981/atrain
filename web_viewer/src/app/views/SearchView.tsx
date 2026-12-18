@@ -145,6 +145,7 @@ export function SearchView() {
             <Select
               aria-label="Filter committer"
               size="sm"
+              className="atrain-select-clip"
               items={[
                 { value: '', label: 'Any committer' },
                 ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),

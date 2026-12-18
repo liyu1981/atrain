@@ -75,6 +75,23 @@ impl View {
 }
 
 /// Application state.
+/// Which sessions-toolbar field a picker dialog edits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickerField {
+    Source,
+    Committer,
+    Sort,
+}
+
+/// Modal value picker state: a titled list with one selected entry.
+#[derive(Debug, Clone)]
+pub struct PickerState {
+    pub title: String,
+    pub field: PickerField,
+    pub items: Vec<String>,
+    pub selected: usize,
+}
+
 pub struct App {
     /// Repository root (None until resolved; dashboard shows guidance).
     pub repo: Option<Repo>,
@@ -91,6 +108,8 @@ pub struct App {
     pub quit: bool,
     /// Pending confirmation prompt (Actions/Maintenance operations).
     pub confirm: Option<Confirm>,
+    /// Modal value picker opened by clicking a sessions-toolbar word.
+    pub picker: Option<PickerState>,
     /// Latest status snapshot for the dashboard (P5-2), refreshed on `r`.
     pub status_snapshot: Option<StatusSnapshot>,
     /// Errors from the last refresh (source health, P5-2).
@@ -191,6 +210,7 @@ impl App {
             status: String::new(),
             quit: false,
             confirm: None,
+            picker: None,
             status_snapshot: None,
             errors: Vec::new(),
             sessions: SessionsState::default(),
@@ -287,6 +307,89 @@ impl App {
 
     /// Try to open the repo at `root`; failures land in the status line
     /// instead of crashing the TUI.
+    /// Open the modal value picker for a sessions-toolbar field.
+    pub fn open_picker(&mut self, field: PickerField) {
+        let (title, items, selected) = match field {
+            PickerField::Source => {
+                let mut items = vec!["all".to_string()];
+                items.extend(super::sessions::SOURCES.iter().map(|s| (*s).to_string()));
+                let selected = self.sessions.source_cycle.min(items.len() - 1);
+                ("source".to_string(), items, selected)
+            }
+            PickerField::Committer => {
+                let mut items = vec!["all".to_string()];
+                items.extend(
+                    self.sessions
+                        .authors
+                        .iter()
+                        .map(|h| self.committer_label(h)),
+                );
+                let selected = self.sessions.author_cycle.min(items.len() - 1);
+                ("committer".to_string(), items, selected)
+            }
+            PickerField::Sort => {
+                let selected = match self.sessions.sort {
+                    atrain_core::listing::SortOrder::StartedDesc => 0,
+                    atrain_core::listing::SortOrder::StartedAsc => 1,
+                    atrain_core::listing::SortOrder::TitleAsc => 2,
+                };
+                (
+                    "sort order".to_string(),
+                    vec![
+                        "started_desc".to_string(),
+                        "started_asc".to_string(),
+                        "title_asc".to_string(),
+                    ],
+                    selected,
+                )
+            }
+        };
+        self.picker = Some(PickerState {
+            title,
+            field,
+            items,
+            selected,
+        });
+    }
+
+    /// Keyboard handling while the picker dialog is open.
+    fn on_picker_key(&mut self, key: crossterm::event::KeyEvent) {
+        use crossterm::event::KeyCode;
+        match key.code {
+            KeyCode::Esc => self.picker = None,
+            KeyCode::Down | KeyCode::Char('j') => {
+                if let Some(p) = self.picker.as_mut() {
+                    p.selected = (p.selected + 1) % p.items.len().max(1);
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                if let Some(p) = self.picker.as_mut() {
+                    p.selected =
+                        (p.selected + p.items.len().saturating_sub(1)) % p.items.len().max(1);
+                }
+            }
+            KeyCode::Enter => self.apply_picker(),
+            _ => {}
+        }
+    }
+
+    /// Apply the picker selection and re-run the listing.
+    fn apply_picker(&mut self) {
+        let Some(p) = self.picker.take() else { return };
+        match p.field {
+            PickerField::Source => self.sessions.source_cycle = p.selected,
+            PickerField::Committer => self.sessions.author_cycle = p.selected,
+            PickerField::Sort => {
+                self.sessions.sort = match p.selected {
+                    1 => atrain_core::listing::SortOrder::StartedAsc,
+                    2 => atrain_core::listing::SortOrder::TitleAsc,
+                    _ => atrain_core::listing::SortOrder::StartedDesc,
+                };
+            }
+        }
+        self.reload_sessions();
+    }
+
     pub fn open_repo(&mut self, root: PathBuf) {
         match Repo::resolve(Some(&root)) {
             Ok(repo) => {
@@ -333,6 +436,11 @@ impl App {
     pub fn on_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
         use crossterm::event::{KeyCode, KeyModifiers};
 
+        // The picker dialog owns the keyboard while open.
+        if self.picker.is_some() {
+            self.on_picker_key(key);
+            return !self.quit;
+        }
         // Confirmation prompts own the keyboard while open.
         if self.confirm.is_some() {
             match key.code {

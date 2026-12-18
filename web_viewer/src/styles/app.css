@@ -318,3 +318,13 @@ mark {
   align-items: center;
   color: var(--atrain-muted);
 }
+
+/* A native select shows the selected option inside the select box, whose
+   intrinsic width follows the longest option. Cap it so long labels
+   (committer `name <email> (hash7)`) cannot render outside their panel;
+   the dropdown popup still lists every option at full width. */
+select.atrain-select-clip {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}

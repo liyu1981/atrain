@@ -368,6 +368,23 @@ pub fn draw(frame: &mut Frame, app: &App, no_color: bool) {
 
     // Confirmation and progress are dialogs too: the status line carries
     // only the idle status.
+    if let Some(p) = &app.picker {
+        let mut lines: Vec<Line> = p
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                let line = Line::from(format!(
+                    "{}{item}",
+                    if i == p.selected { "▸ " } else { "  " }
+                ));
+                if i == p.selected { line.cyan() } else { line }
+            })
+            .collect();
+        lines.push(Line::from(""));
+        lines.push(meta("j/k move · Enter select · Esc cancel", no_color));
+        render_centered_dialog(frame, frame.area(), &p.title, lines, no_color);
+    }
     if let Some(c) = &app.confirm {
         render_centered_dialog(
             frame,
@@ -934,6 +951,37 @@ fn render_dashboard_media(frame: &mut Frame, area: Rect, app: &App, no_color: bo
 
 /// Sessions: a filters toolbar card plus one card per visible session.
 /// The card list scrolls so the selected card stays on screen.
+/// The sessions toolbar line. Shared with the mouse hit-testing so the
+/// clickable words (`[p]`, `[n]`, `source:`, `committer:`, `sort:`) sit at
+/// predictable columns in both the renderer and `mouse.rs`.
+pub fn sessions_toolbar_line(app: &App) -> String {
+    let st = &app.sessions;
+    let src = match st.source_cycle {
+        0 => "all".to_string(),
+        i => super::sessions::SOURCES[(i - 1) % super::sessions::SOURCES.len()].to_string(),
+    };
+    let comm = if st.authors.is_empty() || st.author_cycle == 0 {
+        "all".to_string()
+    } else {
+        app.committer_label(&st.authors[(st.author_cycle - 1) % st.authors.len()])
+    };
+    // While editing, the cursor sits inside the quotes, at the text end
+    // (`filter: "fo▏"`), not after the closing quote.
+    let filter = if st.inputting {
+        format!("\"{}▏\"", st.input)
+    } else {
+        format!("{:?}", st.input)
+    };
+    let page = st.offset / crate::tui::sessions::PAGE_SIZE as u64 + 1;
+    let pages = (st.total as usize)
+        .div_ceil(crate::tui::sessions::PAGE_SIZE)
+        .max(1);
+    format!(
+        "[p] page {page} of {pages} [n] · source: {src} [c] · committer: {comm} [a] · sort: {:?} [o] · filter: {filter} [/]",
+        st.sort
+    )
+}
+
 fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     let st = &app.sessions;
     if let Some(err) = &st.error {
@@ -956,30 +1004,7 @@ fn render_sessions(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
         .constraints([Constraint::Length(SESSION_TOOLBAR_H), Constraint::Min(0)])
         .split(area);
 
-    let src = match st.source_cycle {
-        0 => "all".to_string(),
-        i => super::sessions::SOURCES[(i - 1) % super::sessions::SOURCES.len()].to_string(),
-    };
-    let comm = if st.authors.is_empty() || st.author_cycle == 0 {
-        "all".to_string()
-    } else {
-        app.committer_label(&st.authors[(st.author_cycle - 1) % st.authors.len()])
-    };
-    // While editing, the cursor sits inside the quotes, at the text end
-    // (`filter: "fo▏"`), not after the closing quote.
-    let filter = if st.inputting {
-        format!("\"{}▏\"", st.input)
-    } else {
-        format!("{:?}", st.input)
-    };
-    let toolbar = Line::from(format!(
-        "page {} of {} [n/p] · source: {src} [c] · committer: {comm} [a] · sort: {:?} [o] · filter: {filter} [/]",
-        st.offset / crate::tui::sessions::PAGE_SIZE as u64 + 1,
-        (st.total as usize)
-            .div_ceil(crate::tui::sessions::PAGE_SIZE)
-            .max(1),
-        st.sort,
-    ));
+    let toolbar = Line::from(sessions_toolbar_line(app));
     card_lines(
         frame,
         rows[0],
@@ -1996,7 +2021,7 @@ fn render_result_dialog(frame: &mut Frame, area: Rect, text: &str, no_color: boo
 /// The bottom hint line. Render and mouse hit-test share it, so clicking
 /// `help`, `refresh` or `quit` targets exactly the words that are drawn.
 pub const HINT_LINE: &str =
-    " ? help · Tab or 1-4 views · r refresh · q quit · mouse: click + wheel ";
+    " ? help · Tab or 1-5 views · r refresh · q quit · mouse: click + wheel ";
 
 /// The key help as a centered popup dialog, sized to its content and
 /// clamped to the screen. Rendered last in [`draw`] so it overlays the

@@ -19,9 +19,10 @@ use crate::tui::util::column_at;
 
 /// Handle one mouse event. Returns false when the app should quit.
 pub fn on_mouse(app: &mut App, mouse: MouseEvent) -> bool {
-    // Confirmation prompts, the help overlay, and a running operation own
-    // the keyboard; ignore the mouse while any of them is active.
-    if app.confirm.is_some() || app.help_open || app.running.is_some() {
+    // Confirmation prompts, the picker dialog, the help overlay, and a
+    // running operation own the keyboard; ignore the mouse while any of
+    // them is active.
+    if app.confirm.is_some() || app.picker.is_some() || app.help_open || app.running.is_some() {
         return !app.quit;
     }
     // The operation-result dialog is modal for the mouse too: any event
@@ -138,6 +139,38 @@ fn hint_click(app: &mut App, x: u16, y: u16) -> bool {
         app.refresh();
     } else if hit("quit") {
         app.quit = true;
+    } else {
+        return false;
+    }
+    true
+}
+
+/// Clicks in the sessions toolbar: `[p]`/`[n]` page like the keys, and the
+/// filter words (`source:`, `committer:`, `sort:`) open the modal value
+/// picker. Returns true when the click was consumed.
+fn toolbar_click(app: &mut App, x: u16, y: u16) -> bool {
+    if app.view != View::Sessions || y != BODY_TOP + 1 {
+        return false;
+    }
+    let line = crate::tui::render::sessions_toolbar_line(app);
+    let hit = |word: &str| {
+        line.find(word).is_some_and(|i| {
+            let start = column_at(&line, i) as u16;
+            (start..start + word.chars().count() as u16).contains(&x)
+        })
+    };
+    if hit("[p]") {
+        app.sessions.prev_page();
+        app.reload_sessions();
+    } else if hit("[n]") {
+        app.sessions.next_page();
+        app.reload_sessions();
+    } else if hit("source:") {
+        app.open_picker(crate::tui::app::PickerField::Source);
+    } else if hit("committer:") {
+        app.open_picker(crate::tui::app::PickerField::Committer);
+    } else if hit("sort:") {
+        app.open_picker(crate::tui::app::PickerField::Sort);
     } else {
         return false;
     }
@@ -267,6 +300,9 @@ fn click(app: &mut App, x: u16, y: u16) {
     if typing {
         return;
     }
+    if toolbar_click(app, x, y) {
+        return;
+    }
     let row = y - BODY_TOP;
     match app.view {
         View::Sessions => click_session_row(app, row),
@@ -342,6 +378,48 @@ mod tests {
             row: y,
             modifiers: KeyModifiers::NONE,
         }
+    }
+
+    #[test]
+    fn toolbar_click_pages_and_opens_pickers() {
+        let mut app = App::new();
+        app.view = View::Sessions;
+        app.sessions.total = 40;
+        let cols = {
+            let line = crate::tui::render::sessions_toolbar_line(&app);
+            let col = |word: &str| -> u16 {
+                let i = line.find(word).expect(word);
+                column_at(&line, i) as u16
+            };
+            (col("[n]"), col("[p]"), col("source:"), col("sort:"))
+        };
+        let (c_n, c_p, c_src, c_sort) = cols;
+        let click = |app: &mut App, x: u16| {
+            on_mouse(
+                app,
+                mouse(MouseEventKind::Down(MouseButton::Left), x, BODY_TOP + 1),
+            )
+        };
+        // `[n]`/`[p]` page exactly like the keys.
+        click(&mut app, c_n);
+        assert_eq!(app.sessions.offset, 20);
+        click(&mut app, c_p);
+        assert_eq!(app.sessions.offset, 0);
+        // The filter words open the modal picker; Enter applies the selection.
+        click(&mut app, c_src);
+        assert_eq!(app.picker.as_ref().unwrap().title, "source");
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.picker.is_none());
+        assert_eq!(app.sessions.source_cycle, 1);
+        // The sort picker opens too; Enter on the first entry keeps it.
+        click(&mut app, c_sort);
+        assert_eq!(app.picker.as_ref().unwrap().title, "sort order");
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(
+            app.sessions.sort,
+            atrain_core::listing::SortOrder::StartedDesc
+        );
     }
 
     #[test]
