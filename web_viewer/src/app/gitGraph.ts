@@ -108,25 +108,65 @@ export function buildGraphLayout(commits: GitCommit[], grid: GridConfig): GraphL
   }
 
   const indexOf = new Map(commits.map((c, i) => [c.hash, i] as const));
+  // The initial assignment gives each fork its own lane. Once the full map is
+  // known, pack lanes whose visible row ranges do not overlap onto the same
+  // column. This preserves branch geometry while avoiding a permanently wider
+  // graph just because an earlier branch has ended.
+  const rangesByLane = new Map<number, Array<[number, number]>>();
+  const reserve = (lane: number, start: number, end: number) => {
+    const ranges = rangesByLane.get(lane) ?? [];
+    ranges.push([Math.min(start, end), Math.max(start, end)]);
+    rangesByLane.set(lane, ranges);
+  };
+  commits.forEach((c, i) => {
+    const lane = laneOf.get(c.hash) ?? 0;
+    reserve(lane, i, i);
+    for (const p of c.parents ?? []) {
+      const pi = indexOf.get(p);
+      if (pi === undefined) continue;
+      const parentLane = laneOf.get(p) ?? 0;
+      reserve(lane, i, pi);
+      reserve(parentLane, i, pi);
+    }
+  });
+  const overlaps = (a: Array<[number, number]>, b: Array<[number, number]>) =>
+    a.some(([a0, a1]) => b.some(([b0, b1]) => a0 <= b1 && b0 <= a1));
+  const compactLane = new Map<number, number>();
+  const rangesByCompactLane: Array<Array<[number, number]>> = [];
+  const oldLanes = [...rangesByLane.keys()].sort((a, b) => {
+    const firstA = Math.min(...(rangesByLane.get(a) ?? []).map(([start]) => start));
+    const firstB = Math.min(...(rangesByLane.get(b) ?? []).map(([start]) => start));
+    return firstA - firstB || a - b;
+  });
+  for (const lane of oldLanes) {
+    const ranges = rangesByLane.get(lane) ?? [];
+    let target = 0;
+    while (target < rangesByCompactLane.length && overlaps(ranges, rangesByCompactLane[target])) target++;
+    compactLane.set(lane, target);
+    const packed = rangesByCompactLane[target] ?? [];
+    packed.push(...ranges);
+    rangesByCompactLane[target] = packed;
+  }
   const laneX = (lane: number) => grid.offsetX + lane * grid.x + grid.x / 2;
-  const laneColor = (lane: number) => GRAPH_COLORS[lane % GRAPH_COLORS.length];
+  const laneColor = (lane: number) => GRAPH_COLORS[(compactLane.get(lane) ?? 0) % GRAPH_COLORS.length];
   const branchColors: Record<string, string> = {};
   for (const lane of laneOf.values()) {
-    branchColors[`lane-${lane}`] = laneColor(lane);
+    const packedLane = compactLane.get(lane) ?? 0;
+    branchColors[`lane-${packedLane}`] = laneColor(lane);
   }
 
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
   commits.forEach((c, i) => {
     const y = grid.offsetY + i * grid.y;
-    const lane = laneOf.get(c.hash) ?? 0;
+    const lane = compactLane.get(laneOf.get(c.hash) ?? 0) ?? 0;
     const x = laneX(lane);
     nodes.push({
       id: i,
       hash: c.hash,
       x,
       y,
-      color: laneColor(lane),
+      color: laneColor(laneOf.get(c.hash) ?? 0),
       isCurrent: false,
       isStash: false,
       isCommitted: true,
@@ -136,17 +176,47 @@ export function buildGraphLayout(commits: GitCommit[], grid: GridConfig): GraphL
       const pi = indexOf.get(p);
       if (pi === undefined) continue;
       const py = grid.offsetY + pi * grid.y;
-      const px = laneX(laneOf.get(p) ?? 0);
-      const midY = (y + py) / 2;
+      const parentLane = compactLane.get(laneOf.get(p) ?? 0) ?? 0;
+      const px = laneX(parentLane);
+      // The bend shape is decided by the horizontal direction of the link:
+      // left→right arcs away from the child (curve right first, then drop),
+      // right→left keeps the lane and hooks into the parent (curve upwards).
+      const direction = Math.sign(py - y) || 1;
+      const horizontal = Math.sign(px - x);
+      if (horizontal === 0) {
+        edges.push({
+          path: `M ${x} ${y} L ${px} ${py}`,
+          color: laneColor(laneOf.get(c.hash) ?? 0),
+          isCommitted: true,
+        });
+        continue;
+      }
+      const bend = Math.min(12, Math.abs(py - y) * 0.4, Math.abs(px - x) * 0.45);
+      let path: string;
+      if (horizontal > 0) {
+        // Left→right: leave the child heading right into the side lane, then
+        // run vertically to the parent — the curve bends downwards.
+        const bendY = y + direction * bend;
+        const controlX = x + bend * 0.6;
+        const controlY = y + direction * bend * 0.45;
+        path = `M ${x} ${y} C ${controlX} ${y}, ${px} ${controlY}, ${px} ${bendY} L ${px} ${py}`;
+      } else {
+        // Right→left: keep the child's lane until next to the parent, then
+        // hook into it — the curve bends upwards.
+        const bendY = py - direction * bend;
+        const controlY = bendY + direction * bend * 0.55;
+        const controlX = px - horizontal * bend;
+        path = `M ${x} ${y} L ${x} ${bendY} C ${x} ${controlY}, ${controlX} ${py}, ${px} ${py}`;
+      }
       edges.push({
-        path: `M ${x} ${y} C ${x} ${midY}, ${px} ${midY}, ${px} ${py}`,
-        color: laneColor(lane),
+        path,
+        color: laneColor(laneOf.get(c.hash) ?? 0),
         isCommitted: true,
       });
     }
   });
 
-  const width = grid.offsetX * 2 + Math.max(freeLane, 1) * grid.x;
+  const width = grid.offsetX * 2 + Math.max(rangesByCompactLane.length, 1) * grid.x;
   const height = grid.offsetY * 2 + Math.max(commits.length, 1) * grid.y;
   return { nodes, edges, branchColors, width, height };
 }

@@ -33,6 +33,7 @@ const K0 = 1.5; // initial zoom — big on first paint, scroll from there
 // Row pitch of the commit list; the git-graph gutter (vscode-git-graph
 // algorithm ported in app/gitGraph.ts) aligns its lanes to these rows.
 const ROWH = 50;
+const GIT_LANE_W = 16;
 
 // Column identity colours: commits stay blue, messages a fixed yellow, both
 // outside the warm-first harness/model palette so the three streams never
@@ -105,6 +106,7 @@ export function CommitsView() {
   const committerAuthors = parseAuthors(archive.catalogs?.toml);
   const committerShas = useDbQuery(`commits-by-committer:${committer}`, (db) =>
     committer ? getCommitsByCommitter(db, committer) : Promise.resolve([] as string[]),
+    { enabled: !!committer && !q.isLoading && !q.error },
   );
   const selParam = sp.sel ?? '';
   useEffect(() => {
@@ -214,7 +216,7 @@ export function CommitsView() {
           remotes: [],
           stash: null,
         })),
-        { x: 10, y: ROWH, offsetX: 6, offsetY: ROWH / 2 },
+        { x: GIT_LANE_W, y: ROWH, offsetX: 6, offsetY: ROWH / 2 },
       ),
     [orderedCommits],
   );
@@ -354,11 +356,14 @@ export function CommitsView() {
 
   // Text filter over hash + title; the diagram still follows `selected`.
   const filter = commitFilter.trim().toLowerCase();
+  const committerCommits = committer
+    ? orderedCommits.filter((c) => committerSet.has(c.sha))
+    : orderedCommits;
   const filteredCommits = filter
-    ? orderedCommits.filter(
+    ? committerCommits.filter(
         (c) => c.sha.toLowerCase().includes(filter) || c.subject.toLowerCase().includes(filter),
       )
-    : orderedCommits;
+    : committerCommits;
 
   const hoverNode =
     active?.kind === 'commit'
@@ -437,14 +442,28 @@ export function CommitsView() {
                 role="img"
                 aria-label="Commit history tree"
               >
+                {Array.from({ length: Object.keys(gitLayout.branchColors).length }, (_, lane) => (
+                  lane % 2 === 1 ? (
+                    <rect
+                      key={`lane-bg-${lane}`}
+                      x={6 + lane * GIT_LANE_W}
+                      y={0}
+                      width={GIT_LANE_W}
+                      height={gitLayout.height}
+                      fill="rgba(127, 127, 127, 0.08)"
+                    />
+                  ) : null
+                ))}
                 {gitLayout.edges.map((e, i) => (
                   <path
                     key={i}
                     d={e.path}
                     fill="none"
                     stroke={e.color}
-                    strokeWidth={1.6}
-                    strokeOpacity={0.9}
+                    strokeWidth={1.5}
+                    strokeOpacity={0.68}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
                 ))}
                 {gitLayout.nodes.map((n) => {
@@ -455,19 +474,21 @@ export function CommitsView() {
                         <circle
                           cx={n.x}
                           cy={n.y}
-                          r={7}
-                          fill="none"
+                          r={7.5}
+                          fill={COMMIT_COLOR}
+                          fillOpacity={0.14}
                           stroke={COMMIT_COLOR}
-                          strokeWidth={1.6}
+                          strokeWidth={1.4}
+                          strokeOpacity={0.85}
                         />
                       ) : null}
                       <circle
                         cx={n.x}
                         cy={n.y}
-                        r={on ? 4.5 : 3.5}
+                        r={on ? 3.5 : 3}
                         fill={n.color}
                         stroke="var(--atrain-card)"
-                        strokeWidth={1}
+                        strokeWidth={1.5}
                       />
                       <circle
                         cx={n.x}
@@ -495,7 +516,7 @@ export function CommitsView() {
                         type="button"
                         onClick={() => toggleCommit(c.sha)}
                         title={`${c.sha}\n${c.date ?? ''}\n${c.subject}`}
-                        className="flex w-full flex-col gap-0.5 py-1.5 pr-2 text-left"
+                        className="flex w-full flex-col gap-0.5 py-1.5 pr-2 text-left transition-colors hover:bg-white/[0.035]"
                         style={{
                           paddingLeft: gutterW + 6,
                           ...(on ? { background: 'rgba(79, 124, 255, 0.14)' } : {}),
