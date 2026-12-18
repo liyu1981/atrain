@@ -92,8 +92,8 @@ export function SearchView() {
   return (
     <div className="flex flex-col gap-3">
       <Panel>
-        <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[220px] flex-1">
+        <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+          <div className="min-w-0">
             <SearchField
               aria-label="Full-text search"
               placeholder='Search parts (FTS5): "parse error", token*, a AND b, * for all'
