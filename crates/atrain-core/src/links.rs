@@ -8,10 +8,12 @@
 //! - `messages.jsonl`: one line per mentioning message,
 //!   `{message_id, session_id, ts, mentions: [{token, form, sha, kind}]}`
 //! - `commits.jsonl`: the reverse map,
-//!   `{sha, subject, date, parents, messages: [message_id, …]}` — `date` is
-//!   the ISO-8601 commit date and `parents` the parent shas, both stamped
-//!   from one `git log --all` pass so viewers can order history (and show
-//!   lineage) without a git round-trip.
+//!   `{sha, subject, date, parents, committer, messages: [message_id, …]}` —
+//!   `date` is the ISO-8601 commit date and `parents` the parent shas, both
+//!   stamped from one `git log --all` pass so viewers can order history (and
+//!   show lineage) without a git round-trip; `committer` is the 8-char hash
+//!   of the commit's author when that author is registered in
+//!   `atrain/atrain.toml` (empty otherwise).
 //!
 //! Matching is lexical + vocabulary-validated, never fuzzy: long forms must
 //! be exactly-40 hex runs present in `git rev-list --all`; short forms (7–12
@@ -371,8 +373,9 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
     // download gives viewers (and the web graph) a glanceable, orderable
     // history without a git round-trip. Rows sort newest-commit-date first.
     let meta = commit_meta(repo);
-    /// One commits.jsonl row: (sha, message ids, subject, date, parents).
-    type CommitRow = (String, Vec<String>, String, String, Vec<String>);
+    /// One commits.jsonl row: (sha, message ids, subject, date, parents,
+    /// committer hash).
+    type CommitRow = (String, Vec<String>, String, String, Vec<String>, String);
     let mut rows: Vec<CommitRow> = reverse
         .into_iter()
         .map(|(sha, mut ids)| {
@@ -385,17 +388,19 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
                 m.map(|m| m.subject.clone()).unwrap_or_default(),
                 m.map(|m| m.date.clone()).unwrap_or_default(),
                 m.map(|m| m.parents.clone()).unwrap_or_default(),
+                m.map(|m| m.committer.clone()).unwrap_or_default(),
             )
         })
         .collect();
     rows.sort_by(|a, b| b.3.cmp(&a.3).then(a.0.cmp(&b.0)));
     let mut reverse_text = String::new();
-    for (sha, ids, subject, date, parents) in rows {
+    for (sha, ids, subject, date, parents, committer) in rows {
         let line = json!({
             "sha": sha,
             "subject": subject,
             "date": date,
             "parents": parents,
+            "committer": committer,
             "messages": ids,
         });
         reverse_text.push_str(&serde_json::to_string(&line)?);
@@ -431,18 +436,74 @@ pub fn commit_subjects(repo: &Path) -> BTreeMap<String, String> {
 }
 
 /// Per-commit metadata stamped into commits.jsonl: subject, ISO-8601 commit
-/// date, and parent shas. One `git log --all` pass; empty off-git.
+/// date, parent shas, and the committer hash (the commit author's registered
+/// `[[authors]]` hash from `atrain/atrain.toml`, empty when unregistered).
+/// One `git log --all` pass; empty off-git.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CommitMeta {
     pub subject: String,
     pub date: String,
     pub parents: Vec<String>,
+    pub committer: String,
+}
+
+/// Minimal `atrain.toml` view for committer resolution — only `[[authors]]`
+/// matters here, so an unknown or partial manifest never breaks the scan.
+#[derive(serde::Deserialize)]
+struct ManifestAuthors {
+    #[serde(default)]
+    authors: Vec<AuthorRow>,
+}
+
+#[derive(serde::Deserialize)]
+struct AuthorRow {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    email: String,
+    #[serde(default)]
+    hash: String,
+}
+
+fn manifest_authors(repo: &Path) -> Vec<AuthorRow> {
+    std::fs::read_to_string(repo.join("atrain").join("atrain.toml"))
+        .ok()
+        .and_then(|text| toml::from_str::<ManifestAuthors>(&text).ok())
+        .map(|m| m.authors)
+        .unwrap_or_default()
+}
+
+/// The registered committer hash whose author email matches the git author,
+/// or empty when the author is not in `atrain.toml`. Emails compare
+/// case-insensitively; the recorded hash (computed as `blake3(name|email)`
+/// at registration) is echoed verbatim, and recomputed when a legacy entry
+/// lacks one.
+fn committer_hash(authors: &[AuthorRow], email: &str) -> String {
+    let email = email.trim().to_ascii_lowercase();
+    authors
+        .iter()
+        .find(|a| !email.is_empty() && a.email.trim().to_ascii_lowercase() == email)
+        .map(|a| {
+            if a.hash.is_empty() {
+                crate::util::blake3_hex(format!("{}|{}", a.name, a.email).as_bytes())
+                    .get(..8)
+                    .unwrap_or("00000000")
+                    .to_string()
+            } else {
+                a.hash.clone()
+            }
+        })
+        .unwrap_or_default()
 }
 
 pub fn commit_meta(repo: &Path) -> BTreeMap<String, CommitMeta> {
     let mut out = BTreeMap::new();
     let Ok(output) = std::process::Command::new("git")
-        .args(["log", "--all", "--format=%H%x1f%cI%x1f%P%x1f%s"])
+        .args([
+            "log",
+            "--all",
+            "--format=%H%x1f%cI%x1f%P%x1f%an%x1f%ae%x1f%s",
+        ])
         .current_dir(repo)
         .output()
     else {
@@ -451,11 +512,19 @@ pub fn commit_meta(repo: &Path) -> BTreeMap<String, CommitMeta> {
     if !output.status.success() {
         return out;
     }
+    let authors = manifest_authors(repo);
     for line in String::from_utf8_lossy(&output.stdout).lines() {
-        let mut fields = line.splitn(4, '\x1f');
-        let (Some(sha), Some(date), Some(parents), Some(subject)) =
-            (fields.next(), fields.next(), fields.next(), fields.next())
-        else {
+        // Subject stays last so a stray \x1f inside it can only degrade the
+        // subject, never shift the structured fields.
+        let mut fields = line.splitn(6, '\x1f');
+        let (Some(sha), Some(date), Some(parents), Some(_name), Some(email), Some(subject)) = (
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+        ) else {
             continue;
         };
         if sha.len() != 40 {
@@ -467,6 +536,7 @@ pub fn commit_meta(repo: &Path) -> BTreeMap<String, CommitMeta> {
                 subject: subject.to_string(),
                 date: date.to_string(),
                 parents: parents.split_whitespace().map(str::to_string).collect(),
+                committer: committer_hash(&authors, email),
             },
         );
     }
@@ -963,6 +1033,13 @@ mod tests {
         git(&["init", "-q"]);
         git(&["config", "user.email", "t@t.t"]);
         git(&["config", "user.name", "t"]);
+        // Register the git identity so commits.jsonl stamps its committer.
+        std::fs::create_dir_all(dir.path().join("atrain")).unwrap();
+        std::fs::write(
+            dir.path().join("atrain/atrain.toml"),
+            "manifest_version = 1\n\n[[authors]]\nname = \"t\"\nemail = \"t@t.t\"\nhash = \"deadbeef\"\n",
+        )
+        .unwrap();
         std::fs::write(dir.path().join("f.txt"), b"x").unwrap();
         git(&["add", "."]);
         git_at(&["commit", "-q", "-m", "init"], "2020-01-01T00:00:00+00:00");
@@ -1039,5 +1116,8 @@ mod tests {
         assert_eq!(lines[1]["sha"].as_str().unwrap(), sha);
         assert_eq!(lines[1]["parents"].as_array().unwrap().len(), 0);
         assert!(commits.contains("\"m-1\""));
+        // The registered author's hash rides along on every row.
+        assert_eq!(lines[0]["committer"].as_str().unwrap(), "deadbeef");
+        assert_eq!(lines[1]["committer"].as_str().unwrap(), "deadbeef");
     }
 }
