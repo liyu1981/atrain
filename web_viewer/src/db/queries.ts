@@ -512,18 +512,13 @@ export async function getCommitStats(db: MemoryDatabase): Promise<CommitterStatR
   }));
 }
 
-/** Commit shas whose mentioning messages belong to one committer's sessions. */
+/** Commit shas authored by one registered committer. */
 export async function getCommitsByCommitter(
   db: MemoryDatabase,
   hash: string,
 ): Promise<string[]> {
   const rows = await db.query<{ sha: string }>(
-    `SELECT DISTINCT lm.commit_sha AS sha
-     FROM link_mentions lm
-     JOIN link_messages lm2 ON lm2.id = lm.message_id
-     JOIN sessions s ON s.id = lm2.session_id
-     JOIN shards sh ON sh.shard_id = s.shard_id
-     WHERE substr(sh.path, 15, instr(substr(sh.path, 15), '/') - 1) = ?`,
+    'SELECT sha FROM link_commits WHERE committer = ?',
     [hash],
   );
   return rows.map((r) => r.sha);

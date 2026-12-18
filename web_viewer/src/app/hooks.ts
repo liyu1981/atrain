@@ -47,7 +47,14 @@ export function useLinksGraph() {
         fetchRawText(ref, 'atrain/links/commits.jsonl', signal).catch(() => null),
         fetchRawText(ref, 'atrain/links/messages.jsonl', signal).catch(() => null),
       ]);
-      await ingestLinks(archive.db, commits, messages, `${archive.key}@${archive.ref}`);
+      // Bump the links cache namespace when the SQLite projection changes so
+      // persisted OPFS data is re-ingested for the current archive ref.
+      await ingestLinks(
+        archive.db,
+        commits,
+        messages,
+        `${archive.key}@${archive.ref}:committer-v1`,
+      );
       const [commitRows, messageRows] = await Promise.all([
         linkCommitRows(archive.db),
         linkMessageRows(archive.db),

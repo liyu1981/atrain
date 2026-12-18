@@ -100,8 +100,7 @@ export function CommitsView() {
   // Cross-links from search results carry `sel=<sha,sha>`: adopt it as the
   // selection (and remember it in the per-archive cache).
   const sp = useSearch({ from: '/r' });
-  // Committer filter: shas whose mentioning messages belong to the selected
-  // registered author's sessions (link tables → sessions → shard path).
+  // Filter to commits authored by the selected registered committer.
   const committer = sp.committer ?? '';
   const committerAuthors = parseAuthors(archive.catalogs?.toml);
   const committerShas = useDbQuery(`commits-by-committer:${committer}`, (db) =>
@@ -199,7 +198,9 @@ export function CommitsView() {
 
   // Date order (newest first) straight from the map: the lane layout links
   // parents lazily, so any order renders — no topological pre-pass needed.
-  const orderedCommits = graph.commits;
+  const orderedCommits = committer
+    ? graph.commits.filter((c) => committerSet.has(c.sha))
+    : graph.commits;
 
   // Git-graph gutter layout: lane per branch, curved child→parent edges.
   const gitLayout = useMemo(
@@ -356,9 +357,7 @@ export function CommitsView() {
 
   // Text filter over hash + title; the diagram still follows `selected`.
   const filter = commitFilter.trim().toLowerCase();
-  const committerCommits = committer
-    ? orderedCommits.filter((c) => committerSet.has(c.sha))
-    : orderedCommits;
+  const committerCommits = orderedCommits;
   const filteredCommits = filter
     ? committerCommits.filter(
         (c) => c.sha.toLowerCase().includes(filter) || c.subject.toLowerCase().includes(filter),

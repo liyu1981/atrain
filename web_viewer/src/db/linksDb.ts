@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS link_commits (
   subject TEXT NOT NULL DEFAULT '',
   date TEXT,
   parents TEXT NOT NULL DEFAULT '[]',
-  messages TEXT NOT NULL DEFAULT '[]'
+  messages TEXT NOT NULL DEFAULT '[]',
+  committer TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS link_messages (
   id TEXT PRIMARY KEY,
@@ -67,6 +68,7 @@ interface RawCommit {
   date?: string;
   parents?: string[];
   messages?: string[];
+  committer?: string;
 }
 interface RawMessage {
   message_id?: string;
@@ -88,6 +90,11 @@ export async function ingestLinks(
   metaKey: string,
 ): Promise<void> {
   await db.exec(SCHEMA);
+  // Existing OPFS databases predate committer-aware filtering.
+  const columns = await db.query<{ name: string }>('PRAGMA table_info(link_commits)');
+  if (!columns.some((column) => column.name === 'committer')) {
+    await db.exec("ALTER TABLE link_commits ADD COLUMN committer TEXT NOT NULL DEFAULT ''");
+  }
   const commitRows = parseJsonl<RawCommit>(commitText ?? '');
   const messageRows = parseJsonl<RawMessage>(messageText ?? '');
   const meta = await db.query<{ commits: number; messages: number }>(
@@ -106,7 +113,7 @@ export async function ingestLinks(
     await db.exec('DELETE FROM link_messages');
     await db.exec('DELETE FROM link_commits');
     const insCommit = await db.prepare(
-      'INSERT OR REPLACE INTO link_commits (sha, subject, date, parents, messages) VALUES (?, ?, ?, ?, ?)',
+      'INSERT OR REPLACE INTO link_commits (sha, subject, date, parents, messages, committer) VALUES (?, ?, ?, ?, ?, ?)',
     );
     for (const c of commitRows) {
       if (typeof c.sha !== 'string') continue;
@@ -116,6 +123,7 @@ export async function ingestLinks(
         c.date ?? null,
         JSON.stringify(c.parents ?? []),
         JSON.stringify(c.messages ?? []),
+        c.committer ?? '',
       ]);
     }
     const insMessage = await db.prepare(
