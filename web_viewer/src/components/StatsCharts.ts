@@ -2,12 +2,13 @@
 // Definitions capture the rows directly and their identity is the host update
 // boundary, so each one is rebuilt (memoized) when the stats data changes.
 import { useMemo } from 'react';
-import { barX, barY, defineChart } from '@tanstack/charts';
+import { barY, defineChart } from '@tanstack/charts';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { tooltip } from '@tanstack/charts/tooltip';
 import { formatCompact, formatNumber, formatUsd } from '~/utils/format';
-import type { Stats, ToolUsageRow } from '~/db/queries';
+import type { CommitterStatRow, Stats, ToolUsageRow } from '~/db/queries';
+import type { AuthorEntry } from '~/app/authors';
 
 /**
  * Categorical palette: mid-tone and evenly weighted so every entry stays
@@ -38,6 +39,7 @@ export interface SourceRow {
 }
 
 export type ModelMetric = 'sessions' | 'messages' | 'cost';
+export type CommitterMetric = 'sessions' | 'messages';
 
 export interface ModelRow {
   label: string;
@@ -47,6 +49,14 @@ export interface ModelRow {
   messages: number;
   total_tokens: number;
   cost: number;
+  swatch: string;
+}
+
+export interface CommitterRow {
+  label: string;
+  sessions: number;
+  messages: number;
+  value: number;
   swatch: string;
 }
 
@@ -160,6 +170,59 @@ export function useModelStats(
     });
     return { rows, definition };
   }, [stats, metric, limit]);
+}
+
+/** Registered committers ranked by session or message count. */
+export function useCommitterStats(
+  stats: CommitterStatRow[] | undefined,
+  authors: AuthorEntry[],
+  metric: CommitterMetric,
+) {
+  return useMemo(() => {
+    if (authors.length === 0) return null;
+    const byHash = new Map((stats ?? []).map((r) => [r.hash, r]));
+    const rows: CommitterRow[] = authors
+      .map((author, i) => {
+        const counts = byHash.get(author.hash);
+        const sessions = counts?.sessions ?? 0;
+        const messages = counts?.messages ?? 0;
+        return {
+          label: `${author.name || author.hash} (${author.hash.slice(0, 7)})`,
+          sessions,
+          messages,
+          value: metric === 'sessions' ? sessions : messages,
+          swatch: swatch(i),
+        };
+      })
+      .sort((a, b) => b.value - a.value);
+    const definition = defineChart({
+      marks: [
+        barY(rows, {
+          x: 'label',
+          y: 'value',
+          radius: BAR_RADIUS,
+          fill: (d) => d.swatch,
+          maxThickness: BAR_MAX_THICKNESS,
+        }),
+      ],
+      scales: {
+        x: {
+          scale: () => scaleBand<string>().domain(rows.map((r) => r.label)).padding(0.25),
+          tickRotate: rows.length > 2 ? -35 : 0,
+        },
+        y: { scale: scaleLinear, nice: true, grid: true },
+      },
+      tooltip: {
+        use: tooltip,
+        items: [
+          { channel: 'x' },
+          { id: 'sessions', label: 'sessions', text: (p) => formatNumber(p.datum.sessions) },
+          { id: 'messages', label: 'messages', text: (p) => formatNumber(p.datum.messages) },
+        ],
+      },
+    });
+    return { rows, definition };
+  }, [stats, authors, metric]);
 }
 
 export interface ToolRow {
