@@ -70,3 +70,15 @@ store_home_paths = true
 lfs = true
 auto_push = false
 commit_prefix = "atrain: "
+
+[sources.8c74fff3.codex]
+enabled = true
+root = "/home/yli/.codex/sessions"
+
+[sources.8c74fff3.antigravity]
+enabled = true
+root = "/home/yli/.gemini/antigravity-cli/brain"
+
+[sources.8c74fff3.claude]
+enabled = true
+root = "/home/yli/.claude/projects"
