@@ -256,6 +256,7 @@ fn manual_detail() -> atrain_cli::tui::detail::DetailState {
     let part = PartRow {
         id: "p0".into(),
         message_id: "m0".into(),
+        session_id: "s0".into(),
         seq: 0,
         kind: "text".into(),
         tool_call_id: None,
@@ -266,7 +267,7 @@ fn manual_detail() -> atrain_cli::tui::detail::DetailState {
         chunked: false,
     };
     let mut parts = std::collections::HashMap::new();
-    parts.insert("m0".to_string(), vec![part]);
+    parts.insert(atrain_cli::tui::detail::message_key("s0", "m0"), vec![part]);
     let mut expanded = std::collections::HashSet::new();
     expanded.insert("m0".to_string());
     atrain_cli::tui::detail::DetailState {

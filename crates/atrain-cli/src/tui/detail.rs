@@ -9,6 +9,14 @@
 
 use std::collections::{HashMap, HashSet};
 
+pub fn message_key(session_id: &str, message_id: &str) -> String {
+    format!("{session_id}\0{message_id}")
+}
+
+pub fn tool_call_key(session_id: &str, tool_call_id: &str) -> String {
+    format!("{session_id}\0{tool_call_id}")
+}
+
 use atrain_core::listing::{MessageRow, PartRow};
 use atrain_core::query::QueryConnection;
 use atrain_core::staging::{SessionFragment, StagingStore};
@@ -191,7 +199,8 @@ impl DetailState {
         let Some(msg) = self.messages.get(i) else {
             return &[];
         };
-        if !self.parts.contains_key(&msg.id) {
+        let key = message_key(&msg.session_id, &msg.id);
+        if !self.parts.contains_key(&key) {
             // Full text: the drawer wraps part text to its width instead of
             // truncating it to a preview.
             let parts = if self.staged {
@@ -200,14 +209,20 @@ impl DetailState {
                     .map(|f| atrain_core::listing::fragment_part_rows(f, &msg.id, usize::MAX))
                     .unwrap_or_default()
             } else if let Some(conn) = conn {
-                atrain_core::listing::message_parts(conn, &msg.id, usize::MAX).unwrap_or_default()
+                atrain_core::listing::message_parts(
+                    conn,
+                    &msg.session_id,
+                    &msg.id,
+                    usize::MAX,
+                )
+                .unwrap_or_default()
             } else {
                 Vec::new()
             };
-            self.parts.insert(msg.id.clone(), parts);
+            self.parts.insert(key.clone(), parts);
             // Tool results reference their tool call by id: preload those
             // calls so the drawer can show what a result came from.
-            let ids: Vec<String> = self.parts[&msg.id]
+            let ids: Vec<String> = self.parts[&key]
                 .iter()
                 .filter_map(|p| p.tool_call_id.clone())
                 .collect();
@@ -217,14 +232,20 @@ impl DetailState {
                         .as_ref()
                         .and_then(|f| atrain_core::listing::fragment_tool_call(f, &id))
                 } else {
-                    conn.and_then(|c| atrain_core::listing::tool_call_by_id(c, &id).ok().flatten())
+                    conn.and_then(|c| {
+                        atrain_core::listing::tool_call_by_id(c, &msg.session_id, &id)
+                            .ok()
+                            .flatten()
+                    })
                 };
                 if let Some(call) = call {
-                    self.tool_calls.entry(id).or_insert(call);
+                    self.tool_calls
+                        .entry(tool_call_key(&msg.session_id, &id))
+                        .or_insert(call);
                 }
             }
         }
-        self.parts.get(&msg.id).map(Vec::as_slice).unwrap_or(&[])
+        self.parts.get(&key).map(Vec::as_slice).unwrap_or(&[])
     }
 
     /// Borrow parts for message `i` without loading (None if not cached).

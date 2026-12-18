@@ -16,7 +16,12 @@ export interface RawCommitLine {
   date?: string;
   /** Parent shas, stamped by `atrain links`; absent in old maps. */
   parents?: string[];
-  messages?: string[];
+  messages?: Array<string | LinkMessageRef>;
+}
+
+export interface LinkMessageRef {
+  session_id: string;
+  message_id: string;
 }
 
 export interface RawMessageLine {
@@ -42,9 +47,16 @@ export interface CommitNode {
 }
 
 export interface MessageNode {
+  /** Adapter/canonical message ID, scoped to `session`. */
   id: string;
+  /** Composite graph identity, encoded from session and source message ID. */
+  key: string;
   session: string | null;
   mentions: LinksMention[];
+}
+
+export function linkMessageKey(sessionId: string, messageId: string): string {
+  return `${sessionId}\0${messageId}`;
 }
 
 export interface SessionNode {
@@ -150,6 +162,21 @@ export function assembleLinksGraph(
   catalog: SessionInfo[],
 ): LinksGraph {
 
+  const messageIndex = new Map<string, MessageNode>();
+  const legacyMessageKeys = new Map<string, string | null>();
+  for (const m of rawMessages) {
+    if (typeof m.message_id !== 'string') continue;
+    const session = m.session_id ?? null;
+    const key = linkMessageKey(session ?? '', m.message_id);
+    messageIndex.set(key, { id: m.message_id, key, session, mentions: m.mentions ?? [] });
+    const prior = legacyMessageKeys.get(m.message_id);
+    legacyMessageKeys.set(m.message_id, prior === undefined || prior === key ? key : null);
+  }
+
+  const resolveMessageRef = (ref: string | LinkMessageRef): string | null => {
+    if (typeof ref === 'string') return legacyMessageKeys.get(ref) ?? null;
+    return linkMessageKey(ref.session_id, ref.message_id);
+  };
   const commits: CommitNode[] = rawCommits
     .filter((c) => typeof c.sha === 'string' && (c.messages?.length ?? 0) > 0)
     .map((c) => ({
@@ -159,7 +186,7 @@ export function assembleLinksGraph(
       parents: Array.isArray(c.parents)
         ? c.parents.filter((x): x is string => typeof x === 'string')
         : [],
-      messages: c.messages ?? [],
+      messages: (c.messages ?? []).map(resolveMessageRef).filter((x): x is string => x !== null),
     }));
   // Newest commit first when the map carries dates (all rows dated); older
   // maps keep their file order, which `atrain links` already wrote newest-
@@ -172,15 +199,6 @@ export function assembleLinksGraph(
   }
 
   const catalogIndex = new Map(catalog.map((s) => [s.session_id, s]));
-  const messageIndex = new Map<string, MessageNode>();
-  for (const m of rawMessages) {
-    if (typeof m.message_id !== 'string') continue;
-    messageIndex.set(m.message_id, {
-      id: m.message_id,
-      session: m.session_id ?? null,
-      mentions: m.mentions ?? [],
-    });
-  }
 
   // Session nodes: catalog rows that carry messages, plus referenced ids
   // without catalog metadata.
@@ -212,7 +230,7 @@ export function assembleLinksGraph(
     const la = a.session ? (lane.get(a.session) ?? Number.MAX_SAFE_INTEGER) : -1;
     const lb = b.session ? (lane.get(b.session) ?? Number.MAX_SAFE_INTEGER) : -1;
     if (la !== lb) return la - lb;
-    return a.id.localeCompare(b.id);
+    return a.id.localeCompare(b.id) || a.key.localeCompare(b.key);
   });
 
   const edges: LinksEdge[] = [];

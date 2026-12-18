@@ -835,7 +835,7 @@ impl App {
                             self.query_conn
                                 .as_ref()
                                 .and_then(|conn| {
-                                    atrain_core::listing::message_seq(conn, &msg_id).ok()
+                                    atrain_core::listing::message_seq(conn, &d.session_id, &msg_id).ok()
                                 })
                                 .unwrap_or(0)
                         };
@@ -962,6 +962,7 @@ impl App {
             None => n.saturating_sub(1) as usize,
         };
         let msg_id = ids[next].clone();
+        let session_id = d.session_id.clone();
         let seq = if self.detail.as_ref().is_some_and(|d| d.staged) {
             self.detail
                 .as_ref()
@@ -970,7 +971,7 @@ impl App {
         } else {
             self.query_conn
                 .as_ref()
-                .and_then(|conn| atrain_core::listing::message_seq(conn, &msg_id).ok())
+                .and_then(|conn| atrain_core::listing::message_seq(conn, &session_id, &msg_id).ok())
                 .unwrap_or(0)
         };
         if let Some(d) = self.detail.as_mut() {
@@ -1157,7 +1158,7 @@ impl App {
     /// Open the session drawer on a commit's mentioning messages: the
     /// drawer's left panel lists them, the right shows the selected one.
     pub fn open_commit_detail(&mut self) {
-        let entries: Vec<(String, Vec<String>)> = self
+        let entries: Vec<(String, Vec<(String, String)>)> = self
             .links
             .by_commit
             .iter()
@@ -1659,7 +1660,7 @@ mod tests {
         let mut app = App::new();
         let mut by_message = std::collections::BTreeMap::new();
         by_message.insert(
-            "m-1".to_string(),
+            atrain_core::links::message_key("s-1", "m-1"),
             vec![atrain_core::links::Mention {
                 token: "ff107c0".to_string(),
                 form: "short",
@@ -1670,7 +1671,7 @@ mod tests {
         let mut by_commit = std::collections::BTreeMap::new();
         by_commit.insert(
             "ff107c069e2626625678428533acaa43b0783a31".to_string(),
-            vec!["m-1".to_string()],
+            vec![("s-1".to_string(), "m-1".to_string())],
         );
         app.links = atrain_core::links::LinksData {
             by_message,
@@ -1702,7 +1703,10 @@ mod tests {
         app.open_repo(dir.path().to_path_buf());
         app.goto(View::Commits);
         let mut by_commit = std::collections::BTreeMap::new();
-        by_commit.insert("a".repeat(40), vec!["m-1".to_string()]);
+        by_commit.insert(
+            "a".repeat(40),
+            vec![("s-1".to_string(), "m-1".to_string())],
+        );
         app.links = atrain_core::links::LinksData {
             by_message: std::collections::BTreeMap::new(),
             by_commit,

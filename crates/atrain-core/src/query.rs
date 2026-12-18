@@ -24,9 +24,9 @@ use crate::model::Record;
 use crate::util::now_epoch_ms;
 
 /// Query schema version. Bump on breaking query-schema changes; older DBs
-/// are rebuilt rather than migrated in v1. v2 (P4-1): parts_fts carries
-/// tool names; search API lives in `crate::search`.
-pub const QUERY_SCHEMA_VERSION: i64 = 2;
+/// are rebuilt rather than migrated. v3 scopes message and part keys by
+/// session because adapter message IDs may repeat across sessions.
+pub const QUERY_SCHEMA_VERSION: i64 = 3;
 
 pub struct QueryDb {
     conn: Connection,
@@ -268,17 +268,14 @@ fn migrate(conn: &Connection) -> Result<()> {
         .map_err(rusqlite_err)?;
     if version > QUERY_SCHEMA_VERSION {
         return Err(Error::Config(format!(
-            "query db schema version {version} is newer than this tool ({}); rebuild with `atrain query rebuild`",
+            "query db schema version {version} is newer than this tool ({}); rebuild with `atrain cache rebuild`",
             QUERY_SCHEMA_VERSION
         )));
     }
-    if version == 1 {
-        // v1 DBs predate the P4 FTS schema. The query DB is derived and
-        // disposable: require a clean rebuild rather than silently losing
-        // search rows.
-        return Err(Error::Config(
-            "query db is schema v1; run `atrain query rebuild` to upgrade".into(),
-        ));
+    if version > 0 && version < QUERY_SCHEMA_VERSION {
+        return Err(Error::Config(format!(
+            "query db is schema v{version}; run `atrain cache rebuild` to upgrade"
+        )));
     }
     if version == 0 {
         conn.execute_batch(
@@ -339,7 +336,7 @@ fn migrate(conn: &Connection) -> Result<()> {
             );
             CREATE INDEX idx_events_session ON session_events(session_id, seq);
             CREATE TABLE messages (
-                id              TEXT PRIMARY KEY,
+                id              TEXT NOT NULL,
                 session_id      TEXT NOT NULL,
                 external_id     TEXT,
                 seq             INTEGER NOT NULL,
@@ -358,11 +355,12 @@ fn migrate(conn: &Connection) -> Result<()> {
                 total_tokens       INTEGER,
                 cost_usd        TEXT,
                 response_id     TEXT,
-                metadata_json   TEXT
+                metadata_json   TEXT,
+                PRIMARY KEY (session_id, id)
             );
-            CREATE INDEX idx_messages_session ON messages(session_id, seq);
+            CREATE INDEX idx_messages_session ON messages(session_id, seq, id);
             CREATE TABLE parts (
-                id             TEXT PRIMARY KEY,
+                id             TEXT NOT NULL,
                 message_id     TEXT NOT NULL,
                 session_id     TEXT NOT NULL,
                 seq            INTEGER NOT NULL,
@@ -374,9 +372,10 @@ fn migrate(conn: &Connection) -> Result<()> {
                 tool_args_json TEXT,
                 is_error       INTEGER,
                 duration_ms    INTEGER,
-                metadata_json  TEXT
+                metadata_json  TEXT,
+                PRIMARY KEY (session_id, id)
             );
-            CREATE INDEX idx_parts_message ON parts(message_id, seq);
+            CREATE INDEX idx_parts_message ON parts(session_id, message_id, seq);
             CREATE INDEX idx_parts_session ON parts(session_id);
             CREATE VIRTUAL TABLE parts_fts USING fts5(
                 part_id UNINDEXED,

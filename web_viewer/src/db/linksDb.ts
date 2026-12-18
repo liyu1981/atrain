@@ -19,11 +19,13 @@ CREATE TABLE IF NOT EXISTS link_commits (
   committer TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS link_messages (
-  id TEXT PRIMARY KEY,
   session TEXT NOT NULL DEFAULT '',
-  ts INTEGER
+  id TEXT NOT NULL,
+  ts INTEGER,
+  PRIMARY KEY (session, id)
 );
 CREATE TABLE IF NOT EXISTS link_mentions (
+  session TEXT NOT NULL DEFAULT '',
   message_id TEXT NOT NULL,
   commit_sha TEXT,
   token TEXT NOT NULL DEFAULT '',
@@ -31,7 +33,7 @@ CREATE TABLE IF NOT EXISTS link_mentions (
   kind TEXT NOT NULL DEFAULT 'text'
 );
 CREATE INDEX IF NOT EXISTS link_mentions_sha ON link_mentions(commit_sha);
-CREATE INDEX IF NOT EXISTS link_mentions_msg ON link_mentions(message_id);
+CREATE INDEX IF NOT EXISTS link_mentions_msg ON link_mentions(session, message_id);
 CREATE TABLE IF NOT EXISTS links_meta (
   k TEXT PRIMARY KEY,
   commits INTEGER NOT NULL,
@@ -46,13 +48,18 @@ export interface LinkMentionRow {
   kind: string;
 }
 
+export interface LinkMessageRef {
+  session_id: string;
+  message_id: string;
+}
+
 /** Commit row shaped like linksGraph's RawCommitLine. */
 export interface LinkCommitRow {
   sha: string;
   subject: string;
   date?: string;
   parents: string[];
-  messages: string[];
+  messages: Array<LinkMessageRef | string>;
 }
 
 /** Mentioning-message row shaped like linksGraph's RawMessageLine. */
@@ -67,7 +74,7 @@ interface RawCommit {
   subject?: string;
   date?: string;
   parents?: string[];
-  messages?: string[];
+  messages?: Array<LinkMessageRef | string>;
   committer?: string;
 }
 interface RawMessage {
@@ -90,6 +97,19 @@ export async function ingestLinks(
   metaKey: string,
 ): Promise<void> {
   await db.exec(SCHEMA);
+  const messageKeyColumns = await db.query<{ name: string; pk: number }>(
+    'PRAGMA table_info(link_messages)',
+  );
+  if (
+    messageKeyColumns.length > 0 &&
+    !(
+      messageKeyColumns.some((c) => c.name === 'session' && c.pk === 1) &&
+      messageKeyColumns.some((c) => c.name === 'id' && c.pk === 2)
+    )
+  ) {
+    await db.exec('DROP TABLE IF EXISTS link_mentions; DROP TABLE IF EXISTS link_messages; DROP TABLE IF EXISTS links_meta;');
+    await db.exec(SCHEMA);
+  }
   // Existing OPFS databases predate committer-aware filtering.
   const columns = await db.query<{ name: string }>('PRAGMA table_info(link_commits)');
   if (!columns.some((column) => column.name === 'committer')) {
@@ -130,13 +150,14 @@ export async function ingestLinks(
       'INSERT OR REPLACE INTO link_messages (id, session, ts) VALUES (?, ?, ?)',
     );
     const insMention = await db.prepare(
-      'INSERT INTO link_mentions (message_id, commit_sha, token, form, kind) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO link_mentions (session, message_id, commit_sha, token, form, kind) VALUES (?, ?, ?, ?, ?, ?)',
     );
     for (const m of messageRows) {
       if (typeof m.message_id !== 'string') continue;
       await insMessage.query([m.message_id, m.session_id ?? '', m.ts ?? null]);
       for (const x of m.mentions ?? []) {
         await insMention.query([
+          m.session_id ?? '',
           m.message_id,
           x.sha ?? null,
           x.token ?? '',
@@ -167,7 +188,7 @@ export async function linkCommitRows(db: MemoryDatabase): Promise<LinkCommitRow[
     subject: r.subject,
     date: r.date ?? undefined,
     parents: safeJsonArray(r.parents),
-    messages: safeJsonArray(r.messages),
+    messages: safeJsonMessages(r.messages),
   }));
 }
 
@@ -177,22 +198,24 @@ export async function linkMessageRows(db: MemoryDatabase): Promise<LinkMessageRo
     'SELECT id, session, ts FROM link_messages',
   );
   const mentions = await db.query<{
+    session: string;
     message_id: string;
     token: string;
     form: string;
     sha: string | null;
     kind: string;
-  }>('SELECT message_id, token, form, commit_sha AS sha, kind FROM link_mentions ORDER BY message_id, token');
+  }>('SELECT session, message_id, token, form, commit_sha AS sha, kind FROM link_mentions ORDER BY session, message_id, token');
   const byMessage = new Map<string, LinkMentionRow[]>();
   for (const m of mentions) {
-    const list = byMessage.get(m.message_id) ?? [];
+    const key = `${m.session}\0${m.message_id}`;
+    const list = byMessage.get(key) ?? [];
     list.push({ token: m.token, form: m.form, sha: m.sha, kind: m.kind });
-    byMessage.set(m.message_id, list);
+    byMessage.set(key, list);
   }
   return msgs.map((m) => ({
     message_id: m.id,
     session_id: m.session || undefined,
-    mentions: byMessage.get(m.id) ?? [],
+    mentions: byMessage.get(`${m.session}\0${m.id}`) ?? [],
   }));
 }
 
@@ -200,6 +223,23 @@ function safeJsonArray(raw: string): string[] {
   try {
     const v: unknown = JSON.parse(raw);
     return Array.isArray(v) ? (v.filter((x): x is string => typeof x === 'string')) : [];
+  } catch {
+    return [];
+  }
+}
+
+function safeJsonMessages(raw: string): Array<LinkMessageRef | string> {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+      (item): item is LinkMessageRef | string =>
+        typeof item === 'string' ||
+        (typeof item === 'object' &&
+          item !== null &&
+          typeof (item as LinkMessageRef).session_id === 'string' &&
+          typeof (item as LinkMessageRef).message_id === 'string'),
+    );
   } catch {
     return [];
   }

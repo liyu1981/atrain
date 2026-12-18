@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLinksGraph,
   harnessColor,
+  linkMessageKey,
   modelColor,
   modelRanks,
   UNKNOWN_COLOR,
@@ -50,9 +51,9 @@ describe('buildLinksGraph', () => {
     // Edge order follows the (file-order) commit list, then each commit's
     // message list order.
     expect(g.edges).toEqual([
-      { commit: 'bbb', message: 'm-2', session: 's-1' },
-      { commit: 'bbb', message: 'm-1', session: 's-2' },
-      { commit: 'aaa', message: 'm-1', session: 's-2' },
+      { commit: 'bbb', message: linkMessageKey('s-1', 'm-2'), session: 's-1' },
+      { commit: 'bbb', message: linkMessageKey('s-2', 'm-1'), session: 's-2' },
+      { commit: 'aaa', message: linkMessageKey('s-2', 'm-1'), session: 's-2' },
     ]);
   });
 

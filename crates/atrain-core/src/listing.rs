@@ -674,7 +674,7 @@ mod tests {
         assert_eq!(page3.len(), 5);
         assert_eq!(page3[0].seq, 20);
 
-        let parts = message_parts(&conn, &page1[0].id, 100).unwrap();
+        let parts = message_parts(&conn, sid, &page1[0].id, 100).unwrap();
         assert!(parts.is_empty(), "messages without parts have no parts");
     }
 
@@ -723,7 +723,7 @@ mod tests {
         .unwrap();
         QueryDb::rebuild(&repo).unwrap();
         let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
-        let parts = message_parts(&conn, &format!("{sid}-m0"), 100).unwrap();
+        let parts = message_parts(&conn, sid, &format!("{sid}-m0"), 100).unwrap();
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].text.as_ref().unwrap().chars().count(), 101); // 100 + ellipsis
         assert!(!parts[0].chunked);
@@ -793,10 +793,10 @@ mod tests {
         QueryDb::rebuild(&repo).unwrap();
         let conn = rusqlite::Connection::open(repo.query_db_path()).unwrap();
         // The result part exposes the link ...
-        let result_parts = message_parts(&conn, &format!("{sid}-m1"), 100).unwrap();
+        let result_parts = message_parts(&conn, sid, &format!("{sid}-m1"), 100).unwrap();
         assert_eq!(result_parts[0].tool_call_id.as_deref(), Some("call_1"));
         // ... and the call can be fetched by that id (full args).
-        let call = tool_call_by_id(&conn, "call_1").unwrap().unwrap();
+        let call = tool_call_by_id(&conn, sid, "call_1").unwrap().unwrap();
         assert_eq!(call.message_id, format!("{sid}-m0"));
         assert_eq!(call.tool_name.as_deref(), Some("bash"));
         assert!(
@@ -806,7 +806,7 @@ mod tests {
                 .contains("git status")
         );
         // Unknown ids are None, not an error.
-        assert!(tool_call_by_id(&conn, "nope").unwrap().is_none());
+        assert!(tool_call_by_id(&conn, sid, "nope").unwrap().is_none());
     }
 
     #[test]
@@ -1074,6 +1074,7 @@ pub struct MessageRow {
 pub struct PartRow {
     pub id: String,
     pub message_id: String,
+    pub session_id: String,
     pub seq: i64,
     pub kind: String,
     /// The tool call this part references (tool results carry it; the
@@ -1127,17 +1128,17 @@ pub fn session_messages(
 
 /// Message rows for explicit ids, in the order given (missing ids skipped).
 /// Used by the TUI links tab: commit -> mentioning messages.
-pub fn message_rows_by_ids(conn: &Connection, ids: &[String]) -> Result<Vec<MessageRow>> {
+pub fn message_rows_by_ids(conn: &Connection, ids: &[(String, String)]) -> Result<Vec<MessageRow>> {
     let mut out = Vec::new();
-    for id in ids {
+    for (session_id, id) in ids {
         let row = conn
             .prepare(
                 "SELECT id, session_id, seq, role, timestamp, model_id,
                         input_tokens, output_tokens, cost_usd, metadata_json
-                 FROM messages WHERE id = ?1",
+                 FROM messages WHERE session_id = ?1 AND id = ?2",
             )
             .map_err(rusqlite_err)?
-            .query_row(rusqlite::params![id], |r| {
+            .query_row(rusqlite::params![session_id, id], |r| {
                 Ok(MessageRow {
                     id: r.get(0)?,
                     session_id: r.get(1)?,
@@ -1161,12 +1162,17 @@ pub fn message_rows_by_ids(conn: &Connection, ids: &[String]) -> Result<Vec<Mess
 
 /// Parts of one message, in part order. Text is truncated to `max_text`
 /// characters (None when the whole payload is chunked out of the part).
-pub fn message_parts(conn: &Connection, message_id: &str, max_text: usize) -> Result<Vec<PartRow>> {
+pub fn message_parts(
+    conn: &Connection,
+    session_id: &str,
+    message_id: &str,
+    max_text: usize,
+) -> Result<Vec<PartRow>> {
     let mut stmt = conn
-        .prepare(&format!("{PART_COLS} WHERE message_id = ? ORDER BY seq"))
+        .prepare(&format!("{PART_COLS} WHERE session_id = ? AND message_id = ? ORDER BY seq"))
         .map_err(rusqlite_err)?;
     let rows = stmt
-        .query_map(rusqlite::params![message_id], |r| part_row(r, max_text))
+        .query_map(rusqlite::params![session_id, message_id], |r| part_row(r, max_text))
         .map_err(rusqlite_err)?;
     let mut out = Vec::new();
     for row in rows {
@@ -1177,7 +1183,7 @@ pub fn message_parts(conn: &Connection, message_id: &str, max_text: usize) -> Re
 
 /// Column list shared by the `parts` queries (see [`part_row`]).
 const PART_COLS: &str = "SELECT id, message_id, seq, kind, tool_call_id, text, tool_name,\
-                         tool_args_json, is_error, metadata_json FROM parts";
+                         tool_args_json, is_error, metadata_json, session_id FROM parts";
 
 /// Map one `parts` row (column order per [`PART_COLS`]); text is truncated
 /// to `max_text` characters.
@@ -1200,6 +1206,7 @@ fn part_row(r: &rusqlite::Row<'_>, max_text: usize) -> rusqlite::Result<PartRow>
     Ok(PartRow {
         id: r.get(0)?,
         message_id: r.get(1)?,
+        session_id: r.get(10)?,
         seq: r.get(2)?,
         kind: r.get(3)?,
         tool_call_id: r.get(4)?,
@@ -1214,12 +1221,16 @@ fn part_row(r: &rusqlite::Row<'_>, max_text: usize) -> rusqlite::Result<PartRow>
 /// The `tool_call` part a part references by `tool_call_id` (tool results
 /// carry the id of the call they answer), full text. `None` when no such
 /// call is in the archive.
-pub fn tool_call_by_id(conn: &Connection, tool_call_id: &str) -> Result<Option<PartRow>> {
+pub fn tool_call_by_id(
+    conn: &Connection,
+    session_id: &str,
+    tool_call_id: &str,
+) -> Result<Option<PartRow>> {
     let mut stmt = conn
-        .prepare(&format!("{PART_COLS} WHERE tool_call_id = ? LIMIT 1"))
+        .prepare(&format!("{PART_COLS} WHERE session_id = ? AND tool_call_id = ? LIMIT 1"))
         .map_err(rusqlite_err)?;
     let mut rows = stmt
-        .query(rusqlite::params![tool_call_id])
+        .query(rusqlite::params![session_id, tool_call_id])
         .map_err(rusqlite_err)?;
     match rows.next().map_err(rusqlite_err)? {
         Some(row) => Ok(Some(part_row(row, usize::MAX).map_err(rusqlite_err)?)),
@@ -1269,7 +1280,7 @@ pub fn fragment_part_rows(
         .records
         .iter()
         .filter_map(|r| match r {
-            Record::Part(p) if p.message_id == message_id => {
+            Record::Part(p) if p.session_id == fragment.session_id && p.message_id == message_id => {
                 let chunked = p
                     .metadata
                     .get("chunked")
@@ -1286,6 +1297,7 @@ pub fn fragment_part_rows(
                 Some(PartRow {
                     id: p.id.clone(),
                     message_id: p.message_id.clone(),
+                    session_id: p.session_id.clone(),
                     seq: p.seq as i64,
                     kind: p.kind.as_str().to_string(),
                     tool_call_id: p.tool_call_id.clone(),
@@ -1323,6 +1335,7 @@ pub fn fragment_tool_call(fragment: &SessionFragment, tool_call_id: &str) -> Opt
     Some(PartRow {
         id: p.id.clone(),
         message_id: p.message_id.clone(),
+        session_id: p.session_id.clone(),
         seq: p.seq as i64,
         kind: p.kind.as_str().to_string(),
         tool_call_id: p.tool_call_id.clone(),
@@ -1347,10 +1360,10 @@ pub fn session_message_count(conn: &Connection, session_id: &str) -> Result<u64>
 }
 
 /// Seq of one message (for jumping from a search hit to its detail page).
-pub fn message_seq(conn: &Connection, message_id: &str) -> Result<i64> {
+pub fn message_seq(conn: &Connection, session_id: &str, message_id: &str) -> Result<i64> {
     conn.query_row(
-        "SELECT seq FROM messages WHERE id = ?",
-        rusqlite::params![message_id],
+        "SELECT seq FROM messages WHERE session_id = ? AND id = ?",
+        rusqlite::params![session_id, message_id],
         |r| r.get(0),
     )
     .map_err(rusqlite_err)
@@ -1369,7 +1382,8 @@ pub fn search_message_ids(
         .replace('_', "\\_");
     let mut stmt = conn
         .prepare(
-            "SELECT p.message_id, m.seq FROM parts p JOIN messages m ON m.id = p.message_id
+            "SELECT p.message_id, m.seq FROM parts p JOIN messages m
+             ON m.session_id = p.session_id AND m.id = p.message_id
              WHERE p.session_id = ?1 AND p.text LIKE '%' || ?2 || '%' ESCAPE '\\'
              ORDER BY m.seq",
         )

@@ -1136,7 +1136,12 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
     // the bottom card collapses to zero height when there are none.
     let mentions: Vec<atrain_core::links::Mention> = d
         .selected_message()
-        .and_then(|m| app.links.by_message.get(&m.id).cloned())
+        .and_then(|m| {
+            app.links
+                .by_message
+                .get(&atrain_core::links::message_key(&m.session_id, &m.id))
+                .cloned()
+        })
         .unwrap_or_default();
     let link_card_h = if mentions.is_empty() {
         0
@@ -1325,7 +1330,12 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                     } else if is_result {
                         p.tool_call_id
                             .as_deref()
-                            .and_then(|id| d.tool_calls.get(id))
+                            .and_then(|id| {
+                                d.tool_calls.get(&crate::tui::detail::tool_call_key(
+                                    &p.session_id,
+                                    id,
+                                ))
+                            })
                             .and_then(|c| c.tool_args_json.as_deref())
                             .filter(|s| !s.trim().is_empty())
                     } else {
@@ -1466,7 +1476,7 @@ pub(crate) fn detail_message_lines(
 /// Commits tab: commit list on the left (reverse mention map), commit detail
 /// on the right. Enter opens the commit's mentioning messages in the drawer.
 fn render_links(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
-    let entries: Vec<(&String, &Vec<String>)> = app.links.by_commit.iter().collect();
+    let entries: Vec<(&String, &Vec<(String, String)>)> = app.links.by_commit.iter().collect();
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Min(48), Constraint::Min(0)])
@@ -1531,8 +1541,11 @@ fn render_links(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
             }
             v.push(Line::from(format!("messages: {}", ids.len())));
             v.push(Line::from(""));
-            for id in ids.iter().take(6) {
-                v.push(Line::from(truncate(&format!("  {id}"), right_w)));
+            for (session_id, message_id) in ids.iter().take(6) {
+                v.push(Line::from(truncate(
+                    &format!("  {session_id} / {message_id}"),
+                    right_w,
+                )));
             }
             if ids.len() > 6 {
                 v.push(Line::from(format!("  … {} more", ids.len() - 6)));
@@ -2135,7 +2148,7 @@ mod tests {
         let mut app = seeded_app();
         let mut by_message = std::collections::BTreeMap::new();
         by_message.insert(
-            "m0".to_string(),
+            atrain_core::links::message_key("s0", "m0"),
             vec![atrain_core::links::Mention {
                 token: "ff107c0".to_string(),
                 form: "short",
@@ -2146,7 +2159,7 @@ mod tests {
         let mut by_commit = std::collections::BTreeMap::new();
         by_commit.insert(
             "ff107c069e2626625678428533acaa43b0783a31".to_string(),
-            vec!["m0".to_string()],
+            vec![("s0".to_string(), "m0".to_string())],
         );
         // Commits tab: commit list left, commit detail right. goto() reloads
         // the maps from the repo first, so seed them afterwards.
@@ -2446,6 +2459,7 @@ mod tests {
         let part = PartRow {
             id: "p0".into(),
             message_id: "m0".into(),
+            session_id: "s0".into(),
             seq: 0,
             kind: "text".into(),
             tool_call_id: None,
@@ -2456,7 +2470,7 @@ mod tests {
             chunked: false,
         };
         let mut parts = std::collections::HashMap::new();
-        parts.insert("m0".to_string(), vec![part]);
+        parts.insert(crate::tui::detail::message_key("s0", "m0"), vec![part]);
         let mut expanded = std::collections::HashSet::new();
         expanded.insert("m0".to_string());
         crate::tui::detail::DetailState {
@@ -2512,7 +2526,7 @@ mod tests {
         let mut app = seeded_app();
         let mut d = manual_detail();
         // One long line: must wrap onto several lines, not truncate.
-        d.parts.get_mut("m0").unwrap()[0].text = Some("word ".repeat(40));
+        d.parts.get_mut(&crate::tui::detail::message_key("s0", "m0")).unwrap()[0].text = Some("word ".repeat(40));
         app.detail = Some(d);
         let buf = render_app(&app, false);
         let right: String = (3..22)
@@ -2541,9 +2555,10 @@ mod tests {
         let mut d = manual_detail();
         // A tool_call part: the drawer must show its args (e.g. the bash
         // command), pretty-printed and wrapped.
-        d.parts.get_mut("m0").unwrap()[0] = atrain_core::listing::PartRow {
+        d.parts.get_mut(&crate::tui::detail::message_key("s0", "m0")).unwrap()[0] = atrain_core::listing::PartRow {
             id: "p0".into(),
             message_id: "m0".into(),
+            session_id: "s0".into(),
             seq: 0,
             kind: "tool_call".into(),
             tool_call_id: None,
@@ -2576,9 +2591,10 @@ mod tests {
         // A tool-result part (text kind + tool_call_id link) with the
         // matching call cached: the drawer names the tool and shows its
         // args (e.g. the bash command).
-        d.parts.get_mut("m0").unwrap()[0] = atrain_core::listing::PartRow {
+        d.parts.get_mut(&crate::tui::detail::message_key("s0", "m0")).unwrap()[0] = atrain_core::listing::PartRow {
             id: "p0".into(),
             message_id: "m0".into(),
+            session_id: "s0".into(),
             seq: 0,
             kind: "text".into(),
             tool_call_id: Some("call_1".into()),
@@ -2589,10 +2605,11 @@ mod tests {
             chunked: false,
         };
         d.tool_calls.insert(
-            "call_1".into(),
+            crate::tui::detail::tool_call_key("s0", "call_1"),
             atrain_core::listing::PartRow {
                 id: "call-part".into(),
                 message_id: "m-1".into(),
+                session_id: "s0".into(),
                 seq: 0,
                 kind: "tool_call".into(),
                 tool_call_id: Some("call_1".into()),

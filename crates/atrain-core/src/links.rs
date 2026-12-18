@@ -8,7 +8,7 @@
 //! - `messages.jsonl`: one line per mentioning message,
 //!   `{message_id, session_id, ts, mentions: [{token, form, sha, kind}]}`
 //! - `commits.jsonl`: the reverse map,
-//!   `{sha, subject, date, parents, committer, messages: [message_id, …]}` —
+//!   `{sha, subject, date, parents, committer, messages: [{session_id, message_id}, …]}` —
 //!   `date` is the ISO-8601 commit date and `parents` the parent shas, both
 //!   stamped from one `git log --all` pass so viewers can order history (and
 //!   show lineage) without a git round-trip; `committer` is the 8-char hash
@@ -57,6 +57,14 @@ pub struct MessageMentions {
     pub session_id: Option<String>,
     pub ts: Option<i64>,
     pub mentions: Vec<Mention>,
+}
+
+/// A message reference used in links is always session scoped.
+pub type MessageRef = (String, String); // (session_id, message_id)
+
+/// Internal map key for a session-scoped message identity.
+pub fn message_key(session_id: &str, message_id: &str) -> String {
+    format!("{session_id}\0{message_id}")
 }
 
 /// Sorted commit shas the map resolves against (doc rev 3, step 1).
@@ -178,11 +186,11 @@ fn resolve_tokens(tokens: Vec<RawToken>, vocab: &CommitVocab) -> Vec<(Mention, u
 }
 
 /// Scan every sealed shard under `<repo>/atrain/shards` for validated commit
-/// mentions, aggregated per message id (deterministic order).
+/// mentions, aggregated per (session id, message id) (deterministic order).
 pub fn scan_shards(repo: &Path, vocab: &CommitVocab) -> Result<Vec<MessageMentions>> {
     let run = Regex::new(RUN_RE).expect("valid run regex");
-    // message_id -> (session_id, ts) from message records; parts follow messages.
-    let mut messages: BTreeMap<String, (Option<String>, Option<i64>)> = BTreeMap::new();
+    // (session_id, message_id) -> timestamp from message records; parts follow.
+    let mut messages: BTreeMap<MessageRef, Option<i64>> = BTreeMap::new();
     let mut mentions: PendingMentions = BTreeMap::new();
 
     let shards = repo.join("atrain").join("shards");
@@ -238,20 +246,17 @@ pub fn scan_shards(repo: &Path, vocab: &CommitVocab) -> Result<Vec<MessageMentio
                             .get("session_id")
                             .and_then(Value::as_str)
                             .map(str::to_string);
+                        let Some(session_id) = session_id else {
+                            continue;
+                        };
+                        let key = (session_id.clone(), message_id.to_string());
                         let resolved = resolve_tokens(extract_tokens(text, &run), vocab);
                         if resolved.is_empty() {
                             continue;
                         }
-                        let (msg_session, ts) = messages
-                            .get(message_id)
-                            .cloned()
-                            .unwrap_or((session_id.clone(), None));
-                        let entry = mentions.entry(message_id.to_string()).or_insert((
-                            msg_session.or(session_id),
-                            ts,
-                            Vec::new(),
-                        ));
-                        entry.2.extend(resolved);
+                        let ts = messages.get(&key).copied().flatten();
+                        let entry = mentions.entry(key).or_insert((ts, Vec::new()));
+                        entry.1.extend(resolved);
                     }
                     None => {
                         // Not a part; look for message records carrying ts.
@@ -259,15 +264,12 @@ pub fn scan_shards(repo: &Path, vocab: &CommitVocab) -> Result<Vec<MessageMentio
                             && rec.get("role").is_some()
                             && let Some(id) = rec.get("id").and_then(Value::as_str)
                         {
-                            messages.insert(
-                                id.to_string(),
-                                (
-                                    rec.get("session_id")
-                                        .and_then(Value::as_str)
-                                        .map(str::to_string),
+                            if let Some(session_id) = rec.get("session_id").and_then(Value::as_str) {
+                                messages.insert(
+                                    (session_id.to_string(), id.to_string()),
                                     rec.get("timestamp").and_then(Value::as_i64),
-                                ),
-                            );
+                                );
+                            }
                         }
                     }
                 }
@@ -276,11 +278,11 @@ pub fn scan_shards(repo: &Path, vocab: &CommitVocab) -> Result<Vec<MessageMentio
     }
 
     let mut out: Vec<MessageMentions> = Vec::new();
-    for (message_id, (session_id, ts, mut resolved)) in mentions {
+    for ((session_id, message_id), (ts, mut resolved)) in mentions {
         resolved.sort_by_key(|(_, start)| *start);
         out.push(MessageMentions {
             message_id,
-            session_id,
+            session_id: Some(session_id),
             ts,
             mentions: resolved.into_iter().map(|(m, _)| m).collect(),
         });
@@ -288,8 +290,8 @@ pub fn scan_shards(repo: &Path, vocab: &CommitVocab) -> Result<Vec<MessageMentio
     Ok(out)
 }
 
-/// message_id -> (session_id, ts, resolved mentions with positions).
-type PendingMentions = BTreeMap<String, (Option<String>, Option<i64>, Vec<(Mention, usize)>)>;
+/// (session_id, message_id) -> (timestamp, resolved mentions with positions).
+type PendingMentions = BTreeMap<MessageRef, (Option<i64>, Vec<(Mention, usize)>)>;
 
 /// What a links run produced.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -356,15 +358,15 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
     }
     std::fs::write(out_dir.join("messages.jsonl"), forward)?;
 
-    // Reverse map: sha -> sorted message ids.
-    let mut reverse: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // Reverse map: sha -> sorted session-scoped message refs.
+    let mut reverse: BTreeMap<String, Vec<MessageRef>> = BTreeMap::new();
     for m in &messages {
         for x in &m.mentions {
             if let Some(sha) = &x.sha {
                 reverse
                     .entry(sha.clone())
                     .or_default()
-                    .push(m.message_id.clone());
+                    .push((m.session_id.clone().unwrap_or_default(), m.message_id.clone()));
             }
         }
     }
@@ -373,9 +375,9 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
     // download gives viewers (and the web graph) a glanceable, orderable
     // history without a git round-trip. Rows sort newest-commit-date first.
     let meta = commit_meta(repo);
-    /// One commits.jsonl row: (sha, message ids, subject, date, parents,
+    /// One commits.jsonl row: (sha, session-scoped message refs, subject, date, parents,
     /// committer hash).
-    type CommitRow = (String, Vec<String>, String, String, Vec<String>, String);
+    type CommitRow = (String, Vec<MessageRef>, String, String, Vec<String>, String);
     let mut rows: Vec<CommitRow> = reverse
         .into_iter()
         .map(|(sha, mut ids)| {
@@ -401,7 +403,10 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
             "date": date,
             "parents": parents,
             "committer": committer,
-            "messages": ids,
+            "messages": ids.into_iter().map(|(session_id, message_id)| json!({
+                "session_id": session_id,
+                "message_id": message_id,
+            })).collect::<Vec<_>>(),
         });
         reverse_text.push_str(&serde_json::to_string(&line)?);
         reverse_text.push('\n');
@@ -417,11 +422,12 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
 }
 
 /// Loaded mention maps for UI consumers: forward (message -> mentions),
-/// reverse (commit -> message ids), plus commit subjects from git.
+/// reverse (commit -> session-scoped message refs), plus commit subjects.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LinksData {
+    /// Keyed by [`message_key`] so a bare message ID cannot alias another session.
     pub by_message: BTreeMap<String, Vec<Mention>>,
-    pub by_commit: BTreeMap<String, Vec<String>>,
+    pub by_commit: BTreeMap<String, Vec<MessageRef>>,
     /// Commit sha -> subject line (one `git log` pass; empty off-git).
     pub subjects: BTreeMap<String, String>,
 }
@@ -547,6 +553,7 @@ pub fn commit_meta(repo: &Path) -> BTreeMap<String, CommitMeta> {
 /// are skipped: the maps are generated artifacts, never hard state.
 pub fn load(repo: &Path) -> LinksData {
     let mut data = LinksData::default();
+    let mut legacy_sessions: BTreeMap<String, Option<String>> = BTreeMap::new();
     let links_dir = repo.join("atrain").join("links");
     if let Ok(text) = std::fs::read_to_string(links_dir.join("messages.jsonl")) {
         for line in text.lines() {
@@ -559,6 +566,15 @@ pub fn load(repo: &Path) -> LinksData {
             let Some(message_id) = v.get("message_id").and_then(Value::as_str) else {
                 continue;
             };
+            let session_id = v.get("session_id").and_then(Value::as_str).unwrap_or("");
+            legacy_sessions
+                .entry(message_id.to_string())
+                .and_modify(|old| {
+                    if old.as_deref() != Some(session_id) {
+                        *old = None;
+                    }
+                })
+                .or_insert_with(|| Some(session_id.to_string()));
             // Owned strings first: Mention's form/kind are `&'static str`.
             #[derive(serde::Deserialize)]
             struct RawMention {
@@ -583,7 +599,7 @@ pub fn load(repo: &Path) -> LinksData {
                 })
                 .unwrap_or_default();
             if !mentions.is_empty() {
-                data.by_message.insert(message_id.to_string(), mentions);
+                data.by_message.insert(message_key(session_id, message_id), mentions);
             }
         }
     }
@@ -599,13 +615,21 @@ pub fn load(repo: &Path) -> LinksData {
             let Some(sha) = v.get("sha").and_then(Value::as_str) else {
                 continue;
             };
-            let ids: Vec<String> = v
+            let ids: Vec<MessageRef> = v
                 .get("messages")
                 .and_then(Value::as_array)
                 .map(|arr| {
                     arr.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_string)
+                        .filter_map(|v| {
+                            if let Some(message_id) = v.as_str() {
+                                let session_id = legacy_sessions.get(message_id)?.as_ref()?;
+                                return Some((session_id.clone(), message_id.to_string()));
+                            }
+                            Some((
+                                v.get("session_id")?.as_str()?.to_string(),
+                                v.get("message_id")?.as_str()?.to_string(),
+                            ))
+                        })
                         .collect()
                 })
                 .unwrap_or_default();
@@ -654,11 +678,13 @@ CREATE TABLE IF NOT EXISTS link_commits (
   messages TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS link_messages (
-  id TEXT PRIMARY KEY,
   session TEXT NOT NULL DEFAULT '',
-  ts INTEGER
+  id TEXT NOT NULL,
+  ts INTEGER,
+  PRIMARY KEY (session, id)
 );
 CREATE TABLE IF NOT EXISTS link_mentions (
+  session TEXT NOT NULL DEFAULT '',
   message_id TEXT NOT NULL,
   commit_sha TEXT,
   token TEXT NOT NULL DEFAULT '',
@@ -666,7 +692,7 @@ CREATE TABLE IF NOT EXISTS link_mentions (
   kind TEXT NOT NULL DEFAULT 'text'
 );
 CREATE INDEX IF NOT EXISTS link_mentions_sha ON link_mentions(commit_sha);
-CREATE INDEX IF NOT EXISTS link_mentions_msg ON link_mentions(message_id);
+CREATE INDEX IF NOT EXISTS link_mentions_msg ON link_mentions(session, message_id);
 ";
 
 fn sql_err(context: &str, e: rusqlite::Error) -> Error {
@@ -745,8 +771,8 @@ pub fn rebuild_query_links(repo: &Path) -> Result<(usize, usize)> {
                 let kind = m.get("kind").and_then(Value::as_str).unwrap_or("text");
                 let sha = m.get("sha").and_then(Value::as_str);
                 conn.execute(
-                    "INSERT INTO link_mentions (message_id, commit_sha, token, form, kind) VALUES (?1, ?2, ?3, ?4, ?5)",
-                    rusqlite::params![id, sha, token, form, kind],
+                    "INSERT INTO link_mentions (session, message_id, commit_sha, token, form, kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    rusqlite::params![session, id, sha, token, form, kind],
                 )
                 .map_err(|e| sql_err("insert mention", e))?;
             }
@@ -772,6 +798,21 @@ pub fn load_query_links(repo: &Path) -> Result<Option<LinksData>> {
         return Ok(None);
     }
     let mut data = LinksData::default();
+    let mut legacy_sessions: BTreeMap<String, Option<String>> = BTreeMap::new();
+    if let Ok(mut st) = conn.prepare("SELECT id, session FROM link_messages")
+        && let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+    {
+        for (id, session) in rows.filter_map(|r| r.ok()) {
+            legacy_sessions
+                .entry(id)
+                .and_modify(|old| {
+                    if old.as_deref() != Some(session.as_str()) {
+                        *old = None;
+                    }
+                })
+                .or_insert_with(|| Some(session));
+        }
+    }
     {
         let mut st = conn
             .prepare("SELECT sha, subject FROM link_commits ORDER BY sha")
@@ -791,7 +832,17 @@ pub fn load_query_links(repo: &Path) -> Result<Option<LinksData>> {
             .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
             .map_err(|e| sql_err("by_commit", e))?;
         for (sha, raw) in rows.filter_map(|r| r.ok()) {
-            let ids: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
+            let ids: Vec<MessageRef> = serde_json::from_str::<Vec<Value>>(&raw)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|v| {
+                    if let Some(id) = v.as_str() {
+                        let session = legacy_sessions.get(id)?.as_ref()?;
+                        return Some((session.clone(), id.to_string()));
+                    }
+                    Some((v.get("session_id")?.as_str()?.to_string(), v.get("message_id")?.as_str()?.to_string()))
+                })
+                .collect();
             if !ids.is_empty() {
                 data.by_commit.insert(sha, ids);
             }
@@ -800,7 +851,7 @@ pub fn load_query_links(repo: &Path) -> Result<Option<LinksData>> {
     {
         let mut st = conn
             .prepare(
-                "SELECT message_id, token, form, kind, commit_sha FROM link_mentions ORDER BY message_id, token",
+                "SELECT session, message_id, token, form, kind, commit_sha FROM link_mentions ORDER BY session, message_id, token",
             )
             .map_err(|e| sql_err("by_message", e))?;
         let rows = st
@@ -810,13 +861,14 @@ pub fn load_query_links(repo: &Path) -> Result<Option<LinksData>> {
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
-                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, Option<String>>(5)?,
                 ))
             })
             .map_err(|e| sql_err("by_message", e))?;
-        for (mid, token, form, kind, sha) in rows.filter_map(|r| r.ok()) {
+        for (session, mid, token, form, kind, sha) in rows.filter_map(|r| r.ok()) {
             data.by_message
-                .entry(mid)
+                .entry(message_key(&session, &mid))
                 .or_insert_with(Vec::new)
                 .push(Mention {
                     token,
@@ -954,10 +1006,10 @@ mod tests {
         .unwrap();
         let data = load(dir.path());
         assert_eq!(data.by_message.len(), 1);
-        assert_eq!(data.by_message["m-1"][0].token, "ff107c0");
+        assert_eq!(data.by_message[&message_key("s-1", "m-1")][0].token, "ff107c0");
         assert_eq!(
             data.by_commit["ff107c069e2626625678428533acaa43b0783a31"],
-            vec!["m-1".to_string()]
+            vec![("s-1".to_string(), "m-1".to_string())]
         );
         // Missing files yield empty maps, not an error.
         assert_eq!(

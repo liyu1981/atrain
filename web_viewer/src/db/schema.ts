@@ -1,7 +1,7 @@
 // Query DB schema. Authoritative source: crates/atrain-core/src/query.rs
-// (QUERY_SCHEMA_VERSION = 2). The golden tests in tests/ projection.test.ts and
+// (QUERY_SCHEMA_VERSION = 3). The golden tests in tests/ projection.test.ts and
 // crates/atrain-wasm compare this schema + projection against the CLI.
-export const QUERY_SCHEMA_VERSION = 2;
+export const QUERY_SCHEMA_VERSION = 3;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS query_meta (
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS session_events (
 );
 CREATE INDEX IF NOT EXISTS idx_events_session ON session_events(session_id, seq);
 CREATE TABLE IF NOT EXISTS messages (
-    id              TEXT PRIMARY KEY,
+    id              TEXT NOT NULL,
     session_id      TEXT NOT NULL,
     external_id     TEXT,
     seq             INTEGER NOT NULL,
@@ -79,11 +79,12 @@ CREATE TABLE IF NOT EXISTS messages (
     total_tokens       INTEGER,
     cost_usd        TEXT,
     response_id     TEXT,
-    metadata_json   TEXT
+    metadata_json   TEXT,
+    PRIMARY KEY (session_id, id)
 );
-CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, seq);
+CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, seq, id);
 CREATE TABLE IF NOT EXISTS parts (
-    id             TEXT PRIMARY KEY,
+    id             TEXT NOT NULL,
     message_id     TEXT NOT NULL,
     session_id     TEXT NOT NULL,
     seq            INTEGER NOT NULL,
@@ -95,9 +96,10 @@ CREATE TABLE IF NOT EXISTS parts (
     tool_args_json TEXT,
     is_error       INTEGER,
     duration_ms    INTEGER,
-    metadata_json  TEXT
+    metadata_json  TEXT,
+    PRIMARY KEY (session_id, id)
 );
-CREATE INDEX IF NOT EXISTS idx_parts_message ON parts(message_id, seq);
+CREATE INDEX IF NOT EXISTS idx_parts_message ON parts(session_id, message_id, seq);
 CREATE INDEX IF NOT EXISTS idx_parts_session ON parts(session_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS parts_fts USING fts5(
     part_id UNINDEXED,

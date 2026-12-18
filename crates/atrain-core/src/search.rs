@@ -131,8 +131,8 @@ pub fn search(conn: &Connection, req: &SearchRequest) -> Result<Vec<SearchHit>> 
                 snippet(parts_fts, 3, '[', ']', '…', 16) AS snip,
                 bm25(parts_fts) AS rank
          FROM parts_fts f
-         JOIN parts p ON p.id = f.part_id
-         LEFT JOIN messages m ON m.id = p.message_id
+         JOIN parts p ON p.id = f.part_id AND p.session_id = f.session_id
+         LEFT JOIN messages m ON m.id = p.message_id AND m.session_id = p.session_id
          LEFT JOIN sessions s ON s.id = f.session_id
          WHERE parts_fts MATCH ?1",
     );
@@ -238,8 +238,8 @@ pub fn count_matches(conn: &Connection, req: &SearchRequest) -> Result<u64> {
     }
     check_schema(conn)?;
     let mut sql = String::from(
-        "SELECT COUNT(*) FROM parts_fts f JOIN parts p ON p.id = f.part_id
-         LEFT JOIN messages m ON m.id = p.message_id
+        "SELECT COUNT(*) FROM parts_fts f JOIN parts p ON p.id = f.part_id AND p.session_id = f.session_id
+         LEFT JOIN messages m ON m.id = p.message_id AND m.session_id = p.session_id
          LEFT JOIN sessions s ON s.id = f.session_id
          WHERE parts_fts MATCH ?1",
     );
@@ -362,11 +362,11 @@ pub fn search_staged(store: &StagingStore, req: &SearchRequest) -> Result<Vec<Se
             continue;
         }
         // Role and timestamp come from the owning message.
-        let mut messages: std::collections::HashMap<&str, &MessageRecord> =
+        let mut messages: std::collections::HashMap<(&str, &str), &MessageRecord> =
             std::collections::HashMap::new();
         for r in &frag.records {
             if let Record::Message(m) = r {
-                messages.insert(m.id.as_str(), m);
+                messages.insert((m.session_id.as_str(), m.id.as_str()), m);
             }
         }
         for r in &frag.records {
@@ -385,7 +385,9 @@ pub fn search_staged(store: &StagingStore, req: &SearchRequest) -> Result<Vec<Se
             {
                 continue;
             }
-            let msg = messages.get(p.message_id.as_str()).copied();
+            let msg = messages
+                .get(&(p.session_id.as_str(), p.message_id.as_str()))
+                .copied();
             if req
                 .role
                 .as_deref()

@@ -357,8 +357,8 @@ export async function searchParts(
                 snippet(parts_fts, 3, '[', ']', '…', 16) AS snippet,
                 bm25(parts_fts) AS rank
          FROM parts_fts f
-         JOIN parts p ON p.id = f.part_id
-         LEFT JOIN messages m ON m.id = p.message_id
+         JOIN parts p ON p.id = f.part_id AND p.session_id = f.session_id
+         LEFT JOIN messages m ON m.id = p.message_id AND m.session_id = p.session_id
          LEFT JOIN sessions s ON s.id = f.session_id
          WHERE ${where}
          ORDER BY rank LIMIT ? OFFSET ?`;

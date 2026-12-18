@@ -11,6 +11,7 @@ import { authorLabel, parseAuthors } from '~/app/authors';
 import { Picker } from '~/components/Picker';
 import { HighlightSnippet } from '~/components/HighlightSnippet';
 import { ErrorPanel } from '~/components/States';
+import { linkMessageKey } from '~/app/linksGraph';
 
 const PAGE_SIZE = 25;
 
@@ -36,7 +37,7 @@ export function SearchView() {
     const order = sessionMsgOrder.get(hit.session_id) ?? [];
     const start = Math.max(order.indexOf(mid), 0);
     for (let i = start; i < Math.min(start + 50, order.length); i += 1) {
-      const shas = (graph.messageIndex.get(order[i])?.mentions ?? [])
+      const shas = (graph.messageIndex.get(linkMessageKey(hit.session_id, order[i]))?.mentions ?? [])
         .map((mm) => mm.sha)
         .filter((x): x is string => Boolean(x));
       if (shas.length > 0) return shas;

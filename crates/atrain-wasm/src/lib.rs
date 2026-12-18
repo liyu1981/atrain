@@ -163,9 +163,9 @@ mod tests {
             "SELECT shard_id, record_codec, logical_sha256, file_sha256, bytes, record_count, session_count, session_first_started_at, session_last_started_at, created_at FROM shards ORDER BY shard_id",
             "SELECT id, source_kind, project_id, external_id, parent_session_id, root_session_id, title, cwd, agent, model_provider, model_id, started_at, ended_at, tokens_json, cost_usd, raw_path, raw_hash, record_count, message_count, session_hash FROM sessions ORDER BY id",
             "SELECT id, session_id, seq, type, timestamp, data_json FROM session_events ORDER BY id",
-            "SELECT id, session_id, external_id, seq, parent_id, role, timestamp, model_provider, model_id, stop_reason, duration_ms, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, total_tokens, cost_usd, response_id, metadata_json FROM messages ORDER BY id",
-            "SELECT id, message_id, session_id, seq, kind, text, media_id, tool_call_id, tool_name, tool_args_json, is_error, duration_ms, metadata_json FROM parts ORDER BY id",
-            "SELECT part_id, session_id, tool_name, text FROM parts_fts ORDER BY part_id",
+            "SELECT id, session_id, external_id, seq, parent_id, role, timestamp, model_provider, model_id, stop_reason, duration_ms, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, total_tokens, cost_usd, response_id, metadata_json FROM messages ORDER BY session_id, id",
+            "SELECT id, message_id, session_id, seq, kind, text, media_id, tool_call_id, tool_name, tool_args_json, is_error, duration_ms, metadata_json FROM parts ORDER BY session_id, id",
+            "SELECT part_id, session_id, tool_name, text FROM parts_fts ORDER BY session_id, part_id",
         ];
         for q in queries {
             let mut stmt = conn.prepare(q).unwrap();
@@ -233,8 +233,8 @@ mod tests {
             "CREATE TABLE shards (shard_id TEXT PRIMARY KEY, path TEXT NOT NULL, record_codec TEXT NOT NULL, logical_sha256 TEXT NOT NULL, file_sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, uncompressed_bytes INTEGER NOT NULL, record_count INTEGER NOT NULL, session_count INTEGER NOT NULL, session_first_started_at INTEGER NOT NULL, session_last_started_at INTEGER NOT NULL, created_at INTEGER NOT NULL, applied_at INTEGER NOT NULL);
              CREATE TABLE sessions (id TEXT PRIMARY KEY, shard_id TEXT NOT NULL, source_kind TEXT NOT NULL, project_id TEXT, external_id TEXT, parent_session_id TEXT, root_session_id TEXT, title TEXT, cwd TEXT, agent TEXT, model_provider TEXT, model_id TEXT, started_at INTEGER NOT NULL, ended_at INTEGER, tokens_json TEXT, cost_usd TEXT, raw_path TEXT, raw_hash TEXT, record_count INTEGER NOT NULL, message_count INTEGER NOT NULL, session_hash TEXT NOT NULL, imported_at INTEGER NOT NULL, metadata_json TEXT);
              CREATE TABLE session_events (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, seq INTEGER NOT NULL, type TEXT NOT NULL, timestamp INTEGER NOT NULL, data_json TEXT NOT NULL);
-             CREATE TABLE messages (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, external_id TEXT, seq INTEGER NOT NULL, parent_id TEXT, role TEXT NOT NULL, timestamp INTEGER NOT NULL, model_provider TEXT, model_id TEXT, stop_reason TEXT, duration_ms INTEGER, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER, total_tokens INTEGER, cost_usd TEXT, response_id TEXT, metadata_json TEXT);
-             CREATE TABLE parts (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, session_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT, media_id TEXT, tool_call_id TEXT, tool_name TEXT, tool_args_json TEXT, is_error INTEGER, duration_ms INTEGER, metadata_json TEXT);
+             CREATE TABLE messages (id TEXT NOT NULL, session_id TEXT NOT NULL, external_id TEXT, seq INTEGER NOT NULL, parent_id TEXT, role TEXT NOT NULL, timestamp INTEGER NOT NULL, model_provider TEXT, model_id TEXT, stop_reason TEXT, duration_ms INTEGER, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER, total_tokens INTEGER, cost_usd TEXT, response_id TEXT, metadata_json TEXT, PRIMARY KEY (session_id, id));
+             CREATE TABLE parts (id TEXT NOT NULL, message_id TEXT NOT NULL, session_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT, media_id TEXT, tool_call_id TEXT, tool_name TEXT, tool_args_json TEXT, is_error INTEGER, duration_ms INTEGER, metadata_json TEXT, PRIMARY KEY (session_id, id));
              CREATE VIRTUAL TABLE parts_fts USING fts5(part_id UNINDEXED, session_id UNINDEXED, tool_name, text);",
         )
         .unwrap();

@@ -171,7 +171,7 @@ export function CommitsView() {
     const commits = base.filter((c) => selected.has(c.sha));
     const keepMsgs = new Set<string>();
     for (const c of commits) for (const id of c.messages) keepMsgs.add(id);
-    const messages = graph.messages.filter((m) => keepMsgs.has(m.id));
+    const messages = graph.messages.filter((m) => keepMsgs.has(m.key));
     const sessIds = new Set(messages.map((m) => m.session).filter((s): s is string => !!s));
     const sessions = graph.sessions.filter((s) => sessIds.has(s.id));
     return { commits, messages, sessions };
@@ -188,7 +188,7 @@ export function CommitsView() {
     return map;
   }, [graph.edges]);
   const messageIdx = useMemo(
-    () => new Map(view.messages.map((m, i) => [m.id, i] as const)),
+    () => new Map(view.messages.map((m, i) => [m.key, i] as const)),
     [view.messages],
   );
   const sessionIdx = useMemo(
@@ -653,17 +653,17 @@ export function CommitsView() {
           >
             {/* commit → message ribbons */}
             {view.messages.map((m, i) => {
-              const ci = commitIdx.get(msgCommit.get(m.id) ?? '');
+              const ci = commitIdx.get(msgCommit.get(m.key) ?? '');
               if (ci === undefined) return null;
               const session = m.session ? view.sessions[sessionIdx.get(m.session) ?? -1] : null;
               const on = highlighted({
-                commit: msgCommit.get(m.id) ?? '',
-                message: m.id,
+                commit: msgCommit.get(m.key) ?? '',
+                message: m.key,
                 session: m.session,
               });
               return (
                 <path
-                  key={`c-${m.id}`}
+                  key={`c-${m.key}`}
                   d={ribbon(X1 + 6, commitY(ci), X2 - 5, messageY(i))}
                   fill="none"
                   style={{ stroke: 'var(--atrain-ribbon)' }}
@@ -679,13 +679,13 @@ export function CommitsView() {
               const session = view.sessions[si];
               const on =
                 active?.kind === 'message'
-                  ? active.id === m.id
+                  ? active.id === m.key
                   : active?.kind === 'session'
                     ? active.id === m.session
                     : false;
               return (
                 <path
-                  key={`s-${m.id}`}
+                  key={`s-${m.key}`}
                   d={ribbon(X2 + 5, messageY(i), X3 - 6, sessionY(si))}
                   fill="none"
                   style={{ stroke: 'var(--atrain-ribbon)' }}
@@ -737,19 +737,19 @@ export function CommitsView() {
             {/* messages column */}
             {view.messages.map((m, i) => {
               const session = m.session ? view.sessions[sessionIdx.get(m.session) ?? -1] : null;
-              const on = active?.kind === 'message' ? active.id === m.id : false;
+              const on = active?.kind === 'message' ? active.id === m.key : false;
               return (
                 <circle
-                  key={m.id}
+                  key={m.key}
                   cx={X2}
                   cy={messageY(i)}
                   r={on ? 5 : 3.5}
                   fill={MESSAGE_COLOR}
                   fillOpacity={active && !on ? 0.25 : 0.9}
                   className="cursor-pointer"
-                  onMouseEnter={() => setHover({ kind: 'message', id: m.id })}
+                  onMouseEnter={() => setHover({ kind: 'message', id: m.key })}
                   onMouseLeave={() => setHover(null)}
-                  onClick={() => onNodeClick({ kind: 'message', id: m.id })}
+                  onClick={() => onNodeClick({ kind: 'message', id: m.key })}
                 />
               );
             })}
