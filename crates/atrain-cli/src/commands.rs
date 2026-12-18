@@ -3,6 +3,7 @@
 //! Human output goes to stdout/stderr; `--json` output is assembled by
 //! `main.rs` from the returned `serde_json::Value` data.
 
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -82,7 +83,7 @@ pub fn init(repo_arg: Option<&Path>, git_lfs: bool, quiet: bool, json_mode: bool
 
     let (author_name, author_email) = if !git_name.is_empty() && !git_email.is_empty() {
         (git_name, git_email)
-    } else if quiet || json_mode {
+    } else if quiet || json_mode || !std::io::stdin().is_terminal() {
         // Non-interactive: use defaults.
         (
             if git_name.is_empty() {

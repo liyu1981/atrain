@@ -55,21 +55,22 @@ jobs:
           WORK=$(mktemp -d)
           REMOTE="$WORK/remote.git"
           REPO="$WORK/repo"
+          ATRAIN="$GITHUB_WORKSPACE/target/release/atrain"
           git init --bare "$REMOTE"
           git init "$REPO"
           cd "$REPO"
           git config user.email ci@atrain.local
           git config user.name "atrain CI"
           printf 'manifest_version = 1\n[sources.pi]\nenabled = false\n[sources.pig]\nenabled = false\n[sources.opencode]\nenabled = false\n' > atrain.toml
-          ../target/release/atrain init --quiet
-          ../target/release/atrain stage-synthetics --sessions 3
+          "$ATRAIN" init --quiet
+          "$ATRAIN" stage-synthetics --sessions 3
           echo "--- seal + commit ---"
-          ../target/release/atrain seal --json
-          ../target/release/atrain commit -m "ci: seal synthetic sessions" --json
+          "$ATRAIN" seal --json
+          "$ATRAIN" commit -m "ci: seal synthetic sessions" --json
           echo "--- push to local remote (plain git) ---"
           git remote add origin "$REMOTE"
           git push origin HEAD
           echo "--- second commit is a no-op (nothing pending) ---"
-          ../target/release/atrain commit -m "ci: noop" --json
+          "$ATRAIN" commit -m "ci: noop" --json
           echo "--- remote received the commit ---"
           (cd "$REMOTE" && git log --oneline)
