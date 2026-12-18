@@ -22,7 +22,7 @@ import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
 import { formatBytes, shortId } from '~/utils/format';
 import type { DownloadRow } from '~/sync/sync';
-import { SegmentedControl } from 'glisse';
+import { Dialog, SegmentedControl } from 'glisse';
 import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
 import { CommitsView } from '~/app/views/CommitsView';
@@ -46,6 +46,7 @@ function ArchiveRoute() {
   const setHomeNotice = useSetAtom(homeNoticeAtom);
   const [evictError, setEvictError] = useState<string | null>(null);
   const [evicting, setEvicting] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [epoch, setEpoch] = useState(0);
 
   const parsed = useMemo(() => (sp.repo ? parseRepoInput(sp.repo) : null), [sp.repo]);
@@ -233,13 +234,28 @@ function ArchiveRoute() {
   };
 
   useEffect(() => {
+    const openSearch = (event: Event) => {
+      const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
+      if (detail?.sessionId) {
+        navigate({
+          to: '/r',
+          search: (prev) => ({ ...prev, session: detail.sessionId, q: '', source: '', role: '', kind: '', page: 0 }),
+        });
+      }
+      setSearchOpen(true);
+    };
+    window.addEventListener('atrain:open-search', openSearch);
+    return () => window.removeEventListener('atrain:open-search', openSearch);
+  }, [navigate]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '1') goTab('stats');
       if (e.key === '2') goTab('sessions');
-      if (e.key === '3') goTab('search');
+      if (e.key === '3') setSearchOpen(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -338,6 +354,18 @@ function ArchiveRoute() {
               <Button
                 size="sm"
                 variant="glass"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search archive"
+                title="Search archive"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                  <circle cx="7" cy="7" r="4.5" />
+                  <path d="m10.5 10.5 3 3" />
+                </svg>
+              </Button>
+              <Button
+                size="sm"
+                variant="glass"
                 onClick={() => value.resync()}
                 loading={syncing}
                 disabled={!online}
@@ -408,19 +436,40 @@ function ArchiveRoute() {
               { value: 'stats', label: 'Stats' },
               { value: 'sessions', label: 'Sessions' },
               { value: 'commits', label: 'Commits' },
-              { value: 'search', label: 'Search' },
             ]}
           />
           {tab === 'sessions' ? (
             <SessionViewer />
           ) : tab === 'commits' ? (
             <CommitsView />
-          ) : tab === 'search' ? (
-            <SearchView />
           ) : (
             <StatsView />
           )}
         </Panel>
+        <Dialog
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          title={
+            <div className="flex items-center justify-between gap-3 pt-0 pb-2">
+              <span>Search</span>
+              <Button
+                size="sm"
+                variant="glass"
+                onClick={() => setSearchOpen(false)}
+                aria-label="Close search dialog"
+                title="Close"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                  <path d="m4 4 8 8M12 4l-8 8" />
+                </svg>
+              </Button>
+            </div>
+          }
+          style={{ '--lg-dialog-width': '1100px' } as React.CSSProperties}
+          className="atrain-search-dialog"
+        >
+          {searchOpen ? <SearchView /> : null}
+        </Dialog>
       </div>
     </ArchiveContext.Provider>
   );

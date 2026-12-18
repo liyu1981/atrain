@@ -321,6 +321,19 @@ mark {
   color: var(--atrain-muted);
 }
 
+.atrain-search-dialog .lg-dialog-card {
+  height: min(90vh, 900px);
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+}
+
+@supports (height: 100dvh) {
+  .atrain-search-dialog .lg-dialog-card {
+    height: min(90dvh, 900px);
+    max-height: calc(100dvh - 32px);
+  }
+}
+
 /* Pickers stay readable over the glassy backdrop: an opaque trigger fill
    (no frost) and an opaque dropdown, instead of the translucent glass
    field. Same specificity as `.lg-glass`, and app.css loads after the

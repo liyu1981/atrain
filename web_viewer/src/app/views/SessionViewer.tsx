@@ -241,12 +241,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
         </div>
         <button
           type="button"
-          onClick={() =>
-            navigate({
-              to: '/r',
-              search: (prev) => ({ ...prev, tab: 'search', q: '', source: '', role: '', kind: '', page: 0 }),
-            })
-          }
+          onClick={() => window.dispatchEvent(new CustomEvent('atrain:open-search', { detail: { sessionId: session.id } }))}
           className="shrink-0 text-xs underline"
         >
           Search archive

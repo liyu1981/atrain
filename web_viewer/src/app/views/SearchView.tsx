@@ -1,4 +1,4 @@
-// Search tab of the /r viewer: FTS5 over message parts.
+// Search dialog of the /r viewer: FTS5 over message parts.
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useDbQuery, useLinksGraph } from '~/app/hooks';
@@ -90,8 +90,8 @@ export function SearchView() {
   const rows = hits.data ?? [];
 
   return (
-    <div className="flex flex-col gap-3">
-      <Panel>
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+      <Panel className="shrink-0">
         <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <div className="min-w-0">
             <SearchField
@@ -202,8 +202,8 @@ export function SearchView() {
           No matches for <code className="atrain-mono">{q}</code>.
         </Panel>
       ) : (
-        <Panel className="p-2">
-          <ul className="flex flex-col gap-2">
+        <Panel className="flex min-h-0 flex-1 flex-col overflow-hidden p-2">
+          <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto">
             {rows.map((h) => {
             const linked = linkedCommitsFor(h);
             return (

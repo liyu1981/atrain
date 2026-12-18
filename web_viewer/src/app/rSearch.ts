@@ -3,7 +3,7 @@
 // commit hash we have cached, not a relative ref like HEAD.
 import type { SessionTab } from '~/app/sessionSearch';
 
-export type ArchiveTab = 'stats' | 'sessions' | 'commits' | 'search';
+export type ArchiveTab = 'stats' | 'sessions' | 'commits';
 
 export interface RSearch {
   /** GitHub repo URL or `owner/repo`. */
@@ -32,13 +32,13 @@ export interface RSearch {
   page?: number;
   /** Right-pane tab of the open session. */
   stab?: SessionTab;
-  // search tab
+  // search dialog
   q?: string;
   role?: string;
   kind?: string;
 }
 
-export const ARCHIVE_TABS: ArchiveTab[] = ['stats', 'sessions', 'commits', 'search'];
+export const ARCHIVE_TABS: ArchiveTab[] = ['stats', 'sessions', 'commits'];
 
 const SESSION_TABS: SessionTab[] = ['messages', 'events', 'meta'];
 
