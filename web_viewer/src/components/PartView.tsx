@@ -24,7 +24,14 @@ const KIND_LABEL: Record<string, string> = {
   other: 'part',
 };
 
-export function PartView({ part }: { part: PartData }) {
+export function PartView({
+  part,
+  onOpenMedia,
+}: {
+  part: PartData;
+  /** When set, the media chip opens the blob in a lightbox. */
+  onOpenMedia?: (mediaId: string) => void;
+}) {
   const isSystemPrompt = part.id.endsWith(':system-prompt');
   const [open, setOpen] = useState(part.kind === 'text' && !isSystemPrompt);
   const label = isSystemPrompt ? 'system prompt' : (KIND_LABEL[part.kind] ?? part.kind);
@@ -60,7 +67,29 @@ export function PartView({ part }: { part: PartData }) {
           <span className="atrain-muted atrain-mono">{formatDuration(0, part.duration_ms)}</span>
         ) : null}
         {part.media_id ? (
-          <span className="atrain-muted atrain-mono">media {part.media_id.slice(0, 12)}…</span>
+          onOpenMedia ? (
+            <span
+              role="button"
+              tabIndex={0}
+              title="Load image from the media pack"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenMedia(part.media_id!);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onOpenMedia(part.media_id!);
+                }
+              }}
+              className="atrain-mono cursor-pointer rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-700 hover:bg-sky-500/30 dark:text-sky-300"
+            >
+              🖼 media {part.media_id.slice(0, 12)}…
+            </span>
+          ) : (
+            <span className="atrain-muted atrain-mono">media {part.media_id.slice(0, 12)}…</span>
+          )
         ) : null}
         {!open && text ? (
           <span className="atrain-muted truncate">{text.replace(/\s+/g, ' ').slice(0, 110)}</span>

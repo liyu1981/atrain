@@ -34,6 +34,28 @@ pub fn file_sha256(compressed: &[u8]) -> String {
     file_hash(compressed)
 }
 
+/// Extract one blob from compressed media pack bytes (`.pack.zst`).
+/// `offset`/`length` are positions within the decompressed pack stream, as
+/// recorded in `media.index.jsonl`; the result must hash to `expected_id`.
+fn read_media_blob_inner(
+    pack: &[u8],
+    offset: u64,
+    length: u64,
+    expected_id: &str,
+) -> std::result::Result<Vec<u8>, String> {
+    atrain_core::media::extract_blob(pack, offset, length, expected_id).map_err(|e| e.to_string())
+}
+
+#[wasm_bindgen]
+pub fn read_media_blob(
+    pack: &[u8],
+    offset: u64,
+    length: u64,
+    expected_id: &str,
+) -> Result<Vec<u8>, JsError> {
+    read_media_blob_inner(pack, offset, length, expected_id).map_err(|m| JsError::new(&m))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,5 +372,33 @@ mod tests {
             archive::write_shard(&repo, "author", &[fragment("s1", 1000, "alpha")]).unwrap();
         let bytes = std::fs::read(repo.root.join(&written[0].path)).unwrap();
         assert_eq!(file_sha256(&bytes), written[0].file_sha256);
+    }
+
+    #[test]
+    fn read_media_blob_roundtrips() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("atrain")).unwrap();
+        std::fs::write(
+            root.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n[project]\nname = \"t\"\n",
+        )
+        .unwrap();
+        let repo = Repo::open(root).unwrap();
+        let data: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
+        let mut writer =
+            atrain_core::media::MediaPackWriter::new(&repo, atrain_core::media::MediaPolicy::Separate)
+                .unwrap();
+        let entry = writer.add_blob("image/png", &data).unwrap().unwrap();
+        writer.finish().unwrap();
+        let pack = std::fs::read(repo.root.join(&entry.pack)).unwrap();
+        assert_eq!(
+            read_media_blob_inner(&pack, entry.offset, entry.length, &entry.id).unwrap(),
+            data
+        );
+        // A wrong expected id must fail blake3 verification.
+        let other = atrain_core::ids::media_id(&[7u8; 10]);
+        let err = read_media_blob_inner(&pack, entry.offset, entry.length, &other).unwrap_err();
+        assert!(err.contains("hashes"), "{err}");
     }
 }

@@ -18,6 +18,7 @@ import { Button, Glass } from '~/components/Glass';
 import { LoadingPanel, ErrorPanel } from '~/components/States';
 import { SessionListPane } from '~/components/SessionList';
 import { PartView, type PartData } from '~/components/PartView';
+import { Lightbox } from '~/components/Lightbox';
 
 export function SessionViewer() {
   const search = useSearch({ from: '/r' });
@@ -126,6 +127,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const [selected, setSelected] = useState(() => messageSelBySession.get(sessionId) ?? 0);
+  const [openMediaId, setOpenMediaId] = useState<string | null>(null);
 
   const q = useDbQuery(`session:${sessionId}`, (db) => getSession(db, sessionId));
   const messages = useMemo(() => q.data?.messages ?? [], [q.data]);
@@ -373,7 +375,11 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   ) : (
                     <div className="flex flex-col gap-2">
                       {message.parts.map((p) => (
-                        <PartView key={p.id} part={p as PartData} />
+                        <PartView
+                          key={p.id}
+                          part={p as PartData}
+                          onOpenMedia={setOpenMediaId}
+                        />
                       ))}
                     </div>
                   )}
@@ -464,6 +470,9 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           </dl>
         </div>
       )}
+      {openMediaId ? (
+        <Lightbox mediaId={openMediaId} onClose={() => setOpenMediaId(null)} />
+      ) : null}
     </Glass>
   );
 }

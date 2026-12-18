@@ -4,6 +4,7 @@ import init, {
   decompress_shard_bytes,
   file_sha256,
   project_shard,
+  read_media_blob,
 } from './pkg/atrain_wasm.js';
 import atrainWasmUrl from './pkg/atrain_wasm_bg.wasm?url';
 
@@ -17,4 +18,4 @@ export function initAtrainWasm(wasmBytes?: BufferSource): Promise<unknown> {
   return ready;
 }
 
-export { decompress_shard_bytes, file_sha256, project_shard };
+export { decompress_shard_bytes, file_sha256, project_shard, read_media_blob };

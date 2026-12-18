@@ -270,6 +270,45 @@ fn read_pack_bytes(path: &Path) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Extract one blob from compressed media pack bytes.
+///
+/// The pack is a zstd frame over the concatenated (uncompressed) blob
+/// stream; `offset`/`length` are positions within that decompressed stream,
+/// exactly as recorded in `media.index.jsonl`. The extracted bytes must hash
+/// (blake3) to `expected_id`.
+pub fn extract_blob(
+    pack_compressed: &[u8],
+    offset: u64,
+    length: u64,
+    expected_id: &str,
+) -> Result<Vec<u8>> {
+    let mut decoder = zstd::Decoder::new(pack_compressed)
+        .map_err(|e| Error::Integrity(format!("corrupt media pack: {e}")))?;
+    let mut pack = Vec::new();
+    decoder
+        .read_to_end(&mut pack)
+        .map_err(|e| Error::Integrity(format!("corrupt media pack: {e}")))?;
+    let start = offset as usize;
+    let end = start
+        .checked_add(length as usize)
+        .filter(|e| *e <= pack.len())
+        .ok_or_else(|| {
+            Error::Integrity(format!(
+                "media entry {expected_id} out of bounds ({start}..{} of {})",
+                start.saturating_add(length as usize),
+                pack.len()
+            ))
+        })?;
+    let bytes = &pack[start..end];
+    let actual = ids::media_id(bytes);
+    if actual != expected_id {
+        return Err(Error::Integrity(format!(
+            "media pack corrupt: blob {expected_id} hashes to {actual}"
+        )));
+    }
+    Ok(bytes.to_vec())
+}
+
 /// Read one blob by id from the repo's media packs.
 ///
 /// Errors with `Error::Integrity` when the pack is missing or corrupt, or
@@ -280,30 +319,11 @@ pub fn read_blob(repo: &Repo, id: &str) -> Result<Vec<u8>> {
         .get(id)
         .ok_or_else(|| Error::Integrity(format!("media id {id} not in index")))?;
     let pack_path = repo.root.join(&entry.pack);
-    let pack = read_pack_bytes(&pack_path)?;
-    let start = entry.offset as usize;
-    let end = start
-        .checked_add(entry.length as usize)
-        .filter(|e| *e <= pack.len())
-        .ok_or_else(|| {
-            Error::Integrity(format!(
-                "media entry {} out of bounds in {} ({}..{} of {})",
-                id,
-                entry.pack,
-                start,
-                entry.length,
-                pack.len()
-            ))
-        })?;
-    let bytes = &pack[start..end];
-    let actual = ids::media_id(bytes);
-    if actual != id {
-        return Err(Error::Integrity(format!(
-            "media pack {} corrupt: blob {} hashes to {actual}",
-            entry.pack, id
-        )));
-    }
-    Ok(bytes.to_vec())
+    let pack = std::fs::read(&pack_path).map_err(|e| {
+        Error::Integrity(format!("missing media pack {}: {e}", pack_path.display()))
+    })?;
+    extract_blob(&pack, entry.offset, entry.length, id)
+        .map_err(|e| Error::Integrity(format!("{}: {e}", entry.pack)))
 }
 
 /// Verify every indexed blob: pack exists, decompresses, and each blob
@@ -516,6 +536,26 @@ mod tests {
             err.to_string().contains("corrupt") || err.to_string().contains("hashes"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn extract_blob_from_pack_bytes() {
+        let (_tmp, repo) = repo_with("separate");
+        let a = blob(1, 100);
+        let b = blob(2, 200);
+        let mut writer = MediaPackWriter::new(&repo, MediaPolicy::Separate).unwrap();
+        let ea = writer.add_blob("image/png", &a).unwrap().unwrap();
+        let eb = writer.add_blob("image/png", &b).unwrap().unwrap();
+        writer.finish().unwrap();
+        let pack = std::fs::read(repo.root.join(&ea.pack)).unwrap();
+        assert_eq!(extract_blob(&pack, ea.offset, ea.length, &ea.id).unwrap(), a);
+        assert_eq!(extract_blob(&pack, eb.offset, eb.length, &eb.id).unwrap(), b);
+        // Wrong id fails the blake3 check.
+        let err = extract_blob(&pack, eb.offset, eb.length, &ea.id).unwrap_err();
+        assert!(err.to_string().contains("hashes"), "{err}");
+        // Out-of-bounds slice is rejected.
+        let err = extract_blob(&pack, 0, u64::MAX, &ea.id).unwrap_err();
+        assert!(err.to_string().contains("out of bounds"), "{err}");
     }
 
     #[test]

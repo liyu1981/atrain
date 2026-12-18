@@ -10,12 +10,15 @@ export type { HostAdapter, RepoRef } from './types';
 export {
   dedupeShardIndex,
   fetchCatalogs,
+  fetchMediaIndex,
   fetchRawText,
   fetchLfsOrRawFile,
   parseJsonl,
   parseLfsPointer,
+  MEDIA_INDEX_PATH,
   type ArchiveCatalogs,
   type LfsPointer,
+  type MediaIndexEntry,
   type ShardIndexEntry,
   type SessionCatalogEntry,
 } from './github';

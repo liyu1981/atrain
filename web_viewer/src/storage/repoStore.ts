@@ -40,6 +40,7 @@ const CATALOGS = {
   sessions: 'sessions.jsonl',
   toml: 'atrain.toml',
   annotations: 'annotations.jsonl',
+  media: 'media.index.jsonl',
 } as const;
 
 export class RepoStore {
@@ -129,6 +130,19 @@ export class RepoStore {
 
   async loadMedia(id: string): Promise<Uint8Array | null> {
     return readBytes(this.mediaDir, id.replace(/[^A-Za-z0-9._-]/g, '_'));
+  }
+
+  /** Cached media pack bytes, keyed by the repo-relative pack path. */
+  private packFileName(packPath: string): string {
+    return packPath.replace(/[^A-Za-z0-9._-]/g, '_');
+  }
+
+  async savePack(packPath: string, bytes: Uint8Array): Promise<void> {
+    await writeBytes(this.mediaDir, this.packFileName(packPath), bytes);
+  }
+
+  async loadPack(packPath: string): Promise<Uint8Array | null> {
+    return readBytes(this.mediaDir, this.packFileName(packPath));
   }
 
   async loadQueryDb(): Promise<Uint8Array | null> {

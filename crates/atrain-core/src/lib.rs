@@ -14,6 +14,7 @@ pub mod catalog;
 pub mod chunks;
 pub mod claude;
 pub mod codex;
+#[cfg(feature = "native")]
 pub mod compact;
 pub mod config;
 pub mod deepseek;
@@ -27,6 +28,7 @@ pub mod ids;
 pub mod ingest;
 #[cfg(feature = "native")]
 pub mod links;
+#[cfg(feature = "native")]
 pub mod listing;
 pub mod media;
 pub mod model;

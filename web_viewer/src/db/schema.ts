@@ -107,6 +107,17 @@ CREATE VIRTUAL TABLE IF NOT EXISTS parts_fts USING fts5(
     tool_name,
     text
 );
+-- Web-only projection (not part of the CLI query schema): one row per line
+-- of the archive's media.index.jsonl, ingested at sync time so image refs
+-- can resolve pack/offset/length without re-fetching the index.
+CREATE TABLE IF NOT EXISTS media (
+    id         TEXT PRIMARY KEY,
+    media_type TEXT NOT NULL,
+    raw_size   INTEGER NOT NULL,
+    pack       TEXT NOT NULL,
+    offset     INTEGER NOT NULL,
+    length     INTEGER NOT NULL
+);
 `;
 
 export const META_SCHEMA_VERSION_SQL = `

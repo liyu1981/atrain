@@ -20,6 +20,8 @@ export function file_sha256(compressed: Uint8Array | number[]): string;
  */
 export function project_shard(compressed: Uint8Array | number[]): string;
 
+export function read_media_blob(pack: Uint8Array | number[], offset: bigint, length: bigint, expected_id: string): Uint8Array;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -27,6 +29,7 @@ export interface InitOutput {
     readonly decompress_shard_bytes: (a: number, b: number) => [number, number, number, number];
     readonly file_sha256: (a: number, b: number) => [number, number];
     readonly project_shard: (a: number, b: number) => [number, number, number, number];
+    readonly read_media_blob: (a: number, b: number, c: bigint, d: bigint, e: number, f: number) => [number, number, number, number];
     readonly rust_zstd_wasm_shim_calloc: (a: number, b: number) => number;
     readonly rust_zstd_wasm_shim_free: (a: number) => void;
     readonly rust_zstd_wasm_shim_malloc: (a: number) => number;
@@ -39,6 +42,7 @@ export interface InitOutput {
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_start: () => void;
 }
 

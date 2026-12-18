@@ -3,7 +3,7 @@
 // persist the disposable query DB to OPFS. After one sync everything is
 // readable offline from OPFS.
 import { initAtrainWasm, file_sha256, project_shard } from '../wasm/atrain';
-import { MemoryDatabase } from '../db/sqlite';
+import { MemoryDatabase, withTransaction } from '../db/sqlite';
 import {
   applyProjectedShard,
   checkSchemaVersion,
@@ -14,8 +14,11 @@ import {
   dedupeShardIndex,
   fetchCatalogs,
   fetchLfsOrRawFile,
+  fetchRawText,
   parseJsonl,
+  MEDIA_INDEX_PATH,
   type ArchiveCatalogs,
+  type MediaIndexEntry,
   type RepoRef,
   type ShardIndexEntry,
 } from '../hosts';
@@ -117,6 +120,10 @@ export async function rebuildDbFromLocalShards(
     await projectShardInto(db, bytes, entry);
     applied += 1;
   }
+  // Re-ingest the media index from the OPFS catalog cache (it is not part
+  // of any shard, so the rebuild would otherwise lose it).
+  const mediaText = await store.readCatalog('media');
+  if (mediaText) await ingestMediaIndex(db, parseJsonl<MediaIndexEntry>(mediaText));
   return { db, applied, missing };
 }
 
@@ -143,7 +150,11 @@ export async function openLocalArchive(
       };
     }
   }
-  if (existing) return { store, db: existing, catalogs };
+  if (existing) {
+    // Idempotent: adds the web-only `media` table to pre-existing v3 caches.
+    await ensureSchema(existing);
+    return { store, db: existing, catalogs };
+  }
   if (!catalogs) return { store, db: null, catalogs: null };
   const { db, applied } = await rebuildDbFromLocalShards(store, catalogs.index);
   if (applied === 0) {
@@ -152,6 +163,32 @@ export async function openLocalArchive(
   }
   await store.saveQueryDb(db.exportBytes());
   return { store, db, catalogs };
+}
+
+/**
+ * Replace the projected `media` table with the archive's media index
+ * (`media.index.jsonl`). Idempotent: a fresh DELETE + INSERT per sync, so
+ * the table always mirrors the archive even when no new shards landed.
+ */
+export async function ingestMediaIndex(
+  db: MemoryDatabase,
+  entries: MediaIndexEntry[],
+): Promise<number> {
+  await ensureSchema(db);
+  await withTransaction(db, async () => {
+    await db.exec('DELETE FROM media');
+    const insert = await db.prepare(
+      'INSERT INTO media (id, media_type, raw_size, pack, offset, length) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    try {
+      for (const e of entries) {
+        await insert.run([e.id, e.media_type, e.raw_size, e.pack, e.offset, e.length]);
+      }
+    } finally {
+      insert.finalize();
+    }
+  });
+  return entries.length;
 }
 
 /** How many shards to fetch from GitHub at the same time. */
@@ -209,6 +246,16 @@ export async function syncRepo(
   const catalogPhase = startPhase('catalog', 'Fetching archive catalogs', 1);
   emitAll('Fetching archive catalogs…');
   const catalogs = await fetchCatalogs(ref, signal);
+  // The media index is small and always fetched: image refs resolve offline
+  // from the projected `media` table. `null` means the archive has no media
+  // (404, e.g. store_images = "none"); a transport error keeps the cache.
+  let mediaText: string | null = null;
+  try {
+    mediaText = await fetchRawText(ref, MEDIA_INDEX_PATH, signal);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    console.warn('media index fetch failed; keeping the cached media table:', err);
+  }
   catalogPhase.done = 1;
   catalogPhase.status = 'done';
 
@@ -223,8 +270,9 @@ export async function syncRepo(
     const applied = new Map(appliedRows.map((r) => [r.shard_id, r.file_sha256]));
     if (!db) {
       db = await MemoryDatabase.create();
-      await ensureSchema(db);
     }
+    // Idempotent: adds the web-only `media` table to pre-existing v3 caches.
+    await ensureSchema(db);
 
     let appliedNow = 0;
     let skipped = 0;
@@ -359,6 +407,12 @@ export async function syncRepo(
         projectPhase.done = i;
         emitAll();
       }
+    }
+
+    if (mediaText !== null) {
+      await ingestMediaIndex(db, parseJsonl<MediaIndexEntry>(mediaText));
+      await store.writeCatalog('media', mediaText);
+      dirty = true;
     }
 
     if (dirty) {

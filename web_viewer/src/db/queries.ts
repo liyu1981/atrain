@@ -523,3 +523,25 @@ export async function getCommitsByCommitter(
   );
   return rows.map((r) => r.sha);
 }
+
+/** One row of the web-only `media` table (from media.index.jsonl). */
+export interface MediaEntryRow {
+  id: string;
+  media_type: string;
+  raw_size: number;
+  pack: string;
+  offset: number;
+  length: number;
+}
+
+/** Look up where a media blob lives; null when the archive has no entry. */
+export async function getMediaEntry(
+  db: MemoryDatabase,
+  id: string,
+): Promise<MediaEntryRow | null> {
+  const rows = await db.query<MediaEntryRow>(
+    'SELECT id, media_type, raw_size, pack, offset, length FROM media WHERE id = ?',
+    [id],
+  );
+  return rows[0] ?? null;
+}

@@ -165,6 +165,38 @@ export async function fetchLfsOrRawFile(
   return rawBytes;
 }
 
+/** Repo-relative path of the media blob index (default `media_dir`). */
+export const MEDIA_INDEX_PATH = 'atrain/media/media.index.jsonl';
+
+/** One line of `media.index.jsonl`: where a blob lives inside a media pack. */
+export interface MediaIndexEntry {
+  /** blake3(content), hex. */
+  id: string;
+  /** e.g. `image/png`. */
+  media_type: string;
+  /** Uncompressed blob size in bytes. */
+  raw_size: number;
+  /** Pack path relative to the repo root, e.g. `atrain/media/pack-0001.pack.zst`. */
+  pack: string;
+  /** Byte offset within the **decompressed** pack stream. */
+  offset: number;
+  /** Blob length in bytes. */
+  length: number;
+}
+
+/**
+ * Fetch the media blob index. Returns `null` when the archive has no media
+ * (404 — e.g. archived with `[media].store_images = "none"`), so callers can
+ * tell "no media" apart from a transport error.
+ */
+export async function fetchMediaIndex(
+  ref: RepoRef,
+  signal?: AbortSignal,
+): Promise<MediaIndexEntry[] | null> {
+  const text = await fetchRawText(ref, MEDIA_INDEX_PATH, signal);
+  return text === null ? null : parseJsonl<MediaIndexEntry>(text);
+}
+
 export interface ShardIndexEntry {
   shard_id: string;
   path: string;
