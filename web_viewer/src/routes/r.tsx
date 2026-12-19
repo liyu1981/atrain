@@ -199,6 +199,35 @@ function ArchiveRoute() {
   // cache key is always the concrete hash.
   const resolvePending = online && needsResolve && !resolvedSha && !resolveFailed;
 
+  // Duplicate-cache prompt: the exact ref is not cached, but another cache
+  // for the same repo exists at a different ref (typically HEAD moved since
+  // the last open, or a different branch was loaded). Ask whether to upgrade
+  // the existing cache (sync this ref, then evict the old one — the same
+  // flow as the Update button) or keep both caches side by side. The prompt
+  // is skipped in the Update flow (`replace` set), where the user already
+  // chose to move.
+  const siblings = useMemo(
+    () =>
+      repoRef && repos.data
+        ? repos.data.filter(
+            (m) =>
+              m.host === repoRef.host &&
+              m.owner === repoRef.owner &&
+              m.repo === repoRef.repo &&
+              m.ref !== ref,
+          )
+        : [],
+    [repos.data, repoRef, ref],
+  );
+  const [dupChoice, setDupChoice] = useState<'create' | null>(null);
+  const dupPromptPending =
+    online &&
+    !cached &&
+    !sp.replace &&
+    !repos.isLoading &&
+    siblings.length > 0 &&
+    dupChoice === null;
+
   const key = repoRef ? archiveKey(repoRef) : '';
 
   // Local (OPFS) archive opens fast with no network.
@@ -245,10 +274,10 @@ function ArchiveRoute() {
   useEffect(() => {
     if (syncStarted.done) return;
     if (localQuery.isLoading) return;
-    if (!online || resolvePending) return;
+    if (!online || resolvePending || dupPromptPending) return;
     syncStarted.done = true;
     syncMutation.mutate();
-  }, [localQuery.isLoading, online, resolvePending, syncMutation, syncStarted]);
+  }, [localQuery.isLoading, online, resolvePending, dupPromptPending, syncMutation, syncStarted]);
 
   const localArchive: ActiveArchive | null = useMemo(() => {
     const local = localQuery.data;
@@ -351,6 +380,54 @@ function ArchiveRoute() {
           Back to repo picker
         </Link>
       </ErrorPanel>
+    );
+  }
+  if (dupPromptPending && repoRef) {
+    // Most recently synced sibling first (RepoStore.list sorts that way).
+    const sib = siblings[0];
+    return (
+      <Panel className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">
+          Another cache of {owner}/{repo} already exists
+        </h2>
+        <p className="atrain-muted text-sm">
+          Found a cached archive at{' '}
+          <span className="atrain-mono" title={sib.ref}>
+            {shortId(sib.ref)}
+          </span>
+          {sib.source ? ` (source ${sib.source})` : ''}
+          {sib.lastSyncAt
+            ? ` · last sync ${new Date(sib.lastSyncAt).toLocaleString()}`
+            : ''}
+          , but this link asks for{' '}
+          <span className="atrain-mono" title={ref}>
+            {shortId(ref)}
+          </span>
+          {siblings.length > 1 ? ` and ${siblings.length - 1} more cache(s) exist` : ''}.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="filled"
+            onClick={() => {
+              // Upgrade flow: sync this ref, then evict the old cache (the
+              // same path as the repo card's Update button).
+              navigate({
+                to: '/r',
+                search: (prev) => ({ ...prev, replace: sib.ref }),
+                replace: true,
+              });
+            }}
+          >
+            Upgrade existing cache
+          </Button>
+          <Button variant="glass" onClick={() => setDupChoice('create')}>
+            Create a new cache
+          </Button>
+          <Link to="/" className="atrain-muted self-center text-sm underline">
+            Back to repo picker
+          </Link>
+        </div>
+      </Panel>
     );
   }
   if (!archive) {

@@ -179,6 +179,23 @@ Checked:
   source display, Update semantics, and the invalid-branch behavior.
 - Mark the TODO item done when shipped.
 
+## Rev 3 addendum — duplicate-cache prompt (shipped)
+
+Repeatedly opening a `?ref=HEAD` link after HEAD moved created a new
+sha-keyed cache each time, piling up duplicate cards for one repo. Now, when
+`/r` finds the exact ref is **not** cached but a cache for the same
+`host/owner/repo` exists at a different ref, it pauses before syncing and
+prompts:
+
+- **Upgrade existing cache** — sync the requested ref, then evict the old
+  cache (reuses the Update button's `replace=<stale ref>` flow);
+- **Create a new cache** — keep both side by side (previous behavior);
+- plus a *Back to repo picker* link.
+
+The prompt is skipped in the Update flow (`replace` already set) and when
+offline (the existing bounce-home applies). The most recently synced sibling
+is offered; extra siblings are only counted.
+
 ## Out of scope
 
 - Branch *listing/picker* UI (user types the branch name; may revisit).
