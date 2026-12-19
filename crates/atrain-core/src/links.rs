@@ -263,13 +263,12 @@ pub fn scan_shards(repo: &Path, vocab: &CommitVocab) -> Result<Vec<MessageMentio
                         if rec_type.is_some()
                             && rec.get("role").is_some()
                             && let Some(id) = rec.get("id").and_then(Value::as_str)
+                            && let Some(session_id) = rec.get("session_id").and_then(Value::as_str)
                         {
-                            if let Some(session_id) = rec.get("session_id").and_then(Value::as_str) {
-                                messages.insert(
-                                    (session_id.to_string(), id.to_string()),
-                                    rec.get("timestamp").and_then(Value::as_i64),
-                                );
-                            }
+                            messages.insert(
+                                (session_id.to_string(), id.to_string()),
+                                rec.get("timestamp").and_then(Value::as_i64),
+                            );
                         }
                     }
                 }
@@ -363,10 +362,10 @@ pub fn run(repo: &Path, out_rel: Option<&str>) -> Result<LinksReport> {
     for m in &messages {
         for x in &m.mentions {
             if let Some(sha) = &x.sha {
-                reverse
-                    .entry(sha.clone())
-                    .or_default()
-                    .push((m.session_id.clone().unwrap_or_default(), m.message_id.clone()));
+                reverse.entry(sha.clone()).or_default().push((
+                    m.session_id.clone().unwrap_or_default(),
+                    m.message_id.clone(),
+                ));
             }
         }
     }
@@ -599,7 +598,8 @@ pub fn load(repo: &Path) -> LinksData {
                 })
                 .unwrap_or_default();
             if !mentions.is_empty() {
-                data.by_message.insert(message_key(session_id, message_id), mentions);
+                data.by_message
+                    .insert(message_key(session_id, message_id), mentions);
             }
         }
     }
@@ -840,7 +840,10 @@ pub fn load_query_links(repo: &Path) -> Result<Option<LinksData>> {
                         let session = legacy_sessions.get(id)?.as_ref()?;
                         return Some((session.clone(), id.to_string()));
                     }
-                    Some((v.get("session_id")?.as_str()?.to_string(), v.get("message_id")?.as_str()?.to_string()))
+                    Some((
+                        v.get("session_id")?.as_str()?.to_string(),
+                        v.get("message_id")?.as_str()?.to_string(),
+                    ))
                 })
                 .collect();
             if !ids.is_empty() {
@@ -1006,7 +1009,10 @@ mod tests {
         .unwrap();
         let data = load(dir.path());
         assert_eq!(data.by_message.len(), 1);
-        assert_eq!(data.by_message[&message_key("s-1", "m-1")][0].token, "ff107c0");
+        assert_eq!(
+            data.by_message[&message_key("s-1", "m-1")][0].token,
+            "ff107c0"
+        );
         assert_eq!(
             data.by_commit["ff107c069e2626625678428533acaa43b0783a31"],
             vec![("s-1".to_string(), "m-1".to_string())]

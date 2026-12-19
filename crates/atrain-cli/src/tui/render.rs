@@ -1331,10 +1331,8 @@ fn render_detail(frame: &mut Frame, area: Rect, app: &App, no_color: bool) {
                         p.tool_call_id
                             .as_deref()
                             .and_then(|id| {
-                                d.tool_calls.get(&crate::tui::detail::tool_call_key(
-                                    &p.session_id,
-                                    id,
-                                ))
+                                d.tool_calls
+                                    .get(&crate::tui::detail::tool_call_key(&p.session_id, id))
                             })
                             .and_then(|c| c.tool_args_json.as_deref())
                             .filter(|s| !s.trim().is_empty())
@@ -2526,7 +2524,10 @@ mod tests {
         let mut app = seeded_app();
         let mut d = manual_detail();
         // One long line: must wrap onto several lines, not truncate.
-        d.parts.get_mut(&crate::tui::detail::message_key("s0", "m0")).unwrap()[0].text = Some("word ".repeat(40));
+        d.parts
+            .get_mut(&crate::tui::detail::message_key("s0", "m0"))
+            .unwrap()[0]
+            .text = Some("word ".repeat(40));
         app.detail = Some(d);
         let buf = render_app(&app, false);
         let right: String = (3..22)
@@ -2555,7 +2556,9 @@ mod tests {
         let mut d = manual_detail();
         // A tool_call part: the drawer must show its args (e.g. the bash
         // command), pretty-printed and wrapped.
-        d.parts.get_mut(&crate::tui::detail::message_key("s0", "m0")).unwrap()[0] = atrain_core::listing::PartRow {
+        d.parts
+            .get_mut(&crate::tui::detail::message_key("s0", "m0"))
+            .unwrap()[0] = atrain_core::listing::PartRow {
             id: "p0".into(),
             message_id: "m0".into(),
             session_id: "s0".into(),
@@ -2591,7 +2594,9 @@ mod tests {
         // A tool-result part (text kind + tool_call_id link) with the
         // matching call cached: the drawer names the tool and shows its
         // args (e.g. the bash command).
-        d.parts.get_mut(&crate::tui::detail::message_key("s0", "m0")).unwrap()[0] = atrain_core::listing::PartRow {
+        d.parts
+            .get_mut(&crate::tui::detail::message_key("s0", "m0"))
+            .unwrap()[0] = atrain_core::listing::PartRow {
             id: "p0".into(),
             message_id: "m0".into(),
             session_id: "s0".into(),

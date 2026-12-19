@@ -548,8 +548,14 @@ mod tests {
         let eb = writer.add_blob("image/png", &b).unwrap().unwrap();
         writer.finish().unwrap();
         let pack = std::fs::read(repo.root.join(&ea.pack)).unwrap();
-        assert_eq!(extract_blob(&pack, ea.offset, ea.length, &ea.id).unwrap(), a);
-        assert_eq!(extract_blob(&pack, eb.offset, eb.length, &eb.id).unwrap(), b);
+        assert_eq!(
+            extract_blob(&pack, ea.offset, ea.length, &ea.id).unwrap(),
+            a
+        );
+        assert_eq!(
+            extract_blob(&pack, eb.offset, eb.length, &eb.id).unwrap(),
+            b
+        );
         // Wrong id fails the blake3 check.
         let err = extract_blob(&pack, eb.offset, eb.length, &ea.id).unwrap_err();
         assert!(err.to_string().contains("hashes"), "{err}");

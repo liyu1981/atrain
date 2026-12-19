@@ -835,7 +835,8 @@ impl App {
                             self.query_conn
                                 .as_ref()
                                 .and_then(|conn| {
-                                    atrain_core::listing::message_seq(conn, &d.session_id, &msg_id).ok()
+                                    atrain_core::listing::message_seq(conn, &d.session_id, &msg_id)
+                                        .ok()
                                 })
                                 .unwrap_or(0)
                         };
@@ -1703,10 +1704,7 @@ mod tests {
         app.open_repo(dir.path().to_path_buf());
         app.goto(View::Commits);
         let mut by_commit = std::collections::BTreeMap::new();
-        by_commit.insert(
-            "a".repeat(40),
-            vec![("s-1".to_string(), "m-1".to_string())],
-        );
+        by_commit.insert("a".repeat(40), vec![("s-1".to_string(), "m-1".to_string())]);
         app.links = atrain_core::links::LinksData {
             by_message: std::collections::BTreeMap::new(),
             by_commit,

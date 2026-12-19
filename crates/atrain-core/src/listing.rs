@@ -1169,10 +1169,14 @@ pub fn message_parts(
     max_text: usize,
 ) -> Result<Vec<PartRow>> {
     let mut stmt = conn
-        .prepare(&format!("{PART_COLS} WHERE session_id = ? AND message_id = ? ORDER BY seq"))
+        .prepare(&format!(
+            "{PART_COLS} WHERE session_id = ? AND message_id = ? ORDER BY seq"
+        ))
         .map_err(rusqlite_err)?;
     let rows = stmt
-        .query_map(rusqlite::params![session_id, message_id], |r| part_row(r, max_text))
+        .query_map(rusqlite::params![session_id, message_id], |r| {
+            part_row(r, max_text)
+        })
         .map_err(rusqlite_err)?;
     let mut out = Vec::new();
     for row in rows {
@@ -1227,7 +1231,9 @@ pub fn tool_call_by_id(
     tool_call_id: &str,
 ) -> Result<Option<PartRow>> {
     let mut stmt = conn
-        .prepare(&format!("{PART_COLS} WHERE session_id = ? AND tool_call_id = ? LIMIT 1"))
+        .prepare(&format!(
+            "{PART_COLS} WHERE session_id = ? AND tool_call_id = ? LIMIT 1"
+        ))
         .map_err(rusqlite_err)?;
     let mut rows = stmt
         .query(rusqlite::params![session_id, tool_call_id])
@@ -1280,7 +1286,9 @@ pub fn fragment_part_rows(
         .records
         .iter()
         .filter_map(|r| match r {
-            Record::Part(p) if p.session_id == fragment.session_id && p.message_id == message_id => {
+            Record::Part(p)
+                if p.session_id == fragment.session_id && p.message_id == message_id =>
+            {
                 let chunked = p
                     .metadata
                     .get("chunked")

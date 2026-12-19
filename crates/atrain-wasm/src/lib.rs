@@ -386,9 +386,11 @@ mod tests {
         .unwrap();
         let repo = Repo::open(root).unwrap();
         let data: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
-        let mut writer =
-            atrain_core::media::MediaPackWriter::new(&repo, atrain_core::media::MediaPolicy::Separate)
-                .unwrap();
+        let mut writer = atrain_core::media::MediaPackWriter::new(
+            &repo,
+            atrain_core::media::MediaPolicy::Separate,
+        )
+        .unwrap();
         let entry = writer.add_blob("image/png", &data).unwrap().unwrap();
         writer.finish().unwrap();
         let pack = std::fs::read(repo.root.join(&entry.pack)).unwrap();

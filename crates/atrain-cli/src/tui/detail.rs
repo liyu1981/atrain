@@ -46,7 +46,8 @@ pub struct DetailState {
     pub offset: i64,
     /// Current page of messages.
     pub messages: Vec<MessageRow>,
-    /// Parts cache keyed by message id (loaded on demand).
+    /// Parts cache keyed by `message_key(session_id, message_id)` (loaded
+    /// on demand via `parts_for`).
     pub parts: HashMap<String, Vec<PartRow>>,
     /// Tool-call parts referenced by cached parts (keyed by tool_call_id):
     /// tool results carry the id of the call they answer, so the drawer
@@ -209,13 +210,8 @@ impl DetailState {
                     .map(|f| atrain_core::listing::fragment_part_rows(f, &msg.id, usize::MAX))
                     .unwrap_or_default()
             } else if let Some(conn) = conn {
-                atrain_core::listing::message_parts(
-                    conn,
-                    &msg.session_id,
-                    &msg.id,
-                    usize::MAX,
-                )
-                .unwrap_or_default()
+                atrain_core::listing::message_parts(conn, &msg.session_id, &msg.id, usize::MAX)
+                    .unwrap_or_default()
             } else {
                 Vec::new()
             };
@@ -249,8 +245,12 @@ impl DetailState {
     }
 
     /// Borrow parts for message `i` without loading (None if not cached).
+    /// Keyed like `parts_for`: session-scoped, since message ids repeat
+    /// across sessions.
     pub fn cached_parts(&self, i: usize) -> Option<&Vec<PartRow>> {
-        self.messages.get(i).and_then(|m| self.parts.get(&m.id))
+        self.messages
+            .get(i)
+            .and_then(|m| self.parts.get(&message_key(&m.session_id, &m.id)))
     }
 
     /// Selected message row, if any.
