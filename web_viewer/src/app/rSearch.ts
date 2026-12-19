@@ -11,6 +11,12 @@ export interface RSearch {
   /** Archive ref — a specific hash from the cache. */
   ref?: string;
   /**
+   * Branch/tag the archive was loaded from (doc/web-viewer-branch-plan).
+   * Display-only: `ref` stays the pinned sha, but the branch name is kept
+   * so the cache meta can remember its source and Update can follow it.
+   */
+  branch?: string;
+  /**
    * Update flow: a stale ref to evict once the sync of `ref` succeeds (set by
    * the home page's Update button), then dropped from the URL.
    */
@@ -55,6 +61,7 @@ export function parseRSearch(search: Record<string, unknown>): RSearch {
   return {
     repo: str(search.repo) || undefined,
     ref: str(search.ref) || undefined,
+    branch: str(search.branch) || undefined,
     replace: str(search.replace) || undefined,
     // Unknown or retired values (e.g. the old `dashboard`/`search`) fall
     // back to the first tab.

@@ -7,6 +7,7 @@ import type { HostAdapter, RepoRef } from './types';
 
 export { DEFAULT_HOST } from './types';
 export type { HostAdapter, RepoRef } from './types';
+export { isSha, NotFoundError } from './github';
 export {
   dedupeShardIndex,
   fetchCatalogs,
@@ -35,7 +36,9 @@ export function adapterFor(host: string): HostAdapter | null {
  * (`git@host:owner/repo.git`), scheme/www URLs on any known host, host-
  * qualified paths (`github.com/owner/repo`, `host/owner/repo` with >=3
  * segments and a dotted first segment), and legacy bare `owner/repo`
- * (default host). Unknown hosts yield null, never a silent guess.
+ * (default host). A trailing `@<name>` suffix pins a branch/tag (slashes
+ * allowed) or a bare sha — `owner/repo@branch_a`, `host/owner/repo@v1.2`.
+ * Unknown hosts yield null, never a silent guess.
  */
 export function parseRepoInput(input: string): RepoRef | null {
   const raw = input.trim();
@@ -63,13 +66,23 @@ export function parseRepoInput(input: string): RepoRef | null {
   }
   host = host.toLowerCase();
   path = path.replace(/\.git$/, '').replace(/^\/+|\/+$/g, '');
+  // `owner/repo@branch` sugar: everything after the first '@' is the branch
+  // (slashes allowed, e.g. `feature/x`). The ssh form was matched above, so
+  // an '@' here is always the branch suffix.
+  let branch: string | null = null;
+  const at = path.indexOf('@');
+  if (at !== -1) {
+    branch = path.slice(at + 1);
+    path = path.slice(0, at);
+    if (!branch) return null;
+  }
   const segments = path.split('/').filter(Boolean);
   if (segments.length < 2) return null;
   const adapter = adapterFor(host);
   if (!adapter) return null;
   const parsed = adapter.parseSegments(segments);
   if (!parsed) return null;
-  return { host, ...parsed };
+  return { host, ...parsed, ref: branch ?? parsed.ref };
 }
 
 /** Canonical `repo` query-param form: always host-qualified. */
@@ -91,12 +104,16 @@ export function mediaUrl(r: RepoRef, path: string): string {
   return adapter.mediaUrl(r, path);
 }
 
-/** Concrete commit sha for a ref on its forge. */
+/**
+ * Concrete commit sha for a ref on its forge. `r.ref` may be a branch/tag
+ * name (resolved via the API, 404 → NotFoundError), a bare sha (returned
+ * as-is), or absent/'HEAD' (default-branch head).
+ */
 export async function resolveSha(
-  r: Pick<RepoRef, 'host' | 'owner' | 'repo'>,
+  r: Pick<RepoRef, 'host' | 'owner' | 'repo'> & { ref?: string },
   signal?: AbortSignal,
 ): Promise<string> {
   const adapter = adapterFor(r.host);
   if (!adapter) throw new Error(`unknown forge host: ${r.host}`);
-  return adapter.resolveSha(r.owner, r.repo, signal);
+  return adapter.resolveSha(r.owner, r.repo, r.ref, signal);
 }

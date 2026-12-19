@@ -8,6 +8,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveContext } from '~/app/context';
 import { archiveKey, openLocal, runSync, type ActiveArchive } from '~/app/archive';
 import {
+  branchInputAtom,
+  customBranchAtom,
   homeNoticeAtom,
   onlineAtom,
   repoInputAtom,
@@ -16,7 +18,7 @@ import {
   syncProgressAtom,
 } from '~/app/atoms';
 import { parseRSearch, type ArchiveTab } from '~/app/rSearch';
-import { canonicalRepoParam, parseRepoInput, resolveSha } from '~/hosts';
+import { NotFoundError, canonicalRepoParam, isSha, parseRepoInput, resolveSha } from '~/hosts';
 import { RepoStore } from '~/storage/repoStore';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
@@ -46,6 +48,8 @@ function ArchiveRoute() {
   const setSyncError = useSetAtom(syncErrorAtom);
   const [, setInput] = useAtom(repoInputAtom);
   const [, setRepoRef] = useAtom(repoRefAtom);
+  const [, setCustomBranch] = useAtom(customBranchAtom);
+  const [, setBranchInput] = useAtom(branchInputAtom);
   const setHomeNotice = useSetAtom(homeNoticeAtom);
   const [evictError, setEvictError] = useState<string | null>(null);
   const [evicting, setEvicting] = useState(false);
@@ -66,48 +70,28 @@ function ArchiveRoute() {
   const owner = parsed?.owner;
   const repo = parsed?.repo;
   const ref = sp.ref;
+  // A ref that is neither a bare sha nor HEAD names a branch/tag (the
+  // `branch` URL param records which, so the resolved cache can remember its
+  // human-readable source; doc/web-viewer-branch-plan).
+  const branchName = sp.branch ?? (ref && ref !== 'HEAD' && !isSha(ref) ? ref : undefined);
   const repoRef = useMemo(
-    () => (owner && repo && ref && parsed ? { host: parsed.host, owner, repo, ref } : null),
-    [parsed, owner, repo, ref],
+    () =>
+      owner && repo && ref && parsed
+        ? {
+            host: parsed.host,
+            owner,
+            repo,
+            ref,
+            source: branchName ? `${parsed.host}/${owner}/${repo}@${branchName}` : undefined,
+          }
+        : null,
+    [parsed, owner, repo, ref, branchName],
   );
 
   // No usable repo (or no ref at all): back to the home page to pick a cache.
   useEffect(() => {
     if (!repoRef || !ref) navigate({ to: '/', replace: true });
   }, [repoRef, ref, navigate]);
-
-  // `HEAD` is never a pinned ref: resolve it to the concrete commit hash while
-  // online and rewrite the URL, so the cache (and any shared link) pins the sha.
-  const [headSha, setHeadSha] = useState<string | null>(null);
-  const [headFailed, setHeadFailed] = useState(false);
-  useEffect(() => {
-    setHeadSha(null);
-    setHeadFailed(false);
-    if (!online || !parsed || ref !== 'HEAD') return;
-    let cancelled = false;
-    resolveSha(parsed)
-      .then((sha) => {
-        if (!cancelled) setHeadSha(sha);
-      })
-      .catch(() => {
-        // If the API is unreachable, fall back to the old HEAD behavior rather
-        // than bricking the view.
-        if (!cancelled) setHeadFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [online, parsed, ref]);
-
-  useEffect(() => {
-    if (headSha && ref === 'HEAD') {
-      navigate({ to: '/r', search: (prev) => ({ ...prev, ref: headSha }), replace: true });
-    }
-  }, [headSha, ref, navigate]);
-
-  // Hold the sync until HEAD has been resolved (or failed) so the cache key
-  // is always the concrete hash.
-  const headPending = online && ref === 'HEAD' && !headSha && !headFailed;
 
   // The cache list decides whether a deep link opens here or bounces home
   // with the repo prefilled (see the home page's Load button).
@@ -143,11 +127,77 @@ function ArchiveRoute() {
     deepLinkHandled.current = key;
     setInput(sp.repo ?? canonicalRepoParam(repoRef));
     setRepoRef(ref);
+    // Restore the custom-branch form when the unpinned ref names a branch.
+    const branchish = ref !== 'HEAD' && !isSha(ref);
+    setCustomBranch(branchish);
+    setBranchInput(branchish ? ref : '');
     setHomeNotice(
       `Not cached yet: ${key} is prefilled below — press Load to download it.`,
     );
     navigate({ to: '/', replace: true });
-  }, [repoRef, ref, repos.isLoading, cached, online, sp.repo, navigate, setInput, setRepoRef, setHomeNotice]);
+  }, [
+    repoRef,
+    ref,
+    repos.isLoading,
+    cached,
+    online,
+    sp.repo,
+    navigate,
+    setInput,
+    setRepoRef,
+    setCustomBranch,
+    setBranchInput,
+    setHomeNotice,
+  ]);
+
+  // Neither 'HEAD' nor a bare sha names a branch/tag: resolve it to the
+  // concrete commit hash while online and rewrite the URL, so the cache (and
+  // any shared link) pins the sha. A 404 means the branch does not exist:
+  // show the invalid-branch error page instead of falling back silently.
+  const needsResolve = !!parsed && !!ref && !isSha(ref);
+  const [resolvedSha, setResolvedSha] = useState<string | null>(null);
+  const [resolveFailed, setResolveFailed] = useState(false);
+  const [branchInvalid, setBranchInvalid] = useState(false);
+  useEffect(() => {
+    setResolvedSha(null);
+    setResolveFailed(false);
+    setBranchInvalid(false);
+    if (!online || !parsed || !needsResolve) return;
+    let cancelled = false;
+    resolveSha(parsed)
+      .then((sha) => {
+        if (!cancelled) setResolvedSha(sha);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof NotFoundError) {
+          setBranchInvalid(true);
+        } else {
+          // If the API is unreachable for other reasons, fall back to fetching
+          // by ref name rather than bricking the view.
+          setResolveFailed(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [online, parsed, ref, needsResolve]);
+
+  useEffect(() => {
+    if (!resolvedSha || !needsResolve) return;
+    // Record a real branch/tag name (never the 'HEAD' sentinel) so the cache
+    // remembers its source; an explicit `branch` param already wins.
+    const branchLabel = ref !== 'HEAD' ? ref : undefined;
+    navigate({
+      to: '/r',
+      search: (prev) => ({ ...prev, ref: resolvedSha, branch: prev.branch ?? branchLabel }),
+      replace: true,
+    });
+  }, [resolvedSha, needsResolve, ref, navigate]);
+
+  // Hold the sync until the branch ref has been resolved (or failed) so the
+  // cache key is always the concrete hash.
+  const resolvePending = online && needsResolve && !resolvedSha && !resolveFailed;
 
   const key = repoRef ? archiveKey(repoRef) : '';
 
@@ -195,10 +245,10 @@ function ArchiveRoute() {
   useEffect(() => {
     if (syncStarted.done) return;
     if (localQuery.isLoading) return;
-    if (!online || headPending) return;
+    if (!online || resolvePending) return;
     syncStarted.done = true;
     syncMutation.mutate();
-  }, [localQuery.isLoading, online, headPending, syncMutation, syncStarted]);
+  }, [localQuery.isLoading, online, resolvePending, syncMutation, syncStarted]);
 
   const localArchive: ActiveArchive | null = useMemo(() => {
     const local = localQuery.data;
@@ -291,6 +341,18 @@ function ArchiveRoute() {
       </Panel>
     );
   }
+  if (branchInvalid) {
+    return (
+      <ErrorPanel
+        title={`Branch "${ref}" does not exist in ${owner}/${repo}`}
+        error="The requested branch or tag could not be found. Check the name and try again."
+      >
+        <Link to="/" className="text-sm underline">
+          Back to repo picker
+        </Link>
+      </ErrorPanel>
+    );
+  }
   if (!archive) {
     if (syncError) {
       return (
@@ -347,6 +409,14 @@ function ArchiveRoute() {
                   ? ` · last sync ${new Date(archive.lastSyncAt).toLocaleString()}`
                   : ''}
               </p>
+              {archive.source ? (
+                <p
+                  className="atrain-muted atrain-mono truncate text-xs"
+                  title={archive.source}
+                >
+                  source {archive.source}
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {syncing ? (

@@ -22,6 +22,12 @@ export interface RepoMeta {
   repo: string;
   /** Git ref used for raw fetches; 'HEAD' resolves the default branch. */
   ref: string;
+  /**
+   * Human-readable origin when the load named a branch, e.g.
+   * `github.com/liyu1981/suwu@branch_a` (doc/web-viewer-branch-plan).
+   * Display-only; Update uses it to follow that branch's head.
+   */
+  source?: string;
   addedAt: number;
   lastSyncAt?: number;
   /** Archive schema_version from atrain.toml / query_meta when known. */
@@ -71,6 +77,9 @@ export class RepoStore {
       meta.owner = ref.owner;
       meta.repo = ref.repo;
       meta.ref = ref.ref;
+      // Remember the branch-initiated source when one is threaded through;
+      // never clear an existing label (sha-only opens carry no source).
+      if (ref.source) meta.source = ref.source;
       await writeText(root, 'meta.json', JSON.stringify(meta, null, 2));
     }
     return new RepoStore(slug, meta, root, catalogsDir, shardsDir, mediaDir);

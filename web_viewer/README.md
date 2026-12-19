@@ -27,10 +27,17 @@ The production build is emitted to `web_viewer/dist/`.
 
 ## How it works
 
-1. Enter `owner/repo` (or paste a GitHub URL) on the home page.
+1. Enter `owner/repo` (or paste a GitHub URL) on the home page. A branch or
+   tag can be named too — type `owner/repo@branch_a`, use a `…/tree/<ref>`
+   URL, or check **custom branch** and type the name. The branch is resolved
+   to its HEAD commit sha via the (unauthenticated) GitHub API, and the URL
+   is rewritten to pin that sha; a branch that does not exist shows an error
+   page. The human-readable origin (`github.com/owner/repo@branch_a`) is
+   remembered in the cache meta and shown on the repo card and archive header.
 2. The app fetches `atrain/atrain.index.jsonl` / `atrain.sessions.jsonl` from
    `raw.githubusercontent.com` and shard files (resolving Git LFS pointers via
-   `media.githubusercontent.com`). No GitHub API calls or auth are needed.
+   `media.githubusercontent.com`). Besides sha resolution, no GitHub API calls
+   or auth are needed.
 3. Shards are verified (blake3 `file_sha256`), cached in OPFS under
    `atrain-web/repos/<owner>__<repo>@<ref>/`, decoded by `atrain-wasm`, and
    projected into the schema-v1 SQLite query DB (including `parts_fts` FTS5).
@@ -46,6 +53,10 @@ The production build is emitted to `web_viewer/dist/`.
   web viewer records the true size. This is the only column-level difference
   from the CLI query DB (see `tests/golden.test.ts`).
 - The web viewer does not create the CLI's `annotations` tables (read-only).
+- Branch selection pins a commit sha, never a mutable branch name: the cache
+  key is always `…@<sha>`. A branch-initiated cache records a display-only
+  `source` label; its **Update** button then follows that branch's head
+  instead of the default branch.
 - SQLite runs in wasm linear memory via `MemoryVFS`; the entire per-repo DB
   is loaded in RAM while open. Shards in OPFS remain the durable source of
   truth and `query.db` is disposable/rebuildable.

@@ -21,34 +21,66 @@ function parseSegments(
   return { owner, repo, ref: ref || 'HEAD' };
 }
 
+/**
+ * Encode a git ref for URL path use. Branch names may contain slashes
+ * (`feature/x`); raw/media.githubusercontent.com need those as literal `/`,
+ * so encode each segment separately instead of `%2F`-ing the whole ref.
+ */
+function encodeRef(ref: string): string {
+  return ref.split('/').map(encodeURIComponent).join('/');
+}
+
 function rawUrl(r: RepoRef, path: string): string {
   const p = path.replace(/^\/+/, '');
   return `https://raw.githubusercontent.com/${encodeURIComponent(r.owner)}/${encodeURIComponent(
     r.repo,
-  )}/${encodeURIComponent(r.ref)}/${p}`;
+  )}/${encodeRef(r.ref)}/${p}`;
 }
 
 function mediaUrl(r: RepoRef, path: string): string {
   const p = path.replace(/^\/+/, '');
   return `https://media.githubusercontent.com/media/${encodeURIComponent(
     r.owner,
-  )}/${encodeURIComponent(r.repo)}/${encodeURIComponent(r.ref)}/${p}`;
+  )}/${encodeURIComponent(r.repo)}/${encodeRef(r.ref)}/${p}`;
 }
 
-/** Latest commit sha on the default branch (unauthenticated public API). */
+/** A bare (abbreviated or full) git commit sha, hex only. */
+export function isSha(ref: string): boolean {
+  return /^[0-9a-f]{6,40}$/i.test(ref);
+}
+
+/**
+ * Concrete commit sha for a ref (unauthenticated public API):
+ * - absent or 'HEAD' → latest commit on the default branch;
+ * - bare sha → passed through (no API call);
+ * - branch/tag name → `GET /commits/<ref>`; a 404 throws NotFoundError so
+ *   callers can tell "invalid branch" apart from transport failures.
+ */
 async function resolveSha(
   owner: string,
   repo: string,
+  ref?: string,
   signal?: AbortSignal,
 ): Promise<string> {
-  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
-    repo,
-  )}/commits?per_page=1`;
+  if (ref && ref !== 'HEAD' && isSha(ref)) return ref;
+  const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const url = ref && ref !== 'HEAD' ? `${base}/commits/${encodeRef(ref)}` : `${base}/commits?per_page=1`;
   const res = await fetch(url, { signal, headers: { Accept: 'application/vnd.github+json' } });
+  if (res.status === 404 && ref && ref !== 'HEAD') {
+    throw new NotFoundError(`ref ${ref} of ${owner}/${repo}`);
+  }
   if (!res.ok) {
     throw new Error(`fetch latest commit for ${owner}/${repo}: HTTP ${res.status}`);
   }
   const data = (await res.json()) as unknown;
+  if (ref && ref !== 'HEAD') {
+    const sha =
+      data && typeof data === 'object' && 'sha' in data
+        ? String((data as { sha?: unknown }).sha)
+        : null;
+    if (!sha) throw new Error(`fetch commit ${ref} for ${owner}/${repo}: empty response`);
+    return sha;
+  }
   const first = Array.isArray(data) ? data[0] : null;
   const sha =
     first && typeof first === 'object' && 'sha' in first

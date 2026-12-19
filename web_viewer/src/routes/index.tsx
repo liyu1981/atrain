@@ -2,9 +2,9 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
 import { useEffect, useState } from 'react';
-import { homeNoticeAtom, onlineAtom, repoInputAtom, repoRefAtom } from '~/app/atoms';
+import { homeNoticeAtom, onlineAtom, repoInputAtom, repoRefAtom, customBranchAtom, branchInputAtom } from '~/app/atoms';
 import { evictRepo } from '~/app/archive';
-import { DEFAULT_HOST, canonicalRepoParam, parseRepoInput, resolveSha } from '~/hosts';
+import { DEFAULT_HOST, canonicalRepoParam, isSha, parseRepoInput, resolveSha } from '~/hosts';
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
 import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
@@ -19,6 +19,8 @@ function Home() {
   const queryClient = useQueryClient();
   const [input, setInput] = useAtom(repoInputAtom);
   const [repoRef, setRepoRef] = useAtom(repoRefAtom);
+  const [customBranch, setCustomBranch] = useAtom(customBranchAtom);
+  const [branchInput, setBranchInput] = useAtom(branchInputAtom);
   const [online] = useAtom(onlineAtom);
   const [notice, setNotice] = useAtom(homeNoticeAtom);
   const [error, setError] = useState<string | null>(null);
@@ -72,17 +74,30 @@ function Home() {
     e.preventDefault();
     const parsed = parseRepoInput(input);
     if (!parsed) {
-      setError('Enter a GitHub repo like owner/repo or https://github.com/owner/repo');
+      setError(
+        'Enter a GitHub repo like owner/repo, owner/repo@branch, or https://github.com/owner/repo',
+      );
       return;
+    }
+    let ref = repoRef ?? parsed.ref;
+    let branch: string | undefined;
+    if (customBranch) {
+      const name = branchInput.trim();
+      if (!name) {
+        setError('Enter a branch name, or uncheck “custom branch”.');
+        return;
+      }
+      // The custom-branch input wins over the input's own ref / deep link;
+      // /r resolves the branch to a pinned sha and remembers the source.
+      ref = name;
+      branch = name;
     }
     setError(null);
     setNotice(null);
-    // A deep-link ref (specific hash) wins over the input's own ref.
-    const ref = repoRef ?? parsed.ref;
     setRepoRef(null);
     navigate({
       to: '/r',
-      search: { repo: canonicalRepoParam(parsed), ref },
+      search: { repo: canonicalRepoParam(parsed), ref, branch },
     });
   };
 
@@ -97,15 +112,33 @@ function Home() {
           archive folder. The archive catalogs and shards are downloaded into your browser's
           OPFS, projected into a local SQLite database, and can then be browsed offline.
         </p>
-        <form onSubmit={submit} className="mt-4 flex flex-wrap gap-2">
+        <form onSubmit={submit} className="mt-4 flex flex-wrap items-center gap-2">
           <input
             aria-label="GitHub repository"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="owner/repo or https://github.com/owner/repo"
+            placeholder="owner/repo, owner/repo@branch or https://github.com/owner/repo"
             className="atrain-glass min-w-0 flex-1 rounded-full border px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-400/60"
             style={{ background: 'var(--atrain-card)', borderColor: 'var(--atrain-border)' }}
           />
+          <label className="atrain-muted flex shrink-0 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={customBranch}
+              onChange={(e) => setCustomBranch(e.target.checked)}
+            />
+            custom branch
+          </label>
+          {customBranch ? (
+            <input
+              aria-label="Branch or tag name"
+              value={branchInput}
+              onChange={(e) => setBranchInput(e.target.value)}
+              placeholder="branch or tag name"
+              className="atrain-glass w-44 shrink-0 rounded-full border px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-400/60"
+              style={{ background: 'var(--atrain-card)', borderColor: 'var(--atrain-border)' }}
+            />
+          ) : null}
           <Button type="submit" variant="filled">
             Load
           </Button>
@@ -177,6 +210,12 @@ function CachedRepoCard({
   const [updating, setUpdating] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
+  // Branch this cache was loaded from (if any): Update follows its head
+  // instead of the default branch (doc/web-viewer-branch-plan).
+  const sourceBranch = meta.source?.includes('@')
+    ? meta.source.slice(meta.source.lastIndexOf('@') + 1)
+    : undefined;
+  const followBranch = sourceBranch && !isSha(sourceBranch) ? sourceBranch : undefined;
 
   useEffect(() => {
     let cancelled = false;
@@ -207,6 +246,7 @@ function CachedRepoCard({
         host: meta.host ?? DEFAULT_HOST,
         owner: meta.owner,
         repo: meta.repo,
+        ref: followBranch,
       });
       if (sha === meta.ref) {
         setMsg('Already up to date.');
@@ -214,10 +254,11 @@ function CachedRepoCard({
         return;
       }
       // Reuse the normal load/sync flow for the latest commit; `replace` makes
-      // /r evict this (now stale) cache once the sync succeeds.
+      // /r evict this (now stale) cache once the sync succeeds. The branch is
+      // carried along so the new cache remembers its source.
       navigate({
         to: '/r',
-        search: { repo: `${meta.owner}/${meta.repo}`, ref: sha, replace: meta.ref },
+        search: { repo: `${meta.owner}/${meta.repo}`, ref: sha, replace: meta.ref, branch: followBranch },
       });
     } catch (err) {
       setMsg(err instanceof Error ? err.message : String(err));
@@ -253,6 +294,11 @@ function CachedRepoCard({
           <div className="truncate" title={meta.ref}>
             • ref {meta.ref}
           </div>
+          {meta.source ? (
+            <div className="atrain-mono truncate" title={meta.source}>
+              • source {meta.source}
+            </div>
+          ) : null}
           <div className="truncate">
             • last synced {formatTimestamp(meta.lastSyncAt)}
           </div>
@@ -273,7 +319,7 @@ function CachedRepoCard({
           disabled={!online}
           title={
             online
-              ? 'Sync this repo to its latest commit (replaces the cached ref)'
+              ? `Sync this repo to its latest commit${followBranch ? ` on ${followBranch}` : ''} (replaces the cached ref)`
               : 'Offline — cannot check GitHub'
           }
           onClick={() => void update()}

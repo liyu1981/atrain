@@ -15,6 +15,16 @@ export const syncErrorAtom = atom<string | null>(null);
 export const repoInputAtom = atom('');
 
 /**
+ * Home page: whether the "custom branch" checkbox is on. When checked, the
+ * branch-name input is shown and Load composes `<repo>@<branch>` (the app
+ * then resolves the branch to a pinned sha, doc/web-viewer-branch-plan).
+ */
+export const customBranchAtom = atom(false);
+
+/** Home page: branch/tag name entered in the custom-branch input. */
+export const branchInputAtom = atom('');
+
+/**
  * Ref pinned alongside `repoInputAtom` by a `/?repo=…&ref=…` deep link that
  * was not cached; the Load button uses it instead of the input's own ref.
  */

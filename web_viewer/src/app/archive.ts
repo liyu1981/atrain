@@ -10,6 +10,8 @@ export interface ActiveArchive {
   owner: string;
   repo: string;
   ref: string;
+  /** Branch-initiated origin label from the cache meta, when present. */
+  source?: string;
   key: string;
   store: RepoStore;
   db: MemoryDatabase;
@@ -39,6 +41,7 @@ export function toActiveArchive(
     owner: ref.owner,
     repo: ref.repo,
     ref: ref.ref,
+    source: local.store.meta.source,
     key: archiveKey(ref),
     store: local.store,
     db: local.db,
@@ -72,6 +75,7 @@ export async function runSync(
     owner: ref.owner,
     repo: ref.repo,
     ref: ref.ref,
+    source: res.store.meta.source,
     key: archiveKey(ref),
     store: res.store,
     db: res.db,
