@@ -141,7 +141,8 @@ are written to zstd-compressed packs under `atrain/media/` (Git LFS tracked) wit
 a plain-JSONL index mapping `blake3(content)` to pack, offset, and length.
 Duplicate blobs are stored once. `[media].store_images` accepts `separate`
 (default) or `none`. Missing or corrupt packs are reported as integrity
-errors.
+errors. For LFS pointer/endpoint mechanics and how to verify the remote LFS
+state, see `doc/git-lfs-notes.md`.
 
 ### Redaction audit
 
