@@ -29,6 +29,13 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # The CLI resolves the committer from git identity (setup register,
+      # seal); GitHub-hosted runners carry no global identity, so provide
+      # one for the test stage.
+      - name: Configure git identity
+        run: |
+          git config --global user.name "atrain CI"
+          git config --global user.email "ci@atrain.local"
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Clippy
