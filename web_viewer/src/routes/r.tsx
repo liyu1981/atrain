@@ -4,7 +4,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveContext } from '~/app/context';
 import { archiveKey, openLocal, runSync, type ActiveArchive } from '~/app/archive';
 import {
@@ -30,8 +30,12 @@ import { SearchView } from '~/app/views/SearchView';
 import { CommitsView } from '~/app/views/CommitsView';
 import { StatsView } from '~/app/views/StatsView';
 
-// The timeline pulls in d3-milestones; keep it out of the initial bundle.
-const TimelineView = lazy(() => import('~/app/views/TimelineView'));
+import TimelineView from '~/app/views/TimelineView';
+
+// Note: TimelineView is imported eagerly (not lazy()). A lazy chunk would
+// break with "Failed to fetch dynamically imported module" after a redeploy:
+// stale clients keep referencing content-hashed chunk filenames that the new
+// deploy no longer serves. The bundle cost is acceptable.
 
 export const Route = createFileRoute('/r')({
   validateSearch: (search: Record<string, unknown>) => parseRSearch(search),
@@ -594,9 +598,7 @@ function ArchiveRoute() {
           ) : tab === 'commits' ? (
             <CommitsView />
           ) : tab === 'timeline' ? (
-            <Suspense fallback={<LoadingPanel label="Loading timeline…" />}>
-              <TimelineView />
-            </Suspense>
+            <TimelineView />
           ) : (
             <StatsView />
           )}
