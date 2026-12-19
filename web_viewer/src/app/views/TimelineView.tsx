@@ -31,6 +31,7 @@ import {
 import { harnessColor } from '~/app/linksGraph';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Panel } from '~/components/Glass';
+import { MultiPicker } from '~/components/MultiPicker';
 import '~/styles/timeline.css';
 
 const AGGREGATIONS = ['second', 'minute', 'hour', 'day', 'week', 'month'] as const;
@@ -62,7 +63,6 @@ export default function TimelineView() {
 
   const [agg, setAgg] = useState<Aggregation>('hour');
   const [showUnregistered, setShowUnregistered] = useState(false);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
 
   const built = useMemo(
     () =>
@@ -79,9 +79,39 @@ export default function TimelineView() {
     [sessionsQ.data, graph, authors, showUnregistered, agg],
   );
 
+  // Committers ranked by contribution (session count in the period); the
+  // default selection is the top 5, and the selector lets the user change it.
+  const committerOptions = useMemo(() => {
+    const opts = built.lanes.map((l) => {
+      let count = 0;
+      for (const list of built.sessionBuckets.get(l.committer)?.values() ?? []) {
+        count += list.length;
+      }
+      return {
+        value: l.committer,
+        label: l.category,
+        color:
+          typeof l.categoryStyle['color'] === 'string'
+            ? l.categoryStyle['color']
+            : committerColor(l.committer),
+        count,
+      };
+    });
+    // Stable sort: contribution desc; ties keep author order.
+    return opts.sort((a, b) => b.count - a.count);
+  }, [built]);
+
+  const defaultSelected = useMemo(
+    () => new Set(committerOptions.slice(0, 5).map((o) => o.value)),
+    [committerOptions],
+  );
+  // null = untouched (follows the top-5 default); a Set once the user picks.
+  const [selectedOverride, setSelectedOverride] = useState<Set<string> | null>(null);
+  const selected = selectedOverride ?? defaultSelected;
+
   const lanes = useMemo(
-    () => built.lanes.filter((l) => !hidden.has(l.committer)),
-    [built, hidden],
+    () => built.lanes.filter((l) => selected.has(l.committer)),
+    [built, selected],
   );
 
   // session id -> its commit refs (for the overflow popup). Built from the
@@ -416,15 +446,6 @@ export default function TimelineView() {
     if (d?.moved) scrollRef.current?.releasePointerCapture(e.pointerId);
   };
 
-  const toggleLane = (committer: string) => {
-    setHidden((prev) => {
-      const next = new Set(prev);
-      if (next.has(committer)) next.delete(committer);
-      else next.add(committer);
-      return next;
-    });
-  };
-
   const goCommit = (sha: string) => {
     setPopup(null);
     setSessionDialog(null);
@@ -445,6 +466,15 @@ export default function TimelineView() {
   return (
     <Panel className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
+        <MultiPicker
+          aria-label="Committers"
+          className="h-8 self-start"
+          items={committerOptions}
+          values={selected}
+          onValuesChange={setSelectedOverride}
+          placeholder="No committers"
+          noun="committer"
+        />
         <SegmentedControl
           aria-label="Timeline aggregation"
           value={agg}
@@ -505,31 +535,6 @@ export default function TimelineView() {
         </span>
       </div>
 
-      {built.lanes.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {built.lanes.map((lane) => (
-            <button
-              key={lane.committer}
-              type="button"
-              onClick={() => toggleLane(lane.committer)}
-              title={hidden.has(lane.committer) ? 'Show lane' : 'Hide lane'}
-              className="atrain-muted flex items-center gap-1.5 rounded-full border px-2 py-0.5"
-              style={{
-                borderColor: 'var(--atrain-border)',
-                opacity: hidden.has(lane.committer) ? 0.4 : 1,
-              }}
-            >
-              <span
-                aria-hidden
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ background: committerColor(lane.committer) }}
-              />
-              {lane.category}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
       {authors.length === 0 ? (
         <p className="atrain-muted p-4 text-sm">
           No registered committers: add <span className="atrain-mono">[[authors]]</span> entries to{' '}
@@ -543,6 +548,10 @@ export default function TimelineView() {
             ? ` (${built.skippedUnregistered} session${built.skippedUnregistered === 1 ? '' : 's'} have an unregistered committer hash — enable “show unregistered”)`
             : ''}
           .
+        </p>
+      ) : selected.size === 0 ? (
+        <p className="atrain-muted p-4 text-sm">
+          No committers selected — pick some in the committer selector above.
         </p>
       ) : null}
 

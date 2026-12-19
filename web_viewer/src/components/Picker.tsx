@@ -11,8 +11,9 @@ export interface PickerItem {
   label: string;
 }
 
-/** Case-insensitive substring filter shared by the combobox (and tests). */
-export function filterPickerItems(items: PickerItem[], query: string): PickerItem[] {
+/** Case-insensitive substring filter shared by the combobox (and tests).
+ *  Generic so multi-select variants keep their extended item fields. */
+export function filterPickerItems<T extends PickerItem>(items: T[], query: string): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return items;
   return items.filter(

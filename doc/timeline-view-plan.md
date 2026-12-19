@@ -217,6 +217,12 @@ JSONL — the links tables are already fetched and ingested.
   cells — source pill + title + commit chips, like the timeline nodes — in a
   responsive `auto-fill minmax(230px, 1fr)` grid; a cell opens the session,
   a commit chip jumps to the commit.
+- **Committer selector**: a `MultiPicker` (custom glass multi-select — same
+  tokens/pattern as `Picker`, custom check glyph, no native controls) sits
+  before the aggregation control. Committers rank by contribution (session
+  count, ties keep author order); the default selection is the top 5, and the
+  user can change it (`selectedOverride`; `null` follows the default). The
+  old lane-toggle legend row was replaced by this selector.
 - **Recency stacking**: later (newer) sessions cover earlier ones. The lib
   gives no stacking order, so `decorate()` ranks labels by x position
   (axis is reversed → newest is leftmost) and writes the rank into a
