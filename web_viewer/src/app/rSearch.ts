@@ -3,7 +3,7 @@
 // commit hash we have cached, not a relative ref like HEAD.
 import type { SessionTab } from '~/app/sessionSearch';
 
-export type ArchiveTab = 'stats' | 'sessions' | 'commits';
+export type ArchiveTab = 'timeline' | 'stats' | 'sessions' | 'commits';
 
 export interface RSearch {
   /** GitHub repo URL or `owner/repo`. */
@@ -38,7 +38,7 @@ export interface RSearch {
   kind?: string;
 }
 
-export const ARCHIVE_TABS: ArchiveTab[] = ['stats', 'sessions', 'commits'];
+export const ARCHIVE_TABS: ArchiveTab[] = ['timeline', 'stats', 'sessions', 'commits'];
 
 const SESSION_TABS: SessionTab[] = ['messages', 'events', 'meta'];
 
@@ -56,8 +56,9 @@ export function parseRSearch(search: Record<string, unknown>): RSearch {
     repo: str(search.repo) || undefined,
     ref: str(search.ref) || undefined,
     replace: str(search.replace) || undefined,
-    // Unknown or retired values (e.g. the old `dashboard`) fall back to stats.
-    tab: ARCHIVE_TABS.includes(tab) ? tab : 'stats',
+    // Unknown or retired values (e.g. the old `dashboard`/`search`) fall
+    // back to the first tab.
+    tab: ARCHIVE_TABS.includes(tab) ? tab : ARCHIVE_TABS[0],
     session: str(search.session) || undefined,
     msg: str(search.msg) || undefined,
     source: str(search.source),

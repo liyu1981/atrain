@@ -1,0 +1,759 @@
+// Timeline tab: one d3-milestones lane per registered committer, one node per
+// session (source pill + truncated title at its start time), with the git
+// commits each session mentioned rendered as chips on the node label.
+//
+// Interaction mirrors the Commits tab: zoom buttons scale the natural-size
+// canvas, drag-to-pan moves native scroll offsets, fit scales to the area.
+//
+// Data: sessions + committer attribution from the query DB
+// (`getTimelineSessions`), commit mentions from the links graph (`useLinksGraph`
+// guarantees the links tables are ingested before we read them).
+import { useNavigate } from '@tanstack/react-router';
+import { createPortal } from 'react-dom';
+import milestones from 'd3-milestones';
+import 'd3-milestones/build/d3-milestones.css';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SegmentedControl } from 'glisse';
+import { useArchiveContext } from '~/app/context';
+import { useDbQuery, useLinksGraph } from '~/app/hooks';
+import { getTimelineSessions } from '~/db/queries';
+import { parseAuthors } from '~/app/authors';
+import {
+  COMMIT_CHIPS_MAX,
+  SESSION_ITEMS_MAX,
+  buildTimelineData,
+  committerColor,
+  formatAggBound,
+  formatEventTimestamp,
+  truncateTitle,
+  type TimelineCommitRef,
+} from '~/app/timeline';
+import { harnessColor } from '~/app/linksGraph';
+import { ErrorPanel, LoadingPanel } from '~/components/States';
+import { Panel } from '~/components/Glass';
+import '~/styles/timeline.css';
+
+const AGGREGATIONS = ['second', 'minute', 'hour', 'day', 'week', 'month'] as const;
+type Aggregation = (typeof AGGREGATIONS)[number];
+
+/** Zoom bounds, same as the Commits tab's canvas. */
+const K_MIN = 0.15;
+const K_MAX = 4;
+const ZOOM_STEP = 1.25;
+/** Characters of each commit subject shown inline after its chip (kept
+ *  short — the `+N…` popup carries the full text). */
+const COMMIT_SNIPPET_MAX = 20;
+/** Drag-to-pan threshold (px) before pointer capture kicks in. */
+const DRAG_THRESHOLD = 4;
+
+interface PopupState {
+  sessionId: string;
+  x: number;
+  y: number;
+}
+
+export default function TimelineView() {
+  const navigate = useNavigate();
+  const { archive } = useArchiveContext();
+  const authors = useMemo(() => parseAuthors(archive.catalogs?.toml), [archive.catalogs]);
+
+  const sessionsQ = useDbQuery('timeline-sessions', (db) => getTimelineSessions(db));
+  const { graph } = useLinksGraph();
+
+  const [agg, setAgg] = useState<Aggregation>('hour');
+  const [showUnregistered, setShowUnregistered] = useState(false);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+
+  const built = useMemo(
+    () =>
+      buildTimelineData({
+        sessions: sessionsQ.data ?? [],
+        mentions: graph.edges
+          .filter((e) => e.session)
+          .map((e) => ({ session: e.session as string, sha: e.commit })),
+        commitMeta: new Map(graph.commits.map((c) => [c.sha, { subject: c.subject, date: c.date }])),
+        authors,
+        includeUnregistered: showUnregistered,
+        agg,
+      }),
+    [sessionsQ.data, graph, authors, showUnregistered, agg],
+  );
+
+  const lanes = useMemo(
+    () => built.lanes.filter((l) => !hidden.has(l.committer)),
+    [built, hidden],
+  );
+
+  // session id -> its commit refs (for the overflow popup). Built from the
+  // FULL per-bucket lists, not the truncated lane entries: sessions hidden
+  // behind a card's `+N sessions…` chip still need their commit popup.
+  const commitIndex = useMemo(() => {
+    const m = new Map<string, TimelineCommitRef[]>();
+    for (const laneBuckets of built.sessionBuckets.values()) {
+      for (const list of laneBuckets.values()) {
+        for (const ev of list) {
+          if (ev.commits.length > 0) m.set(ev.id, ev.commits);
+        }
+      }
+    }
+    return m;
+  }, [built]);
+
+  // Legend sources = the ones actually present in the archive.
+  const sources = useMemo(
+    () => [...new Set((sessionsQ.data ?? []).map((s) => s.source_kind))].sort(),
+    [sessionsQ.data],
+  );
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [natW, setNatW] = useState(0);
+  const [natH, setNatH] = useState(0);
+  const [k, setK] = useState(1);
+  const [popup, setPopup] = useState<PopupState | null>(null);
+  // The bucket-overflow dialog (modal): lists every session in the period
+  // as card-style cells in a grid.
+  const [sessionDialog, setSessionDialog] = useState<{
+    committer: string;
+    bucket: string;
+  } | null>(null);
+
+  // The lib reads the container's inline width; track the available space.
+  // Re-run when loading finishes: while pending we render the LoadingPanel
+  // branch, so scrollRef is null on the first mount and the observer would
+  // otherwise never attach (timeline blank until a tab switch remounts us).
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const ro = new ResizeObserver((entries) => {
+      setNatW(Math.floor(entries[0]?.contentRect.width ?? 0));
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [sessionsQ.isPending]);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || natW === 0 || lanes.length === 0) return;
+    el.innerHTML = '';
+    el.style.width = `${natW}px`;
+
+    // After each render: upgrade every session label to a source pill +
+    // truncated title, and append commit chips (first MAX_CHIPS, then a
+    // `+N…` overflow chip opening the full list).
+    const decorate = () => {
+      for (const lane of lanes) {
+        for (const ev of lane.entries) {
+          const item = el.querySelector<HTMLElement>(`#${CSS.escape(ev.id)}`);
+          if (!item) continue;
+          const n = ev.commits.length;
+          item.title =
+            `${ev.sourceKind} · ${formatEventTimestamp(ev.startedAt)}` +
+            (n > 0 ? ` · ${n} commit mention${n > 1 ? 's' : ''}` : '');
+
+          // Source pill + title (the lib only renders plain text).
+          const color = harnessColor(ev.sourceKind);
+          const pill = document.createElement('span');
+          pill.className = 'tl-source-pill';
+          pill.style.color = color;
+          pill.style.background = `${color}24`;
+          pill.textContent = ev.sourceKind;
+          const title = document.createElement('span');
+          title.className = 'tl-node-title';
+          title.textContent = ev.title;
+          item.textContent = '';
+          item.append(pill, document.createTextNode(' '), title);
+
+          // Commit refs go below the title, one line per commit (hash chip +
+          // short subject). Entries with commits carry a matching
+          // `textStyle.minHeight` (builder-side `labelMinHeight`) so the lib
+          // measures this multi-line height before its layout pass.
+          if (n > 0) {
+            const row = document.createElement('span');
+            row.className = 'tl-commit-row';
+            for (const c of ev.commits.slice(0, COMMIT_CHIPS_MAX)) {
+              const line = document.createElement('span');
+              line.className = 'tl-commit-item';
+              const chip = document.createElement('span');
+              chip.className = 'tl-commit-chip atrain-mono';
+              chip.dataset.sha = c.sha;
+              chip.title = `${c.subject}${c.date ? ` (${c.date})` : ''}`;
+              chip.textContent = `⎇ ${c.sha.slice(0, 7)}`;
+              line.append(chip);
+              if (c.subject) {
+                const subj = document.createElement('span');
+                subj.className = 'tl-commit-subject';
+                subj.textContent = truncateTitle(c.subject, COMMIT_SNIPPET_MAX);
+                line.append(subj);
+              }
+              row.append(line);
+            }
+            if (n > COMMIT_CHIPS_MAX) {
+              const more = document.createElement('span');
+              more.className = 'tl-commit-chip tl-more-chip atrain-mono';
+              more.dataset.session = ev.id;
+              more.title = 'Show all mentioned commits';
+              more.textContent = `+${n - COMMIT_CHIPS_MAX}…`;
+              row.append(more);
+            }
+            item.append(row);
+          }
+
+          // Bucket overflow: week/month cards can hold many sessions, so the
+          // builder keeps only the first SESSION_ITEMS_MAX on the card. The
+          // last shown item carries a `+N…` chip (its extra line is reserved
+          // via `labelMinHeight`) opening a dialog with the full list.
+          if (
+            ev.bucketSize > SESSION_ITEMS_MAX &&
+            ev.posInBucket === SESSION_ITEMS_MAX - 1
+          ) {
+            const row = document.createElement('span');
+            row.className = 'tl-commit-row';
+            const more = document.createElement('span');
+            more.className =
+              'tl-commit-chip tl-more-chip tl-session-more-chip atrain-mono';
+            more.dataset.committer = lane.committer;
+            more.dataset.bucket = ev.bucketKey;
+            const hiddenCount = ev.bucketSize - SESSION_ITEMS_MAX;
+            more.title = `Show all ${ev.bucketSize} sessions in this period`;
+            more.textContent = `+${hiddenCount} session${hiddenCount === 1 ? '' : 's'}…`;
+            row.append(more);
+            item.append(row);
+          }
+        }
+      }
+      // The lib writes an inline `width` on each label's text box (the gap
+      // to the next entry — often 0px in dense clusters) and zeroes its
+      // top/bottom padding inline. Inline styles beat any CSS selector, so
+      // without this the card's border/background/padding only covered a
+      // zero-width sliver (dense cards looked unformatted while sparse ones
+      // looked fine) and the CSS padding never applied. renderCallback runs
+      // after the lib's styling and height passes, so restore content-sized
+      // boxes and let the CSS padding win here.
+      for (const w of el.querySelectorAll<HTMLElement>(
+        '.milestones__group__label__text-horizontal',
+      )) {
+        w.style.width = 'max-content';
+        w.style.removeProperty('padding-top');
+        w.style.removeProperty('padding-bottom');
+      }
+      // Stacking: later (newer) sessions cover earlier ones. The time axis
+      // is reversed (newest at the left), so rank labels by x position —
+      // smallest x (newest) gets the highest rank. The rank goes into a CSS
+      // variable (not an inline z-index) so the :hover rule in timeline.css
+      // can still raise a hovered card above everything.
+      const labels = Array.from(
+        el.querySelectorAll<HTMLElement>('.milestones__group__label-horizontal'),
+      );
+      labels
+        .sort(
+          (a, b) =>
+            a.getBoundingClientRect().left - b.getBoundingClientRect().left,
+        )
+        .forEach((label, i) => {
+          label.style.setProperty('--tl-z', String(labels.length - i));
+        });
+      // The lib sizes each lane from its labels; re-measure for the scroll
+      // sizer so drag/fit know the natural height.
+      setNatH(el.offsetHeight);
+    };
+
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      // The `+N…` sessions chip (bucket overflow) — checked first, since it
+      // also carries `.tl-commit-chip` for styling.
+      const sessionMore = target.closest?.('.tl-session-more-chip');
+      if (sessionMore) {
+        e.stopPropagation();
+        e.preventDefault();
+        setSessionDialog({
+          committer: sessionMore.getAttribute('data-committer') ?? '',
+          bucket: sessionMore.getAttribute('data-bucket') ?? '',
+        });
+        return;
+      }
+      const chip = target.closest?.('.tl-commit-chip');
+      if (!chip) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const sha = chip.getAttribute('data-sha');
+      if (sha) {
+        navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'commits', sel: sha }) });
+        return;
+      }
+      const sessionId = chip.getAttribute('data-session');
+      if (sessionId) {
+        const rect = chip.getBoundingClientRect();
+        setPopup({ sessionId, x: rect.left, y: rect.bottom + 4 });
+      }
+    };
+
+    // Reversed time domain: newest at the left, oldest at the right. The lib
+    // maps `.range()` values through its aggregate parser into the scale
+    // domain; d3 time scales interpolate an unsorted [newest, oldest] domain
+    // just fine, flipping the axis. Computed over all sessions so the axis
+    // stays stable when lanes are toggled.
+    const times = (sessionsQ.data ?? []).map((s) => s.started_at);
+    const axisRange =
+      times.length > 0
+        ? ([
+            formatAggBound(Math.max(...times), agg),
+            formatAggBound(Math.min(...times), agg),
+          ] as [string, string])
+        : undefined;
+
+    let vis = milestones(el)
+      // Category mode requires an explicit mapping: the lib's defaults leave
+      // `category`/`entries` undefined, which would render a flat timeline.
+      // Lane/event field names match the builder's output, so the mapping is
+      // identity-shaped.
+      .mapping({
+        category: 'category',
+        entries: 'entries',
+        timestamp: 'timestamp',
+        text: 'text',
+        id: 'id',
+        textStyle: 'textStyle',
+        bulletStyle: 'bulletStyle',
+        categoryStyle: 'categoryStyle',
+      })
+      .parseTime('%Y-%m-%d %H:%M:%S')
+      .aggregateBy(agg)
+      // Keep the lib's collision optimizer OFF: it measures labels before
+      // our render callback decorates them, shrinks them to ~100px, then
+      // stacks hundreds of px of padding trying to resolve "collisions" —
+      // producing 900px+ labels and a super-tall lane (the "node stuck way
+      // down" bug). Without it, labels sit at natural alternating positions
+      // and overlaps are handled by opaque backgrounds + hover-to-front.
+      .optimize(false)
+      .onEventClick((d) => {
+        const id = d?.attributes?.id;
+        if (typeof id === 'string') {
+          navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'sessions', session: id }) });
+        }
+      })
+      .renderCallback(decorate);
+    if (axisRange) vis = vis.range(axisRange);
+    vis.render(lanes);
+    el.addEventListener('click', onClick);
+    return () => {
+      el.removeEventListener('click', onClick);
+      el.innerHTML = '';
+    };
+  }, [lanes, agg, natW, navigate]);
+
+  // Close the commit popup on outside click or Escape. The popup is
+  // portaled to <body>, so clicks inside it are excluded by attribute rather
+  // than event stopPropagation (which the document listener wouldn't see).
+  useEffect(() => {
+    if (!popup) return;
+    const onPointer = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('[data-tl-popup]')) return;
+      setPopup(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPopup(null);
+    };
+    window.addEventListener('keydown', onKey);
+    // Defer so the opening click doesn't immediately close it.
+    const t = setTimeout(() => document.addEventListener('pointerdown', onPointer), 0);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [popup]);
+
+  // Close the bucket dialog on Escape (backdrop click + ✕ handled inline).
+  useEffect(() => {
+    if (!sessionDialog) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSessionDialog(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sessionDialog]);
+
+  const zoomBy = (factor: number) =>
+    setK((prev) => Math.min(K_MAX, Math.max(K_MIN, prev * factor)));
+  const fitArea = () => {
+    const el = scrollRef.current;
+    if (!el || natH === 0) return;
+    setK(
+      Math.min(
+        Math.max(K_MIN, el.clientWidth / Math.max(1, natW)),
+        Math.max(K_MIN, el.clientHeight / Math.max(1, natH)),
+      ),
+    );
+  };
+
+  // Drag-to-pan moves the native scroll offsets (Commits-tab pattern: only
+  // capture past the movement threshold so node clicks survive).
+  const dragRef = useRef<{ x: number; y: number; sl: number; st: number; pid: number; moved: boolean } | null>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    const el = scrollRef.current;
+    if (!el || e.button !== 0) return;
+    dragRef.current = { x: e.clientX, y: e.clientY, sl: el.scrollLeft, st: el.scrollTop, pid: e.pointerId, moved: false };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const el = scrollRef.current;
+    const d = dragRef.current;
+    if (!el || !d) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      d.moved = true;
+      el.setPointerCapture(d.pid);
+    }
+    el.scrollLeft = d.sl - dx;
+    el.scrollTop = d.st - dy;
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (d?.moved) scrollRef.current?.releasePointerCapture(e.pointerId);
+  };
+
+  const toggleLane = (committer: string) => {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(committer)) next.delete(committer);
+      else next.add(committer);
+      return next;
+    });
+  };
+
+  const goCommit = (sha: string) => {
+    setPopup(null);
+    setSessionDialog(null);
+    navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'commits', sel: sha }) });
+  };
+
+  const goSession = (id: string) => {
+    setPopup(null);
+    setSessionDialog(null);
+    navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'sessions', session: id }) });
+  };
+
+  if (sessionsQ.isError) return <ErrorPanel error={sessionsQ.error} />;
+  if (sessionsQ.isPending) return <LoadingPanel />;
+
+  const popupCommits = popup ? (commitIndex.get(popup.sessionId) ?? []) : [];
+
+  return (
+    <Panel className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedControl
+          aria-label="Timeline aggregation"
+          value={agg}
+          onValueChange={(v) => setAgg(v as Aggregation)}
+          className="self-start"
+          style={{ '--lg-tab-width': '64px' } as React.CSSProperties}
+          items={AGGREGATIONS.map((a) => ({ value: a, label: a }))}
+        />
+        <label className="atrain-muted flex items-center gap-1.5 text-xs">
+          <input
+            type="checkbox"
+            checked={showUnregistered}
+            onChange={(e) => setShowUnregistered(e.target.checked)}
+          />
+          show unregistered
+        </label>
+        <span className="atrain-muted text-xs">
+          {built.sessionCount} session{built.sessionCount === 1 ? '' : 's'} ·{' '}
+          {built.lanes.length} committer{built.lanes.length === 1 ? '' : 's'}
+          {built.skippedUnregistered > 0 && !showUnregistered
+            ? ` · ${built.skippedUnregistered} skipped (unregistered)`
+            : ''}
+        </span>
+        <span className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => zoomBy(ZOOM_STEP)}
+            className="atrain-glass h-7 w-7 rounded-lg border text-sm leading-none"
+            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => zoomBy(1 / ZOOM_STEP)}
+            className="atrain-glass h-7 w-7 rounded-lg border text-sm leading-none"
+            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            aria-label="Fit diagram in area"
+            title="Fit diagram in area"
+            onClick={fitArea}
+            className="atrain-glass inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
+            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+              <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+            </svg>
+          </button>
+          <span className="atrain-muted ml-1 text-xs">drag or scroll to move</span>
+        </span>
+      </div>
+
+      {built.lanes.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {built.lanes.map((lane) => (
+            <button
+              key={lane.committer}
+              type="button"
+              onClick={() => toggleLane(lane.committer)}
+              title={hidden.has(lane.committer) ? 'Show lane' : 'Hide lane'}
+              className="atrain-muted flex items-center gap-1.5 rounded-full border px-2 py-0.5"
+              style={{
+                borderColor: 'var(--atrain-border)',
+                opacity: hidden.has(lane.committer) ? 0.4 : 1,
+              }}
+            >
+              <span
+                aria-hidden
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ background: committerColor(lane.committer) }}
+              />
+              {lane.category}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {authors.length === 0 ? (
+        <p className="atrain-muted p-4 text-sm">
+          No registered committers: add <span className="atrain-mono">[[authors]]</span> entries to{' '}
+          <span className="atrain-mono">atrain/atrain.toml</span> to group sessions into timeline
+          lanes.
+        </p>
+      ) : built.lanes.length === 0 ? (
+        <p className="atrain-muted p-4 text-sm">
+          No sessions for the registered committers
+          {built.skippedUnregistered > 0
+            ? ` (${built.skippedUnregistered} session${built.skippedUnregistered === 1 ? '' : 's'} have an unregistered committer hash — enable “show unregistered”)`
+            : ''}
+          .
+        </p>
+      ) : null}
+
+      <div
+        ref={scrollRef}
+        className="relative min-h-0 flex-1 cursor-grab overflow-auto active:cursor-grabbing"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        {/* Sizer reserves the scroll extent of the scaled canvas; the lib
+            canvas itself keeps its natural size and is transform-scaled. */}
+        <div style={{ width: natW * k || undefined, height: natH * k || undefined }}>
+          <div
+            ref={wrapRef}
+            className="tl-wrap"
+            style={{
+              width: natW || undefined,
+              transform: `scale(${k})`,
+              transformOrigin: '0 0',
+            }}
+          />
+        </div>
+      </div>
+
+      {lanes.length > 0 ? (
+        <div className="atrain-muted flex flex-wrap items-center gap-3 text-xs">
+          <span>sources:</span>
+          {sources.map((s) => (
+            <span
+              key={s}
+              className="rounded px-1.5 py-0.5"
+              style={{ color: harnessColor(s), background: `${harnessColor(s)}24` }}
+            >
+              {s}
+            </span>
+          ))}
+          <span className="ml-auto">
+            click a session node to open it · ⎇ chips jump to the commit · +N lists the rest
+          </span>
+        </div>
+      ) : null}
+
+      {sessionDialog
+        ? (() => {
+            const list =
+              built.sessionBuckets.get(sessionDialog.committer)?.get(sessionDialog.bucket) ??
+              [];
+            if (list.length === 0) return null;
+            // Portal to <body>: the glass Panel has backdrop-filter, which
+            // would become the containing block for a `fixed` dialog and skew
+            // its viewport coordinates.
+            return createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Sessions in this period"
+                data-tl-popup
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+                onClick={() => setSessionDialog(null)}
+              >
+                <div
+                  className="atrain-glass atrain-panel flex max-h-[85vh] w-full max-w-3xl flex-col gap-3 overflow-auto p-4 text-xs"
+                  style={{ borderColor: 'var(--atrain-border)' }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-medium">
+                      {list.length} session{list.length === 1 ? '' : 's'} ·{' '}
+                      {sessionDialog.bucket}
+                    </p>
+                    <button
+                      type="button"
+                      aria-label="Close"
+                      title="Close"
+                      onClick={() => setSessionDialog(null)}
+                      className="atrain-muted rounded px-1 text-sm leading-none hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  {/* One card-style cell per session — same shape as the
+                      timeline node labels (source pill + title, commit
+                      chips below) — in a responsive grid. */}
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2">
+                    {list.map((s) => {
+                      const color = harnessColor(s.sourceKind);
+                      return (
+                        <div
+                          key={s.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => goSession(s.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              goSession(s.id);
+                            }
+                          }}
+                          className="flex cursor-pointer flex-col items-start gap-1.5 rounded-lg border p-2 text-left hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+                          style={{
+                            borderColor: 'var(--atrain-border)',
+                            background: 'var(--atrain-surface)',
+                          }}
+                        >
+                          <span className="flex w-full items-center gap-1.5">
+                            <span
+                              className="tl-source-pill shrink-0"
+                              style={{ color, background: `${color}24` }}
+                            >
+                              {s.sourceKind}
+                            </span>
+                            <span className="truncate">{s.title}</span>
+                            <span className="atrain-muted ml-auto shrink-0">
+                              {formatEventTimestamp(s.startedAt).slice(5, 16)}
+                            </span>
+                          </span>
+                          {/* Commit rows mirror the diagram exactly: one line
+                              per commit (hash chip + short subject), then a
+                              dashed `+N…` chip opening the commit popup. */}
+                          {s.commits.length > 0 ? (
+                            <span className="tl-commit-row">
+                              {s.commits.slice(0, 3).map((c) => (
+                                <span key={c.sha} className="tl-commit-item">
+                                  <button
+                                    type="button"
+                                    title={`${c.subject}${c.date ? ` (${c.date})` : ''}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      goCommit(c.sha);
+                                    }}
+                                    className="tl-commit-chip atrain-mono"
+                                  >
+                                    ⎇ {c.sha.slice(0, 7)}
+                                  </button>
+                                  {c.subject ? (
+                                    <span className="tl-commit-subject">
+                                      {truncateTitle(c.subject, COMMIT_SNIPPET_MAX)}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              ))}
+                              {s.commits.length > 3 ? (
+                                <button
+                                  type="button"
+                                  title="Show all mentioned commits"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    setPopup({ sessionId: s.id, x: rect.left, y: rect.bottom + 4 });
+                                  }}
+                                  className="tl-commit-chip tl-more-chip atrain-mono"
+                                >
+                                  +{s.commits.length - 3}…
+                                </button>
+                              ) : null}
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>,
+              document.body,
+            );
+          })()
+        : null}
+
+      {popup && popupCommits.length > 0
+        ? // Portal to <body>: the glass Panel has backdrop-filter, which would
+          // become the containing block for a `fixed` popup and skew its
+          // viewport coordinates.
+          createPortal(
+            <div
+              role="dialog"
+              aria-label="Mentioned commits"
+              data-tl-popup
+              className="atrain-glass atrain-panel fixed z-50 max-h-72 w-80 overflow-auto p-2 text-xs"
+              style={{
+                left: Math.min(popup.x, (typeof window !== 'undefined' ? window.innerWidth : 800) - 336),
+                top: Math.min(popup.y, (typeof window !== 'undefined' ? window.innerHeight : 600) - 296),
+                // Opaque (not the translucent --atrain-card): the popup can
+                // sit on top of the dialog's card cells, and the underlying
+                // content must not bleed through the commit list.
+                background: 'var(--atrain-surface)',
+                borderColor: 'var(--atrain-border)',
+              }}
+            >
+              <p className="atrain-muted mb-1 font-medium">
+                {popupCommits.length} commits mentioned
+              </p>
+              {popupCommits.map((c) => (
+                <button
+                  key={c.sha}
+                  type="button"
+                  onClick={() => goCommit(c.sha)}
+                  className="flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+                >
+                  <span className="atrain-mono shrink-0 text-sky-600 dark:text-sky-300">
+                    {c.sha.slice(0, 7)}
+                  </span>
+                  <span className="truncate">{c.subject}</span>
+                  {c.date ? <span className="atrain-muted ml-auto shrink-0">{c.date}</span> : null}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
+    </Panel>
+  );
+}

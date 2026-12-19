@@ -545,3 +545,39 @@ export async function getMediaEntry(
   );
   return rows[0] ?? null;
 }
+
+/** One timeline session row: session basics + committer from the shard path. */
+export interface TimelineSessionRow {
+  id: string;
+  title: string | null;
+  source_kind: string;
+  started_at: number;
+  ended_at: number | null;
+  /** Committer hash directory under `atrain/shards/`; null when absent. */
+  committer: string | null;
+}
+
+/**
+ * All sessions with their registered-committer attribution (the committer
+ * directory of the shard path, same derivation as `getCommitStats`).
+ */
+export async function getTimelineSessions(db: MemoryDatabase): Promise<TimelineSessionRow[]> {
+  const rows = await db.query<{
+    id: string;
+    title: string | null;
+    source_kind: string;
+    started_at: number;
+    ended_at: number | null;
+    path: string;
+  }>(
+    `SELECT s.id, s.title, s.source_kind, s.started_at, s.ended_at, sh.path AS path
+     FROM sessions s JOIN shards sh ON sh.shard_id = s.shard_id
+     ORDER BY s.started_at`,
+  );
+  const hashOf = (path: string): string | null => {
+    const comps = path.split('/');
+    const pos = comps.indexOf('shards');
+    return pos >= 0 ? (comps[pos + 1] ?? null) : null;
+  };
+  return rows.map((r) => ({ ...r, committer: hashOf(r.path) }));
+}

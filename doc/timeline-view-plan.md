@@ -138,3 +138,112 @@ JSONL — the links tables are already fetched and ingested.
 4. d3 integration: mapping/aggregate/colors/theme, session click.
 5. Commit markers + `sel=` cross-link, hover tooltips.
 6. Polish: dark theme pass, empty states, perf check on the real archive.
+
+## 10. Implementation notes (as built)
+
+- **Category mode needs an explicit `.mapping()`**: the lib's default mapping
+  leaves `category`/`entries` undefined, which renders a flat timeline. The
+  view passes an identity-shaped mapping onto the builder's field names.
+- **Session = node**: `aggregateBy` buckets the bullets; default is `hour`
+  (selector offers second…month) so each session usually gets its own bullet;
+  same-bucket sessions stack as entries in one label. Timestamps are local
+  `%Y-%m-%d %H:%M:%S` strings (`formatEventTimestamp`).
+- **Zoom/pan/fit** mirror the Commits tab: +/− buttons scale the natural-size
+  canvas (CSS `transform: scale`, clamped 0.15–4), drag-to-pan moves native
+  scroll offsets past a 4px threshold, fit scales to the visible area. A
+  sizer div reserves the scaled scroll extent.
+- **Node labels**: source rendered as a colour-tinted pill (`harnessColor`,
+  same recipe as the session viewer's tool pill) + truncated title
+  (`truncateTitle`, 72 chars, builder-side; CSS ellipsis as backstop).
+- **Axis direction**: newest at the left, oldest at the right — the view calls
+  `.range([newest, oldest])` (formatted per aggregation via `formatAggBound`);
+  the lib feeds range values into the d3 time-scale domain, and unsorted
+  domains flip the axis. Computed over all sessions so toggling lanes doesn't
+  move the axis.
+- **First-mount blank bug (fixed)**: the ResizeObserver effect ran once on
+  mount, but while the DB query is pending the view renders the loading panel
+  (no scroll container), so the observer never attached and `natW` stayed 0 —
+  the diagram only appeared after a tab switch remounted the view. The effect
+  now re-runs when `sessionsQ.isPending` flips.
+- **Commit refs**: one line per commit (hash chip + short subject snippet,
+  20 chars + CSS ellipsis) below the session title, then a dashed `+N…`
+  overflow chip opening a popup with the full mentioned-commit list (each row
+  jumps to the Commits tab). Because the lib's optimizer/height pass runs
+  *before* `renderCallback`, entries with commits reserve their final
+  decorated height up front via `textStyle.min-height`
+  (builder-side `labelMinHeight`: title line + one line per shown commit +
+  overflow line) — otherwise the added lines would overflow the lane and
+  collide with optimised neighbours.
+- **Session titles** truncate at `TITLE_MAX = 32` chars (CSS ellipsis at
+  13rem is the backstop).
+- **Axis line colour**: bluish (`#60a5fa`) in light theme, white-ish
+  (`#f8fafc`, a step brighter than the date text) in dark.
+- **Optimizer OFF (the "super-deep node" bug)**: the lib's collision
+  optimizer measures labels *before* `renderCallback` decorates them, shrinks
+  them to ~100px, then stacks hundreds of px of padding trying to resolve
+  phantom collisions — on real archive data that produced 900px+ labels and a
+  ~940px lane (verified with a headless-Chromium repro against the real
+  session/mention data). With `optimize(false)` the real data lays out
+  compactly (lane ≈106px, labels 73–143px, natural alternating above/below
+  placement). Overlaps in dense clusters are instead handled by:
+- **Label cards**: opaque `--atrain-surface` background on the label text
+  block (overlaps layer cleanly), the commit block stacked above the title
+  block within a label (`z-index: 1`), and hover-to-front
+  (`.milestones__group__label-horizontal:hover { z-index: 40 }`).
+- **Inline-style overrides in `renderCallback`**: the lib writes an inline
+  `width` on each label text box (gap to the next entry — 0px in dense
+  clusters) and zeroes top/bottom padding inline; inline styles beat any
+  CSS selector, so dense cards rendered as zero-width slivers ("some cards
+  unformatted") and the card padding never applied. `decorate()` patches
+  every `.milestones__group__label__text-horizontal` to
+  `width: max-content` and removes the inline paddings; `labelMinHeight`
+  reserves the +20px padding delta (10px top + 10px bottom) since the lib's
+  height pass measures before the callback. Cards also carry a subtle
+  `box-shadow`. In dark mode the card background deepens to `#0b1120` and
+  the shadow gains a faint light rim (`0 0 0 1px rgba(148,163,184,0.14)`) —
+  a pure black drop is invisible against the near-black page backdrop, so
+  the rim is what makes the card edge and the layering read.
+- **Bucket truncation (week/month views)**: a coarse bucket can hold dozens
+  of sessions, so the builder (`agg` option, default `hour`) groups entries
+  by the same partition the lib applies via `aggregateBy` (the lib groups on
+  `aggregateFormat(parse(timestamp))` — the bound string `formatAggBound`
+  produces) and keeps only the first `SESSION_ITEMS_MAX` (3) on the card.
+  The lib positions bullets at the bucket *bound*, so dropping same-bucket
+  entries moves nothing. Full per-bucket lists live in
+  `result.sessionBuckets` (committer → bucket → sessions); the last shown
+  item carries a `+N sessions…` chip (its extra line reserved via
+  `labelMinHeight(commits, extraLines)`) opening a modal dialog (backdrop +
+  ✕ + Escape to close) that lists every session in the period as card-style
+  cells — source pill + title + commit chips, like the timeline nodes — in a
+  responsive `auto-fill minmax(230px, 1fr)` grid; a cell opens the session,
+  a commit chip jumps to the commit.
+- **Recency stacking**: later (newer) sessions cover earlier ones. The lib
+  gives no stacking order, so `decorate()` ranks labels by x position
+  (axis is reversed → newest is leftmost) and writes the rank into a
+  per-label `--tl-z` CSS variable — *not* an inline `z-index`, so the
+  `:hover { z-index: 9999 }` rule can still raise a hovered card above
+  everything.
+  The popup is portaled to `<body>` — the glass Panel's `backdrop-filter`
+  would otherwise become the containing block for a `fixed` popup and skew
+  its viewport coordinates; outside-click close is by attribute, not
+  `stopPropagation`.
+- **Dark theme**: the lib hard-codes the date/time group title to `color:#000`
+  (`.milestones__group__label__text__title`); overridden to a light colour in
+  dark themes.
+- **Commit markers**: `renderCallback` appends `⎇ sha7` chips after each
+  via the render callback; delegated click → Commits tab `sel=` (the `+N…`
+  chip → popup). Node hover shows a native tooltip (source · start time ·
+  mention count). Git-committer colour matching was dropped:
+  `linkCommitRows` doesn't expose `link_commits.committer` and chips stay
+  neutral — a follow-up if wanted.
+- **Lanes**: one per registered author (toml order), stable hash→hue lane
+  colour via `committerColor`, bullets coloured by `harnessColor(source)`;
+  legend chips toggle lanes; "show unregistered" adds one trailing lane
+  (default off, per the registered-only policy).
+- **Tab**: `timeline` is first in the strip and the default tab; the view is
+  `React.lazy` so d3 stays out of the initial bundle. `rSearch` whitelist test
+  updated (retired `search`/`dashboard` now fall back to `timeline`).
+- **Files**: `src/app/timeline.ts` (pure builder), `getTimelineSessions` in
+  `src/db/queries.ts`, `src/app/views/TimelineView.tsx`,
+  `src/styles/timeline.css`, `src/types/d3-milestones.d.ts`,
+  `tests/timeline.test.ts`.

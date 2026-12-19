@@ -4,7 +4,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveContext } from '~/app/context';
 import { archiveKey, openLocal, runSync, type ActiveArchive } from '~/app/archive';
 import {
@@ -27,6 +27,9 @@ import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
 import { CommitsView } from '~/app/views/CommitsView';
 import { StatsView } from '~/app/views/StatsView';
+
+// The timeline pulls in d3-milestones; keep it out of the initial bundle.
+const TimelineView = lazy(() => import('~/app/views/TimelineView'));
 
 export const Route = createFileRoute('/r')({
   validateSearch: (search: Record<string, unknown>) => parseRSearch(search),
@@ -226,7 +229,7 @@ function ArchiveRoute() {
     }
   }, [syncedArchive, localQuery.data]);
 
-  const tab: ArchiveTab = sp.tab ?? 'stats';
+  const tab: ArchiveTab = sp.tab ?? 'timeline';
   // Only the tab changes: view state (search query, filters, paging) rides
   // along in the URL, so switching tabs and back keeps what was on screen.
   const goTab = (next: ArchiveTab) => {
@@ -433,6 +436,7 @@ function ArchiveRoute() {
             className="self-start"
             style={{ '--lg-tab-width': '96px' } as React.CSSProperties}
             items={[
+              { value: 'timeline', label: 'Timeline' },
               { value: 'stats', label: 'Stats' },
               { value: 'sessions', label: 'Sessions' },
               { value: 'commits', label: 'Commits' },
@@ -442,6 +446,10 @@ function ArchiveRoute() {
             <SessionViewer />
           ) : tab === 'commits' ? (
             <CommitsView />
+          ) : tab === 'timeline' ? (
+            <Suspense fallback={<LoadingPanel label="Loading timeline…" />}>
+              <TimelineView />
+            </Suspense>
           ) : (
             <StatsView />
           )}

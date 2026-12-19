@@ -1,0 +1,187 @@
+/* Timeline view: overrides for d3-milestones' built-in styling (hardcoded
+   light colors) + the commit-marker chips appended by TimelineView. */
+
+.tl-wrap {
+  /* The lib sizes each lane's height from its labels; give lanes breathing
+     room so stacked labels of adjacent committers never collide. */
+  padding: 8px 0 16px 8px;
+}
+
+.tl-wrap .milestones {
+  margin-bottom: 1.25rem;
+}
+
+.tl-wrap .milestones__category_label {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Timeline axis line: bluish in light theme, white-ish in dark (slightly
+   brighter than the date text so the two read apart). */
+.tl-wrap .milestones__horizontal_line {
+  background-color: #60a5fa;
+}
+
+.tl-wrap .milestones__group__bullet {
+  background-color: var(--atrain-bg, #fff);
+  border-width: 3px;
+  border-style: solid;
+}
+
+.tl-wrap .milestones__group {
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.tl-wrap .milestones__group__label-horizontal {
+  color: var(--atrain-muted, #666);
+  border-left: 1px solid var(--atrain-border);
+  /* Recency stacking: decorate() writes a per-label `--tl-z` rank (newer
+     sessions on top). It goes through a variable, not inline z-index, so
+     the :hover rule below can still override it. */
+  z-index: var(--tl-z, 1);
+}
+
+/* Node label card: opaque background so overlapping labels layer cleanly;
+   the hovered label raises above everything (beats any --tl-z rank). */
+.tl-wrap .milestones__group__label-horizontal:hover {
+  z-index: 9999;
+}
+
+.tl-wrap .milestones__group__label__text-horizontal {
+  background-color: var(--atrain-surface);
+  padding: 10px 3px;
+  /* Card look: same border recipe as panels/buttons, mid-size radius. */
+  border: 1px solid var(--atrain-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+/* Source pill inside a node label (built by the render callback): mirrors
+   the tool_name pill in the session viewer, tinted with the harness colour. */
+.tl-source-pill {
+  border-radius: 0.375rem;
+  padding: 0 0.3rem;
+  font-family: var(--atrain-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* Commit refs live below the session title, one line per commit. The 16px
+   line-heights must match `labelMinHeight` in timeline.ts, which reserves
+   the same height via the entry's textStyle so the lib's layout pass measures
+   the final box. */
+.tl-commit-row {
+  display: block;
+  line-height: 16px;
+  margin-top: 1px;
+  white-space: nowrap;
+  /* The commit block stacks above the title block within the label. */
+  position: relative;
+  z-index: 1;
+}
+
+/* One commit per line: hash chip + short subject. */
+.tl-commit-item {
+  display: block;
+  line-height: 16px;
+}
+
+.tl-commit-item .tl-commit-chip:first-child {
+  margin-left: 0;
+}
+
+/* Session title inside a node label: ellipsis when the title is still long
+   after the builder's truncation. */
+.tl-node-title {
+  max-width: 13rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  line-height: 16px;
+}
+
+/* Commit markers: small chips after each session node's label text. */
+.tl-commit-chip {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 16px;
+  background: rgba(79, 124, 255, 0.14);
+  color: #4f7cff;
+  cursor: pointer;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.tl-commit-chip:hover {
+  background: rgba(79, 124, 255, 0.3);
+}
+
+/* The `+N…` overflow chip (opens the full commit list popup). */
+.tl-more-chip {
+  border: 1px dashed currentColor;
+  cursor: pointer;
+}
+
+:root[data-theme='dark'] .tl-wrap .milestones__group__label-horizontal,
+:root:not([data-theme='light']) .tl-wrap .milestones__group__label-horizontal {
+  color: #94a3b8;
+}
+
+/* Dark theme: deeper card background, and a faint light rim on top of the
+   dark drop — a pure black shadow is invisible against the near-black page
+   backdrop, so the 1px ring is what makes the card edge (and the layering
+   of overlapping cards) actually read. */
+:root[data-theme='dark'] .tl-wrap .milestones__group__label__text-horizontal,
+:root:not([data-theme='light']) .tl-wrap .milestones__group__label__text-horizontal {
+  background-color: #0b1120;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(148, 163, 184, 0.14);
+}
+
+/* The date/time group title is hard-coded `color: #000` by the lib; lighten
+   it for dark themes so it reads against the dark backdrop. */
+:root[data-theme='dark'] .tl-wrap .milestones__group__label__text__title,
+:root:not([data-theme='light']) .tl-wrap .milestones__group__label__text__title {
+  color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .tl-wrap .milestones__horizontal_line,
+:root:not([data-theme='light']) .tl-wrap .milestones__horizontal_line {
+  background-color: #f8fafc;
+}
+
+/* Inline commit-subject snippet (truncated, muted) shown after each chip.
+   Kept compact on purpose — the `+N…` popup carries the full text. */
+.tl-commit-subject {
+  display: inline-block;
+  max-width: 7rem;
+  margin-left: 4px;
+  overflow: hidden;
+  color: var(--atrain-muted, #666);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+:root[data-theme='dark'] .tl-commit-subject,
+:root:not([data-theme='light']) .tl-commit-subject {
+  color: #94a3b8;
+}
+
+:root[data-theme='dark'] .tl-commit-chip,
+:root:not([data-theme='light']) .tl-commit-chip {
+  background: rgba(96, 141, 255, 0.2);
+  color: #9db4ff;
+}
+
+:root[data-theme='dark'] .tl-commit-chip:hover,
+:root:not([data-theme='light']) .tl-commit-chip:hover {
+  background: rgba(96, 141, 255, 0.35);
+}

@@ -15,6 +15,7 @@
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
+    "d3-milestones": "^2.0.0",
     "glisse": "^1.0.2",
     "jotai": "^3.1.0",
     "react": "^19.3.1",
