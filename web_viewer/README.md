@@ -46,6 +46,10 @@ The production build is emitted to `web_viewer/dist/`.
 5. Views mirror the TUI: Dashboard, Sessions (filters + pagination), Session
    timeline (messages, parts, events), FTS5 Search, Stats. Keyboard `1`–`4`
    switch views; `j`/`k`/Enter navigate lists.
+6. The last tab embeds [ReAgent](https://github.com/liyu1981/reagent)
+   (`@liyu1981/reagent`, a dependency in `package.json`): a browser-local AI
+   agent chat (conversation tree + settings) whose keys and conversations
+   stay on the device.
 
 ### Deviations / notes
 

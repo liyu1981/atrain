@@ -29,6 +29,7 @@ import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
 import { CommitsView } from '~/app/views/CommitsView';
 import { StatsView } from '~/app/views/StatsView';
+import ReAgentView from '~/app/views/ReAgentView';
 
 import TimelineView from '~/app/views/TimelineView';
 
@@ -591,6 +592,7 @@ function ArchiveRoute() {
               { value: 'stats', label: 'Stats' },
               { value: 'sessions', label: 'Sessions' },
               { value: 'commits', label: 'Commits' },
+              { value: 'reagent', label: 'ReAgent' },
             ]}
           />
           {tab === 'sessions' ? (
@@ -599,6 +601,8 @@ function ArchiveRoute() {
             <CommitsView />
           ) : tab === 'timeline' ? (
             <TimelineView />
+          ) : tab === 'reagent' ? (
+            <ReAgentView />
           ) : (
             <StatsView />
           )}

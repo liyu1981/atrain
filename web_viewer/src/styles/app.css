@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* ReAgent (the embedded agent tab) is styled with Tailwind v4 utilities; its
+   stylesheet and utility sources come from the built package. */
+@import "@liyu1981/reagent/styles.css";
+@source "../../node_modules/@liyu1981/reagent/dist";
 
 /* The dark: variant follows the app theme (data-theme on <html>, set by the
    inline script in __root.tsx / ThemeToggle), not the OS preference directly —

@@ -1,8 +1,15 @@
+# Transitive deps with dev-only/banner build scripts that a browser bundle
+# never needs; opting out keeps `pnpm install` non-interactive (pnpm 12
+# fails on unapproved build scripts).
 permissions:
+  '@google/genai':
+    build: false
   '@tanstack/react-router':
     skills: [migrate-from-react-router, react-router, router-query]
   '@tanstack/react-start':
     skills: [migrate-from-nextjs, react-start]
+  protobufjs:
+    build: false
 skills:
   dirs:
     - .agents/skills
