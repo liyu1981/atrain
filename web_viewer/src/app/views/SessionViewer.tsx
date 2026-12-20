@@ -279,7 +279,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           onClick={() => window.dispatchEvent(new CustomEvent('atrain:open-search', { detail: { sessionId: session.id } }))}
           className="shrink-0 text-xs underline"
         >
-          Search archive
+          Search in this session
         </button>
       </div>
 
