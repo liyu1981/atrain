@@ -26,7 +26,6 @@ shards degrade compression and downloads; compact merges them into one shard.
 - [Inspecting a session](https://liyu1981.github.io/atrain/docs/inspecting-a-session.html): show/export/diff workflows.
 - [Terminal UI](https://liyu1981.github.io/atrain/docs/terminal-ui.html): interactive TUI for browsing archives.
 - [Git automation](https://liyu1981.github.io/atrain/docs/git-automation.html): single-writer commits, LFS, hooks.
-- [Archive format](https://liyu1981.github.io/atrain/docs/archive-format.html): shards, catalogs, manifests, hashes.
 - [Atrain Spec](https://liyu1981.github.io/atrain/docs/atrain-spec.html): normative archive format definition.
 - [Atrain Spec (Markdown)](https://liyu1981.github.io/atrain/docs/atrain-spec.md): the original Markdown spec, downloadable.
 - [Configuration](https://liyu1981.github.io/atrain/docs/configuration.html): atrain.toml, authors, sources.

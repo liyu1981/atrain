@@ -188,6 +188,7 @@
     { id: "installation", title: "Installation", section: "Getting started", desc: "Build atrain from source, install the binary, and verify the toolchain." },
     { id: "quick-start", title: "Quick start", section: "Getting started", desc: "Create a scratch archive, stage demo sessions, seal, browse, and open the TUI." },
     { id: "core-concepts", title: "Core concepts", section: "Getting started", desc: "Canonical records, staging, shards, catalogs, query projection, and single-writer sync." },
+    { id: "atrain-spec", title: "Atrain Spec", section: "Getting started", desc: "Normative spec for the atrain archive format: manifest fields, canonical records, shard integrity, catalogs, media packs, and links." },
     { id: "scanning-real-sessions", title: "Scanning real sessions", section: "User guide", desc: "Configure sources, scan incrementally, redact secrets, and save sessions." },
     { id: "browsing-and-filtering", title: "Browsing and filtering", section: "User guide", desc: "List sessions with SQL filters, sort, paginate, and inspect archive statistics." },
     { id: "searching", title: "Searching", section: "User guide", desc: "Full-text search with FTS5, filters, snippets, and pagination." },
@@ -199,7 +200,6 @@
     { id: "configuration", title: "Configuration", section: "User guide", desc: "Every section of atrain.toml, from archive layout to sources and privacy." },
     { id: "cli-reference", title: "CLI reference", section: "Reference", desc: "Every command and flag, with defaults and usage." },
     { id: "json-output-and-exit-codes", title: "JSON output and exit codes", section: "Reference", desc: "The stable JSON envelope, stdout/stderr contract, and exit codes." },
-    { id: "archive-format", title: "Archive format", section: "Reference", desc: "Shard structure, hashes, catalogs, media packs, and the query database." },
     { id: "privacy-and-redaction", title: "Privacy and redaction", section: "Reference", desc: "What is redacted, what is never read, and what the archive does not protect." },
     { id: "recovery-and-troubleshooting", title: "Recovery and troubleshooting", section: "Reference", desc: "Diagnose local state, query database, shard, and Git/LFS problems." },
     { id: "development", title: "Development", section: "Project", desc: "Build, test, lint, preview the site, and contribute." },
@@ -496,20 +496,40 @@
       return;
     }
     toc.classList.remove("is-empty");
-    tocList.innerHTML = headings
-      .map(function (heading) {
-        var level = heading.tagName === "H2" ? 2 : 3;
-        return (
-          '<li class="toc-level-' +
-          level +
-          '"><a href="#' +
-          heading.id +
-          '">' +
-          escapeHtml(collapse(heading.textContent)) +
-          "</a></li>"
-        );
-      })
-      .join("");
+    // Build a hierarchy (h2 -> h3) so the table of contents shows levels.
+    var root = { level: 1, children: [] };
+    var stack = [root];
+    headings.forEach(function (heading) {
+      var level = heading.tagName === "H2" ? 2 : 3;
+      while (stack.length > 1 && stack[stack.length - 1].level >= level) stack.pop();
+      var node = {
+        level: level,
+        id: heading.id,
+        text: escapeHtml(collapse(heading.textContent)),
+        children: []
+      };
+      stack[stack.length - 1].children.push(node);
+      stack.push(node);
+    });
+    var renderToc = function (node) {
+      var items = node.children
+        .map(function (child) {
+          return (
+            '<li class="toc-level-' +
+            child.level +
+            '"><a href="#' +
+            child.id +
+            '">' +
+            child.text +
+            "</a>" +
+            (child.children.length ? renderToc(child) : "") +
+            "</li>"
+          );
+        })
+        .join("");
+      return "<ul>" + items + "</ul>";
+    };
+    tocList.innerHTML = renderToc(root);
   }
 
   function setActiveArticle(article) {
