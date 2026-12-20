@@ -170,7 +170,9 @@ function ArchiveRoute() {
     setBranchInvalid(false);
     if (!online || !parsed || !needsResolve) return;
     let cancelled = false;
-    resolveSha(parsed)
+    // Resolve the `ref` URL param (the branch/tag name), not the canonical
+    // repo param whose ref is always absent.
+    resolveSha({ ...parsed, ref })
       .then((sha) => {
         if (!cancelled) setResolvedSha(sha);
       })

@@ -65,6 +65,17 @@ The production build is emitted to `web_viewer/dist/`.
    `atrain_search`, `atrain_show`, `atrain_stats`, `atrain_diff`,
    `atrain_annotations`. Mutating CLI features are not exposed. See
    `src/app/webmcp.ts`.
+8. **Private repos are not supported.** A static, no-backend viewer cannot do
+   them: every authenticated GitHub transport an archive needs hits a CORS
+   wall in the browser (device-flow endpoints, the LFS batch endpoint, and
+   raw/media hosts' rejection of `Authorization`). The full empirical findings
+   and the conclusion — a hosted app or thin proxy server would be necessary —
+   are in `doc/web-viewer-private-repo-plan.md`. The viewer is public-repos
+   only. With a stored token the fetch layer switches transports: authenticated
+   reads go through `api.github.com` (contents/blobs — raw.githubusercontent.com
+   rejects CORS preflights with an `Authorization` header) and LFS blobs through
+   the LFS batch API, whose pre-signed download actions need no auth header.
+   Public reads stay on the raw/media hosts unchanged.
 
 ### Deviations / notes
 

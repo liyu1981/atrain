@@ -2,5 +2,5 @@
 - [x] use different colors for sources pills in sessions view in web viewer
 - [x] github readme button to directly go to atrain web viewer
 - [>] auto disappear of cached repo for web viewer
-- [>] private github repo access for web viewer?
+- [!] private github repo access for web viewer?
 - [x] what about multi user case for  atrain records?

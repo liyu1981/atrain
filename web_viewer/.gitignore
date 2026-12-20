@@ -6,3 +6,6 @@ node_modules/
 *.log
 mkcerts/
 .tanstack/
+# Local build-time config (never commit).
+.env.local
+.env.*.local

@@ -1,8 +1,12 @@
-// Public-GitHub host adapter (doc/repo-host-scheme-plan.md R2): raw +
-// media.githubusercontent.com fetches (both CORS-open; verified in plan §5),
-// unauthenticated api.github.com sha resolution, and LFS pointer handling.
-// Forge-agnostic parsing/dispatch lives in hosts/index.ts.
+// GitHub host adapter (doc/repo-host-scheme-plan.md R2). Public reads use
+// raw/media.githubusercontent.com (CORS-open) plus unauthenticated
+// api.github.com sha resolution. Private repos are intentionally NOT
+// supported in this static viewer; doc/web-viewer-private-repo-plan.md
+// records the CORS findings and why a hosted app or thin proxy would be
+// necessary.
 import type { HostAdapter, RepoRef } from './types';
+
+const API_BASE = 'https://api.github.com';
 
 const OWNER_RE = /^[A-Za-z0-9_.-]+$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+$/;
@@ -65,7 +69,10 @@ async function resolveSha(
   if (ref && ref !== 'HEAD' && isSha(ref)) return ref;
   const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const url = ref && ref !== 'HEAD' ? `${base}/commits/${encodeRef(ref)}` : `${base}/commits?per_page=1`;
-  const res = await fetch(url, { signal, headers: { Accept: 'application/vnd.github+json' } });
+  const res = await fetch(url, {
+    signal,
+    headers: { Accept: 'application/vnd.github+json' },
+  });
   if (res.status === 404 && ref && ref !== 'HEAD') {
     throw new NotFoundError(`ref ${ref} of ${owner}/${repo}`);
   }
