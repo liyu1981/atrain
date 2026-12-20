@@ -224,8 +224,13 @@ function buildPage(content) {
     '<meta property="og:url" content="https://liyu1981.github.io/atrain/docs/atrain-spec.html">',
   );
 
-  // Sidebar: clear any active marker, then mark the spec page active.
+  // Sidebar: clear any active marker and any pre-existing spec entry (the
+  // shell donor page may already carry one), then mark the spec page active.
   html = html.replace(/ class="active" aria-current="page"/g, '');
+  html = html.replace(
+    /\n\s*<li><a href="atrain-spec\.html"[^>]*>[^<]*<\/a><\/li>/g,
+    '',
+  );
   html = html.replace(
     /(<li><a href="core-concepts\.html"[^>]*>Core concepts<\/a><\/li>)/,
     `$1\n            <li><a href="atrain-spec.html" class="active" aria-current="page">${PAGE_TITLE}</a></li>`,
@@ -288,7 +293,10 @@ const fixFooters = (src) =>
   src.replace(FOOTER_RE, (_, pre) => `<a href="${pre}atrain-spec.html">${PAGE_TITLE}</a>`);
 
 const stripLi = (src, href) =>
-  src.replace(new RegExp(`\\n\\s*<li><a href="${href}[^"]*"[^>]*>[^<]*</a></li>`), '');
+  src.replace(
+    new RegExp(`\\n\\s*<li><a href="${href}[^"]*"[^>]*>[^<]*</a></li>`, 'g'),
+    '',
+  );
 
 for (const f of readdirSync(docsDir).filter((f) => f.endsWith('.html'))) {
   const p = join(docsDir, f);
