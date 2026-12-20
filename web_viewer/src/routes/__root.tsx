@@ -18,7 +18,7 @@ import logoUrl from '~/assets/logo.svg';
  *  The stored mode is light/dark/system (unset = system); data-theme always
  *  holds the resolved value so Tailwind's dark: variant matches the CSS
  *  variables, and system mode live-updates when the OS preference changes. */
-const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=='light'&&t!=='dark')t='system';var r=function(m){return m==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;};document.documentElement.dataset.theme=r(t);if(t==='system'){window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){document.documentElement.dataset.theme=r('system');});}}catch(e){}`;
+const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=='light'&&t!=='dark')t='system';var r=function(m){return m==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;};var d=function(x){document.documentElement.dataset.theme=x;document.documentElement.classList.toggle('dark',x==='dark');};d(r(t));if(t==='system'){window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){d(r('system'));});}}catch(e){}`;
 
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';

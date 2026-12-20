@@ -4,6 +4,48 @@
 @import "@liyu1981/reagent/styles.css";
 @source "../../node_modules/@liyu1981/reagent/dist";
 
+/* ReAgent theming (vendor/reagent docs/theming.md): the viewer drives light/dark
+   via data-theme, while ReAgent's fallback tokens expect a `.dark` class. The
+   class is kept in sync with data-theme (see ThemeToggle / __root inline
+   script); here ReAgent's tokens are bound to the viewer palette so the chat
+   UI matches the rest of the app in both themes. */
+:root {
+  --background: var(--atrain-bg);
+  --foreground: var(--atrain-fg);
+  --card: var(--atrain-card);
+  --card-foreground: var(--atrain-fg);
+  --popover: var(--atrain-surface);
+  --popover-foreground: var(--atrain-fg);
+  --primary: var(--atrain-ribbon);
+  --primary-foreground: var(--atrain-bg);
+  --secondary: color-mix(in oklch, var(--atrain-fg) 8%, transparent);
+  --secondary-foreground: var(--atrain-fg);
+  --muted: color-mix(in oklch, var(--atrain-fg) 6%, transparent);
+  --muted-foreground: var(--atrain-muted);
+  --accent: color-mix(in oklch, var(--atrain-fg) 10%, transparent);
+  --accent-foreground: var(--atrain-fg);
+  --destructive: #b91c1c;
+  --border: var(--atrain-border);
+  --input: color-mix(in oklch, var(--atrain-fg) 16%, transparent);
+  --ring: var(--atrain-ribbon);
+}
+
+[data-theme='dark'] {
+  --destructive: #f87171;
+}
+
+/* Assistant message bubbles: lift the glass bubble a touch above the page
+   background in both themes (ReAgent's fallback otherwise matches the page).
+   Scoped to the rounded-2xl text bubbles so avatars/controls stay as-is. */
+[data-theme='light'] .glass-control-opaque.rounded-2xl {
+  /* white-ish bubble */
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.88));
+}
+[data-theme='dark'] .glass-control-opaque.rounded-2xl {
+  /* based on #0b1120 */
+  background: linear-gradient(180deg, rgb(11 17 32 / 0.95), rgb(11 17 32 / 0.88));
+}
+
 /* The dark: variant follows the app theme (data-theme on <html>, set by the
    inline script in __root.tsx / ThemeToggle), not the OS preference directly —
    otherwise a manual light theme on a dark-OS system would render pale

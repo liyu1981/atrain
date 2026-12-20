@@ -29,7 +29,10 @@ export function ThemeToggle() {
 
   useEffect(() => {
     const apply = (m: Mode) => {
-      document.documentElement.dataset.theme = resolveMode(m);
+      const r = resolveMode(m);
+      document.documentElement.dataset.theme = r;
+      // ReAgent styles its dark surfaces off a `.dark` class.
+      document.documentElement.classList.toggle('dark', r === 'dark');
     };
     const initial = savedMode();
     setMode(initial);
@@ -51,7 +54,9 @@ export function ThemeToggle() {
       } catch {
         /* private mode etc. — theme still applies for this page */
       }
-      document.documentElement.dataset.theme = resolveMode(next);
+      const r = resolveMode(next);
+      document.documentElement.dataset.theme = r;
+      document.documentElement.classList.toggle('dark', r === 'dark');
       return next;
     });
   }, []);

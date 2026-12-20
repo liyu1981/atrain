@@ -53,7 +53,11 @@ The production build is emitted to `web_viewer/dist/`.
    and conversations stay on the device. ReAgent is a git submodule at
    `web_viewer/vendor/reagent`, tracked at edge and consumed as a
    `file:vendor/reagent` dependency; bump it by checking out a newer commit
-   in the submodule and re-running `pnpm build:reagent && pnpm install`.
+   in the submodule and re-running `pnpm build:reagent && pnpm install`. It
+   is instructed (ReAgent's built-in `agent.systemPrompt` message is overridden
+   from `src/app/assistantPrompt.ts`) to answer questions about the open
+   archive with the read-only `atrain_*` WebMCP tools; it can be customized
+   further in ReAgent's settings panel.
 7. While an archive is open, its read-only surface is exposed to that agent
    as [WebMCP](https://webmachinelearning.github.io/webmcp/) tools on
    `document.modelContext` (W3C polyfill via `@w3c/webmcp-polyfill` where the

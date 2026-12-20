@@ -38,6 +38,10 @@ export interface ArchiveHandle {
   store: RepoStore;
   /** `host/owner/repo@ref` label echoed back in results. */
   label: string;
+  /** `host/owner/repo` — the viewer URL `repo` param for deep links. */
+  repo: string;
+  /** Pinned archive sha — the viewer URL `ref` param for deep links. */
+  ref: string;
 }
 
 /**
@@ -320,6 +324,50 @@ export function registerAtrainWebMcp(archive: ArchiveHandle): () => void {
           ? all.filter((e) => e.session_id === sessionId)
           : all;
         return { archive: label, total: entries.length, annotations: entries };
+      },
+    },
+    {
+      name: 'atrain_link',
+      title: 'Build an in-app link to a session or message',
+      description:
+        'Validate a session id (and optionally a message id) and return the markdown link to embed in replies; atrain:// links open inside the viewer instead of a new tab.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          session_id: { type: 'string' },
+          message_id: { type: 'string', description: 'Optional message within the session.' },
+        },
+        required: ['session_id'],
+      },
+      execute: async (input) => {
+        const sid = str(input.session_id);
+        if (!sid) return { error: 'session_id is required' };
+        const detail = await getSession(db, sid);
+        if (!detail) return { error: `unknown session: ${sid}`, archive: label };
+        const mid = str(input.message_id);
+        if (mid && !detail.messages.some((m) => m.id === mid)) {
+          return { error: `unknown message: ${mid} in session ${sid}`, archive: label };
+        }
+        // A plain http(s) deep link into the viewer; the assistant renderer
+        // turns same-origin /r links into in-app navigations on click.
+        const qs = new URLSearchParams({
+          repo: archive.repo,
+          ref: archive.ref,
+          tab: 'sessions',
+          session: sid,
+        });
+        if (mid) qs.set('msg', mid);
+        const base = import.meta.env.BASE_URL.endsWith('/')
+          ? import.meta.env.BASE_URL
+          : `${import.meta.env.BASE_URL}/`;
+        const origin = typeof window !== 'undefined' ? window.location.origin : '';
+        const link = `${origin}${base}r?${qs.toString()}`;
+        return {
+          archive: label,
+          session_id: sid,
+          message_id: mid || undefined,
+          markdown: mid ? `[message ${mid}](${link})` : `[session ${sid}](${link})`,
+        };
       },
     },
   ];

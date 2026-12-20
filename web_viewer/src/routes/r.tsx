@@ -315,6 +315,8 @@ function ArchiveRoute() {
       db: archive.db,
       store: archive.store,
       label: `${archive.host}/${archive.owner}/${archive.repo}@${archive.ref}`,
+      repo: `${archive.host}/${archive.owner}/${archive.repo}`,
+      ref: archive.ref,
     });
   }, [archive]);
 
