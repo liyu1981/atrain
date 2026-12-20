@@ -723,13 +723,14 @@ pub fn update_sources(
             missing.push((key.to_string(), target.clone()));
         }
         if !registered && exists {
-            if key == "opencode" {
-                text.push_str(&format!("\n{header}\nenabled = true\ndb = \"{target}\"\n"));
+            // Escape the path: Windows roots contain backslashes, which are
+            // escape characters in a TOML basic string.
+            let (field, value) = if key == "opencode" {
+                ("db", toml_string(&target))
             } else {
-                text.push_str(&format!(
-                    "\n{header}\nenabled = true\nroot = \"{target}\"\n"
-                ));
-            }
+                ("root", toml_string(&target))
+            };
+            text.push_str(&format!("\n{header}\nenabled = true\n{field} = {value}\n"));
             added.push(format!("sources.{key}"));
         }
     }

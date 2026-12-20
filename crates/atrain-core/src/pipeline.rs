@@ -645,6 +645,11 @@ mod tests {
     fn ingest_scopes_sessions_to_the_repo_folder() {
         let tmp = tempfile::tempdir().unwrap();
         let repo_root = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo_root).unwrap();
+        // macOS temp dirs are symlinks (/var → /private/var) and Repo
+        // canonicalizes its root, so the fixture must speak the canonical
+        // path too (canonicalize is identity on Linux/Windows).
+        let repo_root = repo_root.canonicalize().unwrap();
         let sess = tmp.path().join("sessions");
         std::fs::create_dir_all(&sess).unwrap();
         // In scope: the repo root itself and a subdirectory of it.
@@ -674,7 +679,6 @@ mod tests {
             "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
-        std::fs::create_dir_all(&repo_root).unwrap();
         std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
         std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
         let repo = Repo::open(&repo_root).unwrap();
@@ -699,6 +703,10 @@ mod tests {
     fn ingest_skips_foreign_encoded_project_dirs_before_parsing() {
         let tmp = tempfile::tempdir().unwrap();
         let repo_root = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo_root).unwrap();
+        // See ingest_scopes_sessions_to_the_repo_folder: canonicalize so the
+        // encoded project dir matches what the canonicalized repo root uses.
+        let repo_root = repo_root.canonicalize().unwrap();
         let sess = tmp.path().join("sessions");
         std::fs::create_dir_all(&sess).unwrap();
 
@@ -732,7 +740,6 @@ mod tests {
             "manifest_version = 1\n[sources.aaaaaaaa.pi]\nroot = {}\n[sources.aaaaaaaa.pig]\nenabled = false\n",
             serde_json::to_string(&sess.display().to_string()).unwrap()
         );
-        std::fs::create_dir_all(&repo_root).unwrap();
         std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
         std::fs::write(repo_root.join("atrain").join("atrain.toml"), manifest_toml).unwrap();
         let repo = Repo::open(&repo_root).unwrap();

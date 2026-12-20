@@ -563,7 +563,12 @@ mod tests {
         store.write_fragment(&fragment("s", 1)).unwrap();
         CursorState::default().save(&repo).unwrap();
         assert!(store.sessions_dir.starts_with(repo.atrain_dir()));
-        assert!(repo.atrain_dir().starts_with(tmp.path()));
+        // The repo canonicalizes its root (macOS temp dirs are symlinks, so
+        // /var/… becomes /private/var/…); compare against the real path.
+        assert!(
+            repo.atrain_dir()
+                .starts_with(tmp.path().canonicalize().unwrap())
+        );
         // Nothing outside .atrain except the manifest and the auto-managed
         // .gitignore (which keeps .atrain/ uncommitted).
         for entry in std::fs::read_dir(tmp.path()).unwrap() {
