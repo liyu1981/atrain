@@ -17,6 +17,17 @@ if [ ! -f web_viewer/vendor/wa-sqlite/dist/wa-sqlite-async.mjs ]; then
   exit 1
 fi
 
+# ReAgent is a git submodule tracked at edge; its dist/ is build output and
+# the viewer consumes it via a file: dependency, so build it first.
+if [ ! -f web_viewer/vendor/reagent/package.json ]; then
+  echo "error: web_viewer/vendor/reagent is missing — run: git submodule update --init" >&2
+  exit 1
+fi
+
+echo "==> building reagent (submodule)"
+pnpm --dir web_viewer/vendor/reagent install --frozen-lockfile
+pnpm --dir web_viewer/vendor/reagent build
+
 echo "==> installing web_viewer deps"
 pnpm --dir web_viewer install --frozen-lockfile
 

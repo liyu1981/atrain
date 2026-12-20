@@ -15,8 +15,8 @@ importers:
         specifier: 1.3.0
         version: 1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7)
       '@liyu1981/reagent':
-        specifier: ^0.2.1
-        version: 0.2.1(@earendil-works/pi-agent-core@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-ai@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        specifier: file:vendor/reagent
+        version: file:vendor/reagent(@earendil-works/pi-agent-core@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-ai@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@tanstack/charts':
         specifier: ^1.5.0
         version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -307,14 +307,21 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@liyu1981/reagent@0.2.1':
-    resolution: {integrity: sha512-HjPXYvxH+KhAkFaxAWc8W5BiPFSoav79rgIu1k9baCGO5+7tikHdT9smAuJ/1Zk9nXdgiYH1IVyVxfHnsOYvpw==}
+  '@liyu1981/reagent@file:vendor/reagent':
+    resolution: {directory: vendor/reagent, type: directory}
     engines: {node: '>=20'}
     peerDependencies:
       '@earendil-works/pi-agent-core': 1.3.0
       '@earendil-works/pi-ai': 1.3.0
       react: ^19.2.0
       react-dom: ^19.2.0
+      react-markdown: ^10.1.0
+      remark-gfm: ^4.0.0
+    peerDependenciesMeta:
+      react-markdown:
+        optional: true
+      remark-gfm:
+        optional: true
 
   '@modelcontextprotocol/sdk@1.32.1':
     resolution: {integrity: sha512-2DdE+SJDtzLEEWzY1ZjY7Q+VcPhcV1KisD3zI4u0XZyktsjHum1mwbMI+JaulUBi2OZk+KJAi2uPXzxichPkdw==}
@@ -3350,7 +3357,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@liyu1981/reagent@0.2.1(@earendil-works/pi-agent-core@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-ai@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@liyu1981/reagent@file:vendor/reagent(@earendil-works/pi-agent-core@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-ai@1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
       '@earendil-works/pi-agent-core': 1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7)
       '@earendil-works/pi-ai': 1.3.0(@aws-sdk/credential-provider-node@3.973.2)(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7)
