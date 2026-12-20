@@ -1,0 +1,42 @@
+# Manual publish of the npm wrapper package (npx @liyu1981/atrain). Kept out
+# of the release flow on purpose: a binary release never depends on npm
+# credentials, and the wrapper's postinstall downloads the release binaries.
+# Run from the Actions tab; its postinstall needs the release assets to exist.
+name: Publish npm package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (without the "v"); empty = latest release tag'
+        required: false
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Resolve version
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            echo "version=${INPUT_VERSION#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(gh release view --json tagName --jq '.tagName' | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Sync package version
+        working-directory: npm/atrain
+        run: npm pkg set version="${{ steps.ver.outputs.version }}"
+      - name: Publish
+        working-directory: npm/atrain
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
