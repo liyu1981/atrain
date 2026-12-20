@@ -929,6 +929,8 @@ mod tests {
                 .iter()
                 .all(|d| d.size > 0 || d.path.ends_with("garbage.jsonl"))
         );
+        // Windows reports inode 0 by design (see the adapter's cfg blocks).
+        #[cfg(unix)]
         assert!(found.iter().all(|d| d.inode != 0));
     }
 

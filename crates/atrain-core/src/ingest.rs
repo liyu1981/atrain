@@ -194,7 +194,24 @@ mod tests {
                 legacy: false,
             }
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            // FILETIME counts 100ns ticks since 1601-01-01.
+            const FILETIME_TO_UNIX_100NS: u64 = 116_444_736_000_000_000;
+            DiscoveredSession {
+                path: path.to_path_buf(),
+                source_kind: crate::adapter::SourceKind::Pi,
+                size: meta.len(),
+                mtime_ns: (meta
+                    .last_write_time()
+                    .saturating_sub(FILETIME_TO_UNIX_100NS) as u128)
+                    * 100,
+                inode: meta.file_index(),
+                legacy: false,
+            }
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             let _ = meta;
             DiscoveredSession {
@@ -400,7 +417,11 @@ mod tests {
         write_lines(&tmp_p, &["bbbb"]);
         std::fs::rename(&tmp_p, &p).unwrap();
         let d2 = disc(&p);
-        assert_ne!(d2.inode, d1.inode, "test requires inode change");
+        // Volumes without inode support report 0; there the prefix hash
+        // forces the reparse, so only demand the inode change when present.
+        if d1.inode != 0 {
+            assert_ne!(d2.inode, d1.inode, "test requires inode change");
+        }
         assert_eq!(decide(&p, &d2, &cursors).unwrap(), ScanAction::FullReparse);
     }
 }

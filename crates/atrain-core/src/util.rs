@@ -2,16 +2,21 @@
 
 use time::OffsetDateTime;
 
+/// The user's home directory: `HOME` first, then `USERPROFILE` (Windows).
+fn home_dir() -> Option<std::ffi::OsString> {
+    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+}
+
 /// Expand a leading `~/` (or bare `~`) to the user's home directory.
 /// `~other/...` and plain paths are returned unchanged.
 pub fn expand_tilde(s: &str) -> std::path::PathBuf {
     if s == "~" {
-        if let Ok(home) = std::env::var("HOME") {
+        if let Some(home) = home_dir() {
             return std::path::PathBuf::from(home);
         }
         return std::path::PathBuf::from(s);
     }
-    if let (Some(rest), Ok(home)) = (s.strip_prefix("~/"), std::env::var("HOME")) {
+    if let (Some(rest), Some(home)) = (s.strip_prefix("~/"), home_dir()) {
         return std::path::PathBuf::from(home).join(rest);
     }
     std::path::PathBuf::from(s)
@@ -120,12 +125,23 @@ mod tests {
 
     #[test]
     fn expand_tilde_handles_home_and_plain_paths() {
-        let home = std::env::var("HOME").unwrap_or_else(|_| "/home/test".into());
-        assert_eq!(
-            expand_tilde("~/.pi/agent/sessions"),
-            std::path::PathBuf::from(format!("{home}/.pi/agent/sessions"))
-        );
-        assert_eq!(expand_tilde("~"), std::path::PathBuf::from(home));
+        match home_dir() {
+            Some(home) => {
+                let home = std::path::PathBuf::from(home);
+                assert_eq!(
+                    expand_tilde("~/.pi/agent/sessions"),
+                    home.join(".pi").join("agent").join("sessions")
+                );
+                assert_eq!(expand_tilde("~"), home);
+            }
+            None => {
+                assert_eq!(
+                    expand_tilde("~/.pi/agent/sessions"),
+                    std::path::PathBuf::from("~/.pi/agent/sessions")
+                );
+                assert_eq!(expand_tilde("~"), std::path::PathBuf::from("~"));
+            }
+        }
         assert_eq!(
             expand_tilde("/abs/path"),
             std::path::PathBuf::from("/abs/path")

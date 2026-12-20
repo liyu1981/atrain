@@ -64,11 +64,17 @@ fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
 /// encoded name for `root`, or `None` when it cannot be encoded (relative
 /// or empty roots).
 fn encoded_project_dir(root: &std::path::Path) -> Option<String> {
-    let trimmed = root.display().to_string().trim_matches('/').to_string();
+    let trimmed = root
+        .display()
+        .to_string()
+        .trim_matches(['/', '\\'])
+        .to_string();
     if trimmed.is_empty() {
         return None;
     }
-    Some(format!("--{}--", trimmed.replace('/', "-")))
+    // Windows paths contain `\` and `:`; neither may leak into the encoded
+    // directory name (`:` is not a legal filename character on Windows).
+    Some(format!("--{}--", trimmed.replace(['/', '\\', ':'], "-")))
 }
 
 /// True when `path` sits in a project directory that is known to belong to
@@ -373,10 +379,12 @@ mod tests {
 
     /// Write a minimal v3 session file (header only).
     fn write_session(path: &std::path::Path, id: &str, cwd: &str) {
+        // cwd goes through serde_json so Windows backslashes stay valid escapes.
+        let cwd = serde_json::to_string(cwd).unwrap();
         std::fs::write(
             path,
             format!(
-                "{{\"type\":\"session\",\"version\":3,\"id\":\"{id}\",\"timestamp\":\"2026-11-01T10:00:00.000Z\",\"cwd\":\"{cwd}\"}}\n"
+                "{{\"type\":\"session\",\"version\":3,\"id\":\"{id}\",\"timestamp\":\"2026-11-01T10:00:00.000Z\",\"cwd\":{cwd}}}\n"
             ),
         )
         .unwrap();
@@ -755,8 +763,9 @@ mod tests {
     /// Write a v3 session file: header plus one message with a single image
     /// part carrying `data` (raw or data-URL base64).
     fn write_image_session(path: &std::path::Path, id: &str, cwd: &str, data: &str) {
+        let cwd = serde_json::to_string(cwd).unwrap();
         let header = format!(
-            "{{\"type\":\"session\",\"version\":3,\"id\":\"{id}\",\"timestamp\":\"2026-11-01T10:00:00.000Z\",\"cwd\":\"{cwd}\"}}\n"
+            "{{\"type\":\"session\",\"version\":3,\"id\":\"{id}\",\"timestamp\":\"2026-11-01T10:00:00.000Z\",\"cwd\":{cwd}}}\n"
         );
         let msg = format!(
             "{{\"type\":\"message\",\"id\":\"m1\",\"timestamp\":1,\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"image\",\"mediaType\":\"image/png\",\"data\":\"{data}\"}}]}}}}\n"
