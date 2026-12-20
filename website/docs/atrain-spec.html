@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atrain Spec — atrain docs</title>
+  <meta name="description" content="Normative spec for the atrain archive format: manifest fields, canonical records, shard integrity, catalogs, media packs, and links.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/atrain-spec.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Atrain Spec — atrain docs">
+  <meta property="og:description" content="Normative spec for the atrain archive format: manifest fields, canonical records, shard integrity, catalogs, media packs, and links.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/atrain-spec.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('atrain-theme');
+        if (mode !== 'light' && mode !== 'dark') mode = 'system';
+        var resolve = function (m) {
+          return m === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+            : m;
+        };
+        document.documentElement.dataset.mode = mode;
+        document.documentElement.dataset.theme = resolve(mode);
+        if (mode === 'system') {
+          window
+            .matchMedia('(prefers-color-scheme: dark)')
+            .addEventListener('change', function () {
+              document.documentElement.dataset.theme = resolve('system');
+            });
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="../app/">Web viewer</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html">Core concepts</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">User guide</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="archive-format.html">Archive format</a></li>
+            <li><a href="atrain-spec.html" class="active" aria-current="page">Atrain Spec</a></li>
+            <li><a href="atrain-spec.html">Atrain Spec</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Atrain Spec</span>
+      </nav>
+
+<article class="doc-article prose" id="atrain-spec">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>Atrain Spec</h1>
+          <p class="page-lede">The normative definition of the atrain archive format: layout, manifest, record model, hashes, catalogs, media, and links.</p>
+        <p><a href="atrain-spec.md" download>Download the spec as Markdown</a> — agents and tooling can read the original `atrain-spec.md` directly.</p>
+        </header>
+<p><strong>A generic archive format for agentic session trajectories.</strong></p>
+<p>This document defines the *atrain archive format*: a content-addressable, append-only archive for the histories of AI-agent sessions (prompts, responses, tool calls, results, events, costs, binary attachments). The format is deliberately <strong>general</strong>: it describes sessions, not any particular harness. Any agent tool — CLI, TUI, browser agent — can map its session history onto atrain records; the <code>atrain</code> project in this repository is the reference implementation that ingests several harness stores, seals shards, and serves the archive.</p>
+<p>The key words MUST/MUST NOT/SHOULD/SHOULD NOT/MAY are to be interpreted as in RFC 2119. A conforming archive is a directory tree (the <strong>archive folder</strong>) whose files follow this spec; local caches outside the archive folder are non-normative and always regenerable.</p>
+<hr>
+<h2 id="atrain-spec--1-conventions">1. Conventions</h2>
+<h3 id="atrain-spec--1-1-canonical-jsonl">1.1 Canonical JSONL</h3>
+<p>Every file in the archive is *JSONL*: one JSON object per line. Canonical bytes MUST be:</p>
+<ul>
+<li>UTF-8, no BOM.</li>
+<li>Object keys sorted lexicographically (RFC 8785 JCS as reference).</li>
+<li>No insignificant whitespace; exactly one <code>\n</code> after each object, including</li>
+</ul>
+
+<p>the last line.</p>
+<p>Readers MUST tolerate unsorted keys and stray whitespace (they are a serialization detail); writers MUST NOT emit them in committed files, because hashes are computed over canonical bytes.</p>
+<h3 id="atrain-spec--1-2-records">1.2 Records</h3>
+<ul>
+<li>Every record carries <code>v</code>, the record-format version (currently <code>1</code>).</li>
+<li>Unknown JSON fields on any record MUST be preserved verbatim on</li>
+</ul>
+
+<p>round-trip (implementations keep them in a catch-all map), so future versions never need a migration for forward-compatible additions.</p>
+<ul>
+<li>Unknown record <code>type</code> values MUST be treated as opaque: skipped for</li>
+</ul>
+
+<p>semantics, preserved for storage.</p>
+<h3 id="atrain-spec--1-3-scalars">1.3 Scalars</h3>
+<ul>
+<li>All timestamps are UTC epoch <strong>milliseconds</strong>.</li>
+<li>Fractions — notably cost — are <strong>decimal strings</strong> (e.g. <code>"0.0003729"</code>),</li>
+</ul>
+
+<p>never binary floats, so canonical bytes and hashes are stable.</p>
+<ul>
+<li>IDs are UUID strings (atrain-generated ones are UUID v5; annotation ids and</li>
+</ul>
+
+<p>shard ids are UUID v4).</p>
+<ul>
+<li><code>metadata</code> objects are implementation-defined JSON; readers MUST treat them</li>
+</ul>
+
+<p>as opaque.</p>
+<h3 id="atrain-spec--1-4-scope">1.4 Scope</h3>
+<p>Normative: everything under the archive folder (<code>atrain/</code> by default) plus the root <code>.gitattributes</code> LFS rules. Non-normative: <code>.atrain/</code> local state (staging cursors, locks, logs, query DB) — see §11.</p>
+<hr>
+<h2 id="atrain-spec--2-repository-layout">2. Repository layout</h2>
+<div class="highlight"><pre><span></span><code>&lt;archive_root&gt;/
+  atrain.toml             manifest (plain Git)
+  atrain.index.jsonl      shard catalog (plain Git, append-only)
+  atrain.sessions.jsonl   session catalog (plain Git, append-only)
+  annotations.jsonl       session tags/notes (plain Git, append-only)
+  links/
+    commits.jsonl         commit → messages map (generated, committed)
+    messages.jsonl        message → commit mentions (generated, committed)
+  media/
+    media.index.jsonl     media blob index (plain Git)
+    pack-0001.pack.zst …  binary media packs (Git LFS)
+  shards/
+    &lt;committer-hash&gt;/&lt;YYYY&gt;/&lt;MM&gt;/&lt;shard_id&gt;.jsonl.zst   (Git LFS)
+</code></pre></div>
+<ul>
+<li><code>&lt;committer-hash&gt;</code>: 8-char lowercase hex, <code>blake3(name|email)[:8]</code> of a</li>
+</ul>
+
+<p>registered author (§3.3). Shards are grouped per committer and per calendar year/month of sealing.</p>
+<ul>
+<li><code>&lt;shard_id&gt;</code>: a UUID v4 string, unique across the archive.</li>
+<li>Pack files: <code>pack-%04d.pack.zst</code>, allocated sequentially.</li>
+</ul>
+
+<p><code>.gitattributes</code> MUST track exactly the binary artifacts with Git LFS:</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst filter=lfs diff=lfs merge=lfs -text
+/atrain/media/**/*.pack.zst  filter=lfs diff=lfs merge=lfs -text
+</code></pre></div>
+<p>The manifest and all plain-text catalogs stay in plain Git so they diff and review like code.</p>
+<hr>
+<h2 id="atrain-spec--3-manifest-atrain-toml">3. Manifest — <code>atrain.toml</code></h2>
+<p>TOML. Unknown keys MUST be rejected (<code>deny_unknown_fields</code> semantics), so the schema is closed and versioned.</p>
+<h3 id="atrain-spec--3-1-top-level">3.1 Top level</h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>manifest_version</code></td><td>u32</td><td>— (required)</td><td>Schema version; currently <code>1</code>.</td></tr>
+<tr><td><code>[project]</code></td><td>table</td><td><code>{}</code></td><td>Project metadata (below).</td></tr>
+<tr><td><code>[[authors]]</code></td><td>array</td><td><code>[]</code></td><td>Registered committers (below).</td></tr>
+<tr><td><code>[tool]</code></td><td>table</td><td><code>{}</code></td><td>Tooling metadata (below).</td></tr>
+<tr><td><code>[archive]</code></td><td>table</td><td>defaults</td><td>Paths and codecs (below).</td></tr>
+<tr><td><code>[seal]</code></td><td>table</td><td>defaults</td><td>Sealing size policy (below).</td></tr>
+<tr><td><code>[media]</code></td><td>table</td><td>defaults</td><td>Media policy (below).</td></tr>
+<tr><td><code>[query]</code></td><td>table</td><td>defaults</td><td>Local derived-state paths (below).</td></tr>
+<tr><td><code>[privacy]</code></td><td>table</td><td>defaults</td><td>Redaction policy (below).</td></tr>
+<tr><td><code>[git]</code></td><td>table</td><td>defaults</td><td>Git/LFS behavior (below).</td></tr>
+<tr><td><code>[sources.&lt;hash&gt;.&lt;kind&gt;]</code></td><td>map</td><td><code>{}</code></td><td>Per-committer source sets (§3.7).</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--3-2-project-authors-tool">3.2 <code>[project]</code>, <code>[[authors]]</code>, <code>[tool]</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>project.name</code></td><td>string?</td><td>none</td><td>Human project name.</td></tr>
+<tr><td><code>project.description</code></td><td>string?</td><td>none</td><td>One-line description.</td></tr>
+<tr><td><code>project.repository</code></td><td>string?</td><td>none</td><td>Canonical repo URL.</td></tr>
+<tr><td><code>project.license</code></td><td>string?</td><td>none</td><td>SPDX id.</td></tr>
+<tr><td><code>authors[].name</code></td><td>string</td><td>required</td><td>Committer name.</td></tr>
+<tr><td><code>authors[].email</code></td><td>string</td><td>required</td><td>Committer email.</td></tr>
+<tr><td><code>authors[].hash</code></td><td>string?</td><td>computed</td><td>`blake3(name\</td><td>email)[:8]`; writers may omit and let readers derive.</td></tr>
+<tr><td><code>tool.schema_version</code></td><td>u32</td><td><code>1</code></td><td>Manifest schema version.</td></tr>
+<tr><td><code>tool.min_version</code></td><td>string?</td><td>none</td><td>Minimum atrain tool version.</td></tr>
+<tr><td><code>tool.created_at</code></td><td>string?</td><td>none</td><td>Creation timestamp.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--3-3-archive">3.3 <code>[archive]</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>shard_dir</code></td><td>path</td><td><code>atrain/shards</code></td><td>Root of shard trees.</td></tr>
+<tr><td><code>media_dir</code></td><td>path</td><td><code>atrain/media</code></td><td>Root of media packs/index.</td></tr>
+<tr><td><code>index_file</code></td><td>path</td><td><code>atrain/atrain.index.jsonl</code></td><td>Shard catalog.</td></tr>
+<tr><td><code>sessions_file</code></td><td>path</td><td><code>atrain/atrain.sessions.jsonl</code></td><td>Session catalog.</td></tr>
+<tr><td><code>annotations_file</code></td><td>path</td><td><code>atrain/annotations.jsonl</code></td><td>Annotation catalog.</td></tr>
+<tr><td><code>record_codec</code></td><td>string</td><td><code>jsonl</code></td><td>Record encoding inside shards (<code>jsonl</code>; <code>cbor</code> reserved).</td></tr>
+<tr><td><code>compression</code></td><td>string</td><td><code>zstd</code></td><td>Shard compression.</td></tr>
+<tr><td><code>zstd_level</code></td><td>u32</td><td><code>9</code></td><td>zstd level for shards.</td></tr>
+<tr><td><code>zstd_long</code></td><td>u32</td><td><code>27</code></td><td>zstd long-distance matching.</td></tr>
+<tr><td><code>dictionary</code></td><td>path?</td><td>none</td><td>Optional zstd dictionary.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--3-4-seal">3.4 <code>[seal]</code></h3>
+<p>Size policy in bytes; sealing MUST never produce a shard over the hard max and MUST abort the commit over the absolute max.</p>
+<table>
+<thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>shard_target_uncompressed_bytes</code></td><td><code>268435456</code> (256 MiB)</td><td>Trigger size for opening a new shard.</td></tr>
+<tr><td><code>shard_target_compressed_bytes</code></td><td><code>67108864</code> (64 MiB)</td><td>Soft target for compressed shard size.</td></tr>
+<tr><td><code>shard_hard_max_bytes</code></td><td><code>268435456</code></td><td>Shard cap; new shards open before exceeding.</td></tr>
+<tr><td><code>commit_absolute_max_bytes</code></td><td><code>536870912</code></td><td>Hard commit cap; a shard that would exceed fails.</td></tr>
+<tr><td><code>seal_policy</code></td><td><code>"size"</code></td><td>Currently the only policy.</td></tr>
+<tr><td><code>max_record_bytes</code></td><td><code>8388608</code> (8 MiB)</td><td>Parts above this become <code>part_chunk</code> runs.</td></tr>
+<tr><td><code>payload_chunk_bytes</code></td><td><code>4194304</code> (4 MiB)</td><td>Chunk size for oversized payloads.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--3-5-media-query-privacy-git">3.5 <code>[media]</code>, <code>[query]</code>, <code>[privacy]</code>, <code>[git]</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>media.store_images</code></td><td><code>"separate"</code></td><td><code>"separate"</code>: blobs go to packs, never inline.</td></tr>
+<tr><td><code>media.pack_target_bytes</code></td><td>64 MiB</td><td>Soft pack size target.</td></tr>
+<tr><td><code>media.pack_hard_max_bytes</code></td><td>256 MiB</td><td>Hard pack cap.</td></tr>
+<tr><td><code>query.query_db</code></td><td><code>.atrain/query.db</code></td><td>Derived query DB location (local).</td></tr>
+<tr><td><code>query.staging_dir</code></td><td><code>.atrain/staging</code></td><td>Local staging area (local).</td></tr>
+<tr><td><code>query.cache_dir</code></td><td><code>.atrain/cache</code></td><td>Local cache (local).</td></tr>
+<tr><td><code>query.fts</code></td><td><code>"local"</code></td><td>Full-text search backend selector.</td></tr>
+<tr><td><code>privacy.redact</code></td><td><code>true</code></td><td>Redact secrets (tokens, keys) at ingest.</td></tr>
+<tr><td><code>privacy.extra_patterns</code></td><td><code>[]</code></td><td>Extra redaction patterns.</td></tr>
+<tr><td><code>privacy.store_home_paths</code></td><td><code>true</code></td><td>Keep <code>$HOME</code> paths as-is vs. rewrite.</td></tr>
+<tr><td><code>git.lfs</code></td><td><code>true</code></td><td>Use Git LFS for shards/media.</td></tr>
+<tr><td><code>git.auto_push</code></td><td><code>false</code></td><td>Push after commit.</td></tr>
+<tr><td><code>git.commit_prefix</code></td><td><code>"atrain: "</code></td><td>Archive commit message prefix.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--3-6-sources-hash-source-sets">3.6 <code>[sources.&lt;hash&gt;]</code> — source sets</h3>
+<p>Keys MUST be 8-char lowercase hex equal to a registered author's hash. Each kind is optional; an *absent* kind means "no source for this committer" (a present-but-disabled block means the same when <code>enabled = false</code>).</p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>bool</td><td><code>true</code></td><td>Scan this store.</td></tr>
+<tr><td><code>root</code></td><td>path?</td><td>well-known default</td><td>Session-store root (<code>~</code> allowed).</td></tr>
+<tr><td><code>extra_roots</code></td><td>paths</td><td><code>[]</code></td><td>Additional roots adopted regardless of cwd (legacy stores).</td></tr>
+</tbody>
+</table>
+<p>Per kind:</p>
+<ul>
+<li><code>pi</code>, <code>pig</code>, <code>codex</code>, <code>antigravity</code>, <code>claude</code>, <code>deepseek</code>: the table above</li>
+</ul>
+
+<p>(<code>SourceToggle</code>).</p>
+<ul>
+<li><code>opencode</code>: <code>enabled</code> (default <code>true</code>), <code>db</code> (path? to the opencode SQLite</li>
+</ul>
+
+<p>store, default well-known), <code>snapshot</code> (default <code>"auto"</code>).</p>
+<p>Well-known default roots (per kind): <code>~/.pi/agent/sessions</code>, <code>~/.pig/agent/sessions</code>, <code>~/.codex/sessions</code>, <code>~/.gemini/antigravity-cli/brain</code>, <code>~/.claude/projects</code>, <code>~/.dsh/sessions</code>, <code>~/.local/share/opencode/opencode.db</code>.</p>
+<hr>
+<h2 id="atrain-spec--4-record-model-shard-stream">4. Record model (shard stream)</h2>
+<p>A shard is a canonical JSONL stream (§1.1) whose lines are records tagged by <code>type</code> (snake_case). Stream order MUST be:</p>
+<ol>
+<li>one <code>shard_header</code>;</li>
+<li>for each session, in seal order: the <code>session</code> record, then its</li>
+</ol>
+
+<p><code>message</code> records ordered by <code>seq</code>, each followed by its <code>part</code> records ordered by <code>seq</code> (oversized texts replaced by <code>part_chunk</code> runs), with <code>session_event</code> records interleaved by their own <code>seq</code> position;</p>
+<ol>
+<li>one <code>shard_footer</code>.</li>
+</ol>
+
+<p>All record tables: "—" marks optional (absent when null).</p>
+<h3 id="atrain-spec--4-1-shard-header">4.1 <code>shard_header</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>shard_id</code></td><td>string</td><td>UUID v4, unique.</td></tr>
+<tr><td><code>record_codec</code></td><td>string</td><td><code>jsonl</code>.</td></tr>
+<tr><td><code>compression</code></td><td>string</td><td><code>zstd</code>.</td></tr>
+<tr><td><code>dict_version</code></td><td>string?</td><td>zstd dictionary version, if used.</td></tr>
+<tr><td><code>tool_version</code></td><td>string</td><td>atrain version that sealed the shard.</td></tr>
+<tr><td><code>created_at</code></td><td>i64</td><td>Seal time, epoch ms.</td></tr>
+<tr><td><code>source_kinds</code></td><td>string[]</td><td>Kinds present, e.g. <code>["pi","pig"]</code>.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-2-session">4.2 <code>session</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>id</code></td><td>string</td><td>atrain session id (UUID v5, stable).</td></tr>
+<tr><td><code>source_id</code></td><td>string</td><td>atrain source id (UUID v5).</td></tr>
+<tr><td><code>source_kind</code></td><td>string</td><td><code>pi</code> / <code>pig</code> / <code>opencode</code> / …</td></tr>
+<tr><td><code>project_id</code></td><td>string?</td><td>Project the session ran in.</td></tr>
+<tr><td><code>external_id</code></td><td>string?</td><td>Harness-side session id.</td></tr>
+<tr><td><code>parent_session_id</code></td><td>string?</td><td>Fork parent.</td></tr>
+<tr><td><code>root_session_id</code></td><td>string?</td><td>Root of the fork tree.</td></tr>
+<tr><td><code>title</code></td><td>string?</td><td>Human title, if the source had one.</td></tr>
+<tr><td><code>cwd</code></td><td>string?</td><td>Working directory.</td></tr>
+<tr><td><code>agent</code></td><td>string?</td><td>Agent/harness name.</td></tr>
+<tr><td><code>model_provider</code></td><td>string?</td><td>e.g. <code>openrouter</code>.</td></tr>
+<tr><td><code>model_id</code></td><td>string?</td><td>e.g. <code>deepseek/deepseek-v4.1-flash</code>.</td></tr>
+<tr><td><code>started_at</code></td><td>i64</td><td>Epoch ms.</td></tr>
+<tr><td><code>ended_at</code></td><td>i64?</td><td>Epoch ms.</td></tr>
+<tr><td><code>tokens</code></td><td>Usage?</td><td>Token usage (§4.8).</td></tr>
+<tr><td><code>cost</code></td><td>string?</td><td>Decimal-string USD cost, if reported.</td></tr>
+<tr><td><code>raw_path</code></td><td>string?</td><td>Original source path (provenance).</td></tr>
+<tr><td><code>raw_hash</code></td><td>string?</td><td>Hash of the original source file.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-3-message">4.3 <code>message</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>id</code></td><td>string</td><td>Message id.</td></tr>
+<tr><td><code>session_id</code></td><td>string</td><td>Owning session.</td></tr>
+<tr><td><code>external_id</code></td><td>string?</td><td>Harness-side message id.</td></tr>
+<tr><td><code>seq</code></td><td>u64</td><td>Position within the session.</td></tr>
+<tr><td><code>parent_id</code></td><td>string?</td><td>Parent message (reply chains).</td></tr>
+<tr><td><code>role</code></td><td>string</td><td><code>user</code> / <code>assistant</code> / <code>system</code> / <code>tool_result</code> (normalized).</td></tr>
+<tr><td><code>timestamp</code></td><td>i64</td><td>Epoch ms.</td></tr>
+<tr><td><code>model_provider</code></td><td>string?</td><td>If the turn reported it.</td></tr>
+<tr><td><code>model_id</code></td><td>string?</td><td>If the turn reported it.</td></tr>
+<tr><td><code>stop_reason</code></td><td>string?</td><td>Harness stop reason.</td></tr>
+<tr><td><code>duration_ms</code></td><td>i64?</td><td>Turn latency.</td></tr>
+<tr><td><code>tokens</code></td><td>Usage?</td><td>Turn usage.</td></tr>
+<tr><td><code>cost</code></td><td>string?</td><td>Turn cost, decimal string.</td></tr>
+<tr><td><code>response_id</code></td><td>string?</td><td>Provider response id.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-4-part">4.4 <code>part</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>id</code></td><td>string</td><td>Part id.</td></tr>
+<tr><td><code>message_id</code></td><td>string</td><td>Owning message.</td></tr>
+<tr><td><code>session_id</code></td><td>string</td><td>Owning session.</td></tr>
+<tr><td><code>seq</code></td><td>u64</td><td>Position within the message.</td></tr>
+<tr><td><code>kind</code></td><td>string</td><td><code>text</code> / <code>thinking</code> / <code>tool_call</code> / <code>tool_result</code> / <code>image</code> / <code>other</code>.</td></tr>
+<tr><td><code>text</code></td><td>string?</td><td>Content for text-ish kinds; absent when oversized (see <code>part_chunk</code>).</td></tr>
+<tr><td><code>media_id</code></td><td>string?</td><td>Image kinds: blake3 id into the media index (§8); bytes never inline.</td></tr>
+<tr><td><code>tool_call_id</code></td><td>string?</td><td>Tool-call correlation id.</td></tr>
+<tr><td><code>tool_name</code></td><td>string?</td><td>Tool name for <code>tool_call</code>.</td></tr>
+<tr><td><code>arguments</code></td><td>JSON?</td><td>Tool arguments object.</td></tr>
+<tr><td><code>is_error</code></td><td>bool?</td><td>Tool-result error flag.</td></tr>
+<tr><td><code>duration_ms</code></td><td>i64?</td><td>Tool duration.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-5-part-chunk">4.5 <code>part_chunk</code></h3>
+<p>Ordered slices of an oversized text/JSON part; readers reassemble by <code>chunk_index</code> and <code>offset</code>.</p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>part_id</code></td><td>string</td><td>The part this continues.</td></tr>
+<tr><td><code>message_id</code>, <code>session_id</code></td><td>string</td><td>Ownership.</td></tr>
+<tr><td><code>seq</code></td><td>u64</td><td>Position within the message.</td></tr>
+<tr><td><code>chunk_index</code></td><td>u64</td><td>0-based chunk ordinal.</td></tr>
+<tr><td><code>chunk_count</code></td><td>u64</td><td>Total chunks.</td></tr>
+<tr><td><code>offset</code></td><td>u64</td><td>Byte offset of <code>text</code> in the reassembled payload.</td></tr>
+<tr><td><code>text</code></td><td>string</td><td>Chunk bytes.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-6-session-event">4.6 <code>session_event</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>id</code></td><td>string</td><td>Event id.</td></tr>
+<tr><td><code>session_id</code></td><td>string</td><td>Owning session.</td></tr>
+<tr><td><code>seq</code></td><td>u64</td><td>Position within the session run.</td></tr>
+<tr><td><code>event_type</code></td><td>string</td><td><code>model_change</code>, <code>thinking_level_change</code>, <code>context_edit</code>, compaction, … (open vocabulary).</td></tr>
+<tr><td><code>timestamp</code></td><td>i64</td><td>Epoch ms.</td></tr>
+<tr><td><code>data</code></td><td>JSON</td><td>Normalized adapter payload.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-7-media-ref">4.7 <code>media_ref</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>id</code></td><td>string</td><td><code>blake3(content)</code> hex.</td></tr>
+<tr><td><code>media_type</code></td><td>string</td><td>MIME type, e.g. <code>image/png</code>.</td></tr>
+<tr><td><code>raw_size</code></td><td>u64</td><td>Uncompressed blob size.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-8-shard-footer">4.8 <code>shard_footer</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>v</code></td><td>u32</td><td>Record version.</td></tr>
+<tr><td><code>record_count</code></td><td>u64</td><td>Every line in the shard, header+footer included.</td></tr>
+<tr><td><code>session_count</code></td><td>u64</td><td>Number of <code>session</code> records.</td></tr>
+<tr><td><code>logical_sha256</code></td><td>string</td><td>§5.2.</td></tr>
+<tr><td><code>created_at</code></td><td>i64</td><td>Epoch ms.</td></tr>
+<tr><td><code>metadata</code></td><td>object</td><td>Opaque.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--4-9-usage-object-tokens">4.9 Usage object (<code>tokens</code>)</h3>
+<p>All fields nullable u64: <code>input</code>, <code>output</code>, <code>cache_read</code>, <code>cache_write</code>, <code>reasoning</code>, <code>total</code>. Implementations MUST NOT derive values the source did not report.</p>
+<hr>
+<h2 id="atrain-spec--5-shard-files">5. Shard files</h2>
+<h3 id="atrain-spec--5-1-container">5.1 Container</h3>
+<p><code>shards/&lt;committer-hash&gt;/&lt;YYYY&gt;/&lt;MM&gt;/&lt;shard_id&gt;.jsonl.zst</code>: a <strong>single zstd frame</strong> over the canonical JSONL record stream (§4). <code>bytes</code> in the catalog is the compressed size, <code>uncompressed_bytes</code> the decompressed size.</p>
+<h3 id="atrain-spec--5-2-integrity-hashes">5.2 Integrity hashes</h3>
+<p>Despite the <code>*_sha256</code> field names (historical), both digests are <strong>blake3 hex</strong>:</p>
+<ul>
+<li><code>logical_sha256</code>: blake3 over the canonical bytes of header+body,</li>
+</ul>
+
+<p><strong>excluding the footer</strong>. Also stored in the footer and the index.</p>
+<ul>
+<li><code>file_sha256</code>: blake3 over the compressed file bytes.</li>
+</ul>
+
+<p>A reader MUST verify <code>file_sha256</code> on fetch and <code>logical_sha256</code> after decompression, and MUST reject mismatches.</p>
+<h3 id="atrain-spec--5-3-immutability">5.3 Immutability</h3>
+<p>Shards are immutable once sealed: no in-place edits, no re-seals of the same session content under the same <code>(session_id, session_hash)</code>. Corrections produce new sessions; growth of a live session is staged and sealed as new shards (incremental cursors live outside the archive, §11).</p>
+<hr>
+<h2 id="atrain-spec--6-catalogs">6. Catalogs</h2>
+<h3 id="atrain-spec--6-1-shard-catalog-atrain-index-jsonl">6.1 Shard catalog — <code>atrain.index.jsonl</code></h3>
+<p>Append-only, one line per sealed shard, in seal order:</p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>shard_id</code></td><td>string</td><td>UUID v4.</td></tr>
+<tr><td><code>path</code></td><td>path</td><td>Repo-relative shard file.</td></tr>
+<tr><td><code>record_codec</code></td><td>string</td><td><code>jsonl</code>.</td></tr>
+<tr><td><code>compression</code></td><td>string</td><td><code>zstd</code>.</td></tr>
+<tr><td><code>tool_version</code></td><td>string</td><td>Sealing tool version.</td></tr>
+<tr><td><code>created_at</code></td><td>i64</td><td>Seal time.</td></tr>
+<tr><td><code>source_kinds</code></td><td>string[]</td><td>Kinds present.</td></tr>
+<tr><td><code>logical_sha256</code></td><td>string</td><td>§5.2.</td></tr>
+<tr><td><code>file_sha256</code></td><td>string</td><td>§5.2.</td></tr>
+<tr><td><code>bytes</code></td><td>u64</td><td>Compressed size.</td></tr>
+<tr><td><code>uncompressed_bytes</code></td><td>u64</td><td>Decompressed size.</td></tr>
+<tr><td><code>record_count</code></td><td>u64</td><td>All lines.</td></tr>
+<tr><td><code>session_count</code></td><td>u64</td><td>Sessions sealed.</td></tr>
+<tr><td><code>session_first_started_at</code></td><td>i64</td><td>Earliest session start in shard.</td></tr>
+<tr><td><code>session_last_started_at</code></td><td>i64</td><td>Latest session start in shard.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--6-2-session-catalog-atrain-sessions-jsonl">6.2 Session catalog — <code>atrain.sessions.jsonl</code></h3>
+<p>Append-only, one line per sealed session, in shard order:</p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>session_id</code></td><td>string</td><td>Session id.</td></tr>
+<tr><td><code>shard</code></td><td>path</td><td>Repo-relative shard path owning it.</td></tr>
+<tr><td><code>shard_id</code></td><td>string</td><td>Owning shard id.</td></tr>
+<tr><td><code>source_kind</code></td><td>string</td><td>Source kind.</td></tr>
+<tr><td><code>project_id</code></td><td>string?</td><td>Project, if known.</td></tr>
+<tr><td><code>title</code></td><td>string?</td><td>Title, if known.</td></tr>
+<tr><td><code>started_at</code></td><td>i64</td><td>Epoch ms.</td></tr>
+<tr><td><code>ended_at</code></td><td>i64?</td><td>Epoch ms.</td></tr>
+<tr><td><code>model_provider</code></td><td>string?</td><td>Provider.</td></tr>
+<tr><td><code>model_id</code></td><td>string?</td><td>Model.</td></tr>
+<tr><td><code>record_count</code></td><td>u64</td><td>Records in the session run.</td></tr>
+<tr><td><code>message_count</code></td><td>u64</td><td>Messages in the session run.</td></tr>
+<tr><td><code>session_hash</code></td><td>string</td><td>blake3 over the session's canonical records.</td></tr>
+</tbody>
+</table>
+<hr>
+<h2 id="atrain-spec--7-annotations-annotations-jsonl">7. Annotations — <code>annotations.jsonl</code></h2>
+<p>Append-only; human metadata layered over immutable records:</p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>string</td><td>UUID v4, generated at append time.</td></tr>
+<tr><td><code>session_id</code></td><td>string</td><td>Target session.</td></tr>
+<tr><td><code>kind</code></td><td>string</td><td><code>tag</code> or <code>note</code>.</td></tr>
+<tr><td><code>value</code></td><td>string</td><td>Tag value or note text.</td></tr>
+<tr><td><code>created_at</code></td><td>i64</td><td>Epoch ms.</td></tr>
+</tbody>
+</table>
+<hr>
+<h2 id="atrain-spec--8-media-media">8. Media — <code>media/</code></h2>
+<p>Binary blobs never live in the record stream. Parts reference blobs by <code>media_id</code> (§4.4).</p>
+<h3 id="atrain-spec--8-1-index-media-index-jsonl">8.1 Index — <code>media.index.jsonl</code></h3>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>string</td><td>blake3(content) hex; the <code>media_id</code>.</td></tr>
+<tr><td><code>media_type</code></td><td>string</td><td>MIME type.</td></tr>
+<tr><td><code>raw_size</code></td><td>u64</td><td>Uncompressed size.</td></tr>
+<tr><td><code>pack</code></td><td>path</td><td>Repo-relative pack path.</td></tr>
+<tr><td><code>offset</code></td><td>u64</td><td>Offset in the <strong>decompressed</strong> pack stream.</td></tr>
+<tr><td><code>length</code></td><td>u64</td><td>Blob length.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--8-2-packs-pack-nnnn-pack-zst">8.2 Packs — <code>pack-NNNN.pack.zst</code></h3>
+<p>A single zstd frame over the concatenated raw blob stream. <code>offset</code>/<code>length</code> address the decompressed stream. Extraction MUST verify the blob re-hashes to <code>id</code> and reject mismatches ("corrupt pack" / "hash mismatch").</p>
+<hr>
+<h2 id="atrain-spec--9-links-links">9. Links — <code>links/</code></h2>
+<p>Generated at seal time and committed so readers can resolve cross-references without scanning. Derived artifacts: safe to rebuild; never hand-edited. Resolution vocabulary is the repo's commit shas (<code>git rev-list --all</code>); unresolved or ambiguous tokens keep <code>sha: null</code>.</p>
+<h3 id="atrain-spec--9-1-commits-jsonl">9.1 <code>commits.jsonl</code></h3>
+<p>One line per commit referenced by archive text:</p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>committer</code></td><td>string</td><td>Author hash from the manifest, empty when unregistered.</td></tr>
+<tr><td><code>date</code></td><td>string</td><td>Commit date, RFC 3339.</td></tr>
+<tr><td><code>parents</code></td><td>string[]</td><td>Parent shas.</td></tr>
+<tr><td><code>messages</code></td><td>object[]</td><td><code>{message_id, session_id}</code> pairs mentioning this commit.</td></tr>
+</tbody>
+</table>
+<h3 id="atrain-spec--9-2-messages-jsonl">9.2 <code>messages.jsonl</code></h3>
+<p>One line per message containing hash-like tokens:</p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>mentions</code></td><td>object[]</td><td><code>{token, form, sha, kind}</code> below.</td></tr>
+<tr><td><code>message_id</code></td><td>string</td><td>Message.</td></tr>
+<tr><td><code>session_id</code></td><td>string?</td><td>Session.</td></tr>
+<tr><td><code>ts</code></td><td>i64?</td><td>Message time.</td></tr>
+</tbody>
+</table>
+<p><code>mentions</code> entries: <code>token</code> (as written, lowercased), <code>form</code> (<code>long</code> = 40-hex, <code>short</code> = 7–12-hex), <code>sha</code> (resolved commit or <code>null</code>), <code>kind</code> (<code>url</code> when the token sits right after <code>/commit/</code>, else <code>text</code>).</p>
+<hr>
+<h2 id="atrain-spec--10-git-integration">10. Git integration</h2>
+<ul>
+<li>LFS: shards and media packs MUST go through the Git LFS filter; catalogs,</li>
+</ul>
+
+<p>manifest, links, and annotations stay plain text in plain Git.</p>
+<ul>
+<li>Archive commits stage <strong>only</strong> archive paths (shards, catalogs, manifest,</li>
+</ul>
+
+<p>media, links, <code>.gitattributes</code>, and <code>.gitignore</code> while its pending change is the archive's own) — never a blanket add.</p>
+<ul>
+<li>A pre-commit hook SHOULD block commits whose staged shards would bypass LFS</li>
+</ul>
+
+<p>or whose archive check fails; <code>atrain commit -m …</code> is the supported entry point (interactive editors are not allowed in automation).</p>
+<hr>
+<h2 id="atrain-spec--11-derived-state-non-normative">11. Derived state (non-normative)</h2>
+<p><code>.atrain/</code> — staging cursors, locks, logs, <code>query.db</code> — is repo-local cache. It MUST never be committed and MUST always be rebuildable from the archive (<code>atrain cache rebuild</code>; cursors reset). The query DB is a denormalized projection for search/UI; it is never source of truth.</p>
+<hr>
+<h2 id="atrain-spec--12-conformance-summary">12. Conformance summary</h2>
+<p>A conforming writer:</p>
+<ol>
+<li>emits canonical JSONL (§1.1) and the record model (§4) with <code>v = 1</code>;</li>
+<li>seals immutable shards with both integrity hashes (§5.2) and appends the</li>
+</ol>
+
+<p>two catalogs (§6);</p>
+<ol>
+<li>stores binary blobs only via media packs with hash-verified extraction</li>
+</ol>
+
+<p>(§8);</p>
+<ol>
+<li>keeps the manifest closed-schema (§3) and sources per registered committer;</li>
+<li>treats <code>.atrain/</code> as disposable (§11).</li>
+</ol>
+
+<p>A conforming reader:</p>
+<ol>
+<li>verifies <code>file_sha256</code> / <code>logical_sha256</code> and refuses corrupt shards;</li>
+<li>tolerates unknown fields and record types (§1.2);</li>
+<li>resolves blobs through the media index (§8) and cross-references through</li>
+</ol>
+
+<p>the catalogs (§6) and links (§9) without regenerating them.</p>
+</article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="archive-format.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Archive format</span></a>
+          <a class="doc-pager-link next" href="privacy-and-redaction.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">Privacy and redaction</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/archive-format.html">Archive format</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>
