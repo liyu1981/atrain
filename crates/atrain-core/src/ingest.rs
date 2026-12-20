@@ -207,7 +207,10 @@ mod tests {
                     .last_write_time()
                     .saturating_sub(FILETIME_TO_UNIX_100NS) as u128)
                     * 100,
-                inode: meta.file_index(),
+                // The production adapter reports inode 0 on Windows too
+                // (`file_index` is unstable); decide() treats 0 as
+                // "no inode signal" and relies on size/prefix/mtime.
+                inode: 0,
                 legacy: false,
             }
         }
