@@ -29,6 +29,9 @@ importers:
       '@tanstack/react-start':
         specifier: ^1.170.1
         version: 1.170.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.4.0)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
+      '@w3c/webmcp-polyfill':
+        specifier: ^0.2.2
+        version: 0.2.2
       d3-milestones:
         specifier: ^2.0.0
         version: 2.0.0
@@ -1676,6 +1679,9 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
+  '@w3c/webmcp-polyfill@0.2.2':
+    resolution: {integrity: sha512-mlhBFVDF78JQmcuRcBe7MzCZcKmtrvA+IsPHv3KJGEzHD8PAZBBuE1LMDWhdDFy2uag1wT2mv7kAHxVjxhueYQ==}
+
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
     engines: {node: '>= 0.6'}
@@ -2900,6 +2906,9 @@ packages:
   web-streams-polyfill@3.3.3:
     resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
     engines: {node: '>= 8'}
+
+  webmcp-types@0.2.1:
+    resolution: {integrity: sha512-KhOslVjfP4Oy8QvRPrsSppxiBTs3NyLU2qFPR/IWdwtsxol/o5eOj5TZQf+DXLwmz1bTQ7AliRBAVxZS0MrJWg==}
 
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
@@ -4706,6 +4715,10 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
+  '@w3c/webmcp-polyfill@0.2.2':
+    dependencies:
+      webmcp-types: 0.2.1
+
   accepts@2.0.0:
     dependencies:
       mime-types: 3.0.2
@@ -5827,6 +5840,8 @@ snapshots:
       - msw
 
   web-streams-polyfill@3.3.3: {}
+
+  webmcp-types@0.2.1: {}
 
   webpack-virtual-modules@0.6.2: {}
 

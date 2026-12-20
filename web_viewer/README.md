@@ -46,10 +46,17 @@ The production build is emitted to `web_viewer/dist/`.
 5. Views mirror the TUI: Dashboard, Sessions (filters + pagination), Session
    timeline (messages, parts, events), FTS5 Search, Stats. Keyboard `1`–`4`
    switch views; `j`/`k`/Enter navigate lists.
-6. The last tab embeds [ReAgent](https://github.com/liyu1981/reagent)
+6. The last tab (Assistant) embeds [ReAgent](https://github.com/liyu1981/reagent)
    (`@liyu1981/reagent`, a dependency in `package.json`): a browser-local AI
    agent chat (conversation tree + settings) whose keys and conversations
    stay on the device.
+7. While an archive is open, its read-only surface is exposed to that agent
+   as [WebMCP](https://webmachinelearning.github.io/webmcp/) tools on
+   `document.modelContext` (W3C polyfill via `@w3c/webmcp-polyfill` where the
+   browser lacks native support; ReAgent auto-detects them): `atrain_ls`,
+   `atrain_search`, `atrain_show`, `atrain_stats`, `atrain_diff`,
+   `atrain_annotations`. Mutating CLI features are not exposed. See
+   `src/app/webmcp.ts`.
 
 ### Deviations / notes
 

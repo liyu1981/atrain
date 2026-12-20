@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveContext } from '~/app/context';
+import { registerAtrainWebMcp } from '~/app/webmcp';
 import { archiveKey, openLocal, runSync, type ActiveArchive } from '~/app/archive';
 import {
   branchInputAtom,
@@ -305,6 +306,18 @@ function ArchiveRoute() {
   const archive = syncedArchive ?? localArchive;
   const syncing = syncMutation.isPending;
 
+  // Expose the open archive's read-only surface to the on-page agent (the
+  // ReAgent tab) through WebMCP; ReAgent picks the tools up on mount and on
+  // `toolchange`. Unregisters when the archive changes or the route leaves.
+  useEffect(() => {
+    if (!archive) return;
+    return registerAtrainWebMcp({
+      db: archive.db,
+      store: archive.store,
+      label: `${archive.host}/${archive.owner}/${archive.repo}@${archive.ref}`,
+    });
+  }, [archive]);
+
   useEffect(() => {
     // Close the local DB handle once a synced DB replaces it.
     const local = localQuery.data;
@@ -592,7 +605,7 @@ function ArchiveRoute() {
               { value: 'stats', label: 'Stats' },
               { value: 'sessions', label: 'Sessions' },
               { value: 'commits', label: 'Commits' },
-              { value: 'reagent', label: 'ReAgent' },
+              { value: 'assistant', label: 'Assistant' },
             ]}
           />
           {tab === 'sessions' ? (
@@ -601,7 +614,7 @@ function ArchiveRoute() {
             <CommitsView />
           ) : tab === 'timeline' ? (
             <TimelineView />
-          ) : tab === 'reagent' ? (
+          ) : tab === 'assistant' ? (
             <ReAgentView />
           ) : (
             <StatsView />
