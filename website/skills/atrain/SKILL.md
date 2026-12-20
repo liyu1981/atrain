@@ -86,6 +86,10 @@ Notes:
   `atrain sync`); `atrain status` warns when they disagree.
 - `atrain git hook-install` adds pre-commit/pre-push hooks that block on a
   failed archive check.
+- **Always pass `-m` to `atrain commit`** when you are an agent or otherwise
+  running non-interactively: without a message, git opens `$EDITOR`, which
+  blocks forever in a terminal-less shell. The hang looks like a slow commit;
+  it is not.
 
 ## Query the archive
 
@@ -124,8 +128,9 @@ atrain cache cursors        # reset stage cursors for a full re-stage
 
 1. **Never edit shards or catalogs by hand** — they are immutable, hash-chained
    inputs; use `seal`/`annotate`/`git` subcommands.
-2. **One writer at a time.** Pull before `stage`/`seal`, and `atrain commit`
-   (not plain `git commit`) for archive paths so LFS rules apply.
+2. **One writer at a time.** Pull before `stage`/`seal`, and `atrain commit -m …`
+   (not plain `git commit`) for archive paths so LFS rules apply — the `-m`
+   message is mandatory in non-interactive use.
 3. **Privacy**: sessions may contain secrets; the archive is redaction-aware but
    review before publishing to a public repo (see the privacy docs).
 4. Use `--json` + exit codes for automation; treat non-zero exit as failure and
