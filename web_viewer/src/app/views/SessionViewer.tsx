@@ -15,6 +15,7 @@ import {
   shortId,
 } from '~/utils/format';
 import { Button, Glass } from '~/components/Glass';
+import { countOccurrences } from '~/components/Highlight';
 import { LoadingPanel, ErrorPanel } from '~/components/States';
 import { SessionListPane } from '~/components/SessionList';
 import { PartView, type PartData } from '~/components/PartView';
@@ -85,13 +86,15 @@ function messageText(m: MessageRow & { parts: PartRecordRow[] }): string {
   return lines.join('\n\n');
 }
 
-/** Small copy-to-clipboard button with brief "Copied" feedback. */
+/** Small icon copy-to-clipboard button with brief "Copied" feedback. */
 function CopyButton({ getText }: { getText: () => string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      className="atrain-muted shrink-0 text-xs underline transition hover:opacity-80"
+      title={copied ? 'Copied' : 'Copy message text'}
+      aria-label={copied ? 'Copied' : 'Copy message text'}
+      className="atrain-muted shrink-0 transition hover:opacity-80"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(getText());
@@ -102,7 +105,34 @@ function CopyButton({ getText }: { getText: () => string }) {
         }
       }}
     >
-      {copied ? 'Copied ✓' : 'Copy'}
+      {copied ? (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="size-3.5 text-emerald-600 dark:text-emerald-400"
+          aria-hidden
+        >
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      ) : (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="size-3.5"
+          aria-hidden
+        >
+          <rect width="13" height="13" x="9" y="9" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      )}
     </button>
   );
 }
@@ -128,6 +158,8 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const { archive } = useArchiveContext();
   const [selected, setSelected] = useState(() => messageSelBySession.get(sessionId) ?? 0);
   const [openMediaId, setOpenMediaId] = useState<string | null>(null);
+  // In-message find box: highlights matches inside the open message's parts.
+  const [find, setFind] = useState('');
 
   const q = useDbQuery(`session:${sessionId}`, (db) => getSession(db, sessionId));
   const messages = useMemo(() => q.data?.messages ?? [], [q.data]);
@@ -204,6 +236,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
 
   const { session, events } = q.data;
   const message = messages[selected] ?? null;
+  const findHits = message ? countOccurrences(messageText(message), find) : 0;
 
   return (
     <Glass
@@ -368,6 +401,34 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                     {message.stop_reason ? (
                       <span className="atrain-muted atrain-mono">{message.stop_reason}</span>
                     ) : null}
+                    <label className="flex items-center gap-1.5">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="atrain-muted size-3.5 shrink-0"
+                        aria-hidden
+                      >
+                        <circle cx="11" cy="11" r="8" />
+                        <path d="m21 21-4.3-4.3" />
+                      </svg>
+                      <input
+                        value={find}
+                        onChange={(e) => setFind(e.target.value)}
+                        placeholder="Find in message"
+                        aria-label="Find in message"
+                        className="w-40 rounded-lg border bg-transparent px-2 py-1 text-xs outline-none focus:border-emerald-500/60"
+                        style={{ borderColor: 'var(--atrain-border)' }}
+                      />
+                      {find.trim() ? (
+                        <span className="atrain-mono atrain-muted">
+                          {findHits} hit{findHits === 1 ? '' : 's'}
+                        </span>
+                      ) : null}
+                    </label>
                     <CopyButton getText={() => messageText(message)} />
                   </div>
                   {message.parts.length === 0 ? (
@@ -378,6 +439,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                         <PartView
                           key={p.id}
                           part={p as PartData}
+                          highlight={find}
                           onOpenMedia={setOpenMediaId}
                         />
                       ))}

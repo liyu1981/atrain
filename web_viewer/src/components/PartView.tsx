@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { highlightText } from '~/components/Highlight';
 import { formatDuration, safeJsonParse } from '~/utils/format';
 
 export interface PartData {
@@ -27,10 +28,13 @@ const KIND_LABEL: Record<string, string> = {
 export function PartView({
   part,
   onOpenMedia,
+  highlight = '',
 }: {
   part: PartData;
   /** When set, the media chip opens the blob in a lightbox. */
   onOpenMedia?: (mediaId: string) => void;
+  /** Case-insensitive find box: matching substrings get <mark>. */
+  highlight?: string;
 }) {
   const isSystemPrompt = part.id.endsWith(':system-prompt');
   const [open, setOpen] = useState(part.kind === 'text' && !isSystemPrompt);
@@ -99,12 +103,12 @@ export function PartView({
         <div className="mt-2 space-y-2 text-sm">
           {args != null ? (
             <pre className="atrain-mono max-h-80 overflow-auto rounded-lg bg-black/[0.05] p-2 text-xs whitespace-pre-wrap dark:bg-white/[0.05]">
-              {typeof args === 'string' ? args : JSON.stringify(args, null, 2)}
+              {highlightText(typeof args === 'string' ? args : JSON.stringify(args, null, 2), highlight)}
             </pre>
           ) : null}
           {text ? (
             <pre className="whitespace-pre-wrap break-words font-sans text-[13px] leading-relaxed">
-              {text}
+              {highlightText(text, highlight)}
             </pre>
           ) : null}
           {!text && args == null && part.kind === 'text' ? (
