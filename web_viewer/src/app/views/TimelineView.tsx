@@ -17,10 +17,11 @@ import { SegmentedControl } from 'glisse';
 import { useArchiveContext } from '~/app/context';
 import { useDbQuery, useLinksGraph } from '~/app/hooks';
 import { getTimelineSessions } from '~/db/queries';
-import { parseAuthors } from '~/app/authors';
+import { parseAuthors, authorLabel } from '~/app/authors';
 import {
   COMMIT_CHIPS_MAX,
   SESSION_ITEMS_MAX,
+  UNREGISTERED,
   aggUnitMs,
   buildTimelineData,
   committerColor,
@@ -116,27 +117,33 @@ export default function TimelineView() {
     [sessionsInRange, graph, authors, showUnregistered, agg],
   );
 
-  // Committers ranked by contribution (session count in the period); the
-  // default selection is the top 5, and the selector lets the user change it.
+  // Committers ranked by contribution over the FULL session list (not the
+  // range window): the selector must stay populated even when the current
+  // window holds no sessions, otherwise an archive older than "last 24h"
+  // would offer no committers to pick. Default selection = top 5.
   const committerOptions = useMemo(() => {
-    const opts = built.lanes.map((l) => {
-      let count = 0;
-      for (const list of built.sessionBuckets.get(l.committer)?.values() ?? []) {
-        count += list.length;
-      }
-      return {
-        value: l.committer,
-        label: l.category,
-        color:
-          typeof l.categoryStyle['color'] === 'string'
-            ? l.categoryStyle['color']
-            : committerColor(l.committer),
+    const all = sessionsQ.data ?? [];
+    const opts = authors.map((a) => ({
+      value: a.hash,
+      label: authorLabel(a),
+      color: committerColor(a.hash),
+      count: all.filter((s) => s.committer === a.hash).length,
+    }));
+    // Trailing `unregistered` option when that lane is shown.
+    if (showUnregistered) {
+      const count = all.filter(
+        (s) => !s.committer || !new Set(authors.map((a) => a.hash)).has(s.committer),
+      ).length;
+      opts.push({
+        value: UNREGISTERED,
+        label: 'unregistered',
+        color: '#94a3b8',
         count,
-      };
-    });
+      });
+    }
     // Stable sort: contribution desc; ties keep author order.
     return opts.sort((a, b) => b.count - a.count);
-  }, [built]);
+  }, [authors, sessionsQ.data, showUnregistered]);
 
   const defaultSelected = useMemo(
     () => new Set(committerOptions.slice(0, 5).map((o) => o.value)),
@@ -201,7 +208,15 @@ export default function TimelineView() {
 
   useEffect(() => {
     const el = wrapRef.current;
-    if (!el || natW === 0 || lanes.length === 0) return;
+    if (!el) return;
+    // Nothing to draw (still measuring, or no sessions in the window): clear
+    // any stale canvas and drop the reserved scroll height. The lib's
+    // ResizeObserver is silenced by the previous cleanup (autoResize(false)).
+    if (natW === 0 || lanes.length === 0) {
+      el.innerHTML = '';
+      setNatH(0);
+      return;
+    }
     el.innerHTML = '';
     el.style.width = `${natW}px`;
 
@@ -405,6 +420,11 @@ export default function TimelineView() {
     vis.render(lanes);
     el.addEventListener('click', onClick);
     return () => {
+      // The lib keeps a ResizeObserver on the container that re-renders its
+      // cached data on the next frame; without disabling autoResize a later
+      // container resize (empty-state message appearing, width changes)
+      // would repaint the STALE diagram into the cleared container.
+      vis.autoResize(false);
       el.removeEventListener('click', onClick);
       el.innerHTML = '';
     };
@@ -600,13 +620,20 @@ export default function TimelineView() {
           lanes.
         </p>
       ) : built.lanes.length === 0 ? (
-        <p className="atrain-muted p-4 text-sm">
-          No sessions for the registered committers
-          {built.skippedUnregistered > 0
-            ? ` (${built.skippedUnregistered} session${built.skippedUnregistered === 1 ? '' : 's'} have an unregistered committer hash — enable “show unregistered”)`
-            : ''}
-          .
-        </p>
+        sessionsInRange.length === 0 ? (
+          <p className="atrain-muted p-4 text-sm">
+            No sessions in the last {range} {RANGE_UNITS[agg]} — widen the range above{' '}
+            ({(sessionsQ.data ?? []).length} session{(sessionsQ.data ?? []).length === 1 ? '' : 's'} in the archive otherwise).
+          </p>
+        ) : (
+          <p className="atrain-muted p-4 text-sm">
+            No sessions for the registered committers
+            {built.skippedUnregistered > 0
+              ? ` (${built.skippedUnregistered} session${built.skippedUnregistered === 1 ? '' : 's'} have an unregistered committer hash — enable “show unregistered”)`
+              : ''}
+            .
+          </p>
+        )
       ) : selected.size === 0 ? (
         <p className="atrain-muted p-4 text-sm">
           No committers selected — pick some in the committer selector above.
