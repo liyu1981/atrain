@@ -215,7 +215,7 @@ not the real ingest path.</p>
 <p>Seals staged sessions into immutable shards and appends catalog lines.
 <code>--max-sessions</code> caps the number of sessions sealed in one run. <code>--dry-run</code> prints the
 plan and writes nothing. After sealing, the commit-mention map is regenerated
-automatically (<code>atrain link-commits</code>); <code>--no-links</code> skips that step. On a terminal, a live progress line (per shard) is
+automatically (<code>atrain cache link-commits</code>); <code>--no-links</code> skips that step. On a terminal, a live progress line (per shard) is
 drawn on stderr; it is suppressed when output is piped or <code>--json</code>/<code>--quiet</code> is used.</p>
 <h3 id="cli-reference--compact"><code>compact</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
@@ -229,7 +229,8 @@ plan (new shard id, sizes, ratio) without writing. With one or zero shards it
 is a no-op that still removes orphan shard files. <code>atrain doctor</code> reports the
 shard layout and suggests <code>compact</code> when the archive has many small shards.
 The next <code>atrain commit</code> records the deletions; old LFS objects stay in history
-until pruned or rewritten (see the Git LFS page). as well as <code>cache compact</code>.</p>
+until pruned or rewritten (see <a href="git-automation.html">Git automation</a>). The same
+operation is also available as <code>atrain cache compact</code>.</p>
 <h3 id="cli-reference--status"><code>status</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
 </code></pre></div>

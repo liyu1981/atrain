@@ -170,7 +170,7 @@ keep their own histories, and atrain archives a normalized copy.</p>
 <p>Only when you run a plain <code>git push</code> to the remote you configured. There is no
 atrain server and no telemetry; atrain never pushes on its own.</p>
 <h3 id="faq--can-i-use-atrain-without-git">Can I use atrain without Git?</h3>
-<p>You can initialize with <code>--repo</code>, scan, stage synthetics, seal, and browse locally. Git
+<p>You can initialize with <code>--repo</code>, stage session sources or synthetics, seal, and browse locally. Git
 is required for the commit workflow and for cloning an existing archive. The archive
 format itself is plain files, so you can back it up without Git if you prefer.</p>
 <h3 id="faq--can-two-machines-write-to-the-same-archive">Can two machines write to the same archive?</h3>
@@ -178,10 +178,10 @@ format itself is plain files, so you can back it up without Git if you prefer.</
 clone and read. Concurrent writers can conflict, and shards are immutable, so recovery
 is awkward. If you need multi-writer sync, this is not the tool for that.</p>
 <h3 id="faq--which-sources-are-supported">Which sources are supported?</h3>
-<p>The scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source roots (<code>[sources.pi]</code> and
-<code>[sources.pig]</code>); both use the same JSONL session format. opencode support exists in
-core but is not yet wired into the CLI scan. See
-<a href="scanning-real-sessions.html">Scanning real sessions</a> for the current status.</p>
+<p><code>atrain stage</code> currently supports <strong>pi</strong>, <strong>PiG</strong>, <strong>Codex CLI</strong>,
+<strong>Antigravity</strong>, <strong>Claude Code</strong>, and <strong>DeepSeek Harness</strong>. The opencode
+reader exists in core but is not yet wired into the stage pipeline. See
+<a href="scanning-real-sessions.html">Scanning real sessions</a> for source paths and details.</p>
 <h3 id="faq--why-is-there-no-atrain-ingest-command">Why is there no <code>atrain ingest</code> command?</h3>
 <p>Ingest is deliberately split into explicit steps: <code>atrain stage</code> stages fragments and
 <code>atrain seal</code> writes shards, so the boundaries stay clear and each step can be run,
@@ -191,9 +191,11 @@ inspected, and retried on its own. The TUI exposes both as actions.</p>
 everything, and it does not scrub binary media. Use a private repository and review
 before publishing. See <a href="privacy-and-redaction.html">Privacy and redaction</a>.</p>
 <h3 id="faq--can-i-delete-atrain">Can I delete <code>.atrain/</code>?</h3>
-<p>Yes, with caveats. <code>.atrain/query.db</code> is always disposable and rebuildable. Staging is
-disposable but requires a re-scan to regenerate. Locks, logs, and caches are
-disposable. Do not delete <code>.atrain/</code> while a scan or seal is running.</p>
+<p>The query database, locks, logs, and caches can be rebuilt or recreated. Be careful
+with <code>.atrain/staging/</code>: it may contain sessions that have not been sealed yet, and
+deleting it loses those pending records. Clearing stage cursors also makes the next
+<code>atrain stage</code> reprocess source files, including sessions already in the archive.
+Do not delete <code>.atrain/</code> while staging or sealing is running.</p>
 <h3 id="faq--how-big-will-the-archive-get">How big will the archive get?</h3>
 <p>It depends on how much you talk to agents. Shards are zstd-compressed; <code>atrain archive stats</code>
 reports the compression ratio and <code>projected_lfs_bytes</code> for current staging. Watch Git
@@ -204,19 +206,20 @@ compressed soft target keep individual objects manageable.</p>
 duplicate data, and a second source of truth. Shards are the source of truth; the query
 database is rebuilt on demand.</p>
 <h3 id="faq--can-i-browse-the-archive-in-a-web-browser">Can I browse the archive in a web browser?</h3>
-<p>Not today. atrain is a CLI and TUI. A hosted web UI is explicitly out of scope for v1;
-this site documents the tool, it does not serve archive data.</p>
+<p>Yes. The read-only <a href="../app/">Web Viewer</a> can browse public GitHub archives
+in a browser; it caches archive data locally in the browser and does not write to the
+archive. The CLI and TUI remain the tools for local archive operations.</p>
 <h3 id="faq--how-do-i-start-over">How do I start over?</h3>
 <p>For a scratch archive:</p>
 <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
 </code></pre></div>
 
-<p>For a real archive, do <strong>not</strong> delete committed shards casually. To reset only local
-state:</p>
+<p>For a real archive, do <strong>not</strong> delete committed shards casually. If local state is
+lost, initialize it again and rebuild the query database. Any unsealed staging data
+is lost, so preserve <code>.atrain/staging/</code> if it contains pending sessions:</p>
 <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
 atrain<span class="w"> </span>init
-atrain<span class="w"> </span>git<span class="w"> </span>save
-atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 </code></pre></div>
 
 <h3 id="faq--what-is-the-license">What is the license?</h3>

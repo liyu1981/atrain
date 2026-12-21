@@ -157,14 +157,19 @@ different lifetime and a different safety story.</p>
 <div class="highlight"><pre><span></span><code>agent session files / databases
         │  scan + parse + redact
         ▼
-.atrain/staging/        local, disposable, never committed
+.atrain/staging/        local, pending sessions, never committed
         │  seal
         ▼
-atrain/shards + catalogs     immutable, committed with Git (+ LFS)
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
         │  project
         ▼
 .atrain/query.db       local SQLite + FTS5, disposable, rebuildable
 </code></pre></div>
+<p>Local staging may contain sessions that have not been sealed, so it is not
+rebuildable from the committed archive. Preserve it until those sessions are sealed
+or intentionally discarded. The explicit <code>atrain compact</code> maintenance command
+replaces the current shard layout with new shard files while preserving session
+records and hashes.</p>
 
 <h2 id="core-concepts--canonical-records">Canonical records</h2>
 <p>Every source is normalized into the same record model:</p>
@@ -209,7 +214,7 @@ and writes (or replaces) a session fragment there. Staging is:</p>
 <li><strong>incremental</strong> — a per-file cursor records size, mtime, inode, a prefix hash, and
   the last complete line offset; unchanged files are skipped;</li>
 <li><strong>local</strong> — nothing under <code>.atrain/</code> is ever committed;</li>
-<li><strong>disposable</strong> — if staging is lost, the next scan can rebuild it from the source.</li>
+<li><strong>source-derived</strong> — sessions can be staged again from their source files, but resetting cursors reprocesses those files and may stage sessions already in the archive again.</li>
 </ul>
 <p>A partial final line never advances the cursor, so a half-written session file is
 picked up on a later scan.</p>
@@ -262,7 +267,7 @@ not the logical hash.</p>
 tool names.</p>
 <p>It is a <strong>projection</strong>, not a source of truth:</p>
 <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
-atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 </code></pre></div>
 
 <p>Rebuilding from the same shards produces the same logical results. <code>ls</code>, <code>search</code>,

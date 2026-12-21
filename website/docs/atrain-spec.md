@@ -14,7 +14,8 @@ and serves the archive.
 The key words MUST/MUST NOT/SHOULD/SHOULD NOT/MAY are to be interpreted as in
 RFC 2119. A conforming archive is a directory tree (the **archive folder**)
 whose files follow this spec; local caches outside the archive folder are
-non-normative and always regenerable.
+non-normative. Derived caches are regenerable; local staging may contain
+sessions that have not yet been sealed.
 
 ---
 
@@ -66,8 +67,8 @@ the root `.gitattributes` LFS rules. Non-normative: `.atrain/` local state
 ```
 <archive_root>/
   atrain.toml             manifest (plain Git)
-  atrain.index.jsonl      shard catalog (plain Git, append-only)
-  atrain.sessions.jsonl   session catalog (plain Git, append-only)
+  atrain.index.jsonl      shard catalog (plain Git; append on seal)
+  atrain.sessions.jsonl   session catalog (plain Git; append on seal)
   annotations.jsonl       session tags/notes (plain Git, append-only)
   links/
     commits.jsonl         commit → messages map (generated, committed)
@@ -381,10 +382,15 @@ decompression, and MUST reject mismatches.
 
 ### 5.3 Immutability
 
-Shards are immutable once sealed: no in-place edits, no re-seals of the same
-session content under the same `(session_id, session_hash)`. Corrections
-produce new sessions; growth of a live session is staged and sealed as new
-shards (incremental cursors live outside the archive, §11).
+Shards are immutable once sealed: implementations MUST NOT edit a shard file
+in place. Corrections produce new sessions; growth of a live session is staged
+and sealed as new shards (incremental cursors live outside the archive, §11).
+An implementation MAY provide an explicit compaction operation that copies
+existing session records unchanged into replacement shards and replaces the
+current shard and session catalog entries. Compaction MUST preserve each
+session's ID and logical hash, and MUST verify replacement shards before
+removing the old shard files. It does not rewrite Git history; the replacement
+and deletions are recorded in a later commit.
 
 ---
 
@@ -392,7 +398,9 @@ shards (incremental cursors live outside the archive, §11).
 
 ### 6.1 Shard catalog — `atrain.index.jsonl`
 
-Append-only, one line per sealed shard, in seal order:
+One line per currently indexed shard, in seal order. Normal sealing appends
+entries; explicit compaction may rewrite this catalog to describe replacement
+shards:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -414,7 +422,9 @@ Append-only, one line per sealed shard, in seal order:
 
 ### 6.2 Session catalog — `atrain.sessions.jsonl`
 
-Append-only, one line per sealed session, in shard order:
+One line per currently indexed session, in shard order. Normal sealing appends
+entries; explicit compaction may rewrite this catalog to point to replacement
+shards:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -522,10 +532,13 @@ token sits right after `/commit/`, else `text`).
 
 ## 11. Derived state (non-normative)
 
-`.atrain/` — staging cursors, locks, logs, `query.db` — is repo-local cache.
-It MUST never be committed and MUST always be rebuildable from the archive
-(`atrain cache rebuild`; cursors reset). The query DB is a denormalized
-projection for search/UI; it is never source of truth.
+`.atrain/` — staging, source cursors, locks, logs, and `query.db` — is repo-local
+state and MUST never be committed. The query DB is a denormalized projection for
+search/UI and MUST be rebuildable from the archive with `atrain cache rebuild`;
+it is never source of truth. Stage cursors can be recreated by resetting them,
+which causes source files to be processed again. Staging may contain sessions
+that have not yet been sealed, so it cannot be reconstructed from the archive
+and MUST be preserved until those sessions are sealed or intentionally discarded.
 
 ---
 

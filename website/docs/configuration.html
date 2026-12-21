@@ -241,7 +241,7 @@ query database is rebuildable; deleting it loses no archive data.</p>
 <span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
 
 <span class="k">[sources.opencode]</span>
-<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="c1"># not yet wired into atrain stage</span>
 <span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
 <span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
 
@@ -263,7 +263,9 @@ query database is rebuildable; deleting it loses no archive data.</p>
 </code></pre></div>
 
 <p><code>~</code> is expanded. If <code>root</code> is omitted, the default location for that source is used.
-See <a href="scanning-real-sessions.html">Scanning real sessions</a> for the current pipeline status.</p>
+The opencode configuration is recognized but its reader is not yet wired into
+<code>atrain stage</code>. See <a href="scanning-real-sessions.html">Scanning real sessions</a> for
+the currently supported adapters.</p>
 <h2 id="configuration--privacy"><code>[privacy]</code></h2>
 <div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
 <span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
@@ -272,11 +274,11 @@ See <a href="scanning-real-sessions.html">Scanning real sessions</a> for the cur
 </code></pre></div>
 
 <ul>
-<li><code>redact</code> — policy flag for typed secret redaction. The current CLI scan pipeline
+<li><code>redact</code> — policy flag for typed secret redaction. The current CLI stage pipeline
   always redacts, regardless of this value; keep it <code>true</code> to record the intent.</li>
 <li><code>extra_patterns</code> — reserved for additional regexes. The current Kingfisher-based
   scanner does not apply them yet.</li>
-<li><code>store_home_paths</code> — when <code>false</code>, the core offers home-path rewriting; the CLI scan
+<li><code>store_home_paths</code> — when <code>false</code>, the core offers home-path rewriting; the CLI stage
   pipeline currently preserves paths.</li>
 </ul>
 <h2 id="configuration--git"><code>[git]</code></h2>

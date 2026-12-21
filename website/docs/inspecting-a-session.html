@@ -155,7 +155,7 @@
 prefix; an ambiguous prefix is rejected with a list count, and a missing ID is an
 integrity error.</p>
 <h2 id="inspecting-a-session--text-timeline">Text timeline</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
@@ -173,15 +173,15 @@ kind (<code>text</code>, <code>thinking</code>, <code>tool_call</code>, <code>to
 <code>[ERROR]</code>. Long text is truncated to 100 characters in this view; use <code>--format json</code>
 or <code>--format jsonl</code> for the full content.</p>
 <h2 id="inspecting-a-session--json-and-jsonl">JSON and JSONL</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
-atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
 </code></pre></div>
 
 <p><code>jsonl</code> is the canonical line format used inside shards. It is stable, sorted, and
 re-importable via canonical export/import workflows.</p>
 <h2 id="inspecting-a-session--global-json-mode">Global JSON mode</h2>
 <p><code>--json</code> owns stdout and returns the records inside the standard envelope:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -203,7 +203,7 @@ re-importable via canonical export/import workflows.</p>
 require the query database, so it still works after deleting <code>.atrain/query.db</code>. The
 shard remains the source of truth.</p>
 <h2 id="inspecting-a-session--compare-two-sessions">Compare two sessions</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
 </code></pre></div>
 
 <p>The diff is structural: it aligns turns and tool sequences, marks aligned turns as

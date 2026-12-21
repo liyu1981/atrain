@@ -154,7 +154,7 @@
         </header>
 <p><strong>A generic archive format for agentic session trajectories.</strong></p>
 <p>This document defines the *atrain archive format*: a content-addressable, append-only archive for the histories of AI-agent sessions (prompts, responses, tool calls, results, events, costs, binary attachments). The format is deliberately <strong>general</strong>: it describes sessions, not any particular harness. Any agent tool — CLI, TUI, browser agent — can map its session history onto atrain records; the <code>atrain</code> project in this repository is the reference implementation that ingests several harness stores, seals shards, and serves the archive.</p>
-<p>The key words MUST/MUST NOT/SHOULD/SHOULD NOT/MAY are to be interpreted as in RFC 2119. A conforming archive is a directory tree (the <strong>archive folder</strong>) whose files follow this spec; local caches outside the archive folder are non-normative and always regenerable.</p>
+<p>The key words MUST/MUST NOT/SHOULD/SHOULD NOT/MAY are to be interpreted as in RFC 2119. A conforming archive is a directory tree (the <strong>archive folder</strong>) whose files follow this spec; local caches outside the archive folder are non-normative. Derived caches are regenerable; local staging may contain sessions that have not yet been sealed.</p>
 <hr>
 <h2 id="atrain-spec--1-conventions">1. Conventions</h2>
 <h3 id="atrain-spec--1-1-canonical-jsonl">1.1 Canonical JSONL</h3>
@@ -202,8 +202,8 @@
 <h2 id="atrain-spec--2-repository-layout">2. Repository layout</h2>
 <div class="highlight"><pre><span></span><code>&lt;archive_root&gt;/
   atrain.toml             manifest (plain Git)
-  atrain.index.jsonl      shard catalog (plain Git, append-only)
-  atrain.sessions.jsonl   session catalog (plain Git, append-only)
+  atrain.index.jsonl      shard catalog (plain Git; append on seal)
+  atrain.sessions.jsonl   session catalog (plain Git; append on seal)
   annotations.jsonl       session tags/notes (plain Git, append-only)
   links/
     commits.jsonl         commit → messages map (generated, committed)
@@ -505,11 +505,11 @@
 
 <p>A reader MUST verify <code>file_sha256</code> on fetch and <code>logical_sha256</code> after decompression, and MUST reject mismatches.</p>
 <h3 id="atrain-spec--5-3-immutability">5.3 Immutability</h3>
-<p>Shards are immutable once sealed: no in-place edits, no re-seals of the same session content under the same <code>(session_id, session_hash)</code>. Corrections produce new sessions; growth of a live session is staged and sealed as new shards (incremental cursors live outside the archive, §11).</p>
+<p>Shards are immutable once sealed: implementations MUST NOT edit a shard file in place. Corrections produce new sessions; growth of a live session is staged and sealed as new shards (incremental cursors live outside the archive, §11). An implementation MAY provide an explicit compaction operation that copies existing session records unchanged into replacement shards and replaces the current shard and session catalog entries. Compaction MUST preserve each session's ID and logical hash, and MUST verify replacement shards before removing the old shard files. It does not rewrite Git history; the replacement and deletions are recorded in a later commit.</p>
 <hr>
 <h2 id="atrain-spec--6-catalogs">6. Catalogs</h2>
 <h3 id="atrain-spec--6-1-shard-catalog-atrain-index-jsonl">6.1 Shard catalog — <code>atrain.index.jsonl</code></h3>
-<p>Append-only, one line per sealed shard, in seal order:</p>
+<p>One line per currently indexed shard, in seal order. Normal sealing appends entries; explicit compaction may rewrite this catalog to describe replacement shards:</p>
 <table>
 <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
 <tbody>
@@ -531,7 +531,7 @@
 </tbody>
 </table>
 <h3 id="atrain-spec--6-2-session-catalog-atrain-sessions-jsonl">6.2 Session catalog — <code>atrain.sessions.jsonl</code></h3>
-<p>Append-only, one line per sealed session, in shard order:</p>
+<p>One line per currently indexed session, in shard order. Normal sealing appends entries; explicit compaction may rewrite this catalog to point to replacement shards:</p>
 <table>
 <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
 <tbody>
@@ -625,7 +625,7 @@
 <p>or whose archive check fails; <code>atrain commit -m …</code> is the supported entry point (interactive editors are not allowed in automation).</p>
 <hr>
 <h2 id="atrain-spec--11-derived-state-non-normative">11. Derived state (non-normative)</h2>
-<p><code>.atrain/</code> — staging cursors, locks, logs, <code>query.db</code> — is repo-local cache. It MUST never be committed and MUST always be rebuildable from the archive (<code>atrain cache rebuild</code>; cursors reset). The query DB is a denormalized projection for search/UI; it is never source of truth.</p>
+<p><code>.atrain/</code> — staging, source cursors, locks, logs, and <code>query.db</code> — is repo-local state and MUST never be committed. The query DB is a denormalized projection for search/UI and MUST be rebuildable from the archive with <code>atrain cache rebuild</code>; it is never source of truth. Stage cursors can be recreated by resetting them, which causes source files to be processed again. Staging may contain sessions that have not yet been sealed, so it cannot be reconstructed from the archive and MUST be preserved until those sessions are sealed or intentionally discarded.</p>
 <hr>
 <h2 id="atrain-spec--12-conformance-summary">12. Conformance summary</h2>
 <p>A conforming writer:</p>

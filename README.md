@@ -2,8 +2,9 @@
 
 # atrain — Agentic Trajectory Information
 
-A durable, queryable archive of local agent session histories (pi, pi-in-go/PiG,
-opencode). Sessions are normalized into canonical records, sealed into immutable
+A durable, queryable archive of local agent session histories from pi,
+pi-in-go/PiG, Codex CLI, Antigravity, Claude Code, and DeepSeek Harness. Sessions
+are normalized into canonical records, sealed into immutable
 zstd-compressed shards committed to Git + Git LFS, and projected into a disposable
 local SQLite query DB for browsing and search.
 

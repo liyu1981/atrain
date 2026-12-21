@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scanning real sessions — atrain docs</title>
-  <meta name="description" content="Configure sources, scan incrementally, redact secrets, and save sessions.">
+  <meta name="description" content="Configure supported sources, stage histories incrementally, redact secrets, and seal sessions into your archive.">
   <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/scanning-real-sessions.html">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Scanning real sessions — atrain docs">
-  <meta property="og:description" content="Configure sources, scan incrementally, redact secrets, and save sessions.">
+  <meta property="og:description" content="Configure supported sources, stage histories incrementally, redact secrets, and seal sessions into your archive.">
   <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/scanning-real-sessions.html">
   <meta property="og:site_name" content="atrain">
   <meta name="twitter:card" content="summary">
@@ -149,18 +149,17 @@
         <header class="page-header">
           <p class="eyebrow">User guide</p>
           <h1>Scanning real sessions</h1>
-          <p class="page-lede">Configure sources, scan incrementally, redact secrets, and save sessions.</p>
+          <p class="page-lede">Configure supported sources, stage histories incrementally, redact secrets, and seal sessions into your archive.</p>
         </header>
-<p>Real histories enter the archive through a <strong>scan</strong>, which discovers source files,
-parses them into canonical records, redacts secrets, and writes session fragments to
-staging. Sealing (<code>atrain seal</code>) and committing (<code>atrain commit</code>) are
-separate, explicit steps.</p>
+<p>Real histories enter the archive through <code>atrain stage</code>. It discovers configured
+source data, parses it into canonical records, redacts secrets, and writes session
+fragments to local staging. <code>atrain seal</code> and <code>atrain commit</code> are separate,
+explicit steps.</p>
 <blockquote>
-<p><strong>Current status:</strong> the scan pipeline reads the <strong>pi</strong> and <strong>PiG</strong> source
-roots (the same JSONL session format) plus <strong>codex</strong>, <strong>antigravity</strong>,
-<strong>claude-code</strong>, and <strong>deepseek-harness</strong>, configured under <code>[sources.&lt;hash&gt;.&lt;kind&gt;]</code>. opencode support
-exists in core but is not yet wired into the CLI scan. This page documents the
-pipeline as it behaves today and marks the parts that are still landing.</p>
+<p><strong>Supported by <code>atrain stage</code>:</strong> pi, PiG, Codex CLI, Antigravity,
+Claude Code, and DeepSeek Harness. opencode database mapping exists in core but is
+not yet connected to the CLI stage pipeline. This page describes the adapters that
+are currently wired into the CLI.</p>
 </blockquote>
 <h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
 <p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
@@ -173,7 +172,7 @@ pipeline as it behaves today and marks the parts that are still landing.</p>
 <span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
 
 <span class="k">[sources.opencode]</span>
-<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="c1"># not yet supported by atrain stage</span>
 <span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
 <span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
 
@@ -199,8 +198,8 @@ atrain<span class="w"> </span>doctor
 </code></pre></div>
 
 <h2 id="scanning-real-sessions--other-agent-sources">Other agent sources</h2>
-<p>Besides pi/PiG, three more agent stores are discovered under their default
-roots (override with <code>root</code>):</p>
+<p>These additional agent stores are discovered under their default roots (override
+with <code>root</code>):</p>
 <ul>
 <li><strong>codex</strong> — OpenAI Codex CLI rollouts:
 <code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (<code>session_meta</code>,
@@ -223,7 +222,7 @@ results, and titles are mapped; unknown event types are skipped with a warning.<
 <p>None of the adapters reads credential stores (for example
 <code>~/.codex/auth.json</code>); all text passes redaction like every other source.</p>
 
-<h2 id="scanning-real-sessions--scan-and-save">Scan and save</h2>
+<h2 id="scanning-real-sessions--scan-and-save">Stage, seal, and commit</h2>
 <p>Ingest is a sequence of explicit steps:</p>
 <div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragments (incremental)</span>
 atrain seal                          <span class="c1"># write shards + catalog lines</span>
@@ -231,7 +230,7 @@ atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># 
 git push                            <span class="c1"># plain git; LFS uploads via the pre-push hook</span>
 </code></pre></div>
 
-<p>What a stage run does:</p>
+<p>What an <code>atrain stage</code> run does:</p>
 <ol>
 <li>Discover session files under the configured source roots.</li>
 <li>Compare each file with its cursor and skip unchanged files.</li>
@@ -241,11 +240,11 @@ git push                            <span class="c1"># plain git; LFS uploads vi
 </ol>
 <p>Sealing writes the staged fragments into immutable shards and appends catalog
 lines; <code>atrain commit</code> then commits shards, catalogs, and <code>.gitattributes</code>.
-A scan with nothing new is a no-op, and so are a seal and a commit with nothing
+A stage run with nothing new is a no-op, and so are a seal and a commit with nothing
 pending: no LFS objects, no new commits.</p>
 <h2 id="scanning-real-sessions--incremental-behavior">Incremental behavior</h2>
 <p>Each source file gets a cursor with <code>(size, mtime_ns, inode, prefix_hash,
-last_offset)</code>. On the next scan:</p>
+last_offset)</code>. On the next stage run:</p>
 <table>
 <thead>
 <tr>
@@ -268,7 +267,7 @@ last_offset)</code>. On the next scan:</p>
 </tr>
 </tbody>
 </table>
-<p>A file whose final line is incomplete is re-read on the next scan once the writer
+<p>A file whose final line is incomplete is re-read on the next stage run once the writer
 finishes it. Fragments are replaced wholesale for the affected session, so re-scanning
 is idempotent.</p>
 <p>Cursors live under <code>.atrain/</code> and are only advanced after a fragment is written
@@ -293,7 +292,7 @@ records the policy:</p>
 </code></pre></div>
 
 <p>The current scanner uses Kingfisher's built-in rule catalog; <code>extra_patterns</code> is
-reserved for future custom rules. The CLI scan pipeline always redacts. See
+reserved for future custom rules. The CLI stage pipeline always redacts. See
 <a href="privacy-and-redaction.html">Privacy and redaction</a> for the full picture.</p>
 <h2 id="scanning-real-sessions--what-gets-stored">What gets stored</h2>
 <p>A session record preserves:</p>
@@ -312,9 +311,9 @@ zstd-compressed packs under <code>atrain/media/</code>, with <code>atrain/media/
 offset, and length.</p>
 <h2 id="scanning-real-sessions--verify-the-result">Verify the result</h2>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sealed vs query-db health</span>
-atrain<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash every indexed shard against the catalogs</span>
-atrain<span class="w"> </span>query<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># refresh the disposable query database</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash every indexed shard against the catalogs</span>
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># refresh the disposable query database</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
 </code></pre></div>
 
 <p>If a scan produced nothing, check that the configured root exists and contains

@@ -155,7 +155,7 @@
 pagination and large archives stay cheap; nothing is loaded into memory just to sort or
 page.</p>
 <h2 id="browsing-and-filtering--basic-listing">Basic listing</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
@@ -201,16 +201,16 @@ page.</p>
 </table>
 <p>Examples:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Everything from pi</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi
 
 <span class="c1"># One model, newest first</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span>
 
 <span class="c1"># A time window (epoch milliseconds)</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--since<span class="w"> </span><span class="m">1761984000000</span><span class="w"> </span>--until<span class="w"> </span><span class="m">1762070400000</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--since<span class="w"> </span><span class="m">1761984000000</span><span class="w"> </span>--until<span class="w"> </span><span class="m">1762070400000</span>
 
 <span class="c1"># Title search</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;parser&quot;</span><span class="w"> </span>--sort<span class="w"> </span>title_asc
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;parser&quot;</span><span class="w"> </span>--sort<span class="w"> </span>title_asc
 </code></pre></div>
 
 <p>Timestamps are <strong>epoch milliseconds</strong>. To convert from a shell:</p>
@@ -220,19 +220,19 @@ atrain<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> 
 </code></pre></div>
 
 <h2 id="browsing-and-filtering--sorting-and-pagination">Sorting and pagination</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_desc<span class="w">   </span><span class="c1"># default</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_asc<span class="w">    </span><span class="c1"># oldest first</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>title_asc<span class="w">      </span><span class="c1"># title A→Z</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_desc<span class="w">   </span><span class="c1"># default</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_asc<span class="w">    </span><span class="c1"># oldest first</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>title_asc<span class="w">      </span><span class="c1"># title A→Z</span>
 </code></pre></div>
 
 <p>Aliases <code>newest</code> and <code>title</code> are accepted. Paginate with <code>--limit</code> and <code>--offset</code>:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">0</span>
-atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">20</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">0</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">20</span>
 </code></pre></div>
 
 <h2 id="browsing-and-filtering--machine-readable-output">Machine-readable output</h2>
 <p>Every command supports <code>--json</code>, which emits a stable envelope on stdout:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -258,7 +258,7 @@ atrain<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> 
 
 <p>See <a href="json-output-and-exit-codes.html">JSON output and exit codes</a> for the full contract.</p>
 <h2 id="browsing-and-filtering--archive-statistics">Archive statistics</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stats
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
 </code></pre></div>
 
 <p>Human output is pretty-printed JSON. When the query database exists, it includes
@@ -284,11 +284,11 @@ compression.</p>
 </code></pre></div>
 
 <p>Reports the repository path, staging bytes/records/sessions, shard and catalog counts,
-query-db row counts, the seal trigger, and warnings. Use it after a scan or before a
-save.</p>
+query-db row counts, the seal trigger, and warnings. Use it after <code>atrain stage</code>
+or before sealing and committing.</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w">        </span><span class="c1"># checks local state, manifest/catalog drift, shard integrity</span>
 atrain<span class="w"> </span>doctor<span class="w"> </span>--fix<span class="w">  </span><span class="c1"># applies safe repairs (creates missing local state)</span>
-atrain<span class="w"> </span>verify<span class="w">        </span><span class="c1"># re-hashes every indexed shard against the catalogs</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">        </span><span class="c1"># re-hashes every indexed shard against the catalogs</span>
 </code></pre></div>
 
 <p>Next: <a href="searching.html">Searching</a>.</p>

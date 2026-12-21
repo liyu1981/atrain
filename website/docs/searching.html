@@ -156,7 +156,7 @@ names, ranked by BM25 and returned with snippet context. System prompts are incl
 the query layer projects the <code>sections</code> field Pi stores them in as a searchable text part.
 The query database is created automatically if it is missing.</p>
 <h2 id="searching--basic-search">Basic search</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
@@ -166,19 +166,19 @@ The query database is created automatically if it is missing.</p>
 bracketed.</p>
 <h2 id="searching--fts5-query-syntax">FTS5 query syntax</h2>
 <p>The query is passed to SQLite FTS5, so the full expression language is available:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
 </code></pre></div>
 
 <p>Quote anything containing FTS operators or punctuation:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
 </code></pre></div>
 
 <p>Use <code>"*"</code> to match everything (useful with filters):</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
 </code></pre></div>
 
 <blockquote>
@@ -226,20 +226,20 @@ the shard path, so unregistered sessions never match).</p>
 </table>
 <p>Examples:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Tool calls named bash</span>
-atrain<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
 
 <span class="c1"># What the user asked, across all sources</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
 
 <span class="c1"># Search one long session</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
 
 <span class="c1"># Page through everything</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
 </code></pre></div>
 
 <h2 id="searching--json-output">JSON output</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

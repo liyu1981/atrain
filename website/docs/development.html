@@ -178,8 +178,8 @@ smudge disabled so code builds stay small.</p>
 ./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
 ./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
 ./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
-./target/release/atrain<span class="w"> </span>query<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
-./target/release/atrain<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
 </code></pre></div>
 
 <p>Use <code>--json</code> to assert on command output in tests and scripts.</p>
@@ -225,7 +225,8 @@ deployment → Source: GitHub Actions</strong> once in the repository settings.<
 <p>Read those before changing archive format, hashing, or storage behavior.</p>
 <h2 id="development--contributing">Contributing</h2>
 <ul>
-<li>Keep the archive append-only; never rewrite a committed shard.</li>
+<li>Keep sealed shard files immutable. <code>atrain compact</code> is the explicit maintenance
+exception: it writes replacement shards and updates the catalogs in a normal commit.</li>
 <li>Add tests for behavior changes, especially around hashing, sealing, redaction, and
   query rebuilds.</li>
 <li>Run the full check set before opening a pull request:</li>

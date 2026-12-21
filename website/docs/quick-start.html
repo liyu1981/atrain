@@ -212,7 +212,7 @@ sealed 3 session(s) into 1 shard(s), ...
 <p>The query database is a disposable SQLite projection of the shards. It is created
 automatically the first time a browsing command needs it, but you can rebuild it
 explicitly:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
@@ -221,7 +221,7 @@ explicitly:</p>
 <p><code>.atrain/query.db</code> is local and rebuildable. It is safe to delete.</p>
 <h2 id="quick-start--5-browse-the-archive">5. Browse the archive</h2>
 <p>List sessions:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>ls
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
@@ -230,7 +230,7 @@ explicitly:</p>
 </code></pre></div>
 
 <p>Show one session's timeline (full ID or any unique prefix):</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>show<span class="w"> </span>814267d3
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
 </code></pre></div>
 
 <div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
@@ -242,7 +242,7 @@ explicitly:</p>
 </code></pre></div>
 
 <p>Search it:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
 </code></pre></div>
 
 <blockquote>
@@ -251,7 +251,7 @@ contain <code>-</code>, <code>:</code>, or other FTS operators: <code>atrain arc
 </blockquote>
 <p>Check archive health:</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
-atrain<span class="w"> </span>verify
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
 </code></pre></div>
 
 <h2 id="quick-start--6-open-the-terminal-ui">6. Open the terminal UI</h2>

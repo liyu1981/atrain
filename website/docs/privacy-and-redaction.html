@@ -157,7 +157,7 @@ to reduce accidental exposure, but it is not a guarantee. Treat an archive as se
 data.</p>
 <h2 id="privacy-and-redaction--what-atrain-does">What atrain does</h2>
 <h3 id="privacy-and-redaction--redaction-before-storage">Redaction before storage</h3>
-<p>Redaction runs during scan, before records reach staging. It covers message text,
+<p>Redaction runs during <code>atrain stage</code>, before records reach staging. It covers message text,
 thinking, tool arguments, and tool results. Matches are replaced with stable typed
 markers derived from the scanner's rule ID:</p>
 <div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
@@ -176,7 +176,7 @@ markers derived from the scanner's rule ID:</p>
 <li>Private key blocks</li>
 </ul>
 <p>The current scanner uses Kingfisher's built-in rule catalog. The manifest carries
-<code>[privacy].extra_patterns</code> for future custom rules, but the CLI scan pipeline does not
+<code>[privacy].extra_patterns</code> for future custom rules, but the CLI stage pipeline does not
 apply them yet; treat the built-in catalog as the current coverage.</p>
 <h3 id="privacy-and-redaction--credential-stores-are-never-read">Credential stores are never read</h3>
 <p>Source adapters read only session/message/part data. For opencode, only allowlisted
@@ -215,11 +215,12 @@ sums do not silently drift.</p>
    content and accept the exposure.</li>
 <li>Rotate any credential that may have been captured, even if redaction appears to have
    caught it.</li>
-<li>Back up <code>.atrain/</code> only if you need local staging or the query database; it is
-   rebuildable, but it may contain unredacted source data from a failed scan.</li>
+<li>Back up <code>.atrain/staging/</code> if it contains sessions not yet sealed. The query
+  database is rebuildable; local staging may contain unredacted source data if a stage
+  run failed before redaction completed.</li>
 </ol>
 <h2 id="privacy-and-redaction--disabling-redaction">Disabling redaction</h2>
-<p>The current CLI scan pipeline always redacts; there is no supported <code>atrain</code> flag that
+<p>The current CLI stage pipeline always redacts; there is no supported <code>atrain</code> flag that
 turns it off. The core opencode mapper exposes <code>with_redaction(false)</code> as an audit
 escape hatch for library callers. If you use it, do so in an isolated repository,
 review the output, and re-enable redaction afterwards.</p>

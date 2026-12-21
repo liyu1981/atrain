@@ -151,13 +151,13 @@
           <h1>Recovery and troubleshooting</h1>
           <p class="page-lede">Diagnose local state, query database, shard, and Git/LFS problems.</p>
         </header>
-<p>The archive is append-only and operations are idempotent. Most failures fall into a few
-categories: local state, the disposable query database, a damaged shard, or Git/LFS
-preconditions.</p>
+<p>Normal sealing appends new shards; explicit compaction can replace the current shard
+layout. Most operations are safe to retry. Failures usually involve local state, the
+rebuildable query database, a damaged shard, or Git/LFS preconditions.</p>
 <h2 id="recovery-and-troubleshooting--quick-diagnosis">Quick diagnosis</h2>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
 atrain<span class="w"> </span>doctor
-atrain<span class="w"> </span>verify
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
 atrain<span class="w"> </span>git<span class="w"> </span>check
 </code></pre></div>
 
@@ -202,23 +202,23 @@ that is not yet a Git repository, but Git operations still need one.</p>
 <p>Pass a longer prefix. For an unknown ID, check <code>atrain archive ls</code> and the session catalog.</p>
 <h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">Search fails with <code>no such column: ...</code></h3>
 <p>FTS5 parsed part of your query as an expression. Quote punctuation:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
-atrain<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
 </code></pre></div>
 
 <h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">Query database is corrupt or stale</h3>
 <p>The query database is derived. Delete and rebuild:</p>
 <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
-atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 </code></pre></div>
 
 <p>No archive data is lost. If the rebuild fails, run <code>atrain archive verify</code> to check the shards.</p>
 <h3 id="recovery-and-troubleshooting--shard-fails-verification">Shard fails verification</h3>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>verify
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
 </code></pre></div>
 
 <p>If a shard is truncated, corrupt, or missing:</p>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>repair
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
 </code></pre></div>
 
 <p><code>repair</code> drops the bad shard and its catalog lines, then rebuilds the query database.
@@ -263,11 +263,12 @@ git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </sp
 absolute maximum. Inspect <code>atrain seal --dry-run</code> and <code>atrain archive stats</code>, then reduce the
 batch (<code>atrain seal --max-sessions N</code>) or adjust <code>[seal]</code> limits deliberately.</p>
 <h2 id="recovery-and-troubleshooting--rebuilding-local-state">Rebuilding local state</h2>
-<p>Local state is disposable except for staging, which can be regenerated from sources:</p>
+<p>The query database and caches can be rebuilt. Preserve <code>.atrain/staging/</code> if it
+contains sessions not yet sealed into the archive; deleting it loses those records.
+If local state has been lost, recreate the local files and rebuild the query database:</p>
 <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
 atrain<span class="w"> </span>init
-atrain<span class="w"> </span>git<span class="w"> </span>save<span class="w">     </span><span class="c1"># re-scan and re-stage</span>
-atrain<span class="w"> </span>query<span class="w"> </span>rebuild
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 </code></pre></div>
 
 <p>This does not touch committed shards or catalogs. Annotations are in
@@ -276,15 +277,16 @@ atrain<span class="w"> </span>query<span class="w"> </span>rebuild
 <ul>
 <li><strong>Committed archive</strong> — clone/push the repository, including LFS objects.</li>
 <li><strong>Catalogs and annotations</strong> — plain Git files.</li>
-<li><strong>Local staging/query DB</strong> — optional and rebuildable. If you back them up, treat
-  them as sensitive; they may contain unredacted data from a failed scan.</li>
+<li><strong>Local staging/query DB</strong> — the query DB is rebuildable; staging may contain
+  unsealed sessions and cannot be reconstructed from the archive. Treat both as
+  sensitive; they may contain unredacted data from a failed stage run.</li>
 </ul>
 <h2 id="recovery-and-troubleshooting--getting-help">Getting help</h2>
 <p>Include the following in a bug report:</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
 atrain<span class="w"> </span>status<span class="w"> </span>--json
 atrain<span class="w"> </span>doctor<span class="w"> </span>--json
-atrain<span class="w"> </span>verify<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
 </code></pre></div>
 
 <p>Redact any paths or session content you do not want to share.</p>

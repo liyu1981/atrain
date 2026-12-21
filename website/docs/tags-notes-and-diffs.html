@@ -155,22 +155,22 @@
 Tags and notes live in <code>atrain/annotations.jsonl</code> (plain Git, never LFS) and are materialized
 into the query database. No shard is ever rewritten to add a note.</p>
 <h2 id="tags-notes-and-diffs--add-a-tag">Add a tag</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
-atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
 </code></pre></div>
 
 <h2 id="tags-notes-and-diffs--add-a-note">Add a note</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
 </code></pre></div>
 
 <p><code>--tag</code> and <code>--note</code> are mutually exclusive in a single invocation; run the command
 twice to add both. The session argument accepts a full ID or a unique prefix.</p>
 <h2 id="tags-notes-and-diffs--list-annotations">List annotations</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>annotations
-atrain<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
-atrain<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
-atrain<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
-atrain<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
 </code></pre></div>
 
 <p>Filters compose: for example, <code>atrain archive annotations --kind tag --value review-later</code>
@@ -185,7 +185,7 @@ shows every session tagged for review.</p>
 <li><strong>Cheap</strong> — no decompression, recompression, or LFS upload for a one-word note.</li>
 </ul>
 <h2 id="tags-notes-and-diffs--compare-sessions">Compare sessions</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
 </code></pre></div>
 
 <p>The output aligns turns and tool sequences:</p>
