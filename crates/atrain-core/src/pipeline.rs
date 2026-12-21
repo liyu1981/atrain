@@ -6,13 +6,16 @@
 //! mid-run re-does at most the in-flight file.
 
 use crate::adapter::{DiscoveredSession, PiAdapter, SourceAdapter};
-use crate::config::Repo;
+use crate::config::{OpencodeSource, Repo};
 use crate::error::Result;
+use crate::ids;
 use crate::ingest::{self, ScanAction};
 use crate::media::{MediaPackWriter, MediaPolicy};
+use crate::opencode_map::OpencodeMapper;
 use crate::progress::ProgressSink;
 use crate::redact::redact_record;
-use crate::staging::{CursorState, SessionFragment, StagingStore};
+use crate::staging::{CursorState, FileCursor, SessionFragment, StagingStore};
+use crate::util::{expand_tilde, now_epoch_ms};
 
 /// Summary of one `run` invocation.
 #[derive(Debug, Default, Clone, serde::Serialize)]
@@ -144,7 +147,14 @@ pub fn run_with_progress(
         },
     };
     let adapters = PiAdapter::from_manifest_for_author(repo, &author_hash)?;
-    if adapters.is_empty() {
+    // opencode is not a file-based source: it maps straight from the SQLite
+    // database (snapshot + row mapping), so the pipeline drives it separately
+    // after the JSONL adapters.
+    let opencode = repo
+        .source_set(&author_hash)
+        .and_then(|s| s.opencode.as_ref())
+        .filter(|t| t.enabled);
+    if adapters.is_empty() && opencode.is_none() {
         return Ok(IngestReport {
             author_hash,
             ..Default::default()
@@ -308,6 +318,17 @@ pub fn run_with_progress(
         }
     }
 
+    if let Some(toggle) = opencode.as_ref() {
+        run_opencode(
+            repo,
+            toggle,
+            &mut cursors,
+            &store,
+            &mut report,
+            &mut seen_sessions,
+        )?;
+    }
+
     // Persist media packs and the index before the cursors advance: if
     // this fails, the next scan re-parses the sources and the media index
     // dedups what already made it to disk.
@@ -317,6 +338,139 @@ pub fn run_with_progress(
     }
     cursors.save(repo)?;
     Ok(report)
+}
+
+/// Stable source identity for the opencode database (doc/plan.md §6).
+fn opencode_source_id(db: &std::path::Path) -> uuid::Uuid {
+    let canonical = db.canonicalize().unwrap_or_else(|_| db.to_path_buf());
+    ids::source_id("opencode", &canonical.display().to_string())
+}
+
+/// Fingerprint of the opencode db plus its `-wal`/`-shm` sidecars. Fresh
+/// opencode commits can live in the WAL only, so a stat of the main database
+/// alone would miss them; any change to any of the three files changes the
+/// fingerprint and triggers a full re-map.
+fn opencode_fingerprint(db: &std::path::Path) -> Result<String> {
+    let mut desc = String::new();
+    for suffix in ["", "-wal", "-shm"] {
+        let path = if suffix.is_empty() {
+            db.to_path_buf()
+        } else {
+            std::path::PathBuf::from(format!("{}{suffix}", db.display()))
+        };
+        match std::fs::metadata(&path) {
+            Ok(m) => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    desc.push_str(&format!(
+                        "{}:{}:{};",
+                        m.len(),
+                        m.mtime() as u128 * 1_000_000_000 + m.mtime_nsec() as u128,
+                        m.ino()
+                    ));
+                }
+                #[cfg(not(unix))]
+                desc.push_str(&format!("{};", m.len()));
+            }
+            Err(_) => desc.push_str("missing;"),
+        }
+    }
+    Ok(crate::util::blake3_hex(desc.as_bytes()))
+}
+
+/// Map the enabled opencode source into staging. Unlike the file-based
+/// adapters, opencode is one SQLite database holding every session: a
+/// changed database is snapshotted (WAL included), all sessions are mapped,
+/// and the ones whose cwd is inside this repo are staged. An unchanged
+/// database (db + WAL fingerprint) is skipped entirely; re-staging an
+/// unchanged session is safe because the seal drops byte-identical fragments
+/// and a changed one restages whole (duplicate records in a new shard is the
+/// documented "never drop" trade-off, same as a JSONL reparse).
+fn run_opencode(
+    repo: &Repo,
+    toggle: &OpencodeSource,
+    cursors: &mut CursorState,
+    store: &StagingStore,
+    report: &mut IngestReport,
+    seen_sessions: &mut std::collections::BTreeSet<String>,
+) -> Result<()> {
+    let db = match toggle.db.as_deref() {
+        Some(root) => expand_tilde(root),
+        None => crate::opencode::OpencodeAdapter::default_db(),
+    };
+    let key = db.to_string_lossy().to_string();
+    let fingerprint = opencode_fingerprint(&db)?;
+    if let Some(cur) = cursors.files.get(&key)
+        && cur.prefix_hash == fingerprint
+    {
+        report.skipped += 1;
+        return Ok(());
+    }
+    if !db.is_file() {
+        // Source not on this machine (or vanished): drop any stale cursor so
+        // a reappearing database is treated as a first scan.
+        cursors.files.remove(&key);
+        return Ok(());
+    }
+    report.discovered += 1;
+    let mapper =
+        OpencodeMapper::new(opencode_source_id(&db)).with_redaction(repo.manifest.privacy.redact);
+    let fragments = match mapper.map_db(&db) {
+        Ok(f) => f,
+        Err(e) => {
+            report.errors += 1;
+            eprintln!("warning: opencode mapping failed for {}: {e}", db.display());
+            return Ok(());
+        }
+    };
+    for mut frag in fragments {
+        if !in_repo_scope(&frag, &repo.root) {
+            report.outside_repo += 1;
+            continue;
+        }
+        // Redact like the JSONL adapters: the mapper already redacts
+        // text/arguments at build time; this covers every record field.
+        for r in &mut frag.records {
+            redact_record(r);
+        }
+        let session_id = frag.session_id.clone();
+        store.write_fragment(&frag)?;
+        report.re_parsed += 1;
+        if seen_sessions.insert(session_id) {
+            report.new_sessions += 1;
+        }
+    }
+    let meta = std::fs::metadata(&db)?;
+    #[cfg(unix)]
+    let (mtime_ns, inode) = {
+        use std::os::unix::fs::MetadataExt;
+        (
+            meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
+            meta.ino(),
+        )
+    };
+    #[cfg(not(unix))]
+    let (mtime_ns, inode) = (0u128, 0u64);
+    cursors.files.insert(
+        key,
+        FileCursor {
+            size: meta.len(),
+            mtime_ns,
+            inode,
+            // The db+WAL fingerprint lives here: a SQLite database is not a
+            // JSONL file, so the usual size/prefix/offset cursor does not
+            // apply — a changed database always re-maps in full.
+            prefix_hash: fingerprint,
+            last_offset: meta.len(),
+            // One database holds many sessions, so no single session id
+            // belongs to this cursor (seal's mark_archived skips it).
+            session_id: None,
+            last_seen: now_epoch_ms(),
+            archived_records: 0,
+        },
+    );
+    Ok(())
 }
 
 /// Convenience: run ingest and return the report plus the number of staged
@@ -773,6 +927,55 @@ mod tests {
         std::fs::write(path, format!("{header}{msg}")).unwrap();
     }
 
+    /// Create a minimal opencode database with the legacy table family and
+    /// add one session (plus a user message with a text part) per row.
+    fn write_opencode_session(db: &std::path::Path, id: &str, directory: &str, title: &str) {
+        let conn = rusqlite::Connection::open(db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, slug TEXT,
+             directory TEXT, title TEXT, version INTEGER, time_created INTEGER, time_updated INTEGER,
+             agent TEXT, model TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER, metadata TEXT);
+             CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);",
+        )
+        .unwrap();
+        add_opencode_session(&conn, id, directory, title);
+    }
+
+    fn add_opencode_session(
+        conn: &rusqlite::Connection,
+        id: &str,
+        directory: &str,
+        title: &str,
+    ) {
+        let t = 1_761_984_000_000i64;
+        conn.execute(
+            "INSERT INTO session (id, project_id, parent_id, slug, directory, title, version, \
+             time_created, time_updated, agent, model, cost, tokens_input, tokens_output, metadata) \
+             VALUES (?1, 'p1', NULL, 'slug', ?2, ?3, 1, ?4, ?4, 'build', 'opencode/m', 0, 0, 0, NULL)",
+            rusqlite::params![id, directory, title, t],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO message (id, session_id, time_created, time_updated, data) \
+             VALUES (?1, ?2, ?3, ?3, ?4)",
+            rusqlite::params![format!("{id}-m1"), id, t, r#"{"role":"user"}"#],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO part (id, message_id, session_id, time_created, time_updated, data) \
+             VALUES (?1, ?2, ?3, ?4, ?4, ?5)",
+            rusqlite::params![
+                format!("{id}-p1"),
+                format!("{id}-m1"),
+                id,
+                t,
+                r#"{"type":"text","text":"hello opencode"}"#
+            ],
+        )
+        .unwrap();
+    }
+
     /// Scan-time repo with a pi source rooted at `root` and the given
     /// `[media]` section appended.
     fn image_repo(repo_root: &std::path::Path, sess: &std::path::Path, media_toml: &str) -> Repo {
@@ -986,5 +1189,137 @@ mod tests {
             frags[0].session_id,
             crate::ids::session_id(src_id, "eeeeeeee-0000-0000-0000-000000000000").to_string()
         );
+    }
+
+    #[test]
+    fn ingest_captures_opencode_sessions_in_scope() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo_root).unwrap();
+        // See ingest_scopes_sessions_to_the_repo_folder: the session cwd
+        // must speak the canonicalized repo root.
+        let repo_root = repo_root.canonicalize().unwrap();
+        let db_path = tmp.path().join("opencode.db");
+        write_opencode_session(
+            &db_path,
+            "sess-1",
+            &repo_root.display().to_string(),
+            "first",
+        );
+        // pi/pig point at nonexistent roots: only opencode discovers here.
+        let empty = tmp.path().join("no-sessions");
+        let j = |p: &std::path::Path| serde_json::to_string(&p.display().to_string()).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(
+            repo_root.join("atrain").join("atrain.toml"),
+            format!(
+                "manifest_version = 1\n\
+                 [sources.aaaaaaaa.pi]\nenabled = true\nroot = {}\n\
+                 [sources.aaaaaaaa.pig]\nenabled = true\nroot = {}\n\
+                 [sources.aaaaaaaa.opencode]\nenabled = true\ndb = {}\n",
+                j(&empty.join("pi")),
+                j(&empty.join("pig")),
+                j(&db_path)
+            ),
+        )
+        .unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+
+        // First pass: the in-scope opencode session is mapped and staged.
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.discovered, 1, "{r1:?}");
+        assert_eq!(r1.new_sessions, 1, "{r1:?}");
+        assert_eq!(r1.re_parsed, 1, "{r1:?}");
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 1);
+        let crate::model::Record::Session(s) = &frags[0].records[0] else {
+            panic!("session record first")
+        };
+        assert_eq!(s.source_kind, "opencode");
+        assert_eq!(s.external_id.as_deref(), Some("sess-1"));
+        assert_eq!(s.title.as_deref(), Some("first"));
+        assert!(
+            frags[0].records.iter().any(
+                |r| matches!(r, crate::model::Record::Part(p) if p.text.as_deref() == Some("hello opencode"))
+            ),
+            "mapped part content missing"
+        );
+
+        // Unchanged db (including its WAL): the whole source is skipped.
+        let r2 = run(&repo, None).unwrap();
+        assert_eq!(r2.discovered, 0, "{r2:?}");
+        assert_eq!(r2.skipped, 1, "{r2:?}");
+
+        // A grown db re-maps everything: unchanged sessions re-stage
+        // (identical fragments), the new in-scope one is new, and a foreign
+        // cwd never stages.
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        add_opencode_session(
+            &conn,
+            "sess-2",
+            &repo_root.display().to_string(),
+            "second",
+        );
+        add_opencode_session(&conn, "sess-x", "/home/dev/elsewhere", "foreign");
+        drop(conn);
+        let r3 = run(&repo, None).unwrap();
+        assert_eq!(r3.discovered, 1, "{r3:?}");
+        assert_eq!(r3.new_sessions, 2, "{r3:?}");
+        assert_eq!(r3.outside_repo, 1, "{r3:?}");
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 2, "only in-scope sessions stage");
+
+        // Seal both; then a further db change re-stages everything and the
+        // seal drops the byte-identical duplicates instead of duplicating.
+        let seal = crate::seal::seal_staged(&repo, None, false).unwrap();
+        assert_eq!(seal.sessions_sealed, 2, "{seal:?}");
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        add_opencode_session(
+            &conn,
+            "sess-3",
+            &repo_root.display().to_string(),
+            "third",
+        );
+        drop(conn);
+        let r4 = run(&repo, None).unwrap();
+        assert_eq!(r4.discovered, 1, "{r4:?}");
+        let seal2 = crate::seal::seal_staged(&repo, None, false).unwrap();
+        assert_eq!(seal2.sessions_sealed, 1, "{seal2:?}");
+        assert_eq!(seal2.duplicate_sessions, 2, "{seal2:?}");
+    }
+
+    #[test]
+    fn opencode_disabled_source_is_never_scanned() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo_root).unwrap();
+        let repo_root = repo_root.canonicalize().unwrap();
+        let db_path = tmp.path().join("opencode.db");
+        write_opencode_session(
+            &db_path,
+            "sess-1",
+            &repo_root.display().to_string(),
+            "first",
+        );
+        let empty = tmp.path().join("no-sessions");
+        let j = |p: &std::path::Path| serde_json::to_string(&p.display().to_string()).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(
+            repo_root.join("atrain").join("atrain.toml"),
+            format!(
+                "manifest_version = 1\n\
+                 [sources.aaaaaaaa.pi]\nenabled = true\nroot = {}\n\
+                 [sources.aaaaaaaa.pig]\nenabled = true\nroot = {}\n\
+                 [sources.aaaaaaaa.opencode]\nenabled = false\ndb = {}\n",
+                j(&empty.join("pi")),
+                j(&empty.join("pig")),
+                j(&db_path)
+            ),
+        )
+        .unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+        let r = run(&repo, None).unwrap();
+        assert_eq!(r.discovered, 0, "{r:?}");
+        assert!(StagingStore::new(&repo).unwrap().list_fragments().unwrap().is_empty());
     }
 }

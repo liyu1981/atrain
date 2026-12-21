@@ -237,7 +237,9 @@ impl PiAdapter {
                 CodexAdapter::new(root).with_extra_roots(extra_roots),
             ));
         }
-        // opencode is Phase 3; enabled flag is parsed but has no adapter yet.
+        // opencode is not a file-based source: it is one SQLite database,
+        // not per-session files, so it has no SourceAdapter here. The
+        // pipeline maps it directly (see pipeline::run_opencode).
         Ok(out)
     }
 }

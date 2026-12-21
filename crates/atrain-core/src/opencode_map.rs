@@ -634,15 +634,20 @@ fn emit_text_part(
     let mut part = make_part(msg_uuid, session_id, part_seq, kind, |p| {
         p.text = cleaned;
     });
-    if let Some(t) = part.text.take()
+    // take() moves the text out; when it does not need chunking it must go
+    // back, or every ordinary text part would stage without its content.
+    let taken = part.text.take();
+    if let Some(t) = taken.as_deref()
         && crate::chunks::needs_chunking(t.len() as u64, chunk_bytes)
     {
         part.metadata.insert("chunked".into(), Value::Bool(true));
         let pid = Uuid::parse_str(&part.id).unwrap_or_default();
-        for ch in crate::chunks::part_chunks(&pid, msg_uuid, session_id, part_seq, &t, chunk_bytes)
+        for ch in crate::chunks::part_chunks(&pid, msg_uuid, session_id, part_seq, t, chunk_bytes)
         {
             records.push(Record::PartChunk(ch));
         }
+    } else {
+        part.text = taken;
     }
     records.push(Record::Part(part));
 }
@@ -883,6 +888,17 @@ mod tests {
         assert_eq!(result.tool_call_id.as_deref(), Some("call-0001"));
         assert_eq!(result.is_error, Some(false));
         assert!(result.text.as_deref().unwrap().contains("fake line"));
+        // Ordinary text parts must keep their content (regression: a text
+        // part whose text was taken for the chunking check and never put
+        // back used to stage empty).
+        let text = parts
+            .iter()
+            .find(|p| p.kind == PartKind::Text)
+            .expect("text part");
+        assert!(
+            text.text.as_deref().is_some_and(|t| !t.trim().is_empty()),
+            "text part lost its content"
+        );
     }
 
     #[test]
