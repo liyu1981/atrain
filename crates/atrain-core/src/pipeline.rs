@@ -70,6 +70,10 @@ fn encoded_project_dir(root: &std::path::Path) -> Option<String> {
     let trimmed = root
         .display()
         .to_string()
+        // Canonicalized Windows paths are verbatim (`\\?\C:\...`); the
+        // leading `?\` must not leak into the encoded name (`?` is not a
+        // legal filename character on Windows).
+        .trim_start_matches("?\\")
         .trim_matches(['/', '\\'])
         .to_string();
     if trimmed.is_empty() {
@@ -77,7 +81,11 @@ fn encoded_project_dir(root: &std::path::Path) -> Option<String> {
     }
     // Windows paths contain `\` and `:`; neither may leak into the encoded
     // directory name (`:` is not a legal filename character on Windows).
-    Some(format!("--{}--", trimmed.replace(['/', '\\', ':'], "-")))
+    // `?` is a defensive catch-all for any other verbatim-prefix remnant.
+    Some(format!(
+        "--{}--",
+        trimmed.replace(['/', '\\', ':', '?'], "-")
+    ))
 }
 
 /// True when `path` sits in a project directory that is known to belong to
@@ -371,12 +379,43 @@ fn opencode_fingerprint(db: &std::path::Path) -> Result<String> {
                     ));
                 }
                 #[cfg(not(unix))]
-                desc.push_str(&format!("{};", m.len()));
+                {
+                    // Length alone is not enough: SQLite reuses free pages in
+                    // place, so commits can land without changing the file
+                    // size. mtime catches in-place modification.
+                    let mtime = m
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0);
+                    desc.push_str(&format!("{}:{};", m.len(), mtime));
+                }
             }
             Err(_) => desc.push_str("missing;"),
         }
     }
     Ok(crate::util::blake3_hex(desc.as_bytes()))
+}
+
+#[cfg(test)]
+mod encoded_dir_tests {
+    use super::encoded_project_dir;
+
+    #[test]
+    fn encoded_project_dir_has_no_windows_illegal_chars() {
+        // Verbatim canonical Windows path: the `?\` prefix must be stripped
+        // and no `<>:"/\|?*` may remain (`?`/`:`/`\` are illegal in Windows
+        // directory names).
+        let p = std::path::Path::new(r"\\?\C:\Users\dev\repo");
+        let enc = encoded_project_dir(p).unwrap();
+        assert!(
+            !enc.contains(['?', ':', '\\', '/', '|', '<', '>'])
+                && enc.starts_with("--")
+                && enc.ends_with("--"),
+            "{enc}"
+        );
+    }
 }
 
 /// Map the enabled opencode source into staging. Unlike the file-based
