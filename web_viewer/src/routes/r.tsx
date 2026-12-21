@@ -619,7 +619,7 @@ function ArchiveRoute() {
           ) : tab === 'timeline' ? (
             <TimelineView />
           ) : tab === 'assistant' ? (
-            <ReAgentView />
+            <ReAgentView repo={repoRef} />
           ) : (
             <StatsView />
           )}
