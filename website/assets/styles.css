@@ -434,6 +434,11 @@ kbd {
   line-height: 1.72;
 }
 
+/* Key phrases inside the lede: gradient (text-gradient) + semibold. */
+.hero-lede .hl {
+  font-weight: 650;
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
