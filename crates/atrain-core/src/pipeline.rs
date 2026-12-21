@@ -942,12 +942,7 @@ mod tests {
         add_opencode_session(&conn, id, directory, title);
     }
 
-    fn add_opencode_session(
-        conn: &rusqlite::Connection,
-        id: &str,
-        directory: &str,
-        title: &str,
-    ) {
+    fn add_opencode_session(conn: &rusqlite::Connection, id: &str, directory: &str, title: &str) {
         let t = 1_761_984_000_000i64;
         conn.execute(
             "INSERT INTO session (id, project_id, parent_id, slug, directory, title, version, \
@@ -1254,12 +1249,7 @@ mod tests {
         // (identical fragments), the new in-scope one is new, and a foreign
         // cwd never stages.
         let conn = rusqlite::Connection::open(&db_path).unwrap();
-        add_opencode_session(
-            &conn,
-            "sess-2",
-            &repo_root.display().to_string(),
-            "second",
-        );
+        add_opencode_session(&conn, "sess-2", &repo_root.display().to_string(), "second");
         add_opencode_session(&conn, "sess-x", "/home/dev/elsewhere", "foreign");
         drop(conn);
         let r3 = run(&repo, None).unwrap();
@@ -1274,12 +1264,7 @@ mod tests {
         let seal = crate::seal::seal_staged(&repo, None, false).unwrap();
         assert_eq!(seal.sessions_sealed, 2, "{seal:?}");
         let conn = rusqlite::Connection::open(&db_path).unwrap();
-        add_opencode_session(
-            &conn,
-            "sess-3",
-            &repo_root.display().to_string(),
-            "third",
-        );
+        add_opencode_session(&conn, "sess-3", &repo_root.display().to_string(), "third");
         drop(conn);
         let r4 = run(&repo, None).unwrap();
         assert_eq!(r4.discovered, 1, "{r4:?}");
@@ -1320,6 +1305,12 @@ mod tests {
         let repo = Repo::open(&repo_root).unwrap();
         let r = run(&repo, None).unwrap();
         assert_eq!(r.discovered, 0, "{r:?}");
-        assert!(StagingStore::new(&repo).unwrap().list_fragments().unwrap().is_empty());
+        assert!(
+            StagingStore::new(&repo)
+                .unwrap()
+                .list_fragments()
+                .unwrap()
+                .is_empty()
+        );
     }
 }

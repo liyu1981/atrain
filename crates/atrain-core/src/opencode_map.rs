@@ -642,8 +642,7 @@ fn emit_text_part(
     {
         part.metadata.insert("chunked".into(), Value::Bool(true));
         let pid = Uuid::parse_str(&part.id).unwrap_or_default();
-        for ch in crate::chunks::part_chunks(&pid, msg_uuid, session_id, part_seq, t, chunk_bytes)
-        {
+        for ch in crate::chunks::part_chunks(&pid, msg_uuid, session_id, part_seq, t, chunk_bytes) {
             records.push(Record::PartChunk(ch));
         }
     } else {
