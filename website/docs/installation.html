@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Installation — atrain docs</title>
-  <meta name="description" content="Build atrain from source, install the binary, and verify the toolchain.">
+  <meta name="description" content="Try atrain with npx, install a release binary, or build from source.">
   <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/installation.html">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Installation — atrain docs">
-  <meta property="og:description" content="Build atrain from source, install the binary, and verify the toolchain.">
+  <meta property="og:description" content="Try atrain with npx, install a release binary, or build from source.">
   <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/installation.html">
   <meta property="og:site_name" content="atrain">
   <meta name="twitter:card" content="summary">
@@ -149,12 +149,24 @@
         <header class="page-header">
           <p class="eyebrow">Getting started</p>
           <h1>Installation</h1>
-          <p class="page-lede">Build atrain from source, install the binary, and verify the toolchain.</p>
+          <p class="page-lede">Try atrain with npx, install a release binary, or build from source.</p>
         </header>
-<p>atrain is a Rust workspace with one binary, <code>atrain</code>, that contains both the CLI and
-the terminal UI.</p>
+<p>atrain is a single binary containing both the CLI and terminal UI. The quickest way
+to try it is with <code>npx</code>; use a release installer for a persistent command on your
+<code>PATH</code>, or build from source if you want to work on the project.</p>
+<h2 id="installation--try-without-installing">Try without installing</h2>
+<p>With Node.js 18 or later, run the npm wrapper directly. On first use it downloads the
+matching release binary for your platform and runs it without installing <code>atrain</code>
+globally:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--version
+npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--help
+</code></pre></div>
+<p>Pass any CLI command after the package name the same way, for example
+<code>npx @liyu1981/atrain status</code>. Use this option to try atrain before choosing a
+persistent installation.</p>
 <h2 id="installation--one-line">One-line install</h2>
-<p>The fastest way to get the latest release binary.</p>
+<p>To keep a standalone <code>atrain</code> command on your <code>PATH</code>, install the latest release
+binary:</p>
 <p>Linux/macOS:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
 </code></pre></div>
@@ -165,8 +177,7 @@ the terminal UI.</p>
 <p>Both scripts download the checksummed release tarball for your platform into
 <code>~/.local/bin</code> (or <code>%LOCALAPPDATA%\atrain\bin</code> on Windows). Override the version with
 <code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code>, or the install directory with
-<code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>. The npm wrapper (<code>npx @liyu1981/atrain</code>) does the same
-at install time.</p>
+<code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>.</p>
 <h2 id="installation--prerequisites">Prerequisites</h2>
 <ul>
 <li><strong>Rust stable</strong> (edition 2024, so Rust <strong>1.85+</strong>). Install with
