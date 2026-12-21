@@ -21,6 +21,7 @@ import { parseAuthors } from '~/app/authors';
 import {
   COMMIT_CHIPS_MAX,
   SESSION_ITEMS_MAX,
+  aggUnitMs,
   buildTimelineData,
   committerColor,
   formatAggBound,
@@ -34,8 +35,28 @@ import { Panel } from '~/components/Glass';
 import { MultiPicker } from '~/components/MultiPicker';
 import '~/styles/timeline.css';
 
-const AGGREGATIONS = ['second', 'minute', 'hour', 'day', 'week', 'month'] as const;
+const AGGREGATIONS = ['minute', 'hour', 'day', 'week', 'month'] as const;
 type Aggregation = (typeof AGGREGATIONS)[number];
+
+/** Default "last N <units>" window per aggregation — the view filters
+ *  sessions to this window before building, so dense aggregations stay
+ *  readable instead of drawing every bucket the archive holds. */
+const DEFAULT_RANGE: Record<Aggregation, number> = {
+  minute: 60,
+  hour: 24,
+  day: 7,
+  week: 4,
+  month: 6,
+};
+
+/** Plural unit labels for the range input. */
+const RANGE_UNITS: Record<Aggregation, string> = {
+  minute: 'minutes',
+  hour: 'hours',
+  day: 'days',
+  week: 'weeks',
+  month: 'months',
+};
 
 /** Zoom bounds, same as the Commits tab's canvas. */
 const K_MIN = 0.15;
@@ -62,12 +83,28 @@ export default function TimelineView() {
   const { graph } = useLinksGraph();
 
   const [agg, setAgg] = useState<Aggregation>('hour');
+  // "last N <agg-units>" window; switching aggregation resets to that
+  // agg's default (the user can then type their own value).
+  const [range, setRange] = useState(DEFAULT_RANGE.hour);
   const [showUnregistered, setShowUnregistered] = useState(false);
+
+  const onAggChange = (v: Aggregation) => {
+    setAgg(v);
+    setRange(DEFAULT_RANGE[v]);
+  };
+
+  // Sessions inside the window: the diagram (and every stat derived from
+  // it) only covers "now - range × unit" onwards.
+  const cutoffMs = useMemo(() => Date.now() - range * aggUnitMs(agg), [agg, range]);
+  const sessionsInRange = useMemo(
+    () => (sessionsQ.data ?? []).filter((s) => s.started_at >= cutoffMs),
+    [sessionsQ.data, cutoffMs],
+  );
 
   const built = useMemo(
     () =>
       buildTimelineData({
-        sessions: sessionsQ.data ?? [],
+        sessions: sessionsInRange,
         mentions: graph.edges
           .filter((e) => e.session)
           .map((e) => ({ session: e.session as string, sha: e.commit })),
@@ -76,7 +113,7 @@ export default function TimelineView() {
         includeUnregistered: showUnregistered,
         agg,
       }),
-    [sessionsQ.data, graph, authors, showUnregistered, agg],
+    [sessionsInRange, graph, authors, showUnregistered, agg],
   );
 
   // Committers ranked by contribution (session count in the period); the
@@ -322,8 +359,9 @@ export default function TimelineView() {
     // maps `.range()` values through its aggregate parser into the scale
     // domain; d3 time scales interpolate an unsorted [newest, oldest] domain
     // just fine, flipping the axis. Computed over all sessions so the axis
-    // stays stable when lanes are toggled.
-    const times = (sessionsQ.data ?? []).map((s) => s.started_at);
+    // stays stable when lanes are toggled. Computed over the in-range
+    // sessions so the axis matches the filtered window.
+    const times = sessionsInRange.map((s) => s.started_at);
     const axisRange =
       times.length > 0
         ? ([
@@ -370,7 +408,7 @@ export default function TimelineView() {
       el.removeEventListener('click', onClick);
       el.innerHTML = '';
     };
-  }, [lanes, agg, natW, navigate]);
+  }, [lanes, agg, sessionsInRange, natW, navigate]);
 
   // Close the commit popup on outside click or Escape. The popup is
   // portaled to <body>, so clicks inside it are excluded by attribute rather
@@ -478,11 +516,31 @@ export default function TimelineView() {
         <SegmentedControl
           aria-label="Timeline aggregation"
           value={agg}
-          onValueChange={(v) => setAgg(v as Aggregation)}
+          onValueChange={(v) => onAggChange(v as Aggregation)}
           className="self-start"
           style={{ '--lg-tab-width': '64px' } as React.CSSProperties}
           items={AGGREGATIONS.map((a) => ({ value: a, label: a }))}
         />
+        <label className="atrain-muted flex items-center gap-1.5 self-start text-xs">
+          last
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={range}
+            aria-label={`Time range in ${RANGE_UNITS[agg]}`}
+            onChange={(e) => {
+              const n = Math.floor(Number(e.target.value));
+              setRange(Number.isFinite(n) && n >= 1 ? n : 1);
+            }}
+            className="atrain-glass h-7 w-16 rounded-lg border px-1.5 text-xs"
+            style={{
+              borderColor: 'var(--atrain-border)',
+              background: 'var(--atrain-card)',
+            }}
+          />
+          {RANGE_UNITS[agg]}
+        </label>
         <label className="atrain-muted flex items-center gap-1.5 text-xs">
           <input
             type="checkbox"

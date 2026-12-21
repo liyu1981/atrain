@@ -153,6 +153,27 @@ export function committerColor(hash: string): string {
   return `hsl(${h % 360} 62% 52%)`;
 }
 
+/** Duration of one aggregation bucket in ms, for computing the "last N
+ *  <units>" cutoff. Months use the average month length (30.44d). */
+export function aggUnitMs(agg: string): number {
+  switch (agg) {
+    case 'second':
+      return 1_000;
+    case 'minute':
+      return 60_000;
+    case 'hour':
+      return 3_600_000;
+    case 'day':
+      return 86_400_000;
+    case 'week':
+      return 604_800_000;
+    case 'month':
+      return 2_629_800_000;
+    default:
+      return 3_600_000;
+  }
+}
+
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
 /** Local-time `%Y-%m-%d %H:%M:%S` for an epoch-ms timestamp. */
