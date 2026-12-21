@@ -23,6 +23,38 @@ const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';
 
+/**
+ * Mobile-browser heuristic for the “desktop required” gate: phone/tablet UA
+ * patterns, plus iPadOS 13+ (reports as Macintosh but has multi-touch).
+ * Desktops with touchscreens stay desktop — the UA patterns don't match them.
+ */
+export function isMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  if (
+    /Android|iPhone|iPad|iPod|IEMobile|Opera Mini|webOS|BlackBerry/i.test(ua)
+  ) {
+    return true;
+  }
+  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+}
+
+function MobileSorryPage() {
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 p-6 text-center">
+      <h1 className="text-xl font-semibold">Desktop browser required</h1>
+      <p className="atrain-muted text-sm">
+        Sorry — the atrain web viewer is not available on mobile browsers. The
+        session tables, keyboard search, and the assistant tab are built for a
+        desktop screen; please open the viewer on a desktop or laptop.
+      </p>
+      <a href={SITE_URL} className="text-sm underline">
+        atrain website
+      </a>
+    </div>
+  );
+}
+
 export const Route = createRootRoute({
   head: () => ({
     meta: [
@@ -99,7 +131,11 @@ function RootLayout({ children }: { children: React.ReactNode }) {
   // right after hydration. No app markup ever exists in served HTML, so
   // nothing can hydrate-mismatch.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    setMobile(isMobileBrowser());
+  }, []);
 
   return (
     <html lang="en" data-theme={domTheme}>
@@ -113,6 +149,8 @@ function RootLayout({ children }: { children: React.ReactNode }) {
             <div className="atrain-muted mx-auto mt-24 text-center text-sm">
               Loading atrain viewer…
             </div>
+          ) : mobile ? (
+            <MobileSorryPage />
           ) : (
           <div className="atrain-shell mx-auto flex min-h-screen flex-col gap-4 p-4 sm:p-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
