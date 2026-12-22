@@ -9,7 +9,7 @@
 use rusqlite::Connection;
 
 use crate::error::{Error, Result};
-use crate::model::{PartKind, Record};
+use crate::model::{PartKind, Record, normalize_model_fields};
 use crate::query::rusqlite_err;
 use crate::staging::{SessionFragment, StagingStore};
 
@@ -226,6 +226,8 @@ pub fn staged_session_rows(store: &StagingStore) -> Result<Vec<SessionRow>> {
             .iter()
             .filter(|r| matches!(r, Record::Message(_)))
             .count() as u64;
+        let (model_provider, model_id) =
+            normalize_model_fields(s.model_provider.as_deref(), s.model_id.as_deref());
         out.push(SessionRow {
             session_id: s.id.clone(),
             source_kind: s.source_kind.clone(),
@@ -233,8 +235,8 @@ pub fn staged_session_rows(store: &StagingStore) -> Result<Vec<SessionRow>> {
             title: s.title.clone(),
             cwd: s.cwd.clone(),
             agent: s.agent.clone(),
-            model_provider: s.model_provider.clone(),
-            model_id: s.model_id.clone(),
+            model_provider,
+            model_id,
             started_at: s.started_at,
             ended_at: s.ended_at,
             cost_usd: s.cost.clone(),
@@ -1252,22 +1254,26 @@ pub fn fragment_message_rows(fragment: &SessionFragment) -> Vec<MessageRow> {
         .records
         .iter()
         .filter_map(|r| match r {
-            Record::Message(m) => Some(MessageRow {
-                id: m.id.clone(),
-                session_id: m.session_id.clone(),
-                seq: m.seq as i64,
-                role: m.role.clone(),
-                timestamp: m.timestamp,
-                model_id: m.model_id.clone(),
-                input_tokens: m.tokens.as_ref().and_then(|t| t.input).map(|v| v as i64),
-                output_tokens: m.tokens.as_ref().and_then(|t| t.output).map(|v| v as i64),
-                cost_usd: m.cost.clone(),
-                metadata_json: if m.metadata.is_empty() {
-                    None
-                } else {
-                    serde_json::to_string(&m.metadata).ok()
-                },
-            }),
+            Record::Message(m) => {
+                let (_, model_id) =
+                    normalize_model_fields(m.model_provider.as_deref(), m.model_id.as_deref());
+                Some(MessageRow {
+                    id: m.id.clone(),
+                    session_id: m.session_id.clone(),
+                    seq: m.seq as i64,
+                    role: m.role.clone(),
+                    timestamp: m.timestamp,
+                    model_id,
+                    input_tokens: m.tokens.as_ref().and_then(|t| t.input).map(|v| v as i64),
+                    output_tokens: m.tokens.as_ref().and_then(|t| t.output).map(|v| v as i64),
+                    cost_usd: m.cost.clone(),
+                    metadata_json: if m.metadata.is_empty() {
+                        None
+                    } else {
+                        serde_json::to_string(&m.metadata).ok()
+                    },
+                })
+            }
             _ => None,
         })
         .collect();

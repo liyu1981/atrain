@@ -5,6 +5,7 @@
 // records the CORS findings and why a hosted app or thin proxy would be
 // necessary.
 import type { HostAdapter, RepoRef } from './types';
+import { normalizeModelFields } from '../utils/model';
 
 const API_BASE = 'https://api.github.com';
 
@@ -314,10 +315,21 @@ export async function fetchCatalogs(
   return {
     ref,
     index: dedupeShardIndex(parseJsonl<ShardIndexEntry>(indexText)),
-    sessions: sessionsText ? parseJsonl<SessionCatalogEntry>(sessionsText) : [],
+    sessions: sessionsText
+      ? parseJsonl<SessionCatalogEntry>(sessionsText).map(normalizeSessionCatalogEntry)
+      : [],
     toml,
     annotations,
   };
+}
+
+/** Normalize legacy raw-JSON model fields on a catalog row. */
+export function normalizeSessionCatalogEntry(entry: SessionCatalogEntry): SessionCatalogEntry {
+  const [model_provider, model_id] = normalizeModelFields(
+    entry.model_provider,
+    entry.model_id,
+  );
+  return { ...entry, model_provider, model_id };
 }
 
 export const githubAdapter: HostAdapter = {

@@ -15,6 +15,7 @@ import {
   fetchCatalogs,
   fetchLfsOrRawFile,
   fetchRawText,
+  normalizeSessionCatalogEntry,
   parseJsonl,
   MEDIA_INDEX_PATH,
   type ArchiveCatalogs,
@@ -134,7 +135,9 @@ export async function openLocalArchive(
   const store = await RepoStore.open(ref);
   const existing = await openExistingDb(store);
   const meta = store.meta as unknown as { catalog?: ArchiveCatalogs };
-  let catalogs = meta.catalog ?? null;
+  let catalogs = meta.catalog
+    ? { ...meta.catalog, sessions: meta.catalog.sessions.map(normalizeSessionCatalogEntry) }
+    : null;
   if (!catalogs) {
     const [indexText, sessionsText] = await Promise.all([
       store.readCatalog('index'),
@@ -144,7 +147,11 @@ export async function openLocalArchive(
       catalogs = {
         ref,
         index: dedupeShardIndex(parseJsonl<ShardIndexEntry>(indexText)),
-        sessions: sessionsText ? parseJsonl(sessionsText) : [],
+        sessions: sessionsText
+          ? parseJsonl<ArchiveCatalogs['sessions'][number]>(sessionsText).map(
+              normalizeSessionCatalogEntry,
+            )
+          : [],
         toml: await store.readCatalog('toml'),
         annotations: await store.readCatalog('annotations'),
       };

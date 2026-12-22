@@ -340,6 +340,92 @@ impl Record {
     }
 }
 
+/// Parse a raw model value into `(provider, model id)`.
+///
+/// Current opencode databases store a JSON object such as
+/// `{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}`
+/// (the model id may itself contain `/`, e.g. `stealth/ox-alpha`). Older
+/// databases store `provider/id` or a bare id.
+pub fn parse_model(raw: &str) -> (Option<String>, Option<String>) {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return (None, None);
+    }
+    if let Some(parsed) = parse_json_model(raw) {
+        return parsed;
+    }
+    match raw.split_once('/') {
+        Some((provider, id)) if !provider.is_empty() && !id.is_empty() => {
+            (Some(provider.to_string()), Some(id.to_string()))
+        }
+        _ => (None, Some(raw.to_string())),
+    }
+}
+
+fn parse_json_model(raw: &str) -> Option<(Option<String>, Option<String>)> {
+    let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(raw.trim()) else {
+        return None;
+    };
+    let provider = obj
+        .get("providerID")
+        .or_else(|| obj.get("providerId"))
+        .or_else(|| obj.get("provider"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let id = obj
+        .get("id")
+        .or_else(|| obj.get("modelID"))
+        .or_else(|| obj.get("modelId"))
+        .or_else(|| obj.get("model"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    if provider.is_some() || id.is_some() {
+        Some((provider, id))
+    } else {
+        None
+    }
+}
+
+/// Normalize a stored `(model_provider, model_id)` pair for projection.
+///
+/// Shards are immutable, and older opencode ingest stored the raw model JSON
+/// in `model_id` — either whole (`provider = None`) or split at the first `/`
+/// inside the JSON (`provider = "{\"id\":\"stealth"`,
+/// `model_id = "ox-alpha\",\"providerID\":\"openrouter\",\"variant\":\"default\"}"`).
+/// Projection repairs both shapes so old archives display and aggregate the
+/// same as newly mapped ones; already-normalized pairs pass through.
+pub fn normalize_model_fields(
+    provider: Option<&str>,
+    model_id: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let provider = provider.map(str::trim).filter(|s| !s.is_empty());
+    let model_id = model_id.map(str::trim).filter(|s| !s.is_empty());
+    // Re-join a split raw JSON object before trying to parse the id alone:
+    // the original value was split exactly at the `/` in the model id.
+    if let Some(p) = provider
+        && p.starts_with('{')
+    {
+        if let Some(id) = model_id
+            && let Some(parsed) = parse_json_model(&format!("{p}/{id}"))
+        {
+            return parsed;
+        }
+        if let Some(parsed) = parse_json_model(p) {
+            return parsed;
+        }
+    }
+    if let Some(id) = model_id
+        && let Some(parsed) = parse_json_model(id)
+    {
+        return parsed;
+    }
+    (provider.map(str::to_string), model_id.map(str::to_string))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -560,5 +646,51 @@ mod tests {
             .session_id(),
             None
         );
+    }
+
+    #[test]
+    fn parse_and_normalize_legacy_model_fields() {
+        // Current opencode JSON shape (raw model column).
+        assert_eq!(
+            parse_model(r#"{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}"#),
+            (Some("opencode-go".into()), Some("mimo-v2.5".into()))
+        );
+        // Slashes belong to the model id, not the provider separator.
+        assert_eq!(
+            parse_model(r#"{"id":"stealth/ox-alpha","providerID":"openrouter"}"#),
+            (Some("openrouter".into()), Some("stealth/ox-alpha".into()))
+        );
+        assert_eq!(
+            parse_model("opencode/example-model"),
+            (Some("opencode".into()), Some("example-model".into()))
+        );
+        assert_eq!(parse_model("bare-model"), (None, Some("bare-model".into())));
+        assert_eq!(parse_model(""), (None, None));
+
+        // Whole raw JSON in model_id (provider absent).
+        let raw = r#"{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}"#;
+        assert_eq!(
+            normalize_model_fields(None, Some(raw)),
+            (Some("opencode-go".into()), Some("mimo-v2.5".into()))
+        );
+        // Old split_once('/') damage: provider and id are two halves of the
+        // raw JSON object with the slash removed.
+        assert_eq!(
+            normalize_model_fields(
+                Some(r#"{"id":"stealth"#),
+                Some(r#"ox-alpha","providerID":"openrouter","variant":"default"}"#),
+            ),
+            (Some("openrouter".into()), Some("stealth/ox-alpha".into()))
+        );
+        // Already-normalized pairs and pi provider/model ids are unchanged.
+        assert_eq!(
+            normalize_model_fields(Some("openrouter"), Some("xiaomi/mimo-v2.5")),
+            (Some("openrouter".into()), Some("xiaomi/mimo-v2.5".into()))
+        );
+        assert_eq!(
+            normalize_model_fields(Some("opencode-go"), Some("mimo-v2.5")),
+            (Some("opencode-go".into()), Some("mimo-v2.5".into()))
+        );
+        assert_eq!(normalize_model_fields(None, Some("  ")), (None, None));
     }
 }

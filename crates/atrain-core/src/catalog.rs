@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::archive::WrittenShard;
 use crate::error::{Error, Result};
-use crate::model::Record;
+use crate::model::{Record, normalize_model_fields};
 use crate::staging::SessionFragment;
 
 /// One `atrain.index.jsonl` line.
@@ -122,6 +122,10 @@ impl SessionCatalogEntry {
                 .iter()
                 .filter(|r| matches!(r, Record::Message(_)))
                 .count() as u64;
+            let (model_provider, model_id) = normalize_model_fields(
+                session.model_provider.as_deref(),
+                session.model_id.as_deref(),
+            );
             out.push(SessionCatalogEntry {
                 session_id: session.id.clone(),
                 shard: shard.path.clone(),
@@ -131,8 +135,8 @@ impl SessionCatalogEntry {
                 title: session.title.clone(),
                 started_at: session.started_at,
                 ended_at: session.ended_at,
-                model_provider: session.model_provider.clone(),
-                model_id: session.model_id.clone(),
+                model_provider,
+                model_id,
                 record_count: frag.record_count() as u64,
                 message_count,
                 session_hash: frag.hash()?,

@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use crate::archive::{decompress_shard, parse_record_stream};
 use crate::canonical::{file_hash, session_hash};
 use crate::error::{Error, Result};
-use crate::model::{PartKind, Record};
+use crate::model::{PartKind, Record, normalize_model_fields};
 
 /// Row for the `shards` table (path/about applied_at are supplied by caller).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -256,6 +256,8 @@ pub fn project_records(
             Record::Session(s) => {
                 let (record_count, message_count, hash) =
                     stats.get(&s.id).cloned().unwrap_or((0, 0, String::new()));
+                let (model_provider, model_id) =
+                    normalize_model_fields(s.model_provider.as_deref(), s.model_id.as_deref());
                 out.sessions.push(SessionRow {
                     id: s.id.clone(),
                     source_kind: s.source_kind.clone(),
@@ -266,8 +268,8 @@ pub fn project_records(
                     title: s.title.clone(),
                     cwd: s.cwd.clone(),
                     agent: s.agent.clone(),
-                    model_provider: s.model_provider.clone(),
-                    model_id: s.model_id.clone(),
+                    model_provider,
+                    model_id,
                     started_at: s.started_at,
                     ended_at: s.ended_at,
                     tokens_json: s
@@ -294,6 +296,8 @@ pub fn project_records(
             }
             Record::Message(m) => {
                 let tokens = m.tokens.as_ref();
+                let (model_provider, model_id) =
+                    normalize_model_fields(m.model_provider.as_deref(), m.model_id.as_deref());
                 out.messages.push(MessageRow {
                     id: m.id.clone(),
                     session_id: m.session_id.clone(),
@@ -302,8 +306,8 @@ pub fn project_records(
                     parent_id: m.parent_id.clone(),
                     role: m.role.clone(),
                     timestamp: m.timestamp,
-                    model_provider: m.model_provider.clone(),
-                    model_id: m.model_id.clone(),
+                    model_provider,
+                    model_id,
                     stop_reason: m.stop_reason.clone(),
                     duration_ms: m.duration_ms,
                     input_tokens: tokens.and_then(|t| t.input.map(|v| v as i64)),
@@ -399,6 +403,91 @@ pub fn dedupe_shard_ids(ids: Vec<(String, String)>) -> Vec<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{MessageRecord, RECORD_VERSION, SessionRecord, ShardFooter, ShardHeader};
+
+    fn legacy_model_records() -> Vec<Record> {
+        vec![
+            Record::ShardHeader(ShardHeader {
+                v: RECORD_VERSION,
+                shard_id: "shard-legacy".into(),
+                record_codec: "jsonl".into(),
+                compression: "zstd".into(),
+                dict_version: None,
+                tool_version: "0.1.0".into(),
+                created_at: 100,
+                source_kinds: vec!["opencode".into()],
+                metadata: Map::new(),
+                extra: Map::new(),
+            }),
+            Record::Session(SessionRecord {
+                v: RECORD_VERSION,
+                id: "s-legacy".into(),
+                source_id: "src-1".into(),
+                source_kind: "opencode".into(),
+                project_id: None,
+                external_id: None,
+                parent_session_id: None,
+                root_session_id: None,
+                title: Some("legacy".into()),
+                cwd: None,
+                agent: None,
+                model_provider: None,
+                model_id: Some(
+                    r#"{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}"#.into(),
+                ),
+                started_at: 100,
+                ended_at: None,
+                tokens: None,
+                cost: None,
+                raw_path: None,
+                raw_hash: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            }),
+            Record::Message(MessageRecord {
+                v: RECORD_VERSION,
+                id: "m-legacy".into(),
+                session_id: "s-legacy".into(),
+                external_id: None,
+                seq: 0,
+                parent_id: None,
+                role: "assistant".into(),
+                timestamp: 101,
+                model_provider: Some(r#"{"id":"stealth"#.into()),
+                model_id: Some(
+                    r#"ox-alpha","providerID":"openrouter","variant":"default"}"#.into(),
+                ),
+                stop_reason: None,
+                duration_ms: None,
+                tokens: None,
+                cost: None,
+                response_id: None,
+                metadata: Map::new(),
+                extra: Map::new(),
+            }),
+            Record::ShardFooter(ShardFooter {
+                v: RECORD_VERSION,
+                record_count: 4,
+                session_count: 1,
+                logical_sha256: "00".into(),
+                created_at: 102,
+                metadata: Map::new(),
+                extra: Map::new(),
+            }),
+        ]
+    }
+
+    #[test]
+    fn projection_normalizes_legacy_raw_json_model_fields() {
+        let records = legacy_model_records();
+        let projection = project_records(&records, b"compressed", 123).unwrap();
+        let session = &projection.sessions[0];
+        assert_eq!(session.model_provider.as_deref(), Some("opencode-go"));
+        assert_eq!(session.model_id.as_deref(), Some("mimo-v2.5"));
+        let message = &projection.messages[0];
+        assert_eq!(message.model_provider.as_deref(), Some("openrouter"));
+        assert_eq!(message.model_id.as_deref(), Some("stealth/ox-alpha"));
+    }
 
     #[test]
     fn system_prompt_joins_sections() {

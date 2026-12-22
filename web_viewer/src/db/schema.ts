@@ -1,7 +1,7 @@
 // Query DB schema. Authoritative source: crates/atrain-core/src/query.rs
-// (QUERY_SCHEMA_VERSION = 3). The golden tests in tests/ projection.test.ts and
+// (QUERY_SCHEMA_VERSION = 4). The golden tests in tests/ projection.test.ts and
 // crates/atrain-wasm compare this schema + projection against the CLI.
-export const QUERY_SCHEMA_VERSION = 3;
+export const QUERY_SCHEMA_VERSION = 4;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS query_meta (

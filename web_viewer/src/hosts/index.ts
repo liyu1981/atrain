@@ -11,6 +11,7 @@ export { isSha, NotFoundError } from './github';
 export {
   dedupeShardIndex,
   fetchCatalogs,
+  normalizeSessionCatalogEntry,
   fetchMediaIndex,
   fetchRawText,
   fetchLfsOrRawFile,

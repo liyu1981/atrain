@@ -27,7 +27,7 @@ use crate::adapter::SourceKind;
 use crate::error::{Error, Result};
 use crate::ids;
 use crate::model::{
-    MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord, Usage,
+    MessageRecord, PartKind, PartRecord, RECORD_VERSION, Record, SessionRecord, Usage, parse_model,
 };
 use crate::opencode::{OpencodeSchema, snapshot};
 use crate::staging::SessionFragment;
@@ -249,47 +249,6 @@ impl OpencodeMapper {
             session_id,
             records,
         })
-    }
-}
-
-/// Split the opencode `model` column into `(provider, model id)`.
-///
-/// Current opencode databases store a JSON object such as
-/// `{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}`
-/// (the model id may itself contain `/`, e.g. `stealth/ox-alpha`). Older
-/// databases store `provider/id` or a bare id.
-fn parse_model(raw: &str) -> (Option<String>, Option<String>) {
-    let raw = raw.trim();
-    if raw.is_empty() {
-        return (None, None);
-    }
-    if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(raw) {
-        let provider = obj
-            .get("providerID")
-            .or_else(|| obj.get("providerId"))
-            .or_else(|| obj.get("provider"))
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string);
-        let id = obj
-            .get("id")
-            .or_else(|| obj.get("modelID"))
-            .or_else(|| obj.get("modelId"))
-            .or_else(|| obj.get("model"))
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string);
-        if provider.is_some() || id.is_some() {
-            return (provider, id);
-        }
-    }
-    match raw.split_once('/') {
-        Some((provider, id)) if !provider.is_empty() && !id.is_empty() => {
-            (Some(provider.to_string()), Some(id.to_string()))
-        }
-        _ => (None, Some(raw.to_string())),
     }
 }
 

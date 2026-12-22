@@ -20,13 +20,14 @@ use crate::archive;
 use crate::catalog;
 use crate::config::Repo;
 use crate::error::{Error, Result};
-use crate::model::Record;
+use crate::model::{Record, normalize_model_fields};
 use crate::util::now_epoch_ms;
 
 /// Query schema version. Bump on breaking query-schema changes; older DBs
 /// are rebuilt rather than migrated. v3 scopes message and part keys by
-/// session because adapter message IDs may repeat across sessions.
-pub const QUERY_SCHEMA_VERSION: i64 = 3;
+/// session because adapter message IDs may repeat across sessions. v4
+/// normalizes legacy raw-JSON model fields during projection.
+pub const QUERY_SCHEMA_VERSION: i64 = 4;
 
 pub struct QueryDb {
     conn: Connection,
@@ -479,6 +480,8 @@ fn insert_records(
                 }
                 let (record_count, message_count, session_hash) =
                     stats.get(&s.id).cloned().unwrap_or((0, 0, String::new()));
+                let (model_provider, model_id) =
+                    normalize_model_fields(s.model_provider.as_deref(), s.model_id.as_deref());
                 tx.execute(
                     "INSERT OR REPLACE INTO sessions (
                         id, shard_id, source_kind, project_id, external_id,
@@ -498,8 +501,8 @@ fn insert_records(
                         s.title,
                         s.cwd,
                         s.agent,
-                        s.model_provider,
-                        s.model_id,
+                        model_provider,
+                        model_id,
                         s.started_at,
                         s.ended_at,
                         s.tokens.as_ref().map(|t| serde_json::to_string(t).unwrap_or_default()),
@@ -532,6 +535,8 @@ fn insert_records(
             }
             Record::Message(m) => {
                 let tokens = m.tokens.as_ref();
+                let (model_provider, model_id) =
+                    normalize_model_fields(m.model_provider.as_deref(), m.model_id.as_deref());
                 tx.execute(
                     "INSERT OR REPLACE INTO messages (
                         id, session_id, external_id, seq, parent_id, role, timestamp,
@@ -547,8 +552,8 @@ fn insert_records(
                         m.parent_id,
                         m.role,
                         m.timestamp,
-                        m.model_provider,
-                        m.model_id,
+                        model_provider,
+                        model_id,
                         m.stop_reason,
                         m.duration_ms,
                         tokens.and_then(|t| t.input.map(|v| v as i64)),
@@ -887,6 +892,51 @@ mod tests {
             .unwrap();
         assert_eq!(messages, 2);
         assert_eq!(records, 5);
+    }
+
+    #[test]
+    fn apply_normalizes_legacy_raw_json_model_fields() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = init_repo(tmp.path());
+        repo.ensure_local_dirs().unwrap();
+
+        let mut frag = fragment("s-legacy", 100);
+        if let Record::Session(s) = &mut frag.records[0] {
+            s.source_kind = "opencode".into();
+            s.model_provider = None;
+            s.model_id =
+                Some(r#"{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}"#.into());
+        }
+        if let Record::Message(m) = &mut frag.records[1] {
+            m.model_provider = Some(r#"{"id":"stealth"#.into());
+            m.model_id = Some(r#"ox-alpha","providerID":"openrouter","variant":"default"}"#.into());
+        }
+        let written = archive::write_shard(&repo, "00000000", &[frag]).unwrap();
+        let mut db = QueryDb::open(&repo.query_db_path()).unwrap();
+        db.apply_shard(&repo, &repo.root.join(&written[0].path), None)
+            .unwrap();
+
+        let (provider, model_id): (Option<String>, Option<String>) = db
+            .conn
+            .query_row(
+                "SELECT model_provider, model_id FROM sessions WHERE id = 's-legacy'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(provider.as_deref(), Some("opencode-go"));
+        assert_eq!(model_id.as_deref(), Some("mimo-v2.5"));
+
+        let (provider, model_id): (Option<String>, Option<String>) = db
+            .conn
+            .query_row(
+                "SELECT model_provider, model_id FROM messages WHERE id = 's-legacy-m0'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(provider.as_deref(), Some("openrouter"));
+        assert_eq!(model_id.as_deref(), Some("stealth/ox-alpha"));
     }
 
     #[test]

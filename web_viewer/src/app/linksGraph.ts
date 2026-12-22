@@ -1,6 +1,7 @@
 // Pure graph builder for the Links view: commit → message → session columns.
 // No DOM, no fetching — parsing and ordering live here so they stay testable.
 import { parseJsonl } from '../hosts';
+import { normalizeModelFields } from '../utils/model';
 
 export interface LinksMention {
   token: string;
@@ -35,6 +36,7 @@ export interface SessionInfo {
   session_id: string;
   title?: string | null;
   source_kind?: string | null;
+  model_provider?: string | null;
   model_id?: string | null;
 }
 
@@ -210,11 +212,14 @@ export function assembleLinksGraph(
   const sessionIndex = new Map<string, SessionNode>();
   const pushSession = (id: string) => {
     const info = catalogIndex.get(id);
+    const [, modelId] = info
+      ? normalizeModelFields(info.model_provider, info.model_id)
+      : [null, null];
     const node: SessionNode = {
       id,
       title: info?.title ?? null,
       harness: info?.source_kind ?? 'unknown',
-      model: info?.model_id ?? null,
+      model: modelId,
       count: counts.get(id) ?? 0,
     };
     sessionIndex.set(id, node);
