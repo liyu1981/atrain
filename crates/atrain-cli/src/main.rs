@@ -422,8 +422,9 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
         }
         Command::Stage { author_hash } => {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
-            let data = commands::stage(&repo, author_hash.as_deref(), cli.quiet, cli.json)?;
-            emit(cli, label, data, vec![]);
+            let (data, warnings) =
+                commands::stage(&repo, author_hash.as_deref(), cli.quiet, cli.json)?;
+            emit(cli, label, data, warnings);
             Ok(())
         }
         Command::Setup { action } => {

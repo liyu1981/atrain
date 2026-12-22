@@ -626,6 +626,53 @@ fn expand_tilde_simple(path: &str) -> String {
     path.to_string()
 }
 
+/// True when this committer's `[sources.<hash>.*]` config names `key`
+/// (enabled or explicitly disabled; either way the user added it).
+fn source_kind_registered(set: Option<&config::SourceSet>, key: &str) -> bool {
+    let Some(set) = set else {
+        return false;
+    };
+    match key {
+        "pi" => set.pi.is_some(),
+        "pig" => set.pig.is_some(),
+        "opencode" => set.opencode.is_some(),
+        "codex" => set.codex.is_some(),
+        "antigravity" => set.antigravity.is_some(),
+        "claude" => set.claude.is_some(),
+        "deepseek" => set.deepseek.is_some(),
+        _ => false,
+    }
+}
+
+/// Warn about supported adapter stores that exist on this machine but are
+/// not registered in the acting committer's `[sources.<hash>.*]` set.
+fn unregistered_source_warnings(repo: &Repo, author_hash: &str) -> Vec<String> {
+    let set = repo.source_set(author_hash);
+    let mut found = Vec::new();
+    for (key, default, is_dir) in ADAPTER_STORES {
+        if source_kind_registered(set, key) {
+            continue;
+        }
+        let target = expand_tilde_simple(default);
+        let path = std::path::Path::new(&target);
+        let exists = if is_dir {
+            path.is_dir()
+        } else {
+            path.is_file()
+        };
+        if exists {
+            found.push(format!("{key} ({default})"));
+        }
+    }
+    if found.is_empty() {
+        return Vec::new();
+    }
+    vec![format!(
+        "found session source(s) not registered in [sources.{author_hash}.*]: {}; run `atrain setup update-sources` to add them",
+        found.join(", ")
+    )]
+}
+
 /// Drop a `[sources.<hash>.<kind>]` block (header plus its body) from the
 /// manifest text, leaving everything else (and comments) untouched.
 fn remove_section(text: &str, header: &str) -> String {
@@ -784,8 +831,12 @@ pub fn stage(
     author_hash: Option<&str>,
     quiet: bool,
     json_mode: bool,
-) -> Result<Value> {
+) -> Result<(Value, Vec<String>)> {
     let acting = resolve_acting_committer(repo, author_hash)?;
+    let warnings = unregistered_source_warnings(repo, &acting);
+    for w in &warnings {
+        eprintln!("warning: {w}");
+    }
     let mut progress = crate::progress::stderr_progress(quiet, json_mode);
     let report: pipeline::IngestReport = pipeline::run_with_progress(
         repo,
@@ -810,18 +861,21 @@ pub fn stage(
             report.errors
         );
     }
-    Ok(json!({
-        "discovered": report.discovered,
-        "skipped": report.skipped,
-        "re_parsed": report.re_parsed,
-        "appended": report.appended,
-        "incremental": report.incremental,
-        "new_sessions": report.new_sessions,
-        "outside_repo": report.outside_repo,
-        "media_blobs": report.media_blobs,
-        "errors": report.errors,
-        "author_hash": report.author_hash,
-    }))
+    Ok((
+        json!({
+            "discovered": report.discovered,
+            "skipped": report.skipped,
+            "re_parsed": report.re_parsed,
+            "appended": report.appended,
+            "incremental": report.incremental,
+            "new_sessions": report.new_sessions,
+            "outside_repo": report.outside_repo,
+            "media_blobs": report.media_blobs,
+            "errors": report.errors,
+            "author_hash": report.author_hash,
+        }),
+        warnings,
+    ))
 }
 
 /// Reset scan cursors so the next `stage` fully re-parses and re-stages the

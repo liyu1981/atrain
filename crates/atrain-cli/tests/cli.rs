@@ -619,6 +619,68 @@ fn skill_command_prints_embedded_skill() {
 }
 
 #[test]
+fn stage_warns_about_existing_unregistered_source_stores() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let home = tmp.path().join("home");
+    std::fs::create_dir_all(home.join(".codex/sessions")).unwrap();
+    std::fs::create_dir_all(home.join(".claude/projects")).unwrap();
+    std::fs::write(
+        home.join(".gitconfig"),
+        "[user]\n\tname = Stage Tester\n\temail = stage@example.com\n",
+    )
+    .unwrap();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .env("HOME", &home)
+        .assert()
+        .success();
+
+    // The default codex and claude stores exist but are not in init's
+    // manifest: stage warns and points at the command that adds them.
+    let out = atrain(&["--repo", root.to_str().unwrap(), "--json", "stage"])
+        .env("HOME", &home)
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("warning:"), "{stderr}");
+    assert!(stderr.contains("atrain setup update-sources"), "{stderr}");
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let warnings = v["warnings"].as_array().unwrap();
+    assert!(
+        warnings.iter().any(|w| {
+            let s = w.as_str().unwrap();
+            s.contains("codex") && s.contains("claude") && s.contains("atrain setup update-sources")
+        }),
+        "expected codex/claude warning, got {warnings:?}"
+    );
+
+    // Register the stores, then stage again: nothing left to warn about.
+    atrain(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "setup",
+        "update-sources",
+        "--clean-not-found",
+    ])
+    .env("HOME", &home)
+    .assert()
+    .success();
+    let out = atrain(&["--repo", root.to_str().unwrap(), "--json", "stage"])
+        .env("HOME", &home)
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["warnings"].as_array().unwrap().len(), 0, "{v}");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!stderr.contains("warning:"), "{stderr}");
+}
+
+#[test]
 fn update_sources_discovers_stores_and_cleans_missing() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
