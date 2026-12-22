@@ -11,7 +11,7 @@ use crate::error::Result;
 use crate::ids;
 use crate::ingest::{self, ScanAction};
 use crate::media::{MediaPackWriter, MediaPolicy};
-use crate::opencode_map::OpencodeMapper;
+use crate::opencode_map::{MAPPER_VERSION, OpencodeMapper};
 use crate::progress::ProgressSink;
 use crate::redact::redact_record;
 use crate::staging::{CursorState, FileCursor, SessionFragment, StagingStore};
@@ -374,14 +374,15 @@ fn opencode_source_id(db: &std::path::Path) -> uuid::Uuid {
 /// Fingerprint of the opencode db plus its `-wal`/`-shm` sidecars. Fresh
 /// opencode commits can live in the WAL only, so a stat of the main database
 /// alone would miss them; any change to any of the three files changes the
-/// fingerprint and triggers a full re-map. Declared `extra_roots` are folded
-/// in too, so adding or changing legacy adoption roots re-maps an otherwise
-/// unchanged database instead of waiting for its next write.
+/// fingerprint and triggers a full re-map. Declared `extra_roots` and the
+/// mapper version are folded in too, so changing adoption roots or upgrading
+/// to a mapper that fixes how rows are mapped re-maps an otherwise unchanged
+/// database instead of waiting for its next write.
 fn opencode_fingerprint(
     db: &std::path::Path,
     extra_roots: &[std::path::PathBuf],
 ) -> Result<String> {
-    let mut desc = String::new();
+    let mut desc = format!("mapper:{MAPPER_VERSION};");
     for suffix in ["", "-wal", "-shm"] {
         let path = if suffix.is_empty() {
             db.to_path_buf()

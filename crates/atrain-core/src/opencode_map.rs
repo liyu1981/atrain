@@ -32,6 +32,10 @@ use crate::model::{
 use crate::opencode::{OpencodeSchema, snapshot};
 use crate::staging::SessionFragment;
 
+/// Bump when the mapper's record output changes so an unchanged opencode
+/// database is re-mapped on the next scan.
+pub const MAPPER_VERSION: &str = "2";
+
 fn sql_err(what: &str) -> impl Fn(rusqlite::Error) -> Error + '_ {
     move |e| Error::Config(format!("{what}: {e}"))
 }
@@ -136,13 +140,11 @@ impl OpencodeMapper {
             metadata.insert("source_metadata".into(), Value::Object(obj));
         }
 
-        let (model_provider, model_id) = match row.model.as_deref() {
-            Some(m) => match m.split_once('/') {
-                Some((p, id)) => (Some(p.to_string()), Some(id.to_string())),
-                None => (None, Some(m.to_string())),
-            },
-            None => (None, None),
-        };
+        let (model_provider, model_id) = row
+            .model
+            .as_deref()
+            .map(parse_model)
+            .unwrap_or((None, None));
         let cost = row
             .cost
             .and_then(serde_json::Number::from_f64)
@@ -247,6 +249,47 @@ impl OpencodeMapper {
             session_id,
             records,
         })
+    }
+}
+
+/// Split the opencode `model` column into `(provider, model id)`.
+///
+/// Current opencode databases store a JSON object such as
+/// `{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}`
+/// (the model id may itself contain `/`, e.g. `stealth/ox-alpha`). Older
+/// databases store `provider/id` or a bare id.
+fn parse_model(raw: &str) -> (Option<String>, Option<String>) {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return (None, None);
+    }
+    if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(raw) {
+        let provider = obj
+            .get("providerID")
+            .or_else(|| obj.get("providerId"))
+            .or_else(|| obj.get("provider"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let id = obj
+            .get("id")
+            .or_else(|| obj.get("modelID"))
+            .or_else(|| obj.get("modelId"))
+            .or_else(|| obj.get("model"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if provider.is_some() || id.is_some() {
+            return (provider, id);
+        }
+    }
+    match raw.split_once('/') {
+        Some((provider, id)) if !provider.is_empty() && !id.is_empty() => {
+            (Some(provider.to_string()), Some(id.to_string()))
+        }
+        _ => (None, Some(raw.to_string())),
     }
 }
 
@@ -822,6 +865,63 @@ mod tests {
         let schema = detect(&path).unwrap();
         let conn = open_readonly(&path).unwrap();
         mapper().map_conn(&conn, schema).unwrap()
+    }
+
+    #[test]
+    fn parse_model_handles_json_and_legacy_forms() {
+        assert_eq!(
+            parse_model(r#"{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}"#),
+            (Some("opencode-go".into()), Some("mimo-v2.5".into()))
+        );
+        // Slashes are part of the model id, not a provider separator.
+        assert_eq!(
+            parse_model(r#"{"id":"stealth/ox-alpha","providerID":"openrouter"}"#),
+            (Some("openrouter".into()), Some("stealth/ox-alpha".into()))
+        );
+        assert_eq!(
+            parse_model("opencode/example-model"),
+            (Some("opencode".into()), Some("example-model".into()))
+        );
+        assert_eq!(parse_model("bare-model"), (None, Some("bare-model".into())));
+        assert_eq!(parse_model(""), (None, None));
+    }
+
+    #[test]
+    fn v2_json_model_column_parses_to_provider_and_id() {
+        let tmp = tempfile::NamedTempFile::with_suffix(".db").unwrap();
+        let conn = rusqlite::Connection::open(tmp.path()).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE session_v2 (
+              id TEXT PRIMARY KEY, project_id TEXT, workspace_id TEXT, parent_id TEXT,
+              fork_session_id TEXT, slug TEXT, directory TEXT, title TEXT, version INTEGER,
+              cost REAL, tokens_input INTEGER, tokens_output INTEGER,
+              agent TEXT, model TEXT, time_created INTEGER, time_updated INTEGER);
+             CREATE TABLE session_message (
+              id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER,
+              time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE session_part (
+              message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT,
+              time_created INTEGER, time_updated INTEGER, data TEXT);",
+        )
+        .unwrap();
+        let t = 1_761_984_000_000i64;
+        conn.execute(
+            "INSERT INTO session_v2 VALUES ('s1','p1','w1',NULL,NULL,'slug','/home/dev/x','t',2,0,0,0,'build',?1,?2,?2)",
+            rusqlite::params![
+                r#"{"id":"mimo-v2.5","providerID":"opencode-go","variant":"default"}"#,
+                t
+            ],
+        )
+        .unwrap();
+        drop(conn);
+
+        let frags = mapper().map_db(tmp.path()).unwrap();
+        assert_eq!(frags.len(), 1);
+        let Record::Session(s) = &frags[0].records[0] else {
+            panic!("session first")
+        };
+        assert_eq!(s.model_provider.as_deref(), Some("opencode-go"));
+        assert_eq!(s.model_id.as_deref(), Some("mimo-v2.5"));
     }
 
     #[test]
