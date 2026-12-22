@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation — atrain docs</title>
-  <meta name="description" content="Installation, quick start, user guide, CLI reference, archive format, privacy, and recovery for atrain.">
+  <meta name="description" content="Installation, quick start, CLI, TUI, and Web Viewer guides, CLI reference, archive format, privacy, and recovery for atrain.">
   <link rel="canonical" href="https://liyu1981.github.io/atrain/docs.html">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Documentation — atrain">
-  <meta property="og:description" content="Installation, quick start, user guide, CLI reference, archive format, privacy, and recovery for atrain.">
+  <meta property="og:description" content="Installation, quick start, CLI, TUI, and Web Viewer guides, CLI reference, archive format, privacy, and recovery for atrain.">
   <meta property="og:url" content="https://liyu1981.github.io/atrain/docs.html">
   <meta property="og:site_name" content="atrain">
   <meta name="twitter:card" content="summary">
@@ -104,17 +104,28 @@
           </ul>
         </div>
         <div class="sidebar-section">
-          <p class="sidebar-heading">User guide</p>
+          <p class="sidebar-heading">CLI</p>
           <ul>
             <li><a href="docs/scanning-real-sessions.html">Scanning real sessions</a></li>
             <li><a href="docs/browsing-and-filtering.html">Browsing and filtering</a></li>
             <li><a href="docs/searching.html">Searching</a></li>
             <li><a href="docs/inspecting-a-session.html">Inspecting a session</a></li>
-            <li><a href="docs/terminal-ui.html">Terminal UI</a></li>
             <li><a href="docs/tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
             <li><a href="docs/exporting.html">Exporting</a></li>
             <li><a href="docs/git-automation.html">Git automation</a></li>
             <li><a href="docs/configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">TUI</p>
+          <ul>
+            <li><a href="docs/terminal-ui.html">Terminal UI</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Web Viewer</p>
+          <ul>
+            <li><a href="docs/web-viewer.html">Web Viewer</a></li>
           </ul>
         </div>
         <div class="sidebar-section">
@@ -166,7 +177,7 @@
           </a>
           <a class="doc-card" href="docs/quick-start.html">
             <h3>Quick start</h3>
-            <p>Create a scratch archive, stage demo sessions, seal, browse, and open the TUI.</p>
+            <p>Create a scratch archive, stage demo sessions, seal, and browse from the CLI.</p>
             <span class="doc-card-link">Read more
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
             </span>
@@ -178,10 +189,17 @@
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
             </span>
           </a>
+          <a class="doc-card" href="docs/atrain-spec.html">
+            <h3>Atrain Spec</h3>
+            <p>The normative archive format: manifest fields, canonical records, hashes, catalogs, media, links.</p>
+            <span class="doc-card-link">Read more
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
         </div>
       </section>
-      <section class="docs-index-group" id="user-guide">
-        <h2>User guide</h2>
+      <section class="docs-index-group" id="cli">
+        <h2>CLI</h2>
         <div class="doc-cards">
           <a class="doc-card" href="docs/scanning-real-sessions.html">
             <h3>Scanning real sessions</h3>
@@ -207,13 +225,6 @@
           <a class="doc-card" href="docs/inspecting-a-session.html">
             <h3>Inspecting a session</h3>
             <p>Render session timelines as text, JSON, or canonical JSONL.</p>
-            <span class="doc-card-link">Read more
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-            </span>
-          </a>
-          <a class="doc-card" href="docs/terminal-ui.html">
-            <h3>Terminal UI</h3>
-            <p>Browse sessions, search, scan, seal, save, and run maintenance from the TUI.</p>
             <span class="doc-card-link">Read more
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
             </span>
@@ -248,6 +259,30 @@
           </a>
         </div>
       </section>
+      <section class="docs-index-group" id="tui">
+        <h2>TUI</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/terminal-ui.html">
+            <h3>Terminal UI</h3>
+            <p>Browse sessions, search, scan, seal, save, and run maintenance from the TUI.</p>
+            <span class="doc-card-link">Read more
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
+      <section class="docs-index-group" id="web-viewer">
+        <h2>Web Viewer</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/web-viewer.html">
+            <h3>Web Viewer</h3>
+            <p>Open public GitHub archives in the browser, explore views, search, and use the offline cache.</p>
+            <span class="doc-card-link">Read more
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
       <section class="docs-index-group" id="reference">
         <h2>Reference</h2>
         <div class="doc-cards">
@@ -261,13 +296,6 @@
           <a class="doc-card" href="docs/json-output-and-exit-codes.html">
             <h3>JSON output and exit codes</h3>
             <p>The stable JSON envelope, stdout/stderr contract, and exit codes.</p>
-            <span class="doc-card-link">Read more
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-            </span>
-          </a>
-          <a class="doc-card" href="docs/atrain-spec.html">
-            <h3>Atrain Spec</h3>
-            <p>The normative archive format: manifest fields, canonical records, hashes, catalogs, media, links.</p>
             <span class="doc-card-link">Read more
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
             </span>
@@ -315,7 +343,9 @@
         <p class="toc-title">On this page</p>
         <ul class="toc-list">
         <li><a href="#getting-started">Getting started</a></li>
-        <li><a href="#user-guide">User guide</a></li>
+        <li><a href="#cli">CLI</a></li>
+        <li><a href="#tui">TUI</a></li>
+        <li><a href="#web-viewer">Web Viewer</a></li>
         <li><a href="#reference">Reference</a></li>
         <li><a href="#project">Project</a></li>
         </ul>
@@ -338,6 +368,7 @@
         <a href="docs/quick-start.html">Quick start</a>
         <a href="docs/scanning-real-sessions.html">Scanning sessions</a>
         <a href="docs/terminal-ui.html">Terminal UI</a>
+        <a href="docs/web-viewer.html">Web Viewer</a>
       </div>
       <div class="footer-col">
         <h3>Reference</h3>

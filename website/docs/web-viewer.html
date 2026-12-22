@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Viewer — atrain docs</title>
+  <meta name="description" content="Open public GitHub archives in the browser, explore views, search, and use the offline cache.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/web-viewer.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Web Viewer — atrain docs">
+  <meta property="og:description" content="Open public GitHub archives in the browser, explore views, search, and use the offline cache.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/web-viewer.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('atrain-theme');
+        if (mode !== 'light' && mode !== 'dark') mode = 'system';
+        var resolve = function (m) {
+          return m === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+            : m;
+        };
+        document.documentElement.dataset.mode = mode;
+        document.documentElement.dataset.theme = resolve(mode);
+        if (mode === 'system') {
+          window
+            .matchMedia('(prefers-color-scheme: dark)')
+            .addEventListener('change', function () {
+              document.documentElement.dataset.theme = resolve('system');
+            });
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="../app/">Web viewer</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html">Core concepts</a></li>
+            <li><a href="atrain-spec.html">Atrain Spec</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">CLI</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">TUI</p>
+          <ul>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Web Viewer</p>
+          <ul>
+            <li><a href="web-viewer.html" class="active" aria-current="page">Web Viewer</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Web Viewer</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">Web Viewer</p>
+          <h1>Web Viewer</h1>
+          <p class="page-lede">Open, browse, search, and analyze a published archive in your browser — read-only and offline-first.</p>
+        </header>
+<p>The <a href="../app/">Web Viewer</a> is a client-side browser for <code>atrain/</code> archives hosted on public GitHub repositories. It downloads the archive catalogs and shards into your browser's Origin Private File System (OPFS), verifies and decodes them locally, and projects them into a disposable SQLite database with FTS5. It never writes to the archive and needs no server.</p>
+<h2 id="web-viewer--open-an-archive">Open an archive</h2>
+<p>On the home page, enter a repository as <code>owner/repo</code>, <code>owner/repo@branch</code>, or a GitHub URL such as <code>https://github.com/owner/repo</code>, then press <strong>Load</strong>. To choose a branch or tag explicitly, tick <strong>custom branch</strong> and type its name. The atrain repository itself (<code>liyu1981/atrain</code>) is a good example.</p>
+<ul>
+<li><strong>Public repositories only.</strong> The viewer has no backend and makes no authenticated GitHub API requests; private archives are not supported.</li>
+<li><strong>Branches and tags are pinned.</strong> The name is resolved to its current commit SHA through the unauthenticated GitHub API, and the URL and cache key use that SHA. The readable source (for example <code>github.com/owner/repo@branch</code>) is remembered and shown on the repo card and archive header. A missing branch or tag shows an error page.</li>
+<li><strong>Desktop browser required.</strong> Phone and tablet browsers are gated behind a desktop-required notice. OPFS also requires a secure context (<code>https://</code> or <code>http://localhost</code>); a plain-HTTP LAN address cannot store archives.</li>
+<li><strong>Archived data must be committed.</strong> The repository needs a committed <code>atrain/</code> folder with <code>atrain.toml</code>, the JSONL catalogs, and the shards. The viewer fetches catalogs and shards from GitHub raw hosts and resolves Git LFS pointers automatically.</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">Sync and cache</h2>
+<p>When you load a repository, the viewer downloads and verifies its shards, projects the query database, and stores both under the browser's OPFS cache. Later visits open the cached archive with no network access.</p>
+<ul>
+<li><strong>Cached repos</strong> on the home page show every local archive copy. <strong>Open</strong> enters it, <strong>Update</strong> checks GitHub for new shards, and <strong>Delete</strong> evicts the cached copy from OPFS.</li>
+<li><strong>Update</strong> follows the branch the cache was originally loaded from (or the default branch when no branch was named). If no new shards exist, it reports that the cache is already up to date.</li>
+<li>If the same repository is cached at another commit, opening a different ref asks whether to <strong>Upgrade existing cache</strong> or <strong>Create a new cache</strong>.</li>
+<li>While offline, cached archives still open; sync controls are disabled. An uncached archive link returns to the home page with the repository prefilled.</li>
+<li>The archive header repeats the source and last-sync time, and offers buttons for archive search, <strong>Check for updates</strong>, and <strong>Delete cache</strong>.</li>
+</ul>
+<h2 id="web-viewer--views">Views</h2>
+<p>The archive opens with five tabs. View state such as the open session, filters, and paging is carried in the URL, so views and individual sessions are shareable links.</p>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeline</td>
+<td>One lane per registered committer across time. Choose committers, an aggregation (minute, hour, day, week, or month), and a time window; optionally include unregistered sessions. Session nodes show source pills and mentioned-commit chips, with zoom, fit, and drag-to-pan controls. Click a session to open it, or a commit chip to jump to the Commits view.</td>
+</tr>
+<tr>
+<td>Stats</td>
+<td>Overview cards, token totals, charts by registered committer, source, model, day, and tool usage, plus a shard table.</td>
+</tr>
+<tr>
+<td>Sessions</td>
+<td>A filterable, paginated session list beside the selected session. Filters cover source, project, provider, and registered committer. The session pane has <strong>Messages</strong>, <strong>Events</strong>, and <strong>Session</strong> tabs: read messages and parts, search inside the open message, copy message text, open image media, inspect metadata, or review session events and metadata. <strong>Search in this session</strong> scopes full-text search to the open session.</td>
+</tr>
+<tr>
+<td>Commits</td>
+<td>A commit ↔ message ↔ session diagram built from the archive's link maps, alongside a commit picker with a git-graph gutter. Filter commits, select a subset, filter by registered committer, switch session colors between harness and model, zoom, fit, pan, and click nodes to pin their detail cards.</td>
+</tr>
+<tr>
+<td>Assistant</td>
+<td>An embedded browser-local ReAgent chat for asking questions about the open archive. Model keys and conversations stay in your browser, and conversations are kept separately per repository. It uses read-only WebMCP tools (<code>atrain_ls</code>, <code>atrain_search</code>, <code>atrain_show</code>, <code>atrain_stats</code>, <code>atrain_diff</code>, <code>atrain_annotations</code>); mutating CLI features are not exposed. Agent and model settings are available in the Assistant tab.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">Search</h2>
+<p>Open the search dialog from the magnifying-glass button in the archive header, or press <code>3</code>. Queries use SQLite FTS5 over indexed part text and tool names, ranked by BM25 and shown with snippets.</p>
+<ul>
+<li>Filter hits by session, source, committer (registered <code>[[authors]]</code> only), role, and part kind; paginate with <strong>Previous</strong> and <strong>Next</strong>.</li>
+<li>Each hit can jump directly to the matching message in the Sessions view, or to the commits linked to the hit in the Commits view.</li>
+<li>Quoted phrases, FTS operators, and <code>*</code> work as in <code>atrain archive search</code>; see <a href="searching.html">Searching</a> for the CLI syntax.</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">Keyboard shortcuts</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>Open Stats</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Open Sessions</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Open Search</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> or arrows</td>
+<td>Move through the focused session list or message list</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Open the selected session in the session list</td>
+</tr>
+</tbody>
+</table>
+<p>Shortcuts are ignored while typing in an input. The Commits and Timeline canvases also support drag-to-pan and their zoom/fit buttons.</p>
+<h2 id="web-viewer--limits">Limits and related guides</h2>
+<ul>
+<li><strong>Read-only.</strong> The web viewer never stages, seals, commits, annotates, repairs, or otherwise changes the archive, and it does not create the CLI's annotation tables. Use the CLI for archive writes and the TUI for an interactive local control surface.</li>
+<li><strong>The archive stays in your browser.</strong> Shards and the disposable query database live in OPFS for this origin. Deleting the cache removes that local copy only; the GitHub archive is untouched.</li>
+<li><strong>Private repositories are not supported.</strong> Static browser code cannot authenticate to GitHub raw, media, or LFS endpoints; publish the archive in a public repository to browse it here.</li>
+</ul>
+<p>See <a href="terminal-ui.html">Terminal UI</a> for the local interactive browser, or the CLI guides starting at <a href="scanning-real-sessions.html">Scanning real sessions</a> for creating and publishing an archive.</p>
+<p>Next: <a href="cli-reference.html">CLI reference</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">Terminal UI</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">CLI reference</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+        <a href="../docs/web-viewer.html">Web Viewer</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/atrain-spec.html">Atrain Spec</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+    </div>
+  </footer>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

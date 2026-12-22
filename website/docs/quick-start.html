@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quick start — atrain docs</title>
-  <meta name="description" content="Create a scratch archive, stage demo sessions, seal, browse, and open the TUI.">
+  <meta name="description" content="Create a scratch archive, stage demo sessions, seal, and browse from the CLI.">
   <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/quick-start.html">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Quick start — atrain docs">
-  <meta property="og:description" content="Create a scratch archive, stage demo sessions, seal, browse, and open the TUI.">
+  <meta property="og:description" content="Create a scratch archive, stage demo sessions, seal, and browse from the CLI.">
   <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/quick-start.html">
   <meta property="og:site_name" content="atrain">
   <meta name="twitter:card" content="summary">
@@ -104,17 +104,28 @@
           </ul>
         </div>
         <div class="sidebar-section">
-          <p class="sidebar-heading">User guide</p>
+          <p class="sidebar-heading">CLI</p>
           <ul>
             <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
             <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
             <li><a href="searching.html">Searching</a></li>
             <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
-            <li><a href="terminal-ui.html">Terminal UI</a></li>
             <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
             <li><a href="exporting.html">Exporting</a></li>
             <li><a href="git-automation.html">Git automation</a></li>
             <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">TUI</p>
+          <ul>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Web Viewer</p>
+          <ul>
+            <li><a href="web-viewer.html">Web Viewer</a></li>
           </ul>
         </div>
         <div class="sidebar-section">
@@ -149,7 +160,7 @@
         <header class="page-header">
           <p class="eyebrow">Getting started</p>
           <h1>Quick start</h1>
-          <p class="page-lede">Create a scratch archive, stage demo sessions, seal, browse, and open the TUI.</p>
+          <p class="page-lede">Create a scratch archive, stage demo sessions, seal, and browse from the CLI.</p>
         </header>
 <p>This walkthrough creates a throwaway archive, fills it with deterministic demo data,
 and browses the result. It does not read any of your real agent sessions.</p>
@@ -254,13 +265,7 @@ contain <code>-</code>, <code>:</code>, or other FTS operators: <code>atrain arc
 atrain<span class="w"> </span>archive<span class="w"> </span>verify
 </code></pre></div>
 
-<h2 id="quick-start--6-open-the-terminal-ui">6. Open the terminal UI</h2>
-<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
-</code></pre></div>
-
-<p>Use <code>?</code> for the in-app keymap, <code>d</code> for the dashboard, <code>s</code> for sessions, <code>f</code> for search,
-and <code>q</code> to go back or quit. See <a href="terminal-ui.html">Terminal UI</a> for the full tour.</p>
-<h2 id="quick-start--7-archive-real-sessions">7. Archive real sessions</h2>
+<h2 id="quick-start--6-archive-real-sessions">6. Archive real sessions</h2>
 <p>Once the demo works, point atrain at your real source and run the single-writer
 loop. By default it stages the pi session root configured in <code>atrain.toml</code>:</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># stage fragments (incremental)</span>
@@ -271,6 +276,8 @@ git<span class="w"> </span>push<span class="w">          </span><span class="c1"
 
 <p>No new sessions means no commit. See <a href="scanning-real-sessions.html">Scanning real sessions</a> and
 <a href="git-automation.html">Git automation</a> for configuration and cron examples.</p>
+<p>For an interactive local browser, continue to <a href="terminal-ui.html">Terminal UI</a>;
+to browse a published archive in the browser, open the <a href="web-viewer.html">Web Viewer</a> guide.</p>
 <h2 id="quick-start--clean-up">Clean up</h2>
 <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
 </code></pre></div>
@@ -309,6 +316,7 @@ query database actually are.</p>
         <a href="../docs/quick-start.html">Quick start</a>
         <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
         <a href="../docs/terminal-ui.html">Terminal UI</a>
+        <a href="../docs/web-viewer.html">Web Viewer</a>
       </div>
       <div class="footer-col">
         <h3>Reference</h3>

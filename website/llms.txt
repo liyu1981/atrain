@@ -25,6 +25,7 @@ shards degrade compression and downloads; compact merges them into one shard.
 - [Searching](https://liyu1981.github.io/atrain/docs/searching.html): FTS5 queries over part text and tool names.
 - [Inspecting a session](https://liyu1981.github.io/atrain/docs/inspecting-a-session.html): show/export/diff workflows.
 - [Terminal UI](https://liyu1981.github.io/atrain/docs/terminal-ui.html): interactive TUI for browsing archives.
+- [Web Viewer](https://liyu1981.github.io/atrain/docs/web-viewer.html): browser guide for public GitHub archives, views, search, and offline cache.
 - [Git automation](https://liyu1981.github.io/atrain/docs/git-automation.html): single-writer commits, LFS, hooks.
 - [Atrain Spec](https://liyu1981.github.io/atrain/docs/atrain-spec.html): normative archive format definition.
 - [Atrain Spec (Markdown)](https://liyu1981.github.io/atrain/docs/atrain-spec.md): the original Markdown spec, downloadable.
