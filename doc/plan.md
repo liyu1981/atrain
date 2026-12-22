@@ -865,6 +865,7 @@ root = "~/.pig/agent/sessions"
 [sources.<hash>.opencode]
 enabled = true
 db = "~/.local/share/opencode/opencode.db"
+extra_roots = []            # legacy session cwd roots adopted regardless of cwd
 snapshot = "auto"           # "auto" | "backup-api" | "copy"
 
 [privacy]
@@ -894,10 +895,12 @@ Rules:
 - `[sources.<hash>.<kind>].extra_roots` declares additional session-store roots (or
   subdirectories of `root`) whose sessions are adopted into this repo regardless of their
   cwd — for legacy stores such as a project's pre-rename session directory. Point them at
-  the specific legacy directory, not a whole shared store. Files skipped by the
-  foreign-directory prefilter carry no cursor and are picked up on the next scan; if a file
-  was instead skipped by the scope check (cursor already advanced), run
-  `atrain cursors reset` once.
+  the specific legacy directory, not a whole shared store. For opencode, whose single
+  SQLite database holds every project, `extra_roots` names session cwd roots to adopt.
+  Files skipped by the foreign-directory prefilter carry no cursor and are picked up on
+  the next scan; if a file was instead skipped by the scope check (cursor already
+  advanced), run `atrain cursors reset` once. opencode folds `extra_roots` into its
+  database cursor fingerprint, so changing them re-maps an unchanged database.
 - Sources are strictly per-committer: `[sources.<hash>.<kind>]` (hash =
   `blake3(name|email)[:8]`), with no shared top-level defaults. `atrain init` registers
   the initializing git user with default sources; `atrain register` adds further

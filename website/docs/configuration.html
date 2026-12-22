@@ -252,8 +252,9 @@ query database is rebuildable; deleting it loses no archive data.</p>
 <span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
 
 <span class="k">[sources.opencode]</span>
-<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="c1"># not yet wired into atrain stage</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 <span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
 <span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
 
 <span class="k">[sources.codex]</span>
@@ -274,9 +275,10 @@ query database is rebuildable; deleting it loses no archive data.</p>
 </code></pre></div>
 
 <p><code>~</code> is expanded. If <code>root</code> is omitted, the default location for that source is used.
-The opencode configuration is recognized but its reader is not yet wired into
-<code>atrain stage</code>. See <a href="scanning-real-sessions.html">Scanning real sessions</a> for
-the currently supported adapters.</p>
+<code>extra_roots</code> lists legacy locations whose sessions are adopted regardless of the
+session cwd: store directories for file-based adapters, or session working-directory
+roots for opencode's shared database. See
+<a href="scanning-real-sessions.html">Scanning real sessions</a> for adapter details.</p>
 <h2 id="configuration--privacy"><code>[privacy]</code></h2>
 <div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
 <span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>

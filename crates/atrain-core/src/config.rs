@@ -337,6 +337,12 @@ pub struct OpencodeSource {
     pub enabled: bool,
     #[serde(default)]
     pub db: Option<String>,
+    /// Session cwd roots adopted into this repo regardless of their cwd.
+    /// The database holds sessions from every project, so this is how a
+    /// legacy project directory (for example a pre-rename checkout) keeps
+    /// its histories when it no longer matches the repo root.
+    #[serde(default)]
+    pub extra_roots: Vec<String>,
     #[serde(default = "default_snapshot")]
     pub snapshot: String,
 }
@@ -346,6 +352,7 @@ impl Default for OpencodeSource {
         Self {
             enabled: true,
             db: None,
+            extra_roots: Vec::new(),
             snapshot: default_snapshot(),
         }
     }
@@ -862,6 +869,18 @@ extra_roots = ["/legacy/a", "~/legacy/b"]
         assert_eq!(pi.extra_roots, vec!["/legacy/a", "~/legacy/b"]);
         // Absent kinds stay None — no implicit defaults.
         assert!(m.sources["a1b2c3d4"].pig.is_none());
+
+        let m: Manifest = toml::from_str(
+            r#"
+manifest_version = 1
+[sources.a1b2c3d4.opencode]
+db = "/x/opencode.db"
+extra_roots = ["/home/dev/single-php"]
+"#,
+        )
+        .unwrap();
+        let oc = m.sources["a1b2c3d4"].opencode.as_ref().unwrap();
+        assert_eq!(oc.extra_roots, vec!["/home/dev/single-php"]);
     }
 
     #[test]

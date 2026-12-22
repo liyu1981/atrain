@@ -199,7 +199,8 @@ Per kind:
 - `pi`, `pig`, `codex`, `antigravity`, `claude`, `deepseek`: the table above
   (`SourceToggle`).
 - `opencode`: `enabled` (default `true`), `db` (path? to the opencode SQLite
-  store, default well-known), `snapshot` (default `"auto"`).
+  store, default well-known), `extra_roots` (session cwd roots adopted
+  regardless of cwd, default `[]`), `snapshot` (default `"auto"`).
 
 Well-known default roots (per kind): `~/.pi/agent/sessions`,
 `~/.pig/agent/sessions`, `~/.codex/sessions`,

@@ -221,6 +221,7 @@ root = "~/.pig/agent/sessions"
 [sources.{author_hash}.opencode]
 enabled = true
 db = "~/.local/share/opencode/opencode.db"
+# extra_roots = []  # legacy session cwd roots adopted regardless of repo root
 snapshot = "auto"
 
 [privacy]

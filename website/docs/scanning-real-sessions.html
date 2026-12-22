@@ -167,10 +167,9 @@ source data, parses it into canonical records, redacts secrets, and writes sessi
 fragments to local staging. <code>atrain seal</code> and <code>atrain commit</code> are separate,
 explicit steps.</p>
 <blockquote>
-<p><strong>Supported by <code>atrain stage</code>:</strong> pi, PiG, Codex CLI, Antigravity,
-Claude Code, and DeepSeek Harness. opencode database mapping exists in core but is
-not yet connected to the CLI stage pipeline. This page describes the adapters that
-are currently wired into the CLI.</p>
+<p><strong>Supported by <code>atrain stage</code>:</strong> pi, PiG, opencode, Codex CLI,
+Antigravity, Claude Code, and DeepSeek Harness. opencode sessions are read from its
+SQLite database.</p>
 </blockquote>
 <h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
 <p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
@@ -183,8 +182,9 @@ are currently wired into the CLI.</p>
 <span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
 
 <span class="k">[sources.opencode]</span>
-<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="c1"># not yet supported by atrain stage</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 <span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
 <span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
 
 <span class="k">[sources.codex]</span>
@@ -203,6 +203,11 @@ are currently wired into the CLI.</p>
 <p><code>~</code> is expanded. If <code>root</code> is omitted, atrain uses the default location for that
 source. To archive from a non-standard directory, point <code>root</code> at it. Set
 <code>enabled = false</code> to skip a source.</p>
+<p>To adopt a legacy project history that lives outside the current repo folder, add
+its location to <code>extra_roots</code>. For file-based sources that is a session-store
+directory; for opencode it is a session working-directory root inside the shared
+database. Changing opencode's <code>extra_roots</code> re-maps an otherwise unchanged
+database on the next stage run.</p>
 <p>Check what atrain sees:</p>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
 atrain<span class="w"> </span>doctor
@@ -212,6 +217,9 @@ atrain<span class="w"> </span>doctor
 <p>These additional agent stores are discovered under their default roots (override
 with <code>root</code>):</p>
 <ul>
+<li><strong>opencode</strong> — opencode SQLite database at
+<code>~/.local/share/opencode/opencode.db</code> (legacy and v2 session tables,
+allowlisted only; a database snapshot includes WAL changes).</li>
 <li><strong>codex</strong> — OpenAI Codex CLI rollouts:
 <code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (<code>session_meta</code>,
 <code>response_item</code> messages and tool calls, <code>token_count</code> usage).</li>

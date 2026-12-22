@@ -41,17 +41,20 @@ pub struct IngestReport {
     pub author_hash: String,
 }
 
-/// Only this repo's folder is archived: a session is in scope when its
-/// cwd is the repo root or a subdirectory of it (component-wise, so
-/// `/home/dev/atrain2` does not match `/home/dev/atrain`). Sessions
-/// without a cwd cannot be attributed and stay out.
-fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
-    let cwd = frag.records.iter().find_map(|r| match r {
-        crate::model::Record::Session(s) => s.cwd.as_deref(),
-        _ => None,
-    });
-    let Some(cwd) = cwd else { return false };
-    let path = std::path::Path::new(cwd);
+/// A session's working directory, when it has one.
+fn session_cwd(frag: &SessionFragment) -> Option<&std::path::Path> {
+    frag.records
+        .iter()
+        .find_map(|r| match r {
+            crate::model::Record::Session(s) => s.cwd.as_deref(),
+            _ => None,
+        })
+        .map(std::path::Path::new)
+}
+
+/// True when `path` is `root` or a subdirectory of it (component-wise, so
+/// `/home/dev/atrain2` does not match `/home/dev/atrain`).
+fn path_in_scope(path: &std::path::Path, root: &std::path::Path) -> bool {
     if path == root || path.starts_with(root) {
         return true;
     }
@@ -60,6 +63,20 @@ fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
         (Ok(a), Ok(b)) => a == b || a.starts_with(b),
         _ => false,
     }
+}
+
+/// Only this repo's folder is archived: a session is in scope when its
+/// cwd is the repo root or a subdirectory of it. Sessions without a cwd
+/// cannot be attributed and stay out.
+fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
+    session_cwd(frag).is_some_and(|cwd| path_in_scope(cwd, root))
+}
+
+/// Legacy adoption for the single-database opencode source: a session is
+/// in scope when its cwd is one of the declared `extra_roots`. File-based
+/// adapters tag individual store files; opencode has only session cwds.
+fn in_extra_root_scope(frag: &SessionFragment, extra_roots: &[std::path::PathBuf]) -> bool {
+    session_cwd(frag).is_some_and(|cwd| extra_roots.iter().any(|root| path_in_scope(cwd, root)))
 }
 
 /// pi/pig encode a session's cwd as the project directory directly under
@@ -357,8 +374,13 @@ fn opencode_source_id(db: &std::path::Path) -> uuid::Uuid {
 /// Fingerprint of the opencode db plus its `-wal`/`-shm` sidecars. Fresh
 /// opencode commits can live in the WAL only, so a stat of the main database
 /// alone would miss them; any change to any of the three files changes the
-/// fingerprint and triggers a full re-map.
-fn opencode_fingerprint(db: &std::path::Path) -> Result<String> {
+/// fingerprint and triggers a full re-map. Declared `extra_roots` are folded
+/// in too, so adding or changing legacy adoption roots re-maps an otherwise
+/// unchanged database instead of waiting for its next write.
+fn opencode_fingerprint(
+    db: &std::path::Path,
+    extra_roots: &[std::path::PathBuf],
+) -> Result<String> {
     let mut desc = String::new();
     for suffix in ["", "-wal", "-shm"] {
         let path = if suffix.is_empty() {
@@ -395,6 +417,18 @@ fn opencode_fingerprint(db: &std::path::Path) -> Result<String> {
             Err(_) => desc.push_str("missing;"),
         }
     }
+    if !extra_roots.is_empty() {
+        desc.push_str("roots:");
+        let mut roots: Vec<String> = extra_roots
+            .iter()
+            .map(|root| root.display().to_string())
+            .collect();
+        roots.sort();
+        for root in roots {
+            desc.push_str(&root);
+            desc.push(';');
+        }
+    }
     Ok(crate::util::blake3_hex(desc.as_bytes()))
 }
 
@@ -421,11 +455,12 @@ mod encoded_dir_tests {
 /// Map the enabled opencode source into staging. Unlike the file-based
 /// adapters, opencode is one SQLite database holding every session: a
 /// changed database is snapshotted (WAL included), all sessions are mapped,
-/// and the ones whose cwd is inside this repo are staged. An unchanged
-/// database (db + WAL fingerprint) is skipped entirely; re-staging an
-/// unchanged session is safe because the seal drops byte-identical fragments
-/// and a changed one restages whole (duplicate records in a new shard is the
-/// documented "never drop" trade-off, same as a JSONL reparse).
+/// and the ones whose cwd is inside this repo — or under a declared
+/// `extra_roots` legacy root — are staged. An unchanged database (db + WAL
+/// fingerprint) is skipped entirely; re-staging an unchanged session is safe
+/// because the seal drops byte-identical fragments and a changed one restages
+/// whole (duplicate records in a new shard is the documented "never drop"
+/// trade-off, same as a JSONL reparse).
 fn run_opencode(
     repo: &Repo,
     toggle: &OpencodeSource,
@@ -438,8 +473,10 @@ fn run_opencode(
         Some(root) => expand_tilde(root),
         None => crate::opencode::OpencodeAdapter::default_db(),
     };
+    let extra_roots: Vec<std::path::PathBuf> =
+        toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
     let key = db.to_string_lossy().to_string();
-    let fingerprint = opencode_fingerprint(&db)?;
+    let fingerprint = opencode_fingerprint(&db, &extra_roots)?;
     if let Some(cur) = cursors.files.get(&key)
         && cur.prefix_hash == fingerprint
     {
@@ -464,7 +501,7 @@ fn run_opencode(
         }
     };
     for mut frag in fragments {
-        if !in_repo_scope(&frag, &repo.root) {
+        if !in_repo_scope(&frag, &repo.root) && !in_extra_root_scope(&frag, &extra_roots) {
             report.outside_repo += 1;
             continue;
         }
@@ -1310,6 +1347,81 @@ mod tests {
         let seal2 = crate::seal::seal_staged(&repo, None, false).unwrap();
         assert_eq!(seal2.sessions_sealed, 1, "{seal2:?}");
         assert_eq!(seal2.duplicate_sessions, 2, "{seal2:?}");
+    }
+
+    #[test]
+    fn opencode_extra_roots_adopt_sessions_from_foreign_directories() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo_root).unwrap();
+        let repo_root = repo_root.canonicalize().unwrap();
+        let db_path = tmp.path().join("opencode.db");
+        write_opencode_session(
+            &db_path,
+            "sess-in",
+            &repo_root.display().to_string(),
+            "in scope",
+        );
+        {
+            let conn = rusqlite::Connection::open(&db_path).unwrap();
+            add_opencode_session(&conn, "sess-old", "/home/dev/single-php/app", "legacy");
+        }
+        let empty = tmp.path().join("no-sessions");
+        let j = |p: &std::path::Path| serde_json::to_string(&p.display().to_string()).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        let toml_path = repo_root.join("atrain").join("atrain.toml");
+        let base = format!(
+            "manifest_version = 1\n\
+             [sources.aaaaaaaa.pi]\nenabled = true\nroot = {}\n\
+             [sources.aaaaaaaa.pig]\nenabled = true\nroot = {}\n\
+             [sources.aaaaaaaa.opencode]\nenabled = true\ndb = {}\n",
+            j(&empty.join("pi")),
+            j(&empty.join("pig")),
+            j(&db_path)
+        );
+        std::fs::write(&toml_path, &base).unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+
+        // Without extra_roots only the in-repo session stages; the legacy
+        // project session is discovered but classified outside_repo.
+        let r1 = run(&repo, None).unwrap();
+        assert_eq!(r1.discovered, 1, "{r1:?}");
+        assert_eq!(r1.re_parsed, 1, "{r1:?}");
+        assert_eq!(r1.outside_repo, 1, "{r1:?}");
+        assert_eq!(
+            StagingStore::new(&repo)
+                .unwrap()
+                .list_fragments()
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // Declaring the legacy cwd parent adopts it. The unchanged database
+        // still re-maps because extra_roots participate in its fingerprint.
+        std::fs::write(
+            &toml_path,
+            format!(
+                "{base}extra_roots = [{}]\n",
+                serde_json::to_string("/home/dev/single-php").unwrap()
+            ),
+        )
+        .unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+        let r2 = run(&repo, None).unwrap();
+        assert_eq!(r2.discovered, 1, "{r2:?}");
+        assert_eq!(r2.re_parsed, 2, "{r2:?}");
+        assert_eq!(r2.new_sessions, 2, "{r2:?}");
+        assert_eq!(r2.outside_repo, 0, "{r2:?}");
+        let frags = StagingStore::new(&repo).unwrap().list_fragments().unwrap();
+        assert_eq!(frags.len(), 2, "legacy session should be staged");
+        assert!(frags.iter().any(|f| {
+            matches!(
+                f.records.first(),
+                Some(crate::model::Record::Session(s))
+                    if s.external_id.as_deref() == Some("sess-old")
+            )
+        }));
     }
 
     #[test]
