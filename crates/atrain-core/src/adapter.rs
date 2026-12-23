@@ -353,7 +353,7 @@ impl SourceAdapter for AntigravityAdapter {
                 })?;
                 #[cfg(unix)]
                 let (size, mtime_ns, inode) = {
-                    use std::os::unix::fs::MetadataExt;
+                    use walkdir::os::unix::MetadataExt;
                     (
                         meta.len(),
                         meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
@@ -487,7 +487,7 @@ impl SourceAdapter for ClaudeAdapter {
                 })?;
                 #[cfg(unix)]
                 let (size, mtime_ns, inode) = {
-                    use std::os::unix::fs::MetadataExt;
+                    use walkdir::os::unix::MetadataExt;
                     (
                         meta.len(),
                         meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
@@ -723,7 +723,7 @@ impl SourceAdapter for CodexAdapter {
                 })?;
                 #[cfg(unix)]
                 let (size, mtime_ns, inode) = {
-                    use std::os::unix::fs::MetadataExt;
+                    use walkdir::os::unix::MetadataExt;
                     (
                         meta.len(),
                         meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,
@@ -798,7 +798,7 @@ impl SourceAdapter for PiAdapter {
                 })?;
                 #[cfg(unix)]
                 let (size, mtime_ns, inode) = {
-                    use std::os::unix::fs::MetadataExt;
+                    use walkdir::os::unix::MetadataExt;
                     (
                         meta.len(),
                         meta.mtime() as u128 * 1_000_000_000 + meta.mtime_nsec() as u128,

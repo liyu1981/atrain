@@ -17,5 +17,5 @@ wasm-bindgen = "0.2.130"
 
 [dev-dependencies]
 atrain-core = { path = "../atrain-core", default-features = false, features = ["native"] }
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 tempfile = "3"

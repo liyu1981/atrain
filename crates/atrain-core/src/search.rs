@@ -139,6 +139,14 @@ pub fn search(conn: &Connection, req: &SearchRequest) -> Result<Vec<SearchHit>> 
     let mut args: Vec<Box<dyn rusqlite::types::ToSql>> = vec![Box::new(req.query.clone())];
     if req.query.trim() == "*" {
         sql = sql.replace("parts_fts MATCH ?1", "1=1");
+        // SQLite 3.55 (bundled in rusqlite 0.44) returns SQLITE_NOMEM from
+        // snippet() when the FTS5 table is scanned without a MATCH clause.
+        // For match-all queries there is nothing to highlight, so fall back
+        // to a plain truncated prefix of the indexed text.
+        sql = sql.replace(
+            "snippet(parts_fts, 3, '[', ']', '…', 16) AS snip",
+            "substr(f.text, 1, 160) AS snip",
+        );
         args.clear();
     }
     if let Some(kind) = &req.source_kind {
