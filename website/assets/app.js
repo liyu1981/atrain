@@ -708,6 +708,161 @@
   });
 
   /* ----------------------------------------------------------------------
+     Demos: screenshot carousels with lightbox
+     ---------------------------------------------------------------------- */
+
+  var lightboxState = null; // { root, onKey }
+
+  function closeLightbox() {
+    if (!lightboxState) return;
+    document.removeEventListener("keydown", lightboxState.onKey);
+    lightboxState.root.parentNode.removeChild(lightboxState.root);
+    document.body.classList.remove("lightbox-open");
+    lightboxState = null;
+  }
+
+  function openLightbox(api, index) {
+    closeLightbox();
+
+    var root = document.createElement("div");
+    root.className = "lightbox";
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-modal", "true");
+    root.setAttribute("aria-label", "Screenshot viewer");
+
+    var backdrop = document.createElement("div");
+    backdrop.className = "lightbox-backdrop";
+
+    var frame = document.createElement("figure");
+    frame.className = "lightbox-frame";
+    var img = document.createElement("img");
+    var caption = document.createElement("figcaption");
+    frame.appendChild(img);
+    frame.appendChild(caption);
+
+    function makeButton(className, label, svg) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "lightbox-btn " + className;
+      button.setAttribute("aria-label", label);
+      button.innerHTML = svg;
+      root.appendChild(button);
+      return button;
+    }
+
+    var closeBtn = makeButton("lightbox-close", "Close screenshot viewer", '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>');
+    var prevBtn = makeButton("lightbox-prev", "Previous screenshot", '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>');
+    var nextBtn = makeButton("lightbox-next", "Next screenshot", '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>');
+
+    root.appendChild(backdrop);
+    root.appendChild(frame);
+    document.body.appendChild(root);
+    document.body.classList.add("lightbox-open");
+
+    function render(i) {
+      api.go(i); // keep the carousel behind in sync
+      var slide = api.slides[i];
+      var image = slide.querySelector("img");
+      img.src = image.getAttribute("src");
+      img.alt = image.getAttribute("alt") || "";
+      var cap = slide.querySelector("figcaption");
+      if (cap && cap.textContent) {
+        caption.textContent = cap.textContent;
+        caption.hidden = false;
+      } else {
+        caption.hidden = true;
+      }
+    }
+
+    function step(delta) {
+      render((api.index() + delta + api.slides.length) % api.slides.length);
+    }
+
+    function onKey(event) {
+      if (event.key === "Escape") closeLightbox();
+      else if (event.key === "ArrowLeft") step(-1);
+      else if (event.key === "ArrowRight") step(1);
+    }
+
+    closeBtn.addEventListener("click", closeLightbox);
+    backdrop.addEventListener("click", closeLightbox);
+    prevBtn.addEventListener("click", function () {
+      step(-1);
+    });
+    nextBtn.addEventListener("click", function () {
+      step(1);
+    });
+    document.addEventListener("keydown", onKey);
+
+    render(index);
+    closeBtn.focus();
+    lightboxState = { root: root, onKey: onKey };
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-carousel]"), function (carousel) {
+    var track = carousel.querySelector(".carousel-track");
+    var dotsWrap = carousel.querySelector(".carousel-dots");
+    var prevButton = carousel.querySelector("[data-carousel-prev]");
+    var nextButton = carousel.querySelector("[data-carousel-next]");
+    var slides = Array.prototype.slice.call(carousel.querySelectorAll(".carousel-slide"));
+    if (!track || !dotsWrap || slides.length < 2) return;
+
+    var index = 0;
+    var dots = slides.map(function (slide, i) {
+      var dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "carousel-dot";
+      dot.setAttribute("aria-label", "Show screenshot " + (i + 1) + " of " + slides.length);
+      dot.addEventListener("click", function () {
+        go(i);
+      });
+      dotsWrap.appendChild(dot);
+      return dot;
+    });
+
+    function go(next) {
+      index = (next + slides.length) % slides.length;
+      track.style.transform = "translateX(-" + index * 100 + "%)";
+      dots.forEach(function (dot, i) {
+        dot.classList.toggle("is-active", i === index);
+        dot.setAttribute("aria-current", i === index ? "true" : "false");
+      });
+      slides.forEach(function (slide, i) {
+        if (i === index) slide.removeAttribute("aria-hidden");
+        else slide.setAttribute("aria-hidden", "true");
+      });
+    }
+
+    if (prevButton) {
+      prevButton.addEventListener("click", function () {
+        go(index - 1);
+      });
+    }
+    if (nextButton) {
+      nextButton.addEventListener("click", function () {
+        go(index + 1);
+      });
+    }
+
+    slides.forEach(function (slide, i) {
+      slide.addEventListener("click", function () {
+        openLightbox(
+          {
+            go: go,
+            index: function () {
+              return index;
+            },
+            slides: slides
+          },
+          i
+        );
+      });
+    });
+
+    go(0);
+  });
+
+  /* ----------------------------------------------------------------------
      External links in prose
      ---------------------------------------------------------------------- */
 
