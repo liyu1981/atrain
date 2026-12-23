@@ -11,3 +11,10 @@
   that as well.
 - When asked to commit, **always include any changes to `TODO.md`** in that commit,
   even if they are the user's own edits and unrelated to the code change being committed.
+
+## Versioning
+
+- The npm wrapper package in `npm/atrain/` does **not** follow the overall atrain
+  project version. It is versioned independently in `npm/atrain/package.json`.
+- When bumping the atrain project version (workspace `Cargo.toml` and `Cargo.lock`),
+  leave `npm/atrain/package.json` out of the bump.
