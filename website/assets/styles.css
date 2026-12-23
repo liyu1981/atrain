@@ -840,6 +840,8 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  /* Match the "Try it live" pill height so both card headers align. */
+  min-height: 30px;
   margin-bottom: 6px;
 }
 
