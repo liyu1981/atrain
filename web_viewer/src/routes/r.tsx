@@ -19,7 +19,14 @@ import {
   syncProgressAtom,
 } from '~/app/atoms';
 import { parseRSearch, type ArchiveTab } from '~/app/rSearch';
-import { NotFoundError, canonicalRepoParam, isSha, parseRepoInput, resolveSha } from '~/hosts';
+import {
+  DEFAULT_HOST,
+  NotFoundError,
+  canonicalRepoParam,
+  isSha,
+  parseRepoInput,
+  resolveSha,
+} from '~/hosts';
 import { RepoStore } from '~/storage/repoStore';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
@@ -499,8 +506,16 @@ function ArchiveRoute() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="truncate text-lg font-semibold">
-                {owner}/{repo}
-                <span className="atrain-muted ml-2 text-sm font-normal">@{ref}</span>
+                <a
+                  href={`https://${parsed?.host ?? DEFAULT_HOST}/${owner}/${repo}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:underline"
+                  title="Open the repository on GitHub in a new tab"
+                >
+                  {owner}/{repo}
+                  <span className="atrain-muted ml-2 text-sm font-normal">@{ref}</span>
+                </a>
               </h1>
               <p className="atrain-muted text-xs">
                 {syncedArchive ? 'synced from GitHub' : 'cached in OPFS (offline)'}
