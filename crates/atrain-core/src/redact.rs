@@ -5,8 +5,9 @@
 //! stable and typed (`«redacted:<rule_id>»`) so queries can count redactions
 //! without exposing values.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
+use kingfisher_rules::RuleCacheConfig;
 use kingfisher_scanner::{Confidence, RulesDatabase, Scanner, get_builtin_rules};
 use regex::Regex;
 use serde_json::Value;
@@ -23,7 +24,13 @@ impl Default for SecretScanner {
     fn default() -> Self {
         let rules =
             get_builtin_rules(Some(Confidence::Low)).expect("kingfisher builtin rules should load");
-        let database = RulesDatabase::from_rule_collection(rules)
+        // Compiling 607 rules into a Vectorscan database takes several
+        // seconds. Reuse Kingfisher's native rule cache (keyed by rules,
+        // binding/runtime version, target and cache format) so only the
+        // first run pays the compile cost. Unsafe, unavailable or corrupt
+        // cache locations are ignored by Kingfisher and fall back to compiling.
+        let cache = RuleCacheConfig::from_dir_or_env(None);
+        let database = RulesDatabase::from_rule_collection_with_cache(rules, &cache)
             .expect("kingfisher rules database should compile");
         let scanner = Scanner::new(Arc::new(database));
         Self { scanner }
@@ -79,14 +86,17 @@ impl SecretScanner {
     }
 }
 
-thread_local! {
-    static SCANNER: SecretScanner = SecretScanner::default();
-}
+/// One scanner shared by all threads: the compiled rules database is
+/// immutable and Kingfisher's `Scanner` is thread-safe, so there is no need
+/// to compile (or load the cache) once per thread.
+static SCANNER: OnceLock<SecretScanner> = OnceLock::new();
 
 /// Redact secrets from `text`. Returns the redacted text and the number of
 /// redactions performed.
 pub fn redact_text(text: &str) -> (String, usize) {
-    SCANNER.with(|s| s.redact_text(text))
+    SCANNER
+        .get_or_init(SecretScanner::default)
+        .redact_text(text)
 }
 
 /// Redact home paths if `store_home_paths` is false. Returns the rewritten

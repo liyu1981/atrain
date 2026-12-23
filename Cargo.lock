@@ -152,6 +152,7 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "criterion",
+ "kingfisher-rules",
  "kingfisher-scanner",
  "proptest",
  "regex",

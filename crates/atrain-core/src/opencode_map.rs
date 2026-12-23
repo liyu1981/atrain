@@ -17,7 +17,8 @@
 //! - Messages without part rows synthesize a single text part from their
 //!   `data.text` so no content is lost.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::path::Path;
 
 use rusqlite::Connection;
 use serde_json::{Map, Value};
@@ -84,11 +85,50 @@ impl OpencodeMapper {
     }
 
     /// Snapshot `db`, then map every session into canonical fragments.
-    pub fn map_db(&self, db: &std::path::Path) -> Result<Vec<SessionFragment>> {
+    pub fn map_db(&self, db: &Path) -> Result<Vec<SessionFragment>> {
+        self.map_db_scoped(db, |_| true)
+            .map(|(fragments, _)| fragments)
+    }
+
+    /// Read `db` directly through a read-only transaction when possible,
+    /// falling back to a full snapshot only if the live database cannot be
+    /// opened or locked consistently. This matches the documented `auto`
+    /// snapshot mode: a 1.3 GB database should not be copied just to read a
+    /// handful of rows while opencode is running normally in WAL mode.
+    pub fn map_db_auto_scoped<F>(
+        &self,
+        db: &Path,
+        include_dir: F,
+    ) -> Result<(Vec<SessionFragment>, usize)>
+    where
+        F: Fn(&Path) -> bool,
+    {
+        match open_live_read(db) {
+            Ok((conn, schema)) => {
+                let mapped = self.map_conn_scoped(&conn, schema, include_dir);
+                let _ = conn.execute_batch("ROLLBACK");
+                mapped
+            }
+            Err(_live_err) => self.map_db_scoped(db, include_dir),
+        }
+    }
+
+    /// Snapshot `db`, map only sessions whose cwd matches `include_dir`,
+    /// and report how many in-database sessions were excluded. Filtering
+    /// happens before messages/parts are parsed or redacted, so databases
+    /// shared across many projects only pay for this repo's sessions.
+    pub fn map_db_scoped<F>(
+        &self,
+        db: &Path,
+        include_dir: F,
+    ) -> Result<(Vec<SessionFragment>, usize)>
+    where
+        F: Fn(&Path) -> bool,
+    {
         let snap = snapshot(db)?;
         let schema = crate::opencode::detect(snap.path())?;
         let conn = snap.open()?;
-        self.map_conn(&conn, schema)
+        self.map_conn_scoped(&conn, schema, include_dir)
     }
 
     /// Map sessions from an already-open (read-only) connection.
@@ -97,7 +137,29 @@ impl OpencodeMapper {
         conn: &Connection,
         schema: OpencodeSchema,
     ) -> Result<Vec<SessionFragment>> {
+        self.map_conn_scoped(conn, schema, |_| true)
+            .map(|(fragments, _)| fragments)
+    }
+
+    /// Like [`map_conn`](Self::map_conn), but with a session-directory
+    /// filter applied before reading messages/parts.
+    pub fn map_conn_scoped<F>(
+        &self,
+        conn: &Connection,
+        schema: OpencodeSchema,
+        include_dir: F,
+    ) -> Result<(Vec<SessionFragment>, usize)>
+    where
+        F: Fn(&Path) -> bool,
+    {
         let mut sessions = read_sessions(conn, schema)?;
+        let before = sessions.len();
+        sessions.retain(|_, row| {
+            row.directory
+                .as_deref()
+                .is_some_and(|dir| include_dir(Path::new(dir)))
+        });
+        let outside = before.saturating_sub(sessions.len());
         if let Some(n) = self.max_sessions {
             let mut keys: Vec<String> = sessions.keys().cloned().collect();
             keys.sort();
@@ -105,8 +167,14 @@ impl OpencodeMapper {
                 sessions.remove(&key);
             }
         }
-        let messages = read_messages(conn, schema)?;
-        let parts = read_parts(conn, schema)?;
+        // Push the scope filter into SQL only when sessions were excluded;
+        // an unscoped map should issue one query per table family.
+        let filtered = sessions.len() < before;
+        let allowed_sessions: HashSet<String> = sessions.keys().cloned().collect();
+        let messages = read_messages(conn, schema, filtered.then_some(&allowed_sessions))?;
+        let allowed_messages: HashSet<String> =
+            messages.values().flatten().map(|m| m.id.clone()).collect();
+        let parts = read_parts(conn, schema, filtered.then_some(&allowed_messages))?;
 
         let mut out = Vec::new();
         for (ext_sid, row) in &sessions {
@@ -114,7 +182,7 @@ impl OpencodeMapper {
         }
         // Deterministic order.
         out.sort_by(|a, b| a.session_id.cmp(&b.session_id));
-        Ok(out)
+        Ok((out, outside))
     }
 
     fn build_fragment(
@@ -221,12 +289,17 @@ impl OpencodeMapper {
             if msg_parts.is_empty() {
                 // No part rows: keep message-level text so content survives.
                 if let Some(text) = msg.data.get("text").and_then(Value::as_str) {
+                    let text = if self.redact {
+                        crate::redact::redact_text(text).0
+                    } else {
+                        text.to_string()
+                    };
                     records.push(Record::Part(make_part(
                         &msg_uuid,
                         &session_id,
                         0,
                         PartKind::Text,
-                        |p| p.text = Some(text.to_string()),
+                        |p| p.text = Some(text),
                     )));
                 }
                 continue;
@@ -245,10 +318,73 @@ impl OpencodeMapper {
             }
         }
 
+        if self.redact {
+            redact_non_content_fields(&mut records);
+        }
+
         Ok(SessionFragment {
             session_id,
             records,
         })
+    }
+}
+
+/// Open the live database read-only and start one read transaction so
+/// schema detection and every mapping query see the same SQLite snapshot.
+fn open_live_read(db: &Path) -> Result<(Connection, OpencodeSchema)> {
+    let conn = crate::opencode::open_readonly(db)?;
+    conn.execute_batch("BEGIN")
+        .map_err(sql_err("begin opencode read"))?;
+    let schema = crate::opencode::detect_conn(&conn)
+        .map_err(sql_err("read opencode schema"))?
+        .ok_or_else(|| Error::Config(format!("{}: no recognized opencode tables", db.display())))?;
+    Ok((conn, schema))
+}
+
+/// Redact the record fields not covered by the part-content pass above.
+/// Paired with the mapper's inline redaction so every staged opencode
+/// record is scrubbed exactly once without a second full scan in the
+/// ingest pipeline.
+fn redact_non_content_fields(records: &mut [Record]) {
+    for r in records {
+        match r {
+            Record::Session(s) => {
+                for field in [
+                    &mut s.title,
+                    &mut s.cwd,
+                    &mut s.agent,
+                    &mut s.model_provider,
+                    &mut s.model_id,
+                    &mut s.cost,
+                ] {
+                    if let Some(v) = field {
+                        *v = crate::redact::redact_text(v).0;
+                    }
+                }
+            }
+            Record::Message(m) => {
+                m.role = crate::redact::redact_text(&m.role).0;
+                for field in [
+                    &mut m.model_provider,
+                    &mut m.model_id,
+                    &mut m.stop_reason,
+                    &mut m.cost,
+                    &mut m.response_id,
+                ] {
+                    if let Some(v) = field {
+                        *v = crate::redact::redact_text(v).0;
+                    }
+                }
+            }
+            Record::Part(p) => {
+                for field in [&mut p.tool_name, &mut p.tool_call_id] {
+                    if let Some(v) = field {
+                        *v = crate::redact::redact_text(v).0;
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -275,7 +411,6 @@ struct OcSession {
 #[derive(Debug, Clone)]
 struct OcMessage {
     id: String,
-    session_id: String,
     /// v2 `type` column when present; legacy rows take `role` from `data`.
     role: Option<String>,
     time_created: i64,
@@ -411,61 +546,116 @@ fn read_sessions(conn: &Connection, schema: OpencodeSchema) -> Result<BTreeMap<S
     Ok(out)
 }
 
+/// Maximum ids bound per `IN (...)` clause; stays well below SQLite's
+/// default 999 bound-variable limit.
+const FILTER_CHUNK: usize = 500;
+
+/// Run a select whose optional `filter_column IN (...)` predicate is built
+/// from `filter`. Long id sets are chunked so arbitrary session/message
+/// counts stay within SQLite's bound-variable limit. `None` means no
+/// predicate (scan the table); `Some(empty)` yields no rows.
+fn for_each_filtered_row<F>(
+    conn: &Connection,
+    select: &str,
+    filter_column: &str,
+    tail: &str,
+    filter: Option<&HashSet<String>>,
+    what: &str,
+    mut f: F,
+) -> Result<()>
+where
+    F: FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<()>,
+{
+    match filter {
+        Some(ids) if ids.is_empty() => Ok(()),
+        None => {
+            let sql = format!("{select}{tail}");
+            let mut stmt = conn.prepare(&sql).map_err(sql_err(what))?;
+            let mut rows = stmt.query([]).map_err(sql_err(what))?;
+            while let Some(row) = rows.next().map_err(sql_err(what))? {
+                f(row).map_err(sql_err(what))?;
+            }
+            Ok(())
+        }
+        Some(ids) => {
+            let mut ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+            ids.sort_unstable();
+            for chunk in ids.chunks(FILTER_CHUNK) {
+                let placeholders = vec!["?"; chunk.len()].join(",");
+                let sql = format!("{select} WHERE {filter_column} IN ({placeholders}){tail}");
+                let mut stmt = conn.prepare(&sql).map_err(sql_err(what))?;
+                let mut rows = stmt
+                    .query(rusqlite::params_from_iter(chunk.iter().copied()))
+                    .map_err(sql_err(what))?;
+                while let Some(row) = rows.next().map_err(sql_err(what))? {
+                    f(row).map_err(sql_err(what))?;
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
 /// Messages keyed by session id, ordered by `(time_created, id)`.
+/// When `allowed_sessions` is set, only matching rows are read from SQLite
+/// (and therefore only their JSON `data` columns are parsed).
 fn read_messages(
     conn: &Connection,
     schema: OpencodeSchema,
+    allowed_sessions: Option<&HashSet<String>>,
 ) -> Result<BTreeMap<String, Vec<OcMessage>>> {
     let mut by_session: BTreeMap<String, BTreeMap<String, OcMessage>> = BTreeMap::new();
 
     if schema.has_legacy() {
-        let mut stmt = conn
-            .prepare("SELECT id, session_id, time_created, rowid, data FROM message")
-            .map_err(sql_err("read message"))?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok(OcMessage {
+        for_each_filtered_row(
+            conn,
+            "SELECT id, session_id, time_created, rowid, data FROM message",
+            "session_id",
+            "",
+            allowed_sessions,
+            "read message",
+            |r| {
+                let session_id: String = r.get(1)?;
+                let m = OcMessage {
                     id: r.get(0)?,
-                    session_id: r.get(1)?,
                     role: None,
                     time_created: r.get(2)?,
                     order: r.get(3)?,
                     data: parse_data_col(r.get::<_, String>(4)?)?,
-                })
-            })
-            .map_err(sql_err("read message"))?;
-        for row in rows {
-            let m = row.map_err(sql_err("read message"))?;
-            by_session
-                .entry(m.session_id.clone())
-                .or_default()
-                .insert(m.id.clone(), m);
-        }
+                };
+                by_session
+                    .entry(session_id)
+                    .or_default()
+                    .insert(m.id.clone(), m);
+                Ok(())
+            },
+        )?;
     }
     if schema.has_v2() {
-        let mut stmt = conn
-            .prepare("SELECT id, session_id, type, time_created, seq, data FROM session_message")
-            .map_err(sql_err("read session_message"))?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok(OcMessage {
+        for_each_filtered_row(
+            conn,
+            "SELECT id, session_id, type, time_created, seq, data FROM session_message",
+            "session_id",
+            "",
+            allowed_sessions,
+            "read session_message",
+            |r| {
+                let session_id: String = r.get(1)?;
+                let m = OcMessage {
                     id: r.get(0)?,
-                    session_id: r.get(1)?,
                     role: r.get(2)?,
                     time_created: r.get(3)?,
                     order: r.get(4)?,
                     data: parse_data_col(r.get::<_, String>(5)?)?,
-                })
-            })
-            .map_err(sql_err("read session_message"))?;
-        for row in rows {
-            let m = row.map_err(sql_err("read session_message"))?;
-            // v2 wins on duplicate ids.
-            by_session
-                .entry(m.session_id.clone())
-                .or_default()
-                .insert(m.id.clone(), m);
-        }
+                };
+                // v2 wins on duplicate ids.
+                by_session
+                    .entry(session_id)
+                    .or_default()
+                    .insert(m.id.clone(), m);
+                Ok(())
+            },
+        )?;
     }
 
     // Order each session's messages by (time_created, id).
@@ -490,16 +680,24 @@ fn read_messages(
 /// v2 family is the post-migration truth); otherwise legacy part rows are
 /// used, in rowid (insertion) order. This guarantees one part set per
 /// message even when both families are present.
-fn read_parts(conn: &Connection, schema: OpencodeSchema) -> Result<BTreeMap<String, Vec<OcPart>>> {
+fn read_parts(
+    conn: &Connection,
+    schema: OpencodeSchema,
+    allowed_messages: Option<&HashSet<String>>,
+) -> Result<BTreeMap<String, Vec<OcPart>>> {
     let mut legacy: BTreeMap<String, Vec<(i64, OcPart)>> = BTreeMap::new();
     let mut v2: BTreeMap<String, BTreeMap<i64, OcPart>> = BTreeMap::new();
 
     if schema.has_legacy() {
-        let mut stmt = conn
-            .prepare("SELECT message_id, rowid, data FROM part ORDER BY rowid")
-            .map_err(sql_err("read part"))?;
-        let rows = stmt
-            .query_map([], |r| {
+        for_each_filtered_row(
+            conn,
+            "SELECT message_id, rowid, data FROM part",
+            "message_id",
+            " ORDER BY rowid",
+            allowed_messages,
+            "read part",
+            |r| {
+                let message_id: String = r.get(0)?;
                 let data = parse_data_col(r.get::<_, String>(2)?)?;
                 let kind = data
                     .get("type")
@@ -510,30 +708,29 @@ fn read_parts(conn: &Connection, schema: OpencodeSchema) -> Result<BTreeMap<Stri
                     .get("callID")
                     .and_then(Value::as_str)
                     .map(str::to_string);
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, i64>(1)?,
+                let rowid: i64 = r.get(1)?;
+                legacy.entry(message_id).or_default().push((
+                    rowid,
                     OcPart {
                         kind,
                         call_id,
                         data,
                     },
-                ))
-            })
-            .map_err(sql_err("read part"))?;
-        for row in rows {
-            let (mid, rowid, part) = row.map_err(sql_err("read part"))?;
-            legacy.entry(mid).or_default().push((rowid, part));
-        }
+                ));
+                Ok(())
+            },
+        )?;
     }
     if schema.has_v2() {
-        let mut stmt = conn
-            .prepare(
-                "SELECT message_id, ordinal, type, call_id, data FROM session_part ORDER BY ordinal",
-            )
-            .map_err(sql_err("read session_part"))?;
-        let rows = stmt
-            .query_map([], |r| {
+        for_each_filtered_row(
+            conn,
+            "SELECT message_id, ordinal, type, call_id, data FROM session_part",
+            "message_id",
+            " ORDER BY ordinal",
+            allowed_messages,
+            "read session_part",
+            |r| {
+                let message_id: String = r.get(0)?;
                 let data = parse_data_col(r.get::<_, String>(4)?)?;
                 let kind = r
                     .get::<_, Option<String>>(2)?
@@ -544,21 +741,18 @@ fn read_parts(conn: &Connection, schema: OpencodeSchema) -> Result<BTreeMap<Stri
                         .and_then(Value::as_str)
                         .map(str::to_string)
                 });
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, i64>(1)?,
+                let ordinal: i64 = r.get(1)?;
+                v2.entry(message_id).or_default().insert(
+                    ordinal,
                     OcPart {
                         kind,
                         call_id,
                         data,
                     },
-                ))
-            })
-            .map_err(sql_err("read session_part"))?;
-        for row in rows {
-            let (mid, ordinal, part) = row.map_err(sql_err("read session_part"))?;
-            v2.entry(mid).or_default().insert(ordinal, part);
-        }
+                );
+                Ok(())
+            },
+        )?;
     }
 
     let mut out: BTreeMap<String, Vec<OcPart>> = BTreeMap::new();
@@ -785,7 +979,13 @@ fn build_part_records(
                 part_seq,
                 PartKind::Other,
                 |p| {
-                    p.text = data.get("text").and_then(Value::as_str).map(str::to_string);
+                    p.text = data.get("text").and_then(Value::as_str).map(|text| {
+                        if redact {
+                            crate::redact::redact_text(text).0
+                        } else {
+                            text.to_string()
+                        }
+                    });
                     p.metadata.insert(
                         "opencode_part_type".into(),
                         Value::String(part.kind.clone()),
@@ -1174,5 +1374,213 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn scoped_mapping_filters_sql_before_parsing_excluded_rows() {
+        let tmp = tempfile::NamedTempFile::with_suffix(".db").unwrap();
+        let conn = rusqlite::Connection::open(tmp.path()).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE session (id TEXT PRIMARY KEY, title TEXT, directory TEXT,
+               agent TEXT, model TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER,
+               parent_id TEXT, time_created INTEGER, time_updated INTEGER, metadata TEXT);
+             CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT,
+               time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT,
+               time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE session_v2 (id TEXT PRIMARY KEY, title TEXT, directory TEXT,
+               agent TEXT, model TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER,
+               parent_id TEXT, time_created INTEGER, time_updated INTEGER, slug TEXT,
+               workspace_id TEXT, fork_session_id TEXT, version TEXT);
+             CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT,
+               time_created INTEGER, seq INTEGER, data TEXT);
+             CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER,
+               type TEXT, call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);",
+        )
+        .unwrap();
+        let t = 1_761_984_000_000i64;
+        for (id, dir) in [("s-legacy-in", "/repo"), ("s-legacy-out", "/other")] {
+            conn.execute(
+                "INSERT INTO session VALUES (?1,'t',?2,'build','opencode/m',0,0,0,NULL,?3,?3,NULL)",
+                rusqlite::params![id, dir, t],
+            )
+            .unwrap();
+            let valid = id == "s-legacy-in";
+            let msg_data = if valid {
+                r#"{"role":"user"}"#
+            } else {
+                "not-json"
+            };
+            let part_data = if valid {
+                r#"{"type":"text","text":"legacy in scope"}"#
+            } else {
+                "not-json"
+            };
+            let mid = format!("{id}-m");
+            let pid = format!("{id}-p");
+            conn.execute(
+                "INSERT INTO message VALUES (?1,?2,?3,?3,?4)",
+                rusqlite::params![mid, id, t, msg_data],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO part VALUES (?1,?2,?3,?4,?4,?5)",
+                rusqlite::params![pid, mid, id, t, part_data],
+            )
+            .unwrap();
+        }
+        for (id, dir) in [("s-v2-in", "/repo"), ("s-v2-out", "/other")] {
+            conn.execute(
+                "INSERT INTO session_v2 VALUES (?1,'t',?2,'build','opencode/m',0,0,0,NULL,?3,?3,'slug',NULL,NULL,'1')",
+                rusqlite::params![id, dir, t],
+            )
+            .unwrap();
+            let valid = id == "s-v2-in";
+            let msg_data = if valid {
+                r#"{"role":"user"}"#
+            } else {
+                "not-json"
+            };
+            let part_data = if valid {
+                r#"{"type":"text","text":"v2 in scope"}"#
+            } else {
+                "not-json"
+            };
+            let mid = format!("{id}-m");
+            conn.execute(
+                "INSERT INTO session_message VALUES (?1,?2,'user',?3,0,?4)",
+                rusqlite::params![mid, id, t, msg_data],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO session_part VALUES (?1,?2,0,'text',NULL,?3,?3,?4)",
+                rusqlite::params![mid, id, t, part_data],
+            )
+            .unwrap();
+        }
+        drop(conn);
+
+        let (frags, outside) = mapper()
+            .with_redaction(false)
+            .map_db_auto_scoped(tmp.path(), |dir| dir == Path::new("/repo"))
+            .unwrap();
+        assert_eq!(outside, 2);
+        assert_eq!(frags.len(), 2);
+        let mut external_ids: Vec<String> = frags
+            .iter()
+            .map(|f| match &f.records[0] {
+                Record::Session(s) => s.external_id.clone().unwrap(),
+                _ => panic!("session first"),
+            })
+            .collect();
+        external_ids.sort();
+        assert_eq!(external_ids, ["s-legacy-in", "s-v2-in"]);
+        let text: Vec<String> = frags
+            .iter()
+            .map(|f| String::from_utf8_lossy(&f.canonical_bytes().unwrap()).into_owned())
+            .collect();
+        assert!(text.iter().any(|t| t.contains("legacy in scope")));
+        assert!(text.iter().any(|t| t.contains("v2 in scope")));
+    }
+
+    #[test]
+    fn inline_redaction_matches_redact_record_post_pass() {
+        let tmp = tempfile::NamedTempFile::with_suffix(".db").unwrap();
+        let conn = rusqlite::Connection::open(tmp.path()).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, slug TEXT,
+               directory TEXT, title TEXT, version INTEGER, time_created INTEGER, time_updated INTEGER,
+               agent TEXT, model TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER, metadata TEXT);
+             CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT,
+               time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT,
+               time_created INTEGER, time_updated INTEGER, data TEXT);",
+        )
+        .unwrap();
+        let gh = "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";
+        let openai = "sk-snttestopenai12345678T3BlbkFJsnttestopenai9876543210";
+        let t = 1_761_984_000_000i64;
+        conn.execute(
+            "INSERT INTO session VALUES ('s1','p1',NULL,'slug',?1,?2,1,?3,?3,?4,?5,0,0,0,NULL)",
+            rusqlite::params![
+                format!("/home/dev/{gh}"),
+                format!("title {gh}"),
+                t,
+                format!("agent {gh}"),
+                format!("{gh}/model-id"),
+            ],
+        )
+        .unwrap();
+        let msg1 = serde_json::json!({"role": format!("user {gh}")}).to_string();
+        conn.execute(
+            "INSERT INTO message VALUES ('m1','s1',?1,?1,?2)",
+            rusqlite::params![t, msg1],
+        )
+        .unwrap();
+        let text_part = serde_json::json!({
+            "type": "text",
+            "text": format!("hello {gh}"),
+        })
+        .to_string();
+        let reasoning_part = serde_json::json!({
+            "type": "reasoning",
+            "text": format!("think {gh}"),
+        })
+        .to_string();
+        let tool_part = serde_json::json!({
+            "type": "tool",
+            "callID": format!("call-{gh}"),
+            "tool": format!("bash {gh}"),
+            "state": {
+                "status": "completed",
+                "input": {"command": format!("curl -H 'Authorization: Bearer {gh}' x")},
+                "output": format!("OPENAI_API_KEY={openai}"),
+            },
+        })
+        .to_string();
+        for (pid, data) in [
+            ("p-text", text_part),
+            ("p-reasoning", reasoning_part),
+            ("p-tool", tool_part),
+        ] {
+            conn.execute(
+                "INSERT INTO part VALUES (?1,'m1','s1',?2,?2,?3)",
+                rusqlite::params![pid, t, data],
+            )
+            .unwrap();
+        }
+        let msg2 = serde_json::json!({
+            "role": format!("assistant {gh}"),
+            "text": format!("no parts {gh}"),
+        })
+        .to_string();
+        conn.execute(
+            "INSERT INTO message VALUES ('m2','s1',?1,?1,?2)",
+            rusqlite::params![t, msg2],
+        )
+        .unwrap();
+        drop(conn);
+
+        let mut post = mapper().with_redaction(false).map_db(tmp.path()).unwrap();
+        let mut redactions = 0usize;
+        for frag in &mut post {
+            for record in &mut frag.records {
+                redactions += crate::redact::redact_record(record);
+            }
+        }
+        assert!(redactions >= 10, "expected redactions, got {redactions}");
+        let inline = mapper().map_db(tmp.path()).unwrap();
+        assert_eq!(post.len(), 1);
+        assert_eq!(inline.len(), 1);
+        assert_eq!(
+            post[0].canonical_bytes().unwrap(),
+            inline[0].canonical_bytes().unwrap(),
+            "inline mapper redaction differs from redact_record post-pass"
+        );
+        let bytes = inline[0].canonical_bytes().unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(!text.contains(gh), "github token leaked:\n{text}");
+        assert!(!text.contains(openai), "openai key leaked:\n{text}");
+        assert!(text.contains("«redacted:"));
     }
 }

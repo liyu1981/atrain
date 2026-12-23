@@ -72,13 +72,6 @@ fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
     session_cwd(frag).is_some_and(|cwd| path_in_scope(cwd, root))
 }
 
-/// Legacy adoption for the single-database opencode source: a session is
-/// in scope when its cwd is one of the declared `extra_roots`. File-based
-/// adapters tag individual store files; opencode has only session cwds.
-fn in_extra_root_scope(frag: &SessionFragment, extra_roots: &[std::path::PathBuf]) -> bool {
-    session_cwd(frag).is_some_and(|cwd| extra_roots.iter().any(|root| path_in_scope(cwd, root)))
-}
-
 /// pi/pig encode a session's cwd as the project directory directly under
 /// the source root: `/home/yli/atrain` → `--home-yli-atrain--`. Returns the
 /// encoded name for `root`, or `None` when it cannot be encoded (relative
@@ -351,6 +344,7 @@ pub fn run_with_progress(
             &store,
             &mut report,
             &mut seen_sessions,
+            sink.take(),
         )?;
     }
 
@@ -469,6 +463,7 @@ fn run_opencode(
     store: &StagingStore,
     report: &mut IngestReport,
     seen_sessions: &mut std::collections::BTreeSet<String>,
+    mut sink: Option<&mut dyn ProgressSink>,
 ) -> Result<()> {
     let db = match toggle.db.as_deref() {
         Some(root) => expand_tilde(root),
@@ -491,9 +486,30 @@ fn run_opencode(
         return Ok(());
     }
     report.discovered += 1;
+    if let Some(sink) = sink.as_deref_mut() {
+        sink.report(&crate::progress::Progress {
+            op: "opencode",
+            item: format!("read + map {}", db.display()),
+            done: 0,
+            total: None,
+        });
+    }
     let mapper =
         OpencodeMapper::new(opencode_source_id(&db)).with_redaction(repo.manifest.privacy.redact);
-    let fragments = match mapper.map_db(&db) {
+    let include_dir = |dir: &std::path::Path| {
+        path_in_scope(dir, &repo.root) || extra_roots.iter().any(|root| path_in_scope(dir, root))
+    };
+    // Scope-filter sessions inside the mapper before its bulk message/part
+    // reads and redaction work. This database is shared by every project;
+    // only our repo and declared legacy roots need to be materialized.
+    let mapped = if toggle.snapshot == "auto" {
+        // Prefer a live read-only transaction: no 1.3 GB temp copy on every
+        // opencode commit, while WAL readers still see a consistent snapshot.
+        mapper.map_db_auto_scoped(&db, include_dir)
+    } else {
+        mapper.map_db_scoped(&db, include_dir)
+    };
+    let (fragments, outside) = match mapped {
         Ok(f) => f,
         Err(e) => {
             report.errors += 1;
@@ -501,17 +517,20 @@ fn run_opencode(
             return Ok(());
         }
     };
-    for mut frag in fragments {
-        if !in_repo_scope(&frag, &repo.root) && !in_extra_root_scope(&frag, &extra_roots) {
-            report.outside_repo += 1;
-            continue;
-        }
-        // Redact like the JSONL adapters: the mapper already redacts
-        // text/arguments at build time; this covers every record field.
-        for r in &mut frag.records {
-            redact_record(r);
+    report.outside_repo += outside;
+    let total = fragments.len();
+    for (i, frag) in fragments.into_iter().enumerate() {
+        if let Some(sink) = sink.as_deref_mut() {
+            sink.report(&crate::progress::Progress {
+                op: "opencode",
+                item: format!("stage {}", frag.session_id),
+                done: i as u64 + 1,
+                total: Some(total as u64),
+            });
         }
         let session_id = frag.session_id.clone();
+        // The mapper has already run full-field redaction on each record
+        // when privacy.redact is enabled; avoid scanning every part twice.
         store.write_fragment(&frag)?;
         report.re_parsed += 1;
         if seen_sessions.insert(session_id) {
@@ -1464,5 +1483,58 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn opencode_stage_reports_map_and_stage_progress() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo_root = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo_root).unwrap();
+        let repo_root = repo_root.canonicalize().unwrap();
+        let db_path = tmp.path().join("opencode.db");
+        write_opencode_session(
+            &db_path,
+            "sess-progress",
+            &repo_root.display().to_string(),
+            "progress",
+        );
+        let empty = tmp.path().join("no-sessions");
+        let j = |p: &std::path::Path| serde_json::to_string(&p.display().to_string()).unwrap();
+        std::fs::create_dir_all(repo_root.join("atrain")).unwrap();
+        std::fs::write(
+            repo_root.join("atrain").join("atrain.toml"),
+            format!(
+                "manifest_version = 1
+                 [sources.aaaaaaaa.pi]\nenabled = true\nroot = {}\n\
+                 [sources.aaaaaaaa.pig]\nenabled = true\nroot = {}\n\
+                 [sources.aaaaaaaa.opencode]\nenabled = true\ndb = {}\n",
+                j(&empty.join("pi")),
+                j(&empty.join("pig")),
+                j(&db_path)
+            ),
+        )
+        .unwrap();
+        let repo = Repo::open(&repo_root).unwrap();
+
+        let mut events: Vec<crate::progress::Progress> = Vec::new();
+        let report = {
+            let mut sink = |p: &crate::progress::Progress| events.push(p.clone());
+            run_with_progress(&repo, None, Some(&mut sink), None).unwrap()
+        };
+        assert_eq!(report.re_parsed, 1, "{report:?}");
+        let opencode: Vec<_> = events.iter().filter(|p| p.op == "opencode").collect();
+        let map_pos = opencode
+            .iter()
+            .position(|p| p.item.starts_with("read + map "))
+            .expect("missing opencode map progress event");
+        assert_eq!(opencode[map_pos].done, 0);
+        assert_eq!(opencode[map_pos].total, None);
+        let stage_pos = opencode
+            .iter()
+            .position(|p| p.item.starts_with("stage "))
+            .expect("missing opencode stage progress event");
+        assert_eq!(opencode[stage_pos].done, 1);
+        assert_eq!(opencode[stage_pos].total, Some(1));
+        assert!(map_pos < stage_pos, "map progress must precede staging");
     }
 }

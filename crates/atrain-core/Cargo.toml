@@ -10,11 +10,12 @@ repository.workspace = true
 default = ["native"]
 # Native-only: SQLite query layer + secret scanner. The wasm build uses the
 # pure decode/archive/model modules only.
-native = ["dep:rusqlite", "dep:kingfisher-scanner"]
+native = ["dep:rusqlite", "dep:kingfisher-scanner", "dep:kingfisher-rules"]
 
 [dependencies]
 blake3 = "1"
 kingfisher-scanner = { version = "5", default-features = false, optional = true }
+kingfisher-rules = { version = "4", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

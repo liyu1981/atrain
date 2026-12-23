@@ -80,29 +80,32 @@ pub fn detect(db: &Path) -> Result<OpencodeSchema> {
         )));
     }
     let conn = open_readonly(db)?;
-    // Wait briefly instead of failing instantly if opencode holds a lock;
-    // the full snapshot story lands with P3-2.
-
-    let mut stmt = conn
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-        .map_err(|e| Error::Config(format!("read {}: {e}", db.display())))?;
-    let names: HashSet<String> = stmt
-        .query_map([], |row| row.get::<_, String>(0))
+    detect_conn(&conn)
         .map_err(|e| Error::Config(format!("read {}: {e}", db.display())))?
-        .collect::<std::result::Result<_, rusqlite::Error>>()
-        .map_err(|e| Error::Config(format!("read {}: {e}", db.display())))?;
+        .ok_or_else(|| {
+            Error::Config(format!(
+                "{}: no recognized opencode tables (found neither {LEGACY_TABLES:?} nor {V2_TABLES:?})",
+                db.display()
+            ))
+        })
+}
+
+/// Detect the table families on an already-open read-only connection.
+/// `Ok(None)` means the database is readable but has no recognizable family.
+pub(crate) fn detect_conn(conn: &Connection) -> rusqlite::Result<Option<OpencodeSchema>> {
+    let mut stmt = conn.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")?;
+    let names: HashSet<String> = stmt
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<std::result::Result<_, rusqlite::Error>>()?;
 
     let has_legacy = LEGACY_TABLES.iter().all(|t| names.contains(*t));
     let has_v2 = V2_TABLES.iter().all(|t| names.contains(*t));
-    match (has_legacy, has_v2) {
-        (true, true) => Ok(OpencodeSchema::Both),
-        (true, false) => Ok(OpencodeSchema::Legacy),
-        (false, true) => Ok(OpencodeSchema::V2),
-        (false, false) => Err(Error::Config(format!(
-            "{}: no recognized opencode tables (found neither {LEGACY_TABLES:?} nor {V2_TABLES:?})",
-            db.display()
-        ))),
-    }
+    Ok(match (has_legacy, has_v2) {
+        (true, true) => Some(OpencodeSchema::Both),
+        (true, false) => Some(OpencodeSchema::Legacy),
+        (false, true) => Some(OpencodeSchema::V2),
+        (false, false) => None,
+    })
 }
 
 /// Read-only adapter handle for an opencode database.
