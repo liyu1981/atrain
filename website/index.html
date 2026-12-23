@@ -178,7 +178,74 @@
       </div>
     </section>
 
-    <section class="section" id="features">
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Quick start</p>
+          <h2>Use or install atrain in a single command.</h2>
+          <p>
+            Run it right away with <code>npx</code> or <code>pnpm dlx</code>, or
+            use the Linux and Windows installers. Each one fetches a
+            checksummed release binary for your platform and puts
+            <code>atrain</code> on your <code>PATH</code>.
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="Installation method">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="Copy npx command">Copy</button>
+            </div>
+            <p class="install-meta">Runs atrain directly — no global install needed. Requires Node.js 18 or later. Append any <code>atrain</code> subcommand, e.g. <code>npx @liyu1981/atrain stage</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="Copy pnpm dlx command">Copy</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code> is pnpm's equivalent of <code>npx</code> — runs atrain without installing. Requires pnpm 7+ or Node.js 18 or later.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="Copy Linux install command">Copy</button>
+            </div>
+            <p class="install-meta">Linux x86_64 or arm64. Installs the latest release binary to <code>~/.local/bin</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">&gt;</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="Copy Windows install command">Copy</button>
+            </div>
+            <p class="install-meta">Windows x86_64 with PowerShell 5.1+. Installs to <code>%LOCALAPPDATA%\atrain\bin</code> and adds it to your user PATH.</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          Prefer <code>atrain</code> on your <code>PATH</code>? Install it
+          globally with <code>npm install -g @liyu1981/atrain</code> or
+          <code>pnpm add -g @liyu1981/atrain</code>, or read the
+          <a href="docs/installation.html">installation guide</a>.
+        </p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
       <div class="container">
         <div class="section-head">
           <p class="eyebrow">Why atrain</p>
@@ -261,7 +328,7 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="how-it-works">
+    <section class="section" id="how-it-works">
       <div class="container">
         <div class="section-head">
           <p class="eyebrow">The pipeline</p>
@@ -302,7 +369,7 @@
       </div>
     </section>
 
-    <section class="section" id="docs">
+    <section class="section section-alt" id="docs">
       <div class="container">
         <div class="section-head">
           <p class="eyebrow">Documentation</p>

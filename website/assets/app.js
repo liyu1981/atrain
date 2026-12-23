@@ -608,6 +608,43 @@
     document.body.removeChild(area);
   }
 
+  function copyText(text, done) {
+    var finish = function () {
+      done();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(finish, function () {
+        fallbackCopy(text);
+        finish();
+      });
+    } else {
+      fallbackCopy(text);
+      finish();
+    }
+  }
+
+  function flashCopied(button) {
+    if (!button.hasAttribute("data-copy-label")) {
+      button.setAttribute("data-copy-label", button.textContent);
+    }
+    var label = button.getAttribute("data-copy-label");
+    button.textContent = "Copied";
+    button.classList.add("is-copied");
+    window.clearTimeout(button._copyTimer);
+    button._copyTimer = window.setTimeout(function () {
+      button.textContent = label;
+      button.classList.remove("is-copied");
+    }, 1400);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (button) {
+    button.addEventListener("click", function () {
+      copyText(button.getAttribute("data-copy") || "", function () {
+        flashCopied(button);
+      });
+    });
+  });
+
   Array.prototype.forEach.call(document.querySelectorAll(".prose .highlight"), function (block) {
     var button = document.createElement("button");
     button.type = "button";
@@ -618,32 +655,56 @@
     button.addEventListener("click", function () {
       var code = block.querySelector("code");
       var text = code ? code.innerText : block.innerText;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(
-          function () {
-            button.textContent = "Copied";
-            window.setTimeout(function () {
-              button.textContent = "Copy";
-            }, 1400);
-          },
-          function () {
-            fallbackCopy(text);
-            button.textContent = "Copied";
-            window.setTimeout(function () {
-              button.textContent = "Copy";
-            }, 1400);
-          }
-        );
-      } else {
-        fallbackCopy(text);
-        button.textContent = "Copied";
-        window.setTimeout(function () {
-          button.textContent = "Copy";
-        }, 1400);
-      }
+      copyText(text, function () {
+        flashCopied(button);
+      });
     });
 
     block.appendChild(button);
+  });
+
+  /* ----------------------------------------------------------------------
+     Quick start: installation tabs
+     ---------------------------------------------------------------------- */
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-install-card]"), function (card) {
+    var tabs = Array.prototype.slice.call(card.querySelectorAll('[role="tab"]'));
+    var panels = Array.prototype.slice.call(card.querySelectorAll('[role="tabpanel"]'));
+    if (!tabs.length) return;
+
+    function selectTab(tab, moveFocus) {
+      tabs.forEach(function (item) {
+        var selected = item === tab;
+        item.setAttribute("aria-selected", String(selected));
+        item.tabIndex = selected ? 0 : -1;
+      });
+      var panelId = tab.getAttribute("aria-controls");
+      panels.forEach(function (panel) {
+        panel.hidden = panel.id !== panelId;
+      });
+      if (moveFocus) tab.focus();
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener("click", function () {
+        selectTab(tab, false);
+      });
+      tab.addEventListener("keydown", function (event) {
+        var next = null;
+        if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        selectTab(tabs[next], true);
+      });
+    });
+
+    var initial = tabs.filter(function (tab) {
+      return tab.getAttribute("aria-selected") === "true";
+    })[0];
+    selectTab(initial || tabs[0], false);
   });
 
   /* ----------------------------------------------------------------------
