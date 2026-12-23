@@ -23,6 +23,9 @@ const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';
 
+const REPO_ISSUES_URL = `${REPO_URL}/issues`;
+const REPO_LICENSE_URL = `${REPO_URL}/blob/master/LICENSE`;
+
 /**
  * Mobile-browser heuristic for the “desktop required” gate: phone/tablet UA
  * patterns, plus iPadOS 13+ (reports as Macintosh but has multi-touch).
@@ -170,8 +173,24 @@ function RootLayout({ children }: { children: React.ReactNode }) {
               </div>
             </header>
             <main className="flex flex-1 flex-col gap-4">{children}</main>
-            <footer className="atrain-muted pb-2 text-center text-xs">
-              atrain archive viewer · data stays in your browser
+            <footer className="atrain-muted flex flex-col items-center gap-1 pb-2 text-center text-xs">
+              <span>
+                © 2026 atrain contributors · MIT · data stays in your browser
+              </span>
+              <span className="flex items-center gap-3">
+                <a href={REPO_URL} className="underline" target="_blank" rel="noopener">
+                  GitHub
+                </a>
+                <a href={REPO_ISSUES_URL} className="underline" target="_blank" rel="noopener">
+                  Issues
+                </a>
+                <a href={REPO_LICENSE_URL} className="underline" target="_blank" rel="noopener">
+                  License
+                </a>
+                <a href={SITE_URL} className="underline" target="_blank" rel="noopener">
+                  Website
+                </a>
+              </span>
             </footer>
           </div>
           )}
