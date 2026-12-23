@@ -671,7 +671,9 @@ pub fn project_meta(root: &Path) -> ProjectMeta {
         let Ok(text) = std::fs::read_to_string(root.join(file)) else {
             continue;
         };
-        let Ok(value) = text.parse::<toml::Value>() else {
+        // toml 1.x: `parse::<Value>()` only accepts a bare value; full
+        // documents must go through `from_str`.
+        let Ok(value) = toml::from_str::<toml::Value>(&text) else {
             continue;
         };
         for path in sections {
