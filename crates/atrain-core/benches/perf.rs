@@ -17,8 +17,9 @@ use atrain_core::pi::PiParser;
 use atrain_core::query::QueryDb;
 use atrain_core::search::{SearchRequest, search};
 use atrain_core::staging::SessionFragment;
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
 use serde_json::Map;
+use std::hint::black_box;
 use uuid::Uuid;
 
 fn bench_id() -> Uuid {
