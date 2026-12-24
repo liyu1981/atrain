@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { initAtrainWasm } from '../src/wasm/atrain';
 import { MemoryDatabase } from '../src/db/sqlite';
-import { applyProjectedShard, type ShardProjection } from '../src/db/project';
 import { ensureSchema } from '../src/db/project';
 
 export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));

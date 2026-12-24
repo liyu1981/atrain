@@ -655,7 +655,6 @@ export function CommitsView() {
             {view.messages.map((m, i) => {
               const ci = commitIdx.get(msgCommit.get(m.key) ?? '');
               if (ci === undefined) return null;
-              const session = m.session ? view.sessions[sessionIdx.get(m.session) ?? -1] : null;
               const on = highlighted({
                 commit: msgCommit.get(m.key) ?? '',
                 message: m.key,
@@ -676,7 +675,6 @@ export function CommitsView() {
             {view.messages.map((m, i) => {
               const si = m.session ? sessionIdx.get(m.session) : undefined;
               if (si === undefined) return null;
-              const session = view.sessions[si];
               const on =
                 active?.kind === 'message'
                   ? active.id === m.key
@@ -736,7 +734,6 @@ export function CommitsView() {
             })}
             {/* messages column */}
             {view.messages.map((m, i) => {
-              const session = m.session ? view.sessions[sessionIdx.get(m.session) ?? -1] : null;
               const on = active?.kind === 'message' ? active.id === m.key : false;
               return (
                 <circle

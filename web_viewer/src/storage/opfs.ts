@@ -49,20 +49,6 @@ export async function readDir(parent: FileSystemDirectoryHandle): Promise<string
   return names.sort();
 }
 
-export async function hasEntry(
-  parent: FileSystemDirectoryHandle,
-  name: string,
-  kind: 'file' | 'directory' = 'file',
-): Promise<boolean> {
-  try {
-    if (kind === 'file') await parent.getFileHandle(name);
-    else await parent.getDirectoryHandle(name);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function writeBytes(
   parent: FileSystemDirectoryHandle,
   name: string,
@@ -119,7 +105,7 @@ export async function removeEntry(
 
 export async function dirBytes(dir: FileSystemDirectoryHandle): Promise<number> {
   let total = 0;
-  for await (const [name, handle] of dir.entries()) {
+  for await (const [, handle] of dir.entries()) {
     if (handle.kind === 'file') {
       const file = await handle.getFile();
       total += file.size;
@@ -130,36 +116,3 @@ export async function dirBytes(dir: FileSystemDirectoryHandle): Promise<number> 
   return total;
 }
 
-export async function estimateStorage(): Promise<{
-  usage?: number;
-  quota?: number;
-  persisted: boolean;
-}> {
-  if (!isOpfsAvailable()) return { persisted: false };
-  let usage: number | undefined;
-  let quota: number | undefined;
-  try {
-    const est = await navigator.storage.estimate();
-    usage = est.usage;
-    quota = est.quota;
-  } catch {
-    // ignore
-  }
-  let persisted = false;
-  try {
-    persisted = await navigator.storage.persisted();
-  } catch {
-    // ignore
-  }
-  return { usage, quota, persisted };
-}
-
-/** Ask the browser to make storage persistent (best effort). */
-export async function requestPersistence(): Promise<boolean> {
-  if (!isOpfsAvailable()) return false;
-  try {
-    return await navigator.storage.persist();
-  } catch {
-    return false;
-  }
-}

@@ -202,13 +202,11 @@ export async function withRepoLock<T>(
 ): Promise<T | null> {
   const locks = (navigator as Navigator & { locks?: LockManager }).locks;
   if (!locks) return fn();
-  let ran = false;
   return locks.request(
     `atrain-web:repo:${slug}`,
     { mode: 'exclusive', ...(opts.ifAvailable ? { ifAvailable: true } : {}) },
     async (lock) => {
       if (opts.ifAvailable && !lock) return null;
-      ran = true;
       return fn();
     },
   ) as Promise<T | null>;

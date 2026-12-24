@@ -3,7 +3,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useDbQuery } from '~/app/hooks';
-import { useArchiveContext } from '~/app/context';
 import { getSession, getOverview, type MessageRow, type PartRecordRow } from '~/db/queries';
 import type { SessionTab } from '~/app/sessionSearch';
 import {
@@ -14,7 +13,7 @@ import {
   safeJsonParse,
   shortId,
 } from '~/utils/format';
-import { Button, Glass } from '~/components/Glass';
+import { Glass } from '~/components/Glass';
 import { countOccurrences } from '~/components/Highlight';
 import { LoadingPanel, ErrorPanel } from '~/components/States';
 import { SessionListPane } from '~/components/SessionList';
@@ -155,7 +154,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const stab = search.stab ?? 'messages';
   const msgAnchor = search.msg;
   const navigate = useNavigate();
-  const { archive } = useArchiveContext();
   const [selected, setSelected] = useState(() => messageSelBySession.get(sessionId) ?? 0);
   const [openMediaId, setOpenMediaId] = useState<string | null>(null);
   // In-message find box: highlights matches inside the open message's parts.

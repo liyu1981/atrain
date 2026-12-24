@@ -28,7 +28,3 @@ export function ErrorPanel({
     </Panel>
   );
 }
-
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <Panel className="atrain-muted text-sm">{children}</Panel>;
-}

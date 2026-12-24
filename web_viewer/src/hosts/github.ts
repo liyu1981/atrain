@@ -7,7 +7,6 @@
 import type { HostAdapter, RepoRef } from './types';
 import { normalizeModelFields } from '../utils/model';
 
-const API_BASE = 'https://api.github.com';
 
 const OWNER_RE = /^[A-Za-z0-9_.-]+$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+$/;

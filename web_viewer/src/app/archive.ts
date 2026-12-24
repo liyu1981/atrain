@@ -1,7 +1,7 @@
 import type { MemoryDatabase } from '~/db/sqlite';
 import type { ArchiveCatalogs, RepoRef } from '~/hosts';
 import type { RepoStore } from '~/storage/repoStore';
-import { RepoStore as Store, withRepoLock } from '~/storage/repoStore';
+import { RepoStore as Store } from '~/storage/repoStore';
 import { openLocalArchive, syncRepo, type SyncProgress } from '~/sync/sync';
 import { initAtrainWasm } from '~/wasm/atrain';
 
@@ -28,27 +28,6 @@ export interface LocalArchiveResult {
 
 export function archiveKey(ref: RepoRef): string {
   return `${ref.host}/${ref.owner}/${ref.repo}@${ref.ref}`;
-}
-
-export function toActiveArchive(
-  ref: RepoRef,
-  local: LocalArchiveResult,
-  offline: boolean,
-): ActiveArchive | null {
-  if (!local.db) return null;
-  return {
-    host: ref.host,
-    owner: ref.owner,
-    repo: ref.repo,
-    ref: ref.ref,
-    source: local.store.meta.source,
-    key: archiveKey(ref),
-    store: local.store,
-    db: local.db,
-    catalogs: local.catalogs,
-    offline,
-    lastSyncAt: local.store.meta.lastSyncAt,
-  };
 }
 
 /** Open whatever is cached in OPFS for this repo (no network). */
@@ -89,18 +68,3 @@ export async function runSync(
 export async function evictRepo(ref: RepoRef): Promise<void> {
   await Store.delete(ref);
 }
-
-/** Check whether another tab is currently syncing this repo. */
-export async function isSyncingElsewhere(key: string): Promise<boolean> {
-  const slug = key.replace('/', '__').replace('@', '@');
-  const locks = (navigator as Navigator & { locks?: LockManager }).locks;
-  if (!locks) return false;
-  const result = await withRepoLock(
-    slug,
-    async () => 'acquired',
-    { ifAvailable: true },
-  );
-  return result === null;
-}
-
-export { withRepoLock };

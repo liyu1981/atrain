@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { file_sha256, project_shard } from '../src/wasm/atrain';
 import { applyProjectedShard, type ShardProjection } from '../src/db/project';
-import { getOverview, getSession, listSessions, sanitizeFtsQuery, searchParts, getStats } from '../src/db/queries';
+import { getOverview, listSessions, sanitizeFtsQuery, searchParts, getStats } from '../src/db/queries';
 import { REPO_ROOT, newTestDb, SHARDS } from './helpers';
 import fs from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 
 const firstShardPath = path.join(REPO_ROOT, SHARDS[0]);

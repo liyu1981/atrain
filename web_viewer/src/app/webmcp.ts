@@ -126,7 +126,7 @@ export function diffSessions(
   const tools_a = counts(a);
   const tools_b = counts(b);
   const tool_delta: Record<string, number> = {};
-  for (const [t, n] of Object.entries({ ...tools_a, ...tools_b })) {
+  for (const [t] of Object.entries({ ...tools_a, ...tools_b })) {
     const d = (tools_b[t] ?? 0) - (tools_a[t] ?? 0);
     if (d !== 0) tool_delta[t] = d;
   }
