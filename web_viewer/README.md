@@ -15,10 +15,8 @@ GitHub repositories. See [`doc/web-app-plan.md`](../doc/web-app-plan.md).
 
 ```sh
 cd web_viewer
-git submodule update --init --depth 1   # web_viewer/vendor/reagent
 bash scripts/build-wasm.sh   # builds crates/atrain-wasm -> src/wasm/pkg
-pnpm build:reagent           # builds vendor/reagent dist (file: dependency)
-pnpm install
+pnpm install                 # also fetches + builds @liyu1981/reagent from GitHub
 pnpm dev                     # served at /atrain/app/
 pnpm test                    # vitest: golden projection + FTS5 + OPFS layer
 pnpm typecheck
@@ -50,10 +48,9 @@ The production build is emitted to `web_viewer/dist/`.
    switch views; `j`/`k`/Enter navigate lists.
 6. The last tab (Assistant) embeds [ReAgent](https://github.com/liyu1981/reagent):
    a browser-local AI agent chat (conversation tree + settings) whose keys
-   and conversations stay on the device. ReAgent is a git submodule at
-   `web_viewer/vendor/reagent`, tracked at edge and consumed as a
-   `file:vendor/reagent` dependency; bump it by checking out a newer commit
-   in the submodule and re-running `pnpm build:reagent && pnpm install`. It
+   and conversations stay on the device. ReAgent is consumed as a
+   `github:liyu1981/reagent` dependency; bump it by updating the git URL (or
+   tag) in `package.json` and re-running `pnpm install`. It
    is instructed (ReAgent's built-in `agent.systemPrompt` message is overridden
    from `src/app/assistantPrompt.ts`) to answer questions about the open
    archive with the read-only `atrain_*` WebMCP tools; it can be customized

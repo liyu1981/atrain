@@ -22,8 +22,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-          # ReAgent lives in the repo as a git submodule (web_viewer/vendor/reagent).
-          submodules: true
 
       # The web viewer is a static SPA served from the same Pages site under
       # /atrain/app/. Its wasm bindings are committed in web_viewer/src/wasm/pkg

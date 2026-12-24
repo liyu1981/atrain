@@ -1,3 +1,0 @@
-[submodule "web_viewer/vendor/reagent"]
-	path = web_viewer/vendor/reagent
-	url = https://github.com/liyu1981/reagent

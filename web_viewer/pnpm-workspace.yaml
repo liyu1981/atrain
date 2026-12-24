@@ -4,6 +4,10 @@
 permissions:
   '@google/genai':
     build: false
+  # ReAgent is consumed as a git dependency (github:liyu1981/reagent); its
+  # prepare script builds dist/ so the viewer can import it.
+  '@liyu1981/reagent@https://codeload.github.com/liyu1981/reagent/tar.gz/d5c139f6ba3f3b9b03c62f501b13e9bceebe49bb':
+    build: true
   '@tanstack/react-router':
     skills: [migrate-from-react-router, react-router, router-query]
   '@tanstack/react-start':
