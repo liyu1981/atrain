@@ -41,6 +41,142 @@
       } catch (e) {}
     })();
   </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is atrain?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A durable, queryable archive of local agent session histories. It normalizes sessions from agent tools into canonical records, seals them into immutable compressed shards, stores them in Git + Git LFS, and projects them into a disposable SQLite database for listing, search, and browsing."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does atrain replace pi / PiG / opencode?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It reads their session data; it does not run agents or replay sessions. The agents keep their own histories, and atrain archives a normalized copy."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where is my data stored?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Archive \u2014 in the Git repository you initialize, under atrain/ : atrain/shards/ , atrain/media/ , and the JSONL catalogs. Local state \u2014 under .atrain/ in the same repository: staging, query database, cache, locks, logs. Never committed."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does atrain upload my sessions anywhere?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only when you run a plain git push to the remote you configured. There is no atrain server and no telemetry; atrain never pushes on its own."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use atrain without Git?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "You can initialize with --repo , stage session sources or synthetics, seal, and browse locally. Git is required for the commit workflow and for cloning an existing archive. The archive format itself is plain files, so you can back it up without Git if you prefer."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can two machines write to the same archive?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The design is single writer . One machine or cron job pushes; other machines can clone and read. Concurrent writers can conflict, and shards are immutable, so recovery is awkward. If you need multi-writer sync, this is not the tool for that."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which sources are supported?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "atrain stage currently supports pi , PiG , Codex CLI , Antigravity , Claude Code , and DeepSeek Harness . The opencode reader exists in core but is not yet wired into the stage pipeline. See Scanning real sessions for source paths and details."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is there no atrain ingest command?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Ingest is deliberately split into explicit steps: atrain stage stages fragments and atrain seal writes shards, so the boundaries stay clear and each step can be run, inspected, and retried on its own. The TUI exposes both as actions."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does redaction guarantee no secrets are stored?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Redaction is pattern-based and best-effort. It catches common token formats but not everything, and it does not scrub binary media. Use a private repository and review before publishing. See Privacy and redaction ."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I delete .atrain/?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The query database, locks, logs, and caches can be rebuilt or recreated. Be careful with .atrain/staging/ : it may contain sessions that have not been sealed yet, and deleting it loses those pending records. Clearing stage cursors also makes the next atrain stage reprocess source files, including sessions already in the archive. Do not delete .atrain/ while staging or sealing is running."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How big will the archive get?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It depends on how much you talk to agents. Shards are zstd-compressed; atrain archive stats reports the compression ratio and projected_lfs_bytes for current staging. Watch Git LFS storage and bandwidth quotas. A 256 MiB uncompressed shard target and 64 MiB compressed soft target keep individual objects manageable."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the query database not committed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It is a derived projection. Committing SQLite would create binary merge conflicts, duplicate data, and a second source of truth. Shards are the source of truth; the query database is rebuilt on demand."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I browse the archive in a web browser?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The read-only Web Viewer can browse public GitHub archives in a browser; it caches archive data locally in the browser and does not write to the archive. The CLI and TUI remain the tools for local archive operations."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I start over?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For a scratch archive: rm -rf /tmp/atrain-demo For a real archive, do not delete committed shards casually. If local state is lost, initialize it again and rebuild the query database. Any unsealed staging data is lost, so preserve .atrain/staging/ if it contains pending sessions:"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What is the license?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "MIT. See the LICENSE file in the repository."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where do I report bugs?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Open an issue at https://github.com/liyu1981/atrain . Include the output of atrain --version , atrain status --json , and atrain doctor --json , with paths and content redacted as needed."
+      }
+    }
+  ]
+}
+  </script>
 </head>
 <body class="page-docs" data-page="docs" data-search-base="">
   <a class="skip-link" href="#main">Skip to content</a>

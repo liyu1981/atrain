@@ -11,6 +11,8 @@ website/
 ├── index.html              landing page
 ├── docs.html               documentation index (one card per topic)
 ├── 404.html                not-found page
+├── robots.txt              crawler policy + sitemap reference
+├── sitemap.xml             all public pages (keep in sync with docs/)
 ├── docs/                   one page per documentation topic
 │   ├── installation.html
 │   ├── quick-start.html
@@ -22,7 +24,8 @@ website/
     ├── app.js              theme, mobile nav, search, TOC, copy buttons
     ├── search-index.js     generated full-text search index
     ├── pygments.css        syntax highlighting
-    └── logo.svg            favicon and brand mark
+    ├── logo.svg            favicon and brand mark
+    └── og-image.png        social sharing preview card (1200×630)
 ```
 
 ## Preview locally

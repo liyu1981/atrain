@@ -4,14 +4,45 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>atrain — Agentic Trajectory Information</title>
-  <meta name="description" content="A durable, queryable archive for local agent session histories. Immutable zstd shards, Git + Git LFS storage, and a disposable SQLite index for browsing and full-text search.">
+  <meta name="description" content="Open-source CLI and Git-native archive for AI coding agent sessions. Archive, redact, and full-text search histories from Claude Code, Codex, PiG, and more.">
   <link rel="canonical" href="https://liyu1981.github.io/atrain/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="atrain — Agentic Trajectory Information">
-  <meta property="og:description" content="A durable, queryable archive for local agent session histories.">
+  <meta property="og:description" content="Open-source CLI and Git-native archive for AI coding agent sessions. Archive, redact, and full-text search histories from Claude Code, Codex, PiG, and more.">
   <meta property="og:url" content="https://liyu1981.github.io/atrain/">
   <meta property="og:site_name" content="atrain">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://liyu1981.github.io/atrain/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="atrain — archive and search AI coding agent sessions in Git">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="atrain — Agentic Trajectory Information">
+  <meta name="twitter:description" content="Open-source CLI and Git-native archive for AI coding agent sessions. Archive, redact, and full-text search histories from Claude Code, Codex, PiG, and more.">
+  <meta name="twitter:image" content="https://liyu1981.github.io/atrain/assets/og-image.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "atrain",
+    "alternateName": "Agentic Trajectory Information",
+    "description": "Open-source CLI and Git-native archive for AI coding agent sessions. Archive, redact, and full-text search histories from Claude Code, Codex, PiG, and more.",
+    "applicationCategory": "DeveloperApplication",
+    "applicationSubCategory": "Archive and search tool for AI coding agent session histories",
+    "operatingSystem": "Linux, macOS, Windows",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://liyu1981.github.io/atrain/",
+    "codeRepository": "https://github.com/liyu1981/atrain",
+    "downloadUrl": [
+      "https://github.com/liyu1981/atrain/releases",
+      "https://www.npmjs.com/package/@liyu1981/atrain"
+    ],
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
   <meta name="theme-color" content="#080c14">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -95,6 +126,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="status-dot"></span> Open source · MIT · early development</p>
           <h1>Code is cheap,<br><span class="text-gradient">show me your talk ... with Atrain</span></h1>
+          <p class="sr-only">atrain is an open-source command-line tool that archives and searches AI coding agent session histories. It saves conversations from Claude Code, Codex CLI, Antigravity, DeepSeek Harness, pi, and PiG into immutable, compressed shards stored in Git with Git LFS, and lets you browse and full-text search them with a CLI, terminal UI, or web viewer.</p>
           <p class="hero-lede">
             We developers used to prefer code to talk — but with agents, we talk
             more than we code. The code still gets checked in, yet the
@@ -333,6 +365,7 @@
         <div class="section-head">
           <p class="eyebrow">Demos</p>
           <h2>TUI and Web Viewer</h2>
+          <p class="sr-only">Atrain includes a terminal UI (TUI) and a read-only web viewer for browsing archived AI coding sessions, searching session history, reviewing Git commits, and inspecting usage statistics.</p>
           <p>Work with TUI, explore with Web Viewer.</p>
         </div>
 
@@ -478,6 +511,7 @@
         <div class="section-head">
           <p class="eyebrow">Documentation</p>
           <h2>Find your next step.</h2>
+          <p class="sr-only">Atrain documentation: quick start guide for creating your first archive, a workflow guide for scanning and archiving real sessions from Claude Code, Codex, and other agents, and a complete CLI command reference.</p>
           <p>Get a working archive, connect your session sources, or look up a command and its options.</p>
         </div>
 
@@ -517,6 +551,7 @@
         <div>
           <p class="eyebrow">Ready when you are</p>
           <h2>Give your agent history a proper home.</h2>
+          <p class="sr-only">Install atrain and archive your AI agent chat histories — from Claude Code, Codex, pi, and PiG — into a Git repository you can search from the CLI, terminal, or browser.</p>
           <p>Create a scratch archive in a temporary directory and see the whole pipeline in under a minute.</p>
         </div>
         <div class="cta-actions">
