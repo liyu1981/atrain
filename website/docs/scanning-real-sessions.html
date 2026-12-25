@@ -169,7 +169,8 @@ explicit steps.</p>
 <blockquote>
 <p><strong>Supported by <code>atrain stage</code>:</strong> pi, PiG, opencode, Codex CLI,
 Antigravity, Claude Code, and DeepSeek Harness. opencode sessions are read from its
-SQLite database.</p>
+SQLite database. <strong>Experimental:</strong> Cursor (Grok Build) and GitHub Copilot
+are available behind an explicit <code>experimental = true</code> manifest flag.</p>
 </blockquote>
 <h2 id="scanning-real-sessions--configure-the-source">Configure the source</h2>
 <p><code>atrain init</code> writes a complete <code>atrain.toml</code>. The source section looks like this:</p>
@@ -213,6 +214,73 @@ database on the next stage run.</p>
 atrain<span class="w"> </span>doctor
 </code></pre></div>
 
+<h2 id="scanning-real-sessions--default-source-locations">Default source locations</h2>
+<p><code>~</code> resolves to your home directory: <code>$HOME</code> first, then <code>USERPROFILE</code>
+(the Windows default when <code>HOME</code> is unset). Each source has a well-known
+default root, used whenever the manifest omits <code>root</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Default root</th>
+<th>Windows example (<code>USERPROFILE=C:\Users\alice</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>, else <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>, else <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>(experimental)</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>(experimental)</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p>Two Windows caveats: if <code>HOME</code> is set to a non-standard value (Git Bash and
+some shells set it), <code>~</code> resolves against <code>HOME</code>, not <code>USERPROFILE</code> — point
+<code>root</code> at an explicit path when in doubt. And some tools store data under
+<code>%APPDATA%</code> or <code>%LOCALAPPDATA%</code> instead of the home directory; if a source is
+not found, check the tool's own documentation and set <code>root</code> accordingly. The
+cursor and copilot defaults are unverified — their on-disk layouts are still
+behind the experimental observation gate.</p>
 <h2 id="scanning-real-sessions--other-agent-sources">Other agent sources</h2>
 <p>These additional agent stores are discovered under their default roots (override
 with <code>root</code>):</p>
