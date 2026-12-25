@@ -22,7 +22,7 @@ import {
   type CommitterMetric,
   type ModelMetric,
 } from '~/components/StatsCharts';
-import { Panel } from '~/components/Glass';
+import { GlassCard } from '@/components/liquid-glass';
 import { GlassTabs } from '@/components/liquid-glass';
 import { StatCard } from '~/components/StatCard';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
@@ -99,7 +99,7 @@ export function StatsView() {
         <StatCard label="Active days" value={formatNumber(s.byDay.length)} />
       </div>
 
-      <Panel>
+      <GlassCard className="p-4">
         <h2 className="text-base font-semibold">Tokens</h2>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard label="Input" value={formatCompact(o.inputTokens)} />
@@ -112,7 +112,7 @@ export function StatsView() {
           Totals come from each session's recorded <code className="atrain-mono">tokens_json</code>{' '}
           rollup; sources that don't report usage show no tokens.
         </p>
-      </Panel>
+      </GlassCard>
 
       {/* Tile grid: one column on phones, two on tablets, three on wide screens. */}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -199,7 +199,7 @@ export function StatsView() {
         />
       </div>
 
-      <Panel>
+      <GlassCard className="p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Shards</h2>
           <button
@@ -244,7 +244,7 @@ export function StatsView() {
             </table>
           </div>
         )}
-      </Panel>
+      </GlassCard>
     </div>
   );
 }
@@ -274,7 +274,7 @@ function ChartPanel({
   empty: string;
 }) {
   return (
-    <Panel className="flex min-w-0 flex-col">
+    <GlassCard className="flex min-w-0 flex-col p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{title}</h2>
         {actions}
@@ -308,6 +308,6 @@ function ChartPanel({
           ))}
         </ul>
       ) : null}
-    </Panel>
+    </GlassCard>
   );
 }

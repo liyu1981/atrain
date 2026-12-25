@@ -32,7 +32,7 @@ import {
 } from '~/app/timeline';
 import { harnessColor } from '~/app/linksGraph';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
-import { Panel } from '~/components/Glass';
+import { GlassCard } from '@/components/liquid-glass';
 import { MultiPicker } from '~/components/MultiPicker';
 import '~/styles/timeline.css';
 
@@ -522,7 +522,7 @@ export default function TimelineView() {
   const popupCommits = popup ? (commitIndex.get(popup.sessionId) ?? []) : [];
 
   return (
-    <Panel className="flex min-h-0 flex-1 flex-col gap-3">
+    <GlassCard className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <MultiPicker
           aria-label="Committers"
@@ -847,6 +847,6 @@ export default function TimelineView() {
             document.body,
           )
         : null}
-    </Panel>
+    </GlassCard>
   );
 }

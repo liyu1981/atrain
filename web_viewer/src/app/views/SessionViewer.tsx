@@ -13,7 +13,7 @@ import {
   safeJsonParse,
   shortId,
 } from '~/utils/format';
-import { Glass } from '~/components/Glass';
+import { GlassCard } from '@/components/liquid-glass';
 import { countOccurrences } from '~/components/Highlight';
 import { LoadingPanel, ErrorPanel } from '~/components/States';
 import { SessionListPane } from '~/components/SessionList';
@@ -38,7 +38,7 @@ function SessionViewerEmpty() {
   const overview = useDbQuery('overview', getOverview);
 
   return (
-    <Glass className="atrain-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+    <GlassCard className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
       <h2 className="text-lg font-semibold">Pick a session</h2>
       <p className="atrain-muted max-w-md text-sm">
         Select a session in the left panel to read its messages. Press <span className="atrain-mono">j</span>{' '}
@@ -57,7 +57,7 @@ function SessionViewerEmpty() {
           last activity {formatTimestamp(overview.data.lastStartedAt)}
         </p>
       ) : null}
-    </Glass>
+    </GlassCard>
   );
 }
 
@@ -219,7 +219,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   if (q.error) return <ErrorPanel error={q.error} />;
   if (!q.data) {
     return (
-      <Glass className="atrain-panel min-h-0 flex-1 p-4">
+      <GlassCard className="min-h-0 flex-1 p-4">
         <p>Session not found in this archive.</p>
         <button
           type="button"
@@ -228,7 +228,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
         >
           ← Back to sessions
         </button>
-      </Glass>
+      </GlassCard>
     );
   }
 
@@ -237,9 +237,9 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const findHits = message ? countOccurrences(messageText(message), find) : 0;
 
   return (
-    <Glass
+    <GlassCard
       data-pane="content"
-      className="atrain-panel flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
     >
       {/* Session header + tab strip */}
       <div
@@ -533,6 +533,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       {openMediaId ? (
         <Lightbox mediaId={openMediaId} onClose={() => setOpenMediaId(null)} />
       ) : null}
-    </Glass>
+    </GlassCard>
   );
 }

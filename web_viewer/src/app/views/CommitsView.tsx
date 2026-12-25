@@ -14,7 +14,7 @@ import {
 import { buildGraphLayout } from '~/app/gitGraph';
 import { useDbQuery, useLinksGraph } from '~/app/hooks';
 import { getCommitsByCommitter } from '~/db/queries';
-import { Panel } from '~/components/Glass';
+import { GlassCard } from '@/components/liquid-glass';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 
 // Vertical layout (natural pixels; the container scrolls, nothing is
@@ -312,12 +312,12 @@ export function CommitsView() {
 
   if (graph.commits.length === 0 && graph.messages.length === 0) {
     return (
-      <Panel className="p-4 text-sm">
+      <GlassCard className="p-4 text-sm">
         <p style={{ color: 'var(--atrain-muted)' }}>
           No links map at {archive.host}/{archive.owner}/{archive.repo}@{archive.ref} — run{' '}
           <code>atrain links</code> and commit <code>atrain/links/</code> to populate it.
         </p>
-      </Panel>
+      </GlassCard>
     );
   }
 
