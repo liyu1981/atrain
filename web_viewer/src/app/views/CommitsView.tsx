@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SegmentedControl } from 'glisse';
+import { GlassTabs } from '@/components/liquid-glass';
 import { authorLabel, parseAuthors } from '~/app/authors';
 import { Picker } from '~/components/Picker';
 import { useArchiveContext } from '~/app/context';
@@ -424,7 +424,7 @@ export function CommitsView() {
                     aria-label="Clear commit filter"
                     title="Clear filter"
                     onClick={() => setCommitFilter('')}
-                    className="atrain-glass h-6 w-6 shrink-0 rounded-lg border text-xs leading-none"
+                    className="h-6 w-6 shrink-0 rounded-lg border text-xs leading-none"
                     style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
                   >
                     ×
@@ -561,7 +561,7 @@ export function CommitsView() {
               setSelected(new Set());
               selectionCache.set(selKey, new Set());
             }}
-            className="atrain-glass inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
             aria-label="Clear commits selection"
             title="Clear commits selection"
@@ -584,13 +584,12 @@ export function CommitsView() {
             navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'commits', committer: v }) })
           }
         />
-        <SegmentedControl
+        <GlassTabs
           aria-label="Session color mode"
           value={colorMode}
-          onValueChange={(v) => setColorMode(v as 'harness' | 'model')}
-          className="self-start"
-          style={{ '--lg-tab-width': '84px' } as React.CSSProperties}
-          items={[
+          onValueChange={setColorMode}
+          size="sm"
+          options={[
             { value: 'harness', label: 'Harness' },
             { value: 'model', label: 'Model' },
           ]}
@@ -601,7 +600,7 @@ export function CommitsView() {
             aria-label="Zoom in"
             title="Zoom in"
             onClick={() => zoomBy(1.25)}
-            className="atrain-glass h-7 w-7 rounded-lg border text-sm leading-none"
+            className="h-7 w-7 rounded-lg border text-sm leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             +
@@ -611,7 +610,7 @@ export function CommitsView() {
             aria-label="Zoom out"
             title="Zoom out"
             onClick={() => zoomBy(1 / 1.25)}
-            className="atrain-glass h-7 w-7 rounded-lg border text-sm leading-none"
+            className="h-7 w-7 rounded-lg border text-sm leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             −
@@ -621,7 +620,7 @@ export function CommitsView() {
             aria-label="Fit diagram in area"
             title="Fit diagram in area"
             onClick={fitArea}
-            className="atrain-glass inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>

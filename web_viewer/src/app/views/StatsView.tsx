@@ -23,7 +23,7 @@ import {
   type ModelMetric,
 } from '~/components/StatsCharts';
 import { Panel } from '~/components/Glass';
-import { SegmentedControl } from 'glisse';
+import { GlassTabs } from '@/components/liquid-glass';
 import { StatCard } from '~/components/StatCard';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 
@@ -124,12 +124,12 @@ export function StatsView() {
           idPrefix="stats-committer"
           definition={committers?.definition}
           actions={
-            <SegmentedControl
+            <GlassTabs
               aria-label="Committer metric"
               value={committerMetric}
-              onValueChange={(v) => setCommitterMetric(v as CommitterMetric)}
+              onValueChange={setCommitterMetric}
               size="sm"
-              items={[
+              options={[
                 { value: 'sessions', label: 'Sessions' },
                 { value: 'messages', label: 'Messages' },
               ]}
@@ -163,12 +163,12 @@ export function StatsView() {
           definition={model?.definition}
           legend={model?.rows.map((r) => ({ label: r.label, color: r.swatch }))}
           actions={
-            <SegmentedControl
+            <GlassTabs
               aria-label="Model metric"
               value={modelMetric}
-              onValueChange={(v) => setModelMetric(v as ModelMetric)}
+              onValueChange={setModelMetric}
               size="sm"
-              items={[
+              options={[
                 { value: 'sessions', label: 'Sessions' },
                 { value: 'messages', label: 'Messages' },
                 { value: 'cost', label: 'Cost' },

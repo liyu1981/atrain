@@ -133,7 +133,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-label="Sessions"
-      className="atrain-panel atrain-glass flex min-h-0 flex-col gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+      className="atrain-panel flex min-h-0 flex-col gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
     >
       <div className="atrain-muted flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold tracking-wide uppercase">Sessions</span>

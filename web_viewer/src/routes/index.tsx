@@ -8,6 +8,7 @@ import { DEFAULT_HOST, canonicalRepoParam, isSha, parseRepoInput, resolveSha } f
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
 import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { formatBytes, formatTimestamp } from '~/utils/format';
 
 export const Route = createFileRoute('/')({
@@ -113,13 +114,12 @@ function Home() {
           OPFS, projected into a local SQLite database, and can then be browsed offline.
         </p>
         <form onSubmit={submit} className="mt-4 flex flex-wrap items-center gap-2">
-          <input
+          <GlassInput
             aria-label="GitHub repository"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onValueChange={setInput}
             placeholder="owner/repo, owner/repo@branch or https://github.com/owner/repo"
-            className="atrain-glass min-w-0 flex-1 rounded-full border px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-400/60"
-            style={{ background: 'var(--atrain-card)', borderColor: 'var(--atrain-border)' }}
+            className="w-72 min-w-0 flex-1"
           />
           <label className="atrain-muted flex shrink-0 items-center gap-2 text-sm">
             <input
@@ -130,13 +130,13 @@ function Home() {
             custom branch
           </label>
           {customBranch ? (
-            <input
+            <GlassInput
               aria-label="Branch or tag name"
               value={branchInput}
-              onChange={(e) => setBranchInput(e.target.value)}
+              onValueChange={setBranchInput}
               placeholder="branch or tag name"
-              className="atrain-glass w-44 shrink-0 rounded-full border px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-400/60"
-              style={{ background: 'var(--atrain-card)', borderColor: 'var(--atrain-border)' }}
+              size="sm"
+              className="w-44 shrink-0"
             />
           ) : null}
           <Button type="submit" variant="filled">
@@ -268,7 +268,7 @@ function CachedRepoCard({
 
   return (
     <div
-      className="atrain-glass flex flex-col gap-3 rounded-xl border p-4"
+      className="flex flex-col gap-3 rounded-xl border p-4"
       style={{ borderColor: 'var(--atrain-border)' }}
     >
       <div className="min-w-0">
