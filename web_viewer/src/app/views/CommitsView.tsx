@@ -561,8 +561,8 @@ export function CommitsView() {
           </GlassButton>
         ) : null}
         <GlassSelect
-          label="Committer"
-          className="w-56"
+          label={<span className="sr-only">Committer</span>}
+          className="atrain-select-sm w-56!"
           search="Search committers"
           options={[
             { value: '', label: 'All committers' },

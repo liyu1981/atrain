@@ -350,3 +350,29 @@ mark {
   min-width: 0;
   max-width: 100%;
 }
+
+/* Compact GlassSelect for dense toolbars and sidebars. The kit pins its
+   wrapper at w-64 and its trigger at h-12 with a text-sm label, which
+   overflows the session sidebar's two-column grid and towers over the
+   app's 32 px control rows. These rules are unlayered (app.css is outside
+   the utilities layer), so they win over the kit's classes without editing
+   the kit; a caller that wants a fixed width adds `w-<n>!`. */
+.atrain-select-sm {
+  width: 100%;
+  min-width: 0;
+  gap: 0;
+}
+/* A visible label gets its breathing room here, on the labeled variant;
+   an sr-only label (the commits toolbar) must add no height at all, or the
+   trigger no longer aligns with the other controls in the row. */
+.atrain-select-labeled > div:first-child {
+  margin-bottom: 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+.atrain-select-sm > [data-glass-host] {
+  height: 2rem;
+  font-size: 0.75rem;
+  padding-right: 0.625rem;
+  padding-left: 0.75rem;
+}

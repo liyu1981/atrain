@@ -145,7 +145,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       <div className="grid grid-cols-2 gap-2">
         <GlassSelect
           label="Source"
-          className="min-w-0"
+          className="atrain-select-sm atrain-select-labeled"
           options={[
             { value: '', label: 'All sources' },
             ...dedupe(opts?.source_kinds ?? []).map((v) => ({ value: v, label: v })),
@@ -155,7 +155,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
         />
         <GlassSelect
           label="Project"
-          className="min-w-0"
+          className="atrain-select-sm atrain-select-labeled"
           options={[
             { value: '', label: 'All projects' },
             ...dedupe(opts?.projects ?? []).map((v) => ({ value: v, label: v })),
@@ -165,7 +165,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
         />
         <GlassSelect
           label="Provider"
-          className="min-w-0"
+          className="atrain-select-sm atrain-select-labeled"
           options={[
             { value: '', label: 'All providers' },
             ...dedupe(opts?.providers ?? []).map((v) => ({ value: v, label: v })),
@@ -175,7 +175,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
         />
         <GlassSelect
           label="Committer"
-          className="min-w-0"
+          className="atrain-select-sm atrain-select-labeled"
           search="Search committers"
           options={[
             { value: '', label: 'All committers' },
