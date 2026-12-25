@@ -361,7 +361,14 @@ fn head_commit(repo: &Repo) -> Result<String> {
 /// Repo-relative path for a repo-absolute path.
 fn repo_path(repo: &Repo, path: &std::path::Path) -> Result<String> {
     path.strip_prefix(&repo.root)
-        .map(|p| p.display().to_string())
+        .map(|p| {
+            // `/` separators on every platform (git accepts them on
+            // Windows too), so the staged list is platform-stable.
+            p.components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
         .map_err(|_| {
             Error::Config(format!(
                 "path {} is not under repo root {}",

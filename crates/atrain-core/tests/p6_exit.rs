@@ -773,9 +773,25 @@ fn pre_commit_hook_blocks_failing_check() {
     let atrain = std::env::var("CARGO_BIN_EXE_atrain")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|_| {
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/atrain")
+            let mut p =
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/atrain");
+            if cfg!(windows) {
+                p.set_extension("exe");
+            }
+            p
         });
     assert!(atrain.is_file(), "atrain binary not found at {:?}", atrain);
+
+    // PATH with the atrain binary's directory prepended (platform-correct
+    // separator: `;` on Windows, `:` elsewhere) so the hook's `atrain`
+    // lookup finds it.
+    let path_with_bin = |bin: &std::path::Path| {
+        let mut paths = vec![bin.to_path_buf()];
+        if let Ok(p) = std::env::var("PATH") {
+            paths.extend(std::env::split_paths(&p));
+        }
+        std::env::join_paths(paths).unwrap()
+    };
 
     let dir = tempfile::tempdir().unwrap();
     Command::new("git")
@@ -865,14 +881,7 @@ enabled = false
         .arg("commit")
         .arg("-m")
         .arg("ok")
-        .env(
-            "PATH",
-            format!(
-                "{}:{}",
-                atrain.parent().unwrap().display(),
-                std::env::var("PATH").unwrap_or_default()
-            ),
-        )
+        .env("PATH", path_with_bin(atrain.parent().unwrap()))
         .output()
         .unwrap();
     assert!(
@@ -902,14 +911,7 @@ enabled = false
         .arg("commit")
         .arg("-m")
         .arg("blocked")
-        .env(
-            "PATH",
-            format!(
-                "{}:{}",
-                atrain.parent().unwrap().display(),
-                std::env::var("PATH").unwrap_or_default()
-            ),
-        )
+        .env("PATH", path_with_bin(atrain.parent().unwrap()))
         .output()
         .unwrap();
     assert!(
