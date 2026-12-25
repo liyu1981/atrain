@@ -37,6 +37,13 @@ pub enum SourceKind {
     /// DeepSeek Harness (dsh): `$DSH_HOME`/`~/.dsh` sessions under
     /// `<root>/sessions/<projectKey>/<encodedId>/session[.vN].jsonl[.zstd]`
     DeepSeek,
+    /// Cursor (IDE + Grok Build): `~/.cursor/projects/<path-slug>/…/*.jsonl`.
+    /// **Experimental**: format is from research, not observed; only read
+    /// when the manifest sets `experimental = true` (doc/cursor-copilot-plan.md).
+    Cursor,
+    /// GitHub Copilot CLI: `~/.copilot` session JSONL. **Experimental**: same
+    /// opt-in gate as Cursor.
+    Copilot,
 }
 
 impl SourceKind {
@@ -49,6 +56,8 @@ impl SourceKind {
             SourceKind::Antigravity => "antigravity",
             SourceKind::Claude => "claude-code",
             SourceKind::DeepSeek => "deepseek-harness",
+            SourceKind::Cursor => "cursor",
+            SourceKind::Copilot => "copilot",
         }
     }
 
@@ -61,6 +70,8 @@ impl SourceKind {
             "antigravity" => Some(SourceKind::Antigravity),
             "claude-code" => Some(SourceKind::Claude),
             "deepseek-harness" => Some(SourceKind::DeepSeek),
+            "cursor" => Some(SourceKind::Cursor),
+            "copilot" => Some(SourceKind::Copilot),
             _ => None,
         }
     }
@@ -141,6 +152,8 @@ impl PiAdapter {
             SourceKind::Antigravity => ".gemini/antigravity-cli/brain",
             SourceKind::Claude => ".claude/projects",
             SourceKind::DeepSeek => ".dsh/sessions",
+            SourceKind::Cursor => ".cursor/projects",
+            SourceKind::Copilot => ".copilot",
         };
         if kind == SourceKind::DeepSeek {
             // dsh honours $DSH_HOME over ~/.dsh (packages/util/home-paths).
@@ -204,7 +217,26 @@ impl PiAdapter {
             };
             let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
             out.push(Box::new(
-                ClaudeAdapter::new(root).with_extra_roots(extra_roots),
+                ClaudeAdapter::new(SourceKind::Claude, root).with_extra_roots(extra_roots),
+            ));
+        }
+        // Cursor and Copilot are experimental (unobserved formats): the
+        // manifest must explicitly set `experimental = true` before their
+        // adapters are built (doc/cursor-copilot-plan.md).
+        for (kind, toggle) in [
+            (SourceKind::Cursor, set.cursor.as_ref()),
+            (SourceKind::Copilot, set.copilot.as_ref()),
+        ] {
+            let Some(toggle) = toggle.filter(|t| t.enabled && t.experimental) else {
+                continue;
+            };
+            let root = match &toggle.root {
+                Some(r) => expand_tilde(r),
+                None => Self::default_root(kind),
+            };
+            let extra_roots = toggle.extra_roots.iter().map(|r| expand_tilde(r)).collect();
+            out.push(Box::new(
+                ClaudeAdapter::new(kind, root).with_extra_roots(extra_roots),
             ));
         }
         if let Some(toggle) = set.antigravity.as_ref().filter(|t| t.enabled) {
@@ -420,16 +452,20 @@ impl SourceAdapter for AntigravityAdapter {
 }
 
 /// Adapter for Claude Code sessions: one JSONL per session under the
-/// projects root (`<path-slug>/<session-uuid>.jsonl`).
+/// projects root (`<path-slug>/<session-uuid>.jsonl`). Also reused for the
+/// experimental Cursor and Copilot sources, whose transcripts use the same
+/// Claude-compatible JSONL shape (`kind` selects the recorded source).
 #[derive(Debug, Clone)]
 pub struct ClaudeAdapter {
+    kind: SourceKind,
     root: PathBuf,
     extra_roots: Vec<PathBuf>,
 }
 
 impl ClaudeAdapter {
-    pub fn new(root: PathBuf) -> Self {
+    pub fn new(kind: SourceKind, root: PathBuf) -> Self {
         Self {
+            kind,
             root,
             extra_roots: Vec::new(),
         }
@@ -454,7 +490,7 @@ impl ClaudeAdapter {
 
 impl SourceAdapter for ClaudeAdapter {
     fn kind(&self) -> SourceKind {
-        SourceKind::Claude
+        self.kind
     }
 
     fn root(&self) -> &std::path::Path {
@@ -505,7 +541,7 @@ impl SourceAdapter for ClaudeAdapter {
                     std::collections::btree_map::Entry::Vacant(e) => {
                         e.insert(DiscoveredSession {
                             path: entry.path().to_path_buf(),
-                            source_kind: SourceKind::Claude,
+                            source_kind: self.kind,
                             size,
                             mtime_ns,
                             inode,
@@ -519,7 +555,7 @@ impl SourceAdapter for ClaudeAdapter {
     }
 
     fn read_session(&self, d: &DiscoveredSession) -> Result<(SessionFragment, MediaBlobs)> {
-        let parser = crate::claude::ClaudeParser::new(self.source_id());
+        let parser = crate::claude::ClaudeParser::new(self.source_id()).with_kind(self.kind);
         let parsed = parser.parse_file(&d.path)?;
         Ok((parsed.fragment, parsed.media))
     }
@@ -888,6 +924,8 @@ mod tests {
             SourceKind::Antigravity,
             SourceKind::Claude,
             SourceKind::DeepSeek,
+            SourceKind::Cursor,
+            SourceKind::Copilot,
         ] {
             assert_eq!(SourceKind::parse(k.as_str()), Some(k));
         }
@@ -1095,6 +1133,26 @@ mod tests {
         assert_eq!(adapters[0].kind(), SourceKind::Pi);
         // Discovery against the custom (nonexistent) root is empty, proving
         // the manifest root was used rather than the default.
+        assert!(adapters[0].discover().unwrap().is_empty());
+    }
+
+    #[test]
+    fn experimental_sources_require_the_explicit_flag() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("atrain")).unwrap();
+        std::fs::write(
+            root.join("atrain").join("atrain.toml"),
+            "manifest_version = 1\n\
+             [sources.a1b2c3d4.cursor]\nenabled = true\nroot = \"/x/cursor\"\n\
+             [sources.a1b2c3d4.copilot]\nenabled = true\nexperimental = true\nroot = \"/x/copilot\"\n",
+        )
+        .unwrap();
+        let repo = crate::config::Repo::open(root).unwrap();
+        let adapters = PiAdapter::from_manifest_for_author(&repo, "a1b2c3d4").unwrap();
+        // cursor lacks `experimental = true`: skipped. copilot has it: built.
+        assert_eq!(adapters.len(), 1);
+        assert_eq!(adapters[0].kind(), SourceKind::Copilot);
         assert!(adapters[0].discover().unwrap().is_empty());
     }
 

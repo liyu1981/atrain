@@ -297,6 +297,13 @@ pub struct SourceSet {
     pub claude: Option<SourceToggle>,
     #[serde(default)]
     pub deepseek: Option<SourceToggle>,
+    /// Experimental: Cursor IDE / Grok Build transcripts. Opt-in via
+    /// `experimental = true` (doc/cursor-copilot-plan.md).
+    #[serde(default)]
+    pub cursor: Option<ExperimentalSourceToggle>,
+    /// Experimental: GitHub Copilot CLI sessions. Same opt-in gate.
+    #[serde(default)]
+    pub copilot: Option<ExperimentalSourceToggle>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -328,6 +335,25 @@ impl Default for SourceToggle {
 
 fn default_true() -> bool {
     true
+}
+
+/// Toggle for experimental sources whose on-disk format atrain has not
+/// observed on a real install. Unlike [`SourceToggle`], these adapters stay
+/// disabled until `experimental = true` is set explicitly in the manifest.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExperimentalSourceToggle {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Required opt-in: without this the adapter is never built.
+    #[serde(default)]
+    pub experimental: bool,
+    #[serde(default)]
+    pub root: Option<String>,
+    /// Additional session-store roots adopted regardless of cwd (legacy
+    /// stores), same semantics as [`SourceToggle::extra_roots`].
+    #[serde(default)]
+    pub extra_roots: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -18,6 +18,11 @@
 //! Unknown line types are skipped with a warning. Redaction is applied
 //! downstream in the ingest pipeline, not here. No credential files are
 //! read.
+//!
+//! The parser is also reused by the experimental Cursor and Copilot sources
+//! (their transcripts are Claude-compatible JSONL): [`ClaudeParser::with_kind`]
+//! selects the source recorded on the session; the parsing itself is
+//! deliberately lenient so unobserved format drift degrades to warnings.
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -45,11 +50,22 @@ pub struct ClaudeParsed {
 #[derive(Debug, Clone)]
 pub struct ClaudeParser {
     source_id: Uuid,
+    kind: crate::adapter::SourceKind,
 }
 
 impl ClaudeParser {
     pub fn new(source_id: Uuid) -> Self {
-        Self { source_id }
+        Self {
+            source_id,
+            kind: crate::adapter::SourceKind::Claude,
+        }
+    }
+
+    /// Record sessions under a different source (Cursor, Copilot) while
+    /// keeping the same lenient Claude-compatible parsing.
+    pub fn with_kind(mut self, kind: crate::adapter::SourceKind) -> Self {
+        self.kind = kind;
+        self
     }
 
     /// Parse a whole session file. A trailing line without a newline is
@@ -301,7 +317,7 @@ impl ClaudeParser {
             v: RECORD_VERSION,
             id: session_uuid.to_string(),
             source_id: self.source_id.to_string(),
-            source_kind: crate::adapter::SourceKind::Claude.as_str().into(),
+            source_kind: self.kind.as_str().into(),
             project_id: None,
             external_id: Some(external_id),
             parent_session_id: None,
@@ -472,5 +488,44 @@ mod tests {
                 .iter()
                 .any(|w| w.contains("queue-operation"))
         );
+    }
+
+    #[test]
+    fn experimental_sources_reuse_the_lenient_parser() {
+        // Cursor and Copilot fixtures are Claude-compatible JSONL (synthetic,
+        // built from documented formats; see fixtures/README.md). Parsing
+        // must succeed and record the experimental source kind.
+        for (rel, kind, external) in [
+            (
+                "../../fixtures/cursor/projects/-home-dev-proj/33333333-3333-4333-8333-444444444444.jsonl",
+                crate::adapter::SourceKind::Cursor,
+                "33333333-3333-4333-8333-444444444444",
+            ),
+            (
+                "../../fixtures/copilot/sessions/44444444-4444-4433-8444-555555555555.jsonl",
+                crate::adapter::SourceKind::Copilot,
+                "44444444-4444-4433-8444-555555555555",
+            ),
+        ] {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(rel);
+            let parsed = ClaudeParser::new(ids::source_id(kind.as_str(), "/fixtures"))
+                .with_kind(kind)
+                .parse_file(&path)
+                .unwrap();
+            let Record::Session(s) = &parsed.fragment.records[0] else {
+                panic!("first record is the session");
+            };
+            assert_eq!(s.source_kind, kind.as_str());
+            assert_eq!(s.external_id.as_deref(), Some(external));
+            assert_eq!(s.cwd.as_deref(), Some("/home/dev/proj"));
+            assert!(
+                parsed
+                    .fragment
+                    .records
+                    .iter()
+                    .any(|r| matches!(r, Record::Part(p) if p.kind == PartKind::ToolCall)),
+                "tool calls map for {kind:?}"
+            );
+        }
     }
 }

@@ -607,7 +607,7 @@ fn text_has_section(text: &str, header: &str) -> bool {
 
 /// Well-known adapter store locations scanned by `setup update-sources`
 /// (directory, except where the flag says false).
-const ADAPTER_STORES: [(&str, &str, bool); 7] = [
+const ADAPTER_STORES: [(&str, &str, bool); 9] = [
     ("pi", "~/.pi/agent/sessions", true),
     ("pig", "~/.pig/agent/sessions", true),
     ("codex", "~/.codex/sessions", true),
@@ -615,6 +615,10 @@ const ADAPTER_STORES: [(&str, &str, bool); 7] = [
     ("claude", "~/.claude/projects", true),
     ("deepseek", "~/.dsh/sessions", true),
     ("opencode", "~/.local/share/opencode/opencode.db", false),
+    // Experimental sources: registered here, but atrain only reads them
+    // once the manifest sets `experimental = true`.
+    ("cursor", "~/.cursor/projects", true),
+    ("copilot", "~/.copilot", true),
 ];
 
 fn expand_tilde_simple(path: &str) -> String {
@@ -641,6 +645,8 @@ fn source_kind_registered(set: Option<&config::SourceSet>, key: &str) -> bool {
         "antigravity" => set.antigravity.is_some(),
         "claude" => set.claude.is_some(),
         "deepseek" => set.deepseek.is_some(),
+        "cursor" => set.cursor.is_some(),
+        "copilot" => set.copilot.is_some(),
         _ => false,
     }
 }
@@ -756,6 +762,12 @@ pub fn update_sources(
             "deepseek" => set
                 .and_then(|s| s.deepseek.as_ref())
                 .and_then(|t| t.root.clone()),
+            "cursor" => set
+                .and_then(|s| s.cursor.as_ref())
+                .and_then(|t| t.root.clone()),
+            "copilot" => set
+                .and_then(|s| s.copilot.as_ref())
+                .and_then(|t| t.root.clone()),
             _ => set
                 .and_then(|s| s.opencode.as_ref())
                 .and_then(|o| o.db.clone()),
@@ -778,7 +790,16 @@ pub fn update_sources(
             } else {
                 ("root", toml_string(&target))
             };
-            text.push_str(&format!("\n{header}\nenabled = true\n{field} = {value}\n"));
+            // Experimental sources register with the opt-in flag off: the
+            // user flips `experimental = true` to start reading them.
+            let experimental_line = if key == "cursor" || key == "copilot" {
+                "experimental = false\n"
+            } else {
+                ""
+            };
+            text.push_str(&format!(
+                "\n{header}\nenabled = true\n{experimental_line}{field} = {value}\n"
+            ));
             added.push(format!("sources.{key}"));
         }
     }
@@ -805,6 +826,17 @@ pub fn update_sources(
         }
         for r in &removed {
             println!("  removed {r}");
+        }
+        let experimental: Vec<&str> = added
+            .iter()
+            .filter(|a| *a == "sources.cursor" || *a == "sources.copilot")
+            .map(|a| a.as_str())
+            .collect();
+        if !experimental.is_empty() {
+            println!(
+                "  note: {} are experimental — set `experimental = true` in the manifest to read them",
+                experimental.join(", ")
+            );
         }
         let kept: Vec<&str> = missing
             .iter()

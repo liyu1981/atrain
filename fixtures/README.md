@@ -29,6 +29,12 @@ obviously not real. **Never commit real session data or real credentials.**
   All three also contain `account`/`credential` tables with fake
   `DO_NOT_INGEST` rows: adapters use a field/table **allowlist** and must
   never read them.
+- **Cursor / Copilot (experimental)** (`cursor/`, `copilot/`): synthetic
+  Claude-compatible JSONL built from *documented* formats — neither tool's
+  store has been observed on a real install yet (the observation gate in
+  `doc/cursor-copilot-plan.md` is still open). Field names mirror the
+  Claude Code layout; treat any mismatch as parser leniency debt, not as
+  evidence the real format matches.
 - **Oversized payloads**: NOT committed. `tools/gen_oversized_payload.py`
   generates deterministic diff-shaped text (mimicking opencode's ~79 MB
   `summary.diffs` rows) at test time, so normal CI stays small.
