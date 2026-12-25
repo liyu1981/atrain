@@ -1,8 +1,9 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { authorLabel, parseAuthors } from '~/app/authors';
-import { Picker } from '~/components/Picker';
 import { useArchiveContext } from '~/app/context';
 import {
   harnessColor,
@@ -409,27 +410,15 @@ export function CommitsView() {
                   paddingLeft: gutterW + 6,
                 }}
               >
-                <input
-                  type="search"
+                <GlassInput
+                  size="sm"
+                  className="min-w-0 flex-1"
                   value={commitFilter}
-                  onChange={(e) => setCommitFilter(e.target.value)}
+                  onValueChange={(v: string) => setCommitFilter(v)}
                   placeholder="Filter commits (hash or title)"
                   aria-label="Filter commits"
-                  className="w-full min-w-0 rounded-lg border px-2 py-1 text-xs"
-                  style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-bg)' }}
+                  clearLabel="Clear filter"
                 />
-                {commitFilter ? (
-                  <button
-                    type="button"
-                    aria-label="Clear commit filter"
-                    title="Clear filter"
-                    onClick={() => setCommitFilter('')}
-                    className="h-6 w-6 shrink-0 rounded-lg border text-xs leading-none"
-                    style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
-                  >
-                    ×
-                  </button>
-                ) : null}
               </div>
               <div className="relative">
               {filter === '' ? (
@@ -554,15 +543,14 @@ export function CommitsView() {
           style={{ borderColor: 'var(--atrain-border)', color: 'var(--atrain-muted)' }}
         >
         {selected.size > 0 ? (
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            material="clear"
             onClick={() => {
               pickedRef.current = true;
               setSelected(new Set());
               selectionCache.set(selKey, new Set());
             }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
             aria-label="Clear commits selection"
             title="Clear commits selection"
           >
@@ -570,18 +558,19 @@ export function CommitsView() {
               <circle cx="8" cy="8" r="6" />
               <path d="M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2" />
             </svg>
-          </button>
+          </GlassButton>
         ) : null}
-        <Picker
-          aria-label="Filter committer"
+        <GlassSelect
+          label="Committer"
           className="w-56"
-          items={[
+          search="Search committers"
+          options={[
             { value: '', label: 'All committers' },
             ...committerAuthors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
           ]}
           value={committer}
           onValueChange={(v) =>
-            navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'commits', committer: v }) })
+            navigate({ to: '/r', search: (prev) => ({ ...prev, tab: 'commits', committer: v ?? '' }) })
           }
         />
         <GlassTabs
@@ -595,38 +584,35 @@ export function CommitsView() {
           ]}
         />
         <span className="ml-auto flex items-center gap-1">
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            material="clear"
             aria-label="Zoom in"
             title="Zoom in"
             onClick={() => zoomBy(1.25)}
-            className="h-7 w-7 rounded-lg border text-sm leading-none"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             +
-          </button>
-          <button
-            type="button"
+          </GlassButton>
+          <GlassButton
+            size="sm"
+            material="clear"
             aria-label="Zoom out"
             title="Zoom out"
             onClick={() => zoomBy(1 / 1.25)}
-            className="h-7 w-7 rounded-lg border text-sm leading-none"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             −
-          </button>
-          <button
-            type="button"
+          </GlassButton>
+          <GlassButton
+            size="sm"
+            material="clear"
             aria-label="Fit diagram in area"
             title="Fit diagram in area"
             onClick={fitArea}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
               <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
             </svg>
-          </button>
+          </GlassButton>
           <span>drag or scroll to move · click a node to pin its card</span>
         </span>
         </div>
@@ -835,16 +821,16 @@ export function CommitsView() {
                 </>
               ) : null}
               {pinned ? (
-                <button
-                  type="button"
+                <GlassButton
+                  size="sm"
+                  material="clear"
                   aria-label="Close card"
                   title="Close"
+                  className="absolute! top-0.5! right-1! px-1!"
                   onClick={() => setPinned(null)}
-                  className="absolute top-0.5 right-1 rounded px-1 text-sm leading-none"
-                  style={{ color: 'var(--atrain-muted)' }}
                 >
                   ×
-                </button>
+                </GlassButton>
               ) : null}
               {active.kind === 'session' && 'count' in (hoverNode as object) ? (
                 <>
@@ -862,9 +848,10 @@ export function CommitsView() {
                 </>
               ) : null}
               {active.kind === 'message' && (hoverNode as { session: string | null }).session ? (
-                <button
-                  type="button"
-                  className="mt-1 underline"
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  className="mt-1 self-start"
                   onClick={() =>
                     openInSessions(
                       (hoverNode as { session: string }).session,
@@ -873,16 +860,17 @@ export function CommitsView() {
                   }
                 >
                   open in session ↗
-                </button>
+                </GlassButton>
               ) : null}
               {active.kind === 'session' ? (
-                <button
-                  type="button"
-                  className="mt-1 underline"
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  className="mt-1 self-start"
                   onClick={() => openInSessions((hoverNode as { id: string }).id)}
                 >
                   open in session ↗
-                </button>
+                </GlassButton>
               ) : null}
             </div>
           ) : null}
