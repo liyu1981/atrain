@@ -103,7 +103,38 @@ installed via the shadcn registry), following the kit's own rules for agents.
     force-disable WebGL2 to confirm the plain-CSS fallbacks; check the
     bundle-size delta (ui-sdk in, glisse out).
 
-## 3. Risks and open questions
+## 3. Audit results & mapping (phase 1, filled in during migration)
+
+Inventory of every `glisse` / glass-CSS usage and its destination:
+
+| Current usage                                     | Where                                             | Destination                                                              |
+| ------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| `Panel` (Glass.tsx → glisse `Glass`)              | Stats, Timeline, Commits, Search views; `index`, `r` routes | Plain `.atrain-panel` div (layout rule: no glass on containers) — done in the seam |
+| `Glass` (glisse)                                  | SessionViewer ×3, StatCard, SessionList           | Plain element (all uses are layout boxes) — done in the seam             |
+| `Button variant="filled"` (3)                     | Search, index                                     | `GlassButton material="tinted"` + ribbon background — done in the seam   |
+| `Button variant="glass"` (9)                      | Search, SessionList, index, `r`                   | `GlassButton material="clear"` — done in the seam                        |
+| `Button destructive loading` (evict)              | index                                             | `GlassButton tinted` red, `disabled` while loading — done in the seam    |
+| `Progress`, `Spinner`                             | `r`, index                                        | Plain CSS replacements (no liquidglass equivalent) — done in the seam    |
+| `SegmentedControl` (glisse)                       | Stats, Timeline, Commits, `r`                     | `GlassTabs` (phase 3)                                                    |
+| `SearchField` (glisse)                            | Search                                            | `GlassInput` (phase 3; `GlassSearch` optional)                          |
+| `Dialog` (glisse)                                 | `r`                                               | `GlassDialog` (phase 3)                                                  |
+| Raw `.atrain-glass` on `<input>`s                 | index (repo URL + ref fields)                     | `GlassInput` (phase 3)                                                   |
+| Raw `.atrain-glass` on 28 px mini-buttons         | Timeline, Commits (zoom/step controls)            | Keep plain or `GlassButton size="sm"` (32 px) — decide per view in phase 3 |
+| Raw `.atrain-glass` on popovers/dialogs           | Timeline (popover, modal), `r` (card)             | Plain panels; `GlassDialog`/`GlassPopover` where they are real dialogs    |
+| `.lg-*` overrides in app.css (glisse internals)   | app.css                                           | Delete with glisse (phase 4)                                             |
+
+Notes:
+
+- The seam (`src/components/Glass.tsx`) keeps its export API (`Panel`,
+  `Button`, `Glass`, `Progress`, `Spinner`), so views migrate incrementally.
+- Row heights: the viewer's 28 px (`h-7`) mini-button rows do not match any
+  kit size (32/40/48); phase 3 either keeps them plain or moves the row to
+  `size="sm"` (32 px).
+- `controls/` (RangeSlider/Switch/Checkbox + `three`) shipped with the
+  registry but is unused and unbundled; adopting any of them is a phase-3
+  decision.
+
+## 4. Risks and open questions
 
 - **Bundle size** on the static Pages viewer — mitigated by deferring
   `three` and icon packs; re-check after each phase.
