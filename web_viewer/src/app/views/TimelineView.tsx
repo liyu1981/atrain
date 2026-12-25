@@ -13,7 +13,15 @@ import { createPortal } from 'react-dom';
 import milestones from 'd3-milestones';
 import 'd3-milestones/build/d3-milestones.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import {
+  GlassMenu,
+  GlassMenuCheckboxItem,
+  GlassMenuContent,
+  GlassMenuTrigger,
+} from '@/components/liquid-glass/glass-menu';
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { useArchiveContext } from '~/app/context';
 import { useDbQuery, useLinksGraph } from '~/app/hooks';
 import { getTimelineSessions } from '~/db/queries';
@@ -32,8 +40,6 @@ import {
 } from '~/app/timeline';
 import { harnessColor } from '~/app/linksGraph';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
-import { GlassCard } from '@/components/liquid-glass';
-import { MultiPicker } from '~/components/MultiPicker';
 import '~/styles/timeline.css';
 
 const AGGREGATIONS = ['minute', 'hour', 'day', 'week', 'month'] as const;
@@ -152,6 +158,14 @@ export default function TimelineView() {
   // null = untouched (follows the top-5 default); a Set once the user picks.
   const [selectedOverride, setSelectedOverride] = useState<Set<string> | null>(null);
   const selected = selectedOverride ?? defaultSelected;
+
+  // Toggle one committer lane from the GlassMenu's checkbox rows.
+  const toggleCommitter = (hash: string, on: boolean) => {
+    const next = new Set(selected);
+    if (on) next.add(hash);
+    else next.delete(hash);
+    setSelectedOverride(next);
+  };
 
   const lanes = useMemo(
     () => built.lanes.filter((l) => selected.has(l.committer)),
@@ -524,15 +538,36 @@ export default function TimelineView() {
   return (
     <GlassCard surface="clear" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <MultiPicker
-          aria-label="Committers"
-          className="h-8 self-start"
-          items={committerOptions}
-          values={selected}
-          onValuesChange={setSelectedOverride}
-          placeholder="No committers"
-          noun="committer"
-        />
+        <GlassMenu>
+          <GlassMenuTrigger
+            aria-label="Committers"
+            className="h-8! max-w-64! px-3! text-xs!"
+          >
+            <span className="truncate">
+              {selected.size === 0
+                ? 'No committers'
+                : `${selected.size} committer${selected.size === 1 ? '' : 's'} selected`}
+            </span>
+          </GlassMenuTrigger>
+          <GlassMenuContent>
+            {committerOptions.map((o) => (
+              <GlassMenuCheckboxItem
+                key={o.value}
+                value={o.value}
+                checked={selected.has(o.value)}
+                onCheckedChange={(next) => toggleCommitter(o.value, next === true)}
+              >
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ background: o.color }}
+                />
+                <span className="min-w-0 truncate">{o.label}</span>
+                <span className="atrain-muted ml-2 shrink-0 text-xs">{o.count}</span>
+              </GlassMenuCheckboxItem>
+            ))}
+          </GlassMenuContent>
+        </GlassMenu>
         <GlassTabs
           aria-label="Timeline aggregation"
           value={agg}
@@ -540,34 +575,29 @@ export default function TimelineView() {
           size="sm"
           options={AGGREGATIONS.map((a) => ({ value: a, label: a }))}
         />
-        <label className="atrain-muted flex items-center gap-1.5 self-start text-xs">
-          last
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={range}
-            aria-label={`Time range in ${RANGE_UNITS[agg]}`}
-            onChange={(e) => {
-              const n = Math.floor(Number(e.target.value));
-              setRange(Number.isFinite(n) && n >= 1 ? n : 1);
-            }}
-            className="h-7 w-16 rounded-lg border px-1.5 text-xs"
-            style={{
-              borderColor: 'var(--atrain-border)',
-              background: 'var(--atrain-card)',
-            }}
-          />
-          {RANGE_UNITS[agg]}
-        </label>
-        <label className="atrain-muted flex items-center gap-1.5 text-xs">
-          <input
-            type="checkbox"
-            checked={showUnregistered}
-            onChange={(e) => setShowUnregistered(e.target.checked)}
-          />
-          show unregistered
-        </label>
+        <GlassInput
+          size="sm"
+          type="number"
+          min={1}
+          step={1}
+          start={<span className="atrain-muted text-xs">last</span>}
+          end={<span className="atrain-muted text-xs">{RANGE_UNITS[agg]}</span>}
+          value={String(range)}
+          onValueChange={(v: string) => {
+            const n = Math.floor(Number(v));
+            setRange(Number.isFinite(n) && n >= 1 ? n : 1);
+          }}
+          aria-label={`Time range in ${RANGE_UNITS[agg]}`}
+          clearable={false}
+          className="w-44!"
+          inputClassName="text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+        <Checkbox
+          checked={showUnregistered}
+          onChange={setShowUnregistered}
+          label="show unregistered"
+          size="sm"
+        />
         <span className="atrain-muted text-xs">
           {built.sessionCount} session{built.sessionCount === 1 ? '' : 's'} ·{' '}
           {built.lanes.length} committer{built.lanes.length === 1 ? '' : 's'}
@@ -576,38 +606,35 @@ export default function TimelineView() {
             : ''}
         </span>
         <span className="ml-auto flex items-center gap-1">
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            material="clear"
             aria-label="Zoom in"
             title="Zoom in"
             onClick={() => zoomBy(ZOOM_STEP)}
-            className="h-7 w-7 rounded-lg border text-sm leading-none"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             +
-          </button>
-          <button
-            type="button"
+          </GlassButton>
+          <GlassButton
+            size="sm"
+            material="clear"
             aria-label="Zoom out"
             title="Zoom out"
             onClick={() => zoomBy(1 / ZOOM_STEP)}
-            className="h-7 w-7 rounded-lg border text-sm leading-none"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             −
-          </button>
-          <button
-            type="button"
+          </GlassButton>
+          <GlassButton
+            size="sm"
+            material="clear"
             aria-label="Fit diagram in area"
             title="Fit diagram in area"
             onClick={fitArea}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
-            style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
               <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
             </svg>
-          </button>
+          </GlassButton>
           <span className="atrain-muted ml-1 text-xs">drag or scroll to move</span>
         </span>
       </div>
@@ -708,15 +735,18 @@ export default function TimelineView() {
                       {list.length} session{list.length === 1 ? '' : 's'} ·{' '}
                       {sessionDialog.bucket}
                     </p>
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="sm"
+                      material="clear"
                       aria-label="Close"
                       title="Close"
                       onClick={() => setSessionDialog(null)}
-                      className="atrain-muted rounded px-1 text-sm leading-none hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+                      className="w-8! px-0!"
                     >
-                      ×
-                    </button>
+                      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                        <path d="M4 4l8 8M12 4l-8 8" />
+                      </svg>
+                    </GlassButton>
                   </div>
                   {/* One card-style cell per session — same shape as the
                       timeline node labels (source pill + title, commit

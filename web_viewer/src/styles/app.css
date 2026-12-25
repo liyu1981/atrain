@@ -334,23 +334,6 @@ mark {
   background: transparent;
 }
 
-/* Picker triggers stay readable: an opaque fill (no frost) and an opaque
-   dropdown instead of a translucent glass field. */
-.atrain-picker-trigger {
-  background-color: var(--atrain-surface);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  /* The control never grows past its box: the selected label ellipsizes
-     inside it instead of rendering outside. */
-  min-width: 0;
-  max-width: 100%;
-}
-
-.atrain-picker-trigger > span {
-  min-width: 0;
-  max-width: 100%;
-}
-
 /* Compact GlassSelect for dense toolbars and sidebars. The kit pins its
    wrapper at w-64 and its trigger at h-12 with a text-sm label, which
    overflows the session sidebar's two-column grid and towers over the
