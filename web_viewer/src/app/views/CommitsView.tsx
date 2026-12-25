@@ -313,7 +313,7 @@ export function CommitsView() {
 
   if (graph.commits.length === 0 && graph.messages.length === 0) {
     return (
-      <GlassCard className="p-4 text-sm">
+      <GlassCard surface="clear" className="p-4 text-sm">
         <p style={{ color: 'var(--atrain-muted)' }}>
           No links map at {archive.host}/{archive.owner}/{archive.repo}@{archive.ref} — run{' '}
           <code>atrain links</code> and commit <code>atrain/links/</code> to populate it.

@@ -522,7 +522,7 @@ export default function TimelineView() {
   const popupCommits = popup ? (commitIndex.get(popup.sessionId) ?? []) : [];
 
   return (
-    <GlassCard className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+    <GlassCard surface="clear" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <MultiPicker
           aria-label="Committers"

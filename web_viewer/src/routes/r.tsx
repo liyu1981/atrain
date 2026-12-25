@@ -30,7 +30,7 @@ import {
 import { RepoStore } from '~/storage/repoStore';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
-import { GlassTabs } from '@/components/liquid-glass';
+import { GlassCard, GlassTabs } from '@/components/liquid-glass';
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog';
 import { formatBytes, shortId } from '~/utils/format';
 import type { DownloadRow } from '~/sync/sync';
@@ -503,7 +503,7 @@ function ArchiveRoute() {
   return (
     <ArchiveContext.Provider value={value}>
       <div className="flex flex-col gap-3">
-        <Panel className="flex flex-col gap-3">
+        <GlassCard surface="frosted" className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="truncate text-lg font-semibold">
@@ -609,9 +609,9 @@ function ArchiveRoute() {
             </p>
           ) : null}
           {evictError ? <p className="text-sm text-red-500">Delete failed: {evictError}</p> : null}
-        </Panel>
+        </GlassCard>
         {/* Tab triggers live with their content in one card, not the header. */}
-        <Panel className="flex flex-col gap-3">
+        <GlassCard surface="frosted" className="flex flex-col gap-3 p-4">
           <GlassTabs
             aria-label="Archive views"
             value={tab}
@@ -635,7 +635,7 @@ function ArchiveRoute() {
           ) : (
             <StatsView />
           )}
-        </Panel>
+        </GlassCard>
         <GlassDialog open={searchOpen} onOpenChange={setSearchOpen}>
           <GlassDialogContent className="flex max-h-[90dvh] w-[min(1100px,95vw)] flex-col gap-0 overflow-hidden p-5">
             <div className="flex shrink-0 items-center justify-between gap-3 pb-2">

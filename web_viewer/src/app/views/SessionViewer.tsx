@@ -39,7 +39,7 @@ function SessionViewerEmpty() {
   const overview = useDbQuery('overview', getOverview);
 
   return (
-    <GlassCard className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+    <GlassCard surface="clear" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
       <h2 className="text-lg font-semibold">Pick a session</h2>
       <p className="atrain-muted max-w-md text-sm">
         Select a session in the left panel to read its messages. Press <span className="atrain-mono">j</span>{' '}
@@ -221,7 +221,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   if (q.error) return <ErrorPanel error={q.error} />;
   if (!q.data) {
     return (
-      <GlassCard className="min-h-0 flex-1 p-4">
+      <GlassCard surface="clear" className="min-h-0 flex-1 p-4">
         <p>Session not found in this archive.</p>
         <GlassButton
           size="sm"
@@ -241,6 +241,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
 
   return (
     <GlassCard
+      surface="clear"
       data-pane="content"
       className="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
     >
