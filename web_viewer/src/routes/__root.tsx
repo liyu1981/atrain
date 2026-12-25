@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { useEffect, useState } from 'react';
 import { onlineAtom } from '~/app/atoms';
+import { GlassSurfaceProvider } from '@/components/liquid-glass';
 import { ThemeToggle } from '~/components/ThemeToggle';
 import appCss from '~/styles/app.css?url';
 import logoUrl from '~/assets/logo.svg';
@@ -92,9 +93,13 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   return (
-    <RootLayout>
-      <Outlet />
-    </RootLayout>
+    // One glass for the whole app (doc/liquidglass-migration-plan.md phase 2):
+    // hybrid reads as liquid on the dark theme and adapts in light.
+    <GlassSurfaceProvider surface="hybrid">
+      <RootLayout>
+        <Outlet />
+      </RootLayout>
+    </GlassSurfaceProvider>
   );
 }
 
