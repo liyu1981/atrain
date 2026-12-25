@@ -453,6 +453,371 @@ pub fn committer_rollup(conn: &Connection) -> Result<Vec<CommitterRow>> {
         .collect())
 }
 
+// ---------------------------------------------------------------------------
+// Session timeline (P5-4): paged message/part views for the TUI detail.
+// The UI never loads a whole session at once.
+// ---------------------------------------------------------------------------
+
+/// One message row for the timeline view.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct MessageRow {
+    pub id: String,
+    pub session_id: String,
+    pub seq: i64,
+    pub role: String,
+    pub timestamp: i64,
+    pub model_id: Option<String>,
+    pub input_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    pub cost_usd: Option<String>,
+    pub metadata_json: Option<String>,
+}
+
+/// One part row for the timeline view (text truncated server-side).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct PartRow {
+    pub id: String,
+    pub message_id: String,
+    pub session_id: String,
+    pub seq: i64,
+    pub kind: String,
+    /// The tool call this part references (tool results carry it; the
+    /// matching `tool_call` part holds the name and args).
+    pub tool_call_id: Option<String>,
+    /// `None` when the part's text was chunked out (see `chunked`).
+    pub text: Option<String>,
+    pub tool_name: Option<String>,
+    pub tool_args_json: Option<String>,
+    pub is_error: Option<bool>,
+    pub chunked: bool,
+}
+
+/// Messages of one session, oldest first, paged with LIMIT/OFFSET.
+pub fn session_messages(
+    conn: &Connection,
+    session_id: &str,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<MessageRow>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, session_id, seq, role, timestamp, model_id,
+                    input_tokens, output_tokens, cost_usd, metadata_json
+             FROM messages WHERE session_id = ?
+             ORDER BY seq LIMIT ? OFFSET ?",
+        )
+        .map_err(rusqlite_err)?;
+    let rows = stmt
+        .query_map(rusqlite::params![session_id, limit, offset], |r| {
+            Ok(MessageRow {
+                id: r.get(0)?,
+                session_id: r.get(1)?,
+                seq: r.get(2)?,
+                role: r.get(3)?,
+                timestamp: r.get(4)?,
+                model_id: r.get(5)?,
+                input_tokens: r.get(6)?,
+                output_tokens: r.get(7)?,
+                cost_usd: r.get(8)?,
+                metadata_json: r.get(9)?,
+            })
+        })
+        .map_err(rusqlite_err)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(rusqlite_err)?);
+    }
+    Ok(out)
+}
+
+/// Message rows for explicit ids, in the order given (missing ids skipped).
+/// Used by the TUI links tab: commit -> mentioning messages.
+pub fn message_rows_by_ids(conn: &Connection, ids: &[(String, String)]) -> Result<Vec<MessageRow>> {
+    let mut out = Vec::new();
+    for (session_id, id) in ids {
+        let row = conn
+            .prepare(
+                "SELECT id, session_id, seq, role, timestamp, model_id,
+                        input_tokens, output_tokens, cost_usd, metadata_json
+                 FROM messages WHERE session_id = ?1 AND id = ?2",
+            )
+            .map_err(rusqlite_err)?
+            .query_row(rusqlite::params![session_id, id], |r| {
+                Ok(MessageRow {
+                    id: r.get(0)?,
+                    session_id: r.get(1)?,
+                    seq: r.get(2)?,
+                    role: r.get(3)?,
+                    timestamp: r.get(4)?,
+                    model_id: r.get(5)?,
+                    input_tokens: r.get(6)?,
+                    output_tokens: r.get(7)?,
+                    cost_usd: r.get(8)?,
+                    metadata_json: r.get(9)?,
+                })
+            })
+            .ok();
+        if let Some(row) = row {
+            out.push(row);
+        }
+    }
+    Ok(out)
+}
+
+/// Parts of one message, in part order. Text is truncated to `max_text`
+/// characters (None when the whole payload is chunked out of the part).
+pub fn message_parts(
+    conn: &Connection,
+    session_id: &str,
+    message_id: &str,
+    max_text: usize,
+) -> Result<Vec<PartRow>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "{PART_COLS} WHERE session_id = ? AND message_id = ? ORDER BY seq"
+        ))
+        .map_err(rusqlite_err)?;
+    let rows = stmt
+        .query_map(rusqlite::params![session_id, message_id], |r| {
+            part_row(r, max_text)
+        })
+        .map_err(rusqlite_err)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(rusqlite_err)?);
+    }
+    Ok(out)
+}
+
+/// Column list shared by the `parts` queries (see [`part_row`]).
+const PART_COLS: &str = "SELECT id, message_id, seq, kind, tool_call_id, text, tool_name,\
+                         tool_args_json, is_error, metadata_json, session_id FROM parts";
+
+/// Map one `parts` row (column order per [`PART_COLS`]); text is truncated
+/// to `max_text` characters.
+fn part_row(r: &rusqlite::Row<'_>, max_text: usize) -> rusqlite::Result<PartRow> {
+    let text: Option<String> = r.get(5)?;
+    let metadata_json: Option<String> = r.get(9)?;
+    let chunked = metadata_json
+        .as_deref()
+        .and_then(|m| serde_json::from_str::<serde_json::Value>(m).ok())
+        .and_then(|m| m.get("chunked").and_then(|c| c.as_bool()))
+        .unwrap_or(false);
+    let truncated = text.map(|t| {
+        if t.chars().count() > max_text {
+            let cut: String = t.chars().take(max_text).collect();
+            format!("{cut}…")
+        } else {
+            t
+        }
+    });
+    Ok(PartRow {
+        id: r.get(0)?,
+        message_id: r.get(1)?,
+        session_id: r.get(10)?,
+        seq: r.get(2)?,
+        kind: r.get(3)?,
+        tool_call_id: r.get(4)?,
+        text: truncated,
+        tool_name: r.get(6)?,
+        tool_args_json: r.get(7)?,
+        is_error: r.get::<_, Option<i64>>(8)?.map(|b| b != 0),
+        chunked,
+    })
+}
+
+/// The `tool_call` part a part references by `tool_call_id` (tool results
+/// carry the id of the call they answer), full text. `None` when no such
+/// call is in the archive.
+pub fn tool_call_by_id(
+    conn: &Connection,
+    session_id: &str,
+    tool_call_id: &str,
+) -> Result<Option<PartRow>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "{PART_COLS} WHERE session_id = ? AND tool_call_id = ? LIMIT 1"
+        ))
+        .map_err(rusqlite_err)?;
+    let mut rows = stmt
+        .query(rusqlite::params![session_id, tool_call_id])
+        .map_err(rusqlite_err)?;
+    match rows.next().map_err(rusqlite_err)? {
+        Some(row) => Ok(Some(part_row(row, usize::MAX).map_err(rusqlite_err)?)),
+        None => Ok(None),
+    }
+}
+
+/// All messages of a staged fragment as rows, oldest first (by `seq`) —
+/// the in-memory counterpart of [`session_messages`] for sessions that are
+/// staged but not yet sealed.
+pub fn fragment_message_rows(fragment: &SessionFragment) -> Vec<MessageRow> {
+    let mut rows: Vec<MessageRow> = fragment
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            Record::Message(m) => {
+                let (_, model_id) =
+                    normalize_model_fields(m.model_provider.as_deref(), m.model_id.as_deref());
+                Some(MessageRow {
+                    id: m.id.clone(),
+                    session_id: m.session_id.clone(),
+                    seq: m.seq as i64,
+                    role: m.role.clone(),
+                    timestamp: m.timestamp,
+                    model_id,
+                    input_tokens: m.tokens.as_ref().and_then(|t| t.input).map(|v| v as i64),
+                    output_tokens: m.tokens.as_ref().and_then(|t| t.output).map(|v| v as i64),
+                    cost_usd: m.cost.clone(),
+                    metadata_json: if m.metadata.is_empty() {
+                        None
+                    } else {
+                        serde_json::to_string(&m.metadata).ok()
+                    },
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    rows.sort_by_key(|r| r.seq);
+    rows
+}
+
+/// Parts of one message of a staged fragment, in part order; text is
+/// truncated to `max_text` characters exactly like [`message_parts`].
+pub fn fragment_part_rows(
+    fragment: &SessionFragment,
+    message_id: &str,
+    max_text: usize,
+) -> Vec<PartRow> {
+    let mut rows: Vec<PartRow> = fragment
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            Record::Part(p)
+                if p.session_id == fragment.session_id && p.message_id == message_id =>
+            {
+                let chunked = p
+                    .metadata
+                    .get("chunked")
+                    .and_then(|c| c.as_bool())
+                    .unwrap_or(false);
+                let text = p.text.as_ref().map(|t| {
+                    if t.chars().count() > max_text {
+                        let cut: String = t.chars().take(max_text).collect();
+                        format!("{cut}…")
+                    } else {
+                        t.clone()
+                    }
+                });
+                Some(PartRow {
+                    id: p.id.clone(),
+                    message_id: p.message_id.clone(),
+                    session_id: p.session_id.clone(),
+                    seq: p.seq as i64,
+                    kind: p.kind.as_str().to_string(),
+                    tool_call_id: p.tool_call_id.clone(),
+                    text,
+                    tool_name: p.tool_name.clone(),
+                    tool_args_json: p.arguments.as_ref().map(|a| a.to_string()),
+                    is_error: p.is_error,
+                    chunked,
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    rows.sort_by_key(|r| r.seq);
+    rows
+}
+
+/// The `tool_call` part a staged fragment references by `tool_call_id`
+/// (tool results carry it), full text. Prefers a real `tool_call` part;
+/// `None` when the fragment holds no such call.
+pub fn fragment_tool_call(fragment: &SessionFragment, tool_call_id: &str) -> Option<PartRow> {
+    let matches: Vec<&crate::model::PartRecord> = fragment
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            Record::Part(p) if p.tool_call_id.as_deref() == Some(tool_call_id) => Some(p),
+            _ => None,
+        })
+        .collect();
+    let p = matches
+        .iter()
+        .find(|p| p.kind == PartKind::ToolCall)
+        .or(matches.first())
+        .copied()?;
+    Some(PartRow {
+        id: p.id.clone(),
+        message_id: p.message_id.clone(),
+        session_id: p.session_id.clone(),
+        seq: p.seq as i64,
+        kind: p.kind.as_str().to_string(),
+        tool_call_id: p.tool_call_id.clone(),
+        text: p.text.clone(),
+        tool_name: p.tool_name.clone(),
+        tool_args_json: p.arguments.as_ref().map(|a| a.to_string()),
+        is_error: p.is_error,
+        chunked: false,
+    })
+}
+
+/// Message count of one session (for pagination bounds).
+pub fn session_message_count(conn: &Connection, session_id: &str) -> Result<u64> {
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM messages WHERE session_id = ?",
+            rusqlite::params![session_id],
+            |r| r.get(0),
+        )
+        .map_err(rusqlite_err)?;
+    Ok(n as u64)
+}
+
+/// Seq of one message (for jumping from a search hit to its detail page).
+pub fn message_seq(conn: &Connection, session_id: &str, message_id: &str) -> Result<i64> {
+    conn.query_row(
+        "SELECT seq FROM messages WHERE session_id = ? AND id = ?",
+        rusqlite::params![session_id, message_id],
+        |r| r.get(0),
+    )
+    .map_err(rusqlite_err)
+}
+
+/// Message ids whose parts contain `needle` (case-insensitive substring),
+/// in message order — the drawer's in-session search.
+pub fn search_message_ids(
+    conn: &rusqlite::Connection,
+    session_id: &str,
+    needle: &str,
+) -> Result<Vec<String>> {
+    let escaped = needle
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    let mut stmt = conn
+        .prepare(
+            "SELECT p.message_id, m.seq FROM parts p JOIN messages m
+             ON m.session_id = p.session_id AND m.id = p.message_id
+             WHERE p.session_id = ?1 AND p.text LIKE '%' || ?2 || '%' ESCAPE '\\'
+             ORDER BY m.seq",
+        )
+        .map_err(rusqlite_err)?;
+    let rows = stmt
+        .query_map(rusqlite::params![session_id, escaped], |r| {
+            r.get::<_, String>(0)
+        })
+        .map_err(rusqlite_err)?;
+    let mut out: Vec<String> = Vec::new();
+    for id in rows.filter_map(|r| r.ok()) {
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1049,369 +1414,4 @@ mod tests {
         assert_eq!(call.tool_name.as_deref(), Some("bash"));
         assert!(fragment_tool_call(&frag, "nope").is_none());
     }
-}
-
-// ---------------------------------------------------------------------------
-// Session timeline (P5-4): paged message/part views for the TUI detail.
-// The UI never loads a whole session at once.
-// ---------------------------------------------------------------------------
-
-/// One message row for the timeline view.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct MessageRow {
-    pub id: String,
-    pub session_id: String,
-    pub seq: i64,
-    pub role: String,
-    pub timestamp: i64,
-    pub model_id: Option<String>,
-    pub input_tokens: Option<i64>,
-    pub output_tokens: Option<i64>,
-    pub cost_usd: Option<String>,
-    pub metadata_json: Option<String>,
-}
-
-/// One part row for the timeline view (text truncated server-side).
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct PartRow {
-    pub id: String,
-    pub message_id: String,
-    pub session_id: String,
-    pub seq: i64,
-    pub kind: String,
-    /// The tool call this part references (tool results carry it; the
-    /// matching `tool_call` part holds the name and args).
-    pub tool_call_id: Option<String>,
-    /// `None` when the part's text was chunked out (see `chunked`).
-    pub text: Option<String>,
-    pub tool_name: Option<String>,
-    pub tool_args_json: Option<String>,
-    pub is_error: Option<bool>,
-    pub chunked: bool,
-}
-
-/// Messages of one session, oldest first, paged with LIMIT/OFFSET.
-pub fn session_messages(
-    conn: &Connection,
-    session_id: &str,
-    offset: i64,
-    limit: i64,
-) -> Result<Vec<MessageRow>> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT id, session_id, seq, role, timestamp, model_id,
-                    input_tokens, output_tokens, cost_usd, metadata_json
-             FROM messages WHERE session_id = ?
-             ORDER BY seq LIMIT ? OFFSET ?",
-        )
-        .map_err(rusqlite_err)?;
-    let rows = stmt
-        .query_map(rusqlite::params![session_id, limit, offset], |r| {
-            Ok(MessageRow {
-                id: r.get(0)?,
-                session_id: r.get(1)?,
-                seq: r.get(2)?,
-                role: r.get(3)?,
-                timestamp: r.get(4)?,
-                model_id: r.get(5)?,
-                input_tokens: r.get(6)?,
-                output_tokens: r.get(7)?,
-                cost_usd: r.get(8)?,
-                metadata_json: r.get(9)?,
-            })
-        })
-        .map_err(rusqlite_err)?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row.map_err(rusqlite_err)?);
-    }
-    Ok(out)
-}
-
-/// Message rows for explicit ids, in the order given (missing ids skipped).
-/// Used by the TUI links tab: commit -> mentioning messages.
-pub fn message_rows_by_ids(conn: &Connection, ids: &[(String, String)]) -> Result<Vec<MessageRow>> {
-    let mut out = Vec::new();
-    for (session_id, id) in ids {
-        let row = conn
-            .prepare(
-                "SELECT id, session_id, seq, role, timestamp, model_id,
-                        input_tokens, output_tokens, cost_usd, metadata_json
-                 FROM messages WHERE session_id = ?1 AND id = ?2",
-            )
-            .map_err(rusqlite_err)?
-            .query_row(rusqlite::params![session_id, id], |r| {
-                Ok(MessageRow {
-                    id: r.get(0)?,
-                    session_id: r.get(1)?,
-                    seq: r.get(2)?,
-                    role: r.get(3)?,
-                    timestamp: r.get(4)?,
-                    model_id: r.get(5)?,
-                    input_tokens: r.get(6)?,
-                    output_tokens: r.get(7)?,
-                    cost_usd: r.get(8)?,
-                    metadata_json: r.get(9)?,
-                })
-            })
-            .ok();
-        if let Some(row) = row {
-            out.push(row);
-        }
-    }
-    Ok(out)
-}
-
-/// Parts of one message, in part order. Text is truncated to `max_text`
-/// characters (None when the whole payload is chunked out of the part).
-pub fn message_parts(
-    conn: &Connection,
-    session_id: &str,
-    message_id: &str,
-    max_text: usize,
-) -> Result<Vec<PartRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "{PART_COLS} WHERE session_id = ? AND message_id = ? ORDER BY seq"
-        ))
-        .map_err(rusqlite_err)?;
-    let rows = stmt
-        .query_map(rusqlite::params![session_id, message_id], |r| {
-            part_row(r, max_text)
-        })
-        .map_err(rusqlite_err)?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row.map_err(rusqlite_err)?);
-    }
-    Ok(out)
-}
-
-/// Column list shared by the `parts` queries (see [`part_row`]).
-const PART_COLS: &str = "SELECT id, message_id, seq, kind, tool_call_id, text, tool_name,\
-                         tool_args_json, is_error, metadata_json, session_id FROM parts";
-
-/// Map one `parts` row (column order per [`PART_COLS`]); text is truncated
-/// to `max_text` characters.
-fn part_row(r: &rusqlite::Row<'_>, max_text: usize) -> rusqlite::Result<PartRow> {
-    let text: Option<String> = r.get(5)?;
-    let metadata_json: Option<String> = r.get(9)?;
-    let chunked = metadata_json
-        .as_deref()
-        .and_then(|m| serde_json::from_str::<serde_json::Value>(m).ok())
-        .and_then(|m| m.get("chunked").and_then(|c| c.as_bool()))
-        .unwrap_or(false);
-    let truncated = text.map(|t| {
-        if t.chars().count() > max_text {
-            let cut: String = t.chars().take(max_text).collect();
-            format!("{cut}…")
-        } else {
-            t
-        }
-    });
-    Ok(PartRow {
-        id: r.get(0)?,
-        message_id: r.get(1)?,
-        session_id: r.get(10)?,
-        seq: r.get(2)?,
-        kind: r.get(3)?,
-        tool_call_id: r.get(4)?,
-        text: truncated,
-        tool_name: r.get(6)?,
-        tool_args_json: r.get(7)?,
-        is_error: r.get::<_, Option<i64>>(8)?.map(|b| b != 0),
-        chunked,
-    })
-}
-
-/// The `tool_call` part a part references by `tool_call_id` (tool results
-/// carry the id of the call they answer), full text. `None` when no such
-/// call is in the archive.
-pub fn tool_call_by_id(
-    conn: &Connection,
-    session_id: &str,
-    tool_call_id: &str,
-) -> Result<Option<PartRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "{PART_COLS} WHERE session_id = ? AND tool_call_id = ? LIMIT 1"
-        ))
-        .map_err(rusqlite_err)?;
-    let mut rows = stmt
-        .query(rusqlite::params![session_id, tool_call_id])
-        .map_err(rusqlite_err)?;
-    match rows.next().map_err(rusqlite_err)? {
-        Some(row) => Ok(Some(part_row(row, usize::MAX).map_err(rusqlite_err)?)),
-        None => Ok(None),
-    }
-}
-
-/// All messages of a staged fragment as rows, oldest first (by `seq`) —
-/// the in-memory counterpart of [`session_messages`] for sessions that are
-/// staged but not yet sealed.
-pub fn fragment_message_rows(fragment: &SessionFragment) -> Vec<MessageRow> {
-    let mut rows: Vec<MessageRow> = fragment
-        .records
-        .iter()
-        .filter_map(|r| match r {
-            Record::Message(m) => {
-                let (_, model_id) =
-                    normalize_model_fields(m.model_provider.as_deref(), m.model_id.as_deref());
-                Some(MessageRow {
-                    id: m.id.clone(),
-                    session_id: m.session_id.clone(),
-                    seq: m.seq as i64,
-                    role: m.role.clone(),
-                    timestamp: m.timestamp,
-                    model_id,
-                    input_tokens: m.tokens.as_ref().and_then(|t| t.input).map(|v| v as i64),
-                    output_tokens: m.tokens.as_ref().and_then(|t| t.output).map(|v| v as i64),
-                    cost_usd: m.cost.clone(),
-                    metadata_json: if m.metadata.is_empty() {
-                        None
-                    } else {
-                        serde_json::to_string(&m.metadata).ok()
-                    },
-                })
-            }
-            _ => None,
-        })
-        .collect();
-    rows.sort_by_key(|r| r.seq);
-    rows
-}
-
-/// Parts of one message of a staged fragment, in part order; text is
-/// truncated to `max_text` characters exactly like [`message_parts`].
-pub fn fragment_part_rows(
-    fragment: &SessionFragment,
-    message_id: &str,
-    max_text: usize,
-) -> Vec<PartRow> {
-    let mut rows: Vec<PartRow> = fragment
-        .records
-        .iter()
-        .filter_map(|r| match r {
-            Record::Part(p)
-                if p.session_id == fragment.session_id && p.message_id == message_id =>
-            {
-                let chunked = p
-                    .metadata
-                    .get("chunked")
-                    .and_then(|c| c.as_bool())
-                    .unwrap_or(false);
-                let text = p.text.as_ref().map(|t| {
-                    if t.chars().count() > max_text {
-                        let cut: String = t.chars().take(max_text).collect();
-                        format!("{cut}…")
-                    } else {
-                        t.clone()
-                    }
-                });
-                Some(PartRow {
-                    id: p.id.clone(),
-                    message_id: p.message_id.clone(),
-                    session_id: p.session_id.clone(),
-                    seq: p.seq as i64,
-                    kind: p.kind.as_str().to_string(),
-                    tool_call_id: p.tool_call_id.clone(),
-                    text,
-                    tool_name: p.tool_name.clone(),
-                    tool_args_json: p.arguments.as_ref().map(|a| a.to_string()),
-                    is_error: p.is_error,
-                    chunked,
-                })
-            }
-            _ => None,
-        })
-        .collect();
-    rows.sort_by_key(|r| r.seq);
-    rows
-}
-
-/// The `tool_call` part a staged fragment references by `tool_call_id`
-/// (tool results carry it), full text. Prefers a real `tool_call` part;
-/// `None` when the fragment holds no such call.
-pub fn fragment_tool_call(fragment: &SessionFragment, tool_call_id: &str) -> Option<PartRow> {
-    let matches: Vec<&crate::model::PartRecord> = fragment
-        .records
-        .iter()
-        .filter_map(|r| match r {
-            Record::Part(p) if p.tool_call_id.as_deref() == Some(tool_call_id) => Some(p),
-            _ => None,
-        })
-        .collect();
-    let p = matches
-        .iter()
-        .find(|p| p.kind == PartKind::ToolCall)
-        .or(matches.first())
-        .copied()?;
-    Some(PartRow {
-        id: p.id.clone(),
-        message_id: p.message_id.clone(),
-        session_id: p.session_id.clone(),
-        seq: p.seq as i64,
-        kind: p.kind.as_str().to_string(),
-        tool_call_id: p.tool_call_id.clone(),
-        text: p.text.clone(),
-        tool_name: p.tool_name.clone(),
-        tool_args_json: p.arguments.as_ref().map(|a| a.to_string()),
-        is_error: p.is_error,
-        chunked: false,
-    })
-}
-
-/// Message count of one session (for pagination bounds).
-pub fn session_message_count(conn: &Connection, session_id: &str) -> Result<u64> {
-    let n: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM messages WHERE session_id = ?",
-            rusqlite::params![session_id],
-            |r| r.get(0),
-        )
-        .map_err(rusqlite_err)?;
-    Ok(n as u64)
-}
-
-/// Seq of one message (for jumping from a search hit to its detail page).
-pub fn message_seq(conn: &Connection, session_id: &str, message_id: &str) -> Result<i64> {
-    conn.query_row(
-        "SELECT seq FROM messages WHERE session_id = ? AND id = ?",
-        rusqlite::params![session_id, message_id],
-        |r| r.get(0),
-    )
-    .map_err(rusqlite_err)
-}
-
-/// Message ids whose parts contain `needle` (case-insensitive substring),
-/// in message order — the drawer's in-session search.
-pub fn search_message_ids(
-    conn: &rusqlite::Connection,
-    session_id: &str,
-    needle: &str,
-) -> Result<Vec<String>> {
-    let escaped = needle
-        .replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_");
-    let mut stmt = conn
-        .prepare(
-            "SELECT p.message_id, m.seq FROM parts p JOIN messages m
-             ON m.session_id = p.session_id AND m.id = p.message_id
-             WHERE p.session_id = ?1 AND p.text LIKE '%' || ?2 || '%' ESCAPE '\\'
-             ORDER BY m.seq",
-        )
-        .map_err(rusqlite_err)?;
-    let rows = stmt
-        .query_map(rusqlite::params![session_id, escaped], |r| {
-            r.get::<_, String>(0)
-        })
-        .map_err(rusqlite_err)?;
-    let mut out: Vec<String> = Vec::new();
-    for id in rows.filter_map(|r| r.ok()) {
-        if !out.contains(&id) {
-            out.push(id);
-        }
-    }
-    Ok(out)
 }

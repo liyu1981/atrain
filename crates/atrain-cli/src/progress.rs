@@ -113,15 +113,12 @@ impl<W: Write> ProgressWriter<W> {
         let core = Arc::clone(&writer.core);
         let (stop, wake) = mpsc::channel();
         let handle = thread::spawn(move || {
-            loop {
-                match wake.recv_timeout(SPINNER_TICK) {
-                    Err(RecvTimeoutError::Timeout) => {
-                        let mut core = lock(&core);
-                        if core.started {
-                            core.draw();
-                        }
-                    }
-                    _ => break,
+            // Keep ticking on timeouts; any wakeup (stop signal, channel
+            // disconnect) ends the spinner thread.
+            while let Err(RecvTimeoutError::Timeout) = wake.recv_timeout(SPINNER_TICK) {
+                let mut core = lock(&core);
+                if core.started {
+                    core.draw();
                 }
             }
         });

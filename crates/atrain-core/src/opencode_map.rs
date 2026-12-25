@@ -349,38 +349,41 @@ fn redact_non_content_fields(records: &mut [Record]) {
     for r in records {
         match r {
             Record::Session(s) => {
-                for field in [
+                for v in [
                     &mut s.title,
                     &mut s.cwd,
                     &mut s.agent,
                     &mut s.model_provider,
                     &mut s.model_id,
                     &mut s.cost,
-                ] {
-                    if let Some(v) = field {
-                        *v = crate::redact::redact_text(v).0;
-                    }
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    *v = crate::redact::redact_text(v).0;
                 }
             }
             Record::Message(m) => {
                 m.role = crate::redact::redact_text(&m.role).0;
-                for field in [
+                for v in [
                     &mut m.model_provider,
                     &mut m.model_id,
                     &mut m.stop_reason,
                     &mut m.cost,
                     &mut m.response_id,
-                ] {
-                    if let Some(v) = field {
-                        *v = crate::redact::redact_text(v).0;
-                    }
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    *v = crate::redact::redact_text(v).0;
                 }
             }
             Record::Part(p) => {
-                for field in [&mut p.tool_name, &mut p.tool_call_id] {
-                    if let Some(v) = field {
-                        *v = crate::redact::redact_text(v).0;
-                    }
+                for v in [&mut p.tool_name, &mut p.tool_call_id]
+                    .into_iter()
+                    .flatten()
+                {
+                    *v = crate::redact::redact_text(v).0;
                 }
             }
             _ => {}
