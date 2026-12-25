@@ -406,7 +406,16 @@ pub fn verify_shard_file(
     expected_file_hash: Option<&str>,
     expected_logical_hash: Option<&str>,
 ) -> Result<WrittenShard> {
-    let compressed = std::fs::read(path)?;
+    // A missing shard is the one IO failure worth its own message: the raw
+    // `io: …` text differs per OS ("No such file" vs the Windows wording),
+    // so name it here in stable terms.
+    let compressed = std::fs::read(path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            Error::Integrity(format!("missing shard on disk: {}", path.display()))
+        } else {
+            Error::Io(e)
+        }
+    })?;
     let stream_bytes = decompress_shard(&compressed)?;
     let records = parse_record_stream(&stream_bytes)?;
     let shard = verify_stream(repo, &records, &compressed)?;
