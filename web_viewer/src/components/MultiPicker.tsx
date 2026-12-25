@@ -119,11 +119,11 @@ export function MultiPicker({
         {...aria}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKey}
-        className="atrain-picker-trigger lg-glass lg-select flex h-full w-full min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+        className="atrain-picker-trigger flex h-full w-full min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
         data-size="md"
       >
-        {/* pr-8 reserves the chevron's absolute slot (glisse pins it at
-            right: 12px) so the summary ellipsizes before it. */}
+        {/* pr-8 reserves the chevron's absolute slot so the summary
+            ellipsizes before it. */}
         <span className="atrain-mono min-w-0 max-w-full flex-1 truncate pl-3 pr-8 text-xs">
           {values.size === 0
             ? placeholder

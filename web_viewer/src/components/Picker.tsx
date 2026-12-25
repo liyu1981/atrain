@@ -1,5 +1,5 @@
-// A shadcn-style combobox selector: a glass trigger button (glisse
-// `lg-glass lg-select` tokens) plus a dropdown listbox with a type-to-filter
+// A shadcn-style combobox selector: a plain trigger button plus a dropdown
+// listbox with a type-to-filter
 // input. Unlike the native <select>, the trigger truncates its label inside
 // its own box — long values (committer `name <email> (hash7)`, session titles)
 // can never render outside the panel — while the dropdown lists every option
@@ -123,11 +123,11 @@ export function Picker({
         {...aria}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKey}
-        className="atrain-picker-trigger lg-glass lg-select flex h-full w-full min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+        className="atrain-picker-trigger flex h-full w-full min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
         data-size="sm"
       >
-        {/* pr-8 reserves the chevron's absolute slot (glisse pins it at
-            right: 12px) so a long selected label ellipsizes before it. */}
+        {/* pr-8 reserves the chevron's absolute slot so a long selected
+            label ellipsizes before it. */}
         <span className="atrain-mono min-w-0 max-w-full flex-1 truncate pl-3 pr-8 text-xs">
           {selected?.label ?? placeholder}
         </span>

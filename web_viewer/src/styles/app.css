@@ -163,20 +163,6 @@ body::before {
   background-repeat: no-repeat;
 }
 
-/* Fallback styling when the browser can't do backdrop-filter or the user
-   prefers reduced transparency. Glass surfaces degrade to solid cards. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .atrain-glass {
-    background: var(--atrain-card) !important;
-    backdrop-filter: none !important;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .atrain-glass {
-    background: var(--atrain-card) !important;
-    backdrop-filter: none !important;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -348,29 +334,8 @@ mark {
   background: transparent;
 }
 
-/* glisse ships no stylesheet in this bundle, so its Input's inner <input>
-   keeps its intrinsic width. Make the wrapper a flex row (icon + input) and
-   let the input fill it, so search fields stretch across their flex row. */
-.lg-input {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: none;
-}
-.lg-input > input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.lg-input-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--atrain-muted);
-}
-
-/* Pickers stay readable over the glassy backdrop: an opaque trigger fill
-   (no frost) and an opaque dropdown, instead of the translucent glass
-   field. Same specificity as `.lg-glass`, and app.css loads after the
-   injected glisse styles, so these win. */
+/* Picker triggers stay readable: an opaque fill (no frost) and an opaque
+   dropdown instead of a translucent glass field. */
 .atrain-picker-trigger {
   background-color: var(--atrain-surface);
   -webkit-backdrop-filter: none;
