@@ -30,9 +30,10 @@ import {
 import { RepoStore } from '~/storage/repoStore';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
+import { GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog';
 import { formatBytes, shortId } from '~/utils/format';
 import type { DownloadRow } from '~/sync/sync';
-import { Dialog, SegmentedControl } from 'glisse';
 import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
 import { CommitsView } from '~/app/views/CommitsView';
@@ -502,7 +503,7 @@ function ArchiveRoute() {
   return (
     <ArchiveContext.Provider value={value}>
       <div className="flex flex-col gap-3">
-        <Panel className="flex flex-col gap-3">
+        <GlassCard surface="frosted" className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="truncate text-lg font-semibold">
@@ -608,18 +609,14 @@ function ArchiveRoute() {
             </p>
           ) : null}
           {evictError ? <p className="text-sm text-red-500">Delete failed: {evictError}</p> : null}
-        </Panel>
+        </GlassCard>
         {/* Tab triggers live with their content in one card, not the header. */}
-        <Panel className="flex flex-col gap-3">
-          <SegmentedControl
+        <GlassCard surface="frosted" className="flex flex-col gap-3 p-4">
+          <GlassTabs
             aria-label="Archive views"
             value={tab}
-            onValueChange={(v) => goTab(v as ArchiveTab)}
-            // self-start: as a column-flex child it would otherwise stretch
-            // to full width and misplace the selection lens on later tabs.
-            className="self-start"
-            style={{ '--lg-tab-width': '96px' } as React.CSSProperties}
-            items={[
+            onValueChange={(v) => goTab(v)}
+            options={[
               { value: 'timeline', label: 'Timeline' },
               { value: 'stats', label: 'Stats' },
               { value: 'sessions', label: 'Sessions' },
@@ -638,13 +635,11 @@ function ArchiveRoute() {
           ) : (
             <StatsView />
           )}
-        </Panel>
-        <Dialog
-          open={searchOpen}
-          onOpenChange={setSearchOpen}
-          title={
-            <div className="flex items-center justify-between gap-3 pt-0 pb-2">
-              <span>Search</span>
+        </GlassCard>
+        <GlassDialog open={searchOpen} onOpenChange={setSearchOpen}>
+          <GlassDialogContent className="flex max-h-[90dvh] w-[min(1100px,95vw)] flex-col gap-0 overflow-hidden p-5">
+            <div className="flex shrink-0 items-center justify-between gap-3 pb-2">
+              <GlassDialogTitle>Search</GlassDialogTitle>
               <Button
                 size="sm"
                 variant="glass"
@@ -657,12 +652,9 @@ function ArchiveRoute() {
                 </svg>
               </Button>
             </div>
-          }
-          style={{ '--lg-dialog-width': '1100px' } as React.CSSProperties}
-          className="atrain-search-dialog"
-        >
-          {searchOpen ? <SearchView /> : null}
-        </Dialog>
+            {searchOpen ? <SearchView /> : null}
+          </GlassDialogContent>
+        </GlassDialog>
       </div>
     </ArchiveContext.Provider>
   );
@@ -677,7 +669,7 @@ function SyncBanner({ owner, repo }: { owner: string; repo: string }) {
       : undefined;
   return (
     <div
-      className="atrain-glass rounded-xl border p-3 text-sm"
+      className="rounded-xl border p-3 text-sm"
       style={{ borderColor: 'var(--atrain-border)' }}
     >
       <div className="flex items-center justify-between gap-2">

@@ -163,20 +163,6 @@ body::before {
   background-repeat: no-repeat;
 }
 
-/* Fallback styling when the browser can't do backdrop-filter or the user
-   prefers reduced transparency. Glass surfaces degrade to solid cards. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .atrain-glass {
-    background: var(--atrain-card) !important;
-    backdrop-filter: none !important;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .atrain-glass {
-    background: var(--atrain-card) !important;
-    backdrop-filter: none !important;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -348,42 +334,8 @@ mark {
   background: transparent;
 }
 
-/* glisse ships no stylesheet in this bundle, so its Input's inner <input>
-   keeps its intrinsic width. Make the wrapper a flex row (icon + input) and
-   let the input fill it, so search fields stretch across their flex row. */
-.lg-input {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: none;
-}
-.lg-input > input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.lg-input-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--atrain-muted);
-}
-
-.atrain-search-dialog .lg-dialog-card {
-  height: min(90vh, 900px);
-  max-height: calc(100vh - 32px);
-  overflow: hidden;
-}
-
-@supports (height: 100dvh) {
-  .atrain-search-dialog .lg-dialog-card {
-    height: min(90dvh, 900px);
-    max-height: calc(100dvh - 32px);
-  }
-}
-
-/* Pickers stay readable over the glassy backdrop: an opaque trigger fill
-   (no frost) and an opaque dropdown, instead of the translucent glass
-   field. Same specificity as `.lg-glass`, and app.css loads after the
-   injected glisse styles, so these win. */
+/* Picker triggers stay readable: an opaque fill (no frost) and an opaque
+   dropdown instead of a translucent glass field. */
 .atrain-picker-trigger {
   background-color: var(--atrain-surface);
   -webkit-backdrop-filter: none;
@@ -397,4 +349,30 @@ mark {
 .atrain-picker-trigger > span {
   min-width: 0;
   max-width: 100%;
+}
+
+/* Compact GlassSelect for dense toolbars and sidebars. The kit pins its
+   wrapper at w-64 and its trigger at h-12 with a text-sm label, which
+   overflows the session sidebar's two-column grid and towers over the
+   app's 32 px control rows. These rules are unlayered (app.css is outside
+   the utilities layer), so they win over the kit's classes without editing
+   the kit; a caller that wants a fixed width adds `w-<n>!`. */
+.atrain-select-sm {
+  width: 100%;
+  min-width: 0;
+  gap: 0;
+}
+/* A visible label gets its breathing room here, on the labeled variant;
+   an sr-only label (the commits toolbar) must add no height at all, or the
+   trigger no longer aligns with the other controls in the row. */
+.atrain-select-labeled > div:first-child {
+  margin-bottom: 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+.atrain-select-sm > [data-glass-host] {
+  height: 2rem;
+  font-size: 0.75rem;
+  padding-right: 0.625rem;
+  padding-left: 0.75rem;
 }

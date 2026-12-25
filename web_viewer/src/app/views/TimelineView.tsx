@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import milestones from 'd3-milestones';
 import 'd3-milestones/build/d3-milestones.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SegmentedControl } from 'glisse';
+import { GlassTabs } from '@/components/liquid-glass';
 import { useArchiveContext } from '~/app/context';
 import { useDbQuery, useLinksGraph } from '~/app/hooks';
 import { getTimelineSessions } from '~/db/queries';
@@ -32,7 +32,7 @@ import {
 } from '~/app/timeline';
 import { harnessColor } from '~/app/linksGraph';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
-import { Panel } from '~/components/Glass';
+import { GlassCard } from '@/components/liquid-glass';
 import { MultiPicker } from '~/components/MultiPicker';
 import '~/styles/timeline.css';
 
@@ -522,7 +522,7 @@ export default function TimelineView() {
   const popupCommits = popup ? (commitIndex.get(popup.sessionId) ?? []) : [];
 
   return (
-    <Panel className="flex min-h-0 flex-1 flex-col gap-3">
+    <GlassCard surface="clear" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <MultiPicker
           aria-label="Committers"
@@ -533,13 +533,12 @@ export default function TimelineView() {
           placeholder="No committers"
           noun="committer"
         />
-        <SegmentedControl
+        <GlassTabs
           aria-label="Timeline aggregation"
           value={agg}
-          onValueChange={(v) => onAggChange(v as Aggregation)}
-          className="self-start"
-          style={{ '--lg-tab-width': '64px' } as React.CSSProperties}
-          items={AGGREGATIONS.map((a) => ({ value: a, label: a }))}
+          onValueChange={(v) => onAggChange(v)}
+          size="sm"
+          options={AGGREGATIONS.map((a) => ({ value: a, label: a }))}
         />
         <label className="atrain-muted flex items-center gap-1.5 self-start text-xs">
           last
@@ -553,7 +552,7 @@ export default function TimelineView() {
               const n = Math.floor(Number(e.target.value));
               setRange(Number.isFinite(n) && n >= 1 ? n : 1);
             }}
-            className="atrain-glass h-7 w-16 rounded-lg border px-1.5 text-xs"
+            className="h-7 w-16 rounded-lg border px-1.5 text-xs"
             style={{
               borderColor: 'var(--atrain-border)',
               background: 'var(--atrain-card)',
@@ -582,7 +581,7 @@ export default function TimelineView() {
             aria-label="Zoom in"
             title="Zoom in"
             onClick={() => zoomBy(ZOOM_STEP)}
-            className="atrain-glass h-7 w-7 rounded-lg border text-sm leading-none"
+            className="h-7 w-7 rounded-lg border text-sm leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             +
@@ -592,7 +591,7 @@ export default function TimelineView() {
             aria-label="Zoom out"
             title="Zoom out"
             onClick={() => zoomBy(1 / ZOOM_STEP)}
-            className="atrain-glass h-7 w-7 rounded-lg border text-sm leading-none"
+            className="h-7 w-7 rounded-lg border text-sm leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             −
@@ -602,7 +601,7 @@ export default function TimelineView() {
             aria-label="Fit diagram in area"
             title="Fit diagram in area"
             onClick={fitArea}
-            className="atrain-glass inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs leading-none"
             style={{ borderColor: 'var(--atrain-border)', background: 'var(--atrain-card)' }}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
@@ -700,7 +699,7 @@ export default function TimelineView() {
                 onClick={() => setSessionDialog(null)}
               >
                 <div
-                  className="atrain-glass atrain-panel flex max-h-[85vh] w-full max-w-3xl flex-col gap-3 overflow-auto p-4 text-xs"
+                  className="atrain-panel flex max-h-[85vh] w-full max-w-3xl flex-col gap-3 overflow-auto p-4 text-xs"
                   style={{ borderColor: 'var(--atrain-border)' }}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -816,7 +815,7 @@ export default function TimelineView() {
               role="dialog"
               aria-label="Mentioned commits"
               data-tl-popup
-              className="atrain-glass atrain-panel fixed z-50 max-h-72 w-80 overflow-auto p-2 text-xs"
+              className="atrain-panel fixed z-50 max-h-72 w-80 overflow-auto p-2 text-xs"
               style={{
                 left: Math.min(popup.x, (typeof window !== 'undefined' ? window.innerWidth : 800) - 336),
                 top: Math.min(popup.y, (typeof window !== 'undefined' ? window.innerHeight : 600) - 296),
@@ -848,6 +847,6 @@ export default function TimelineView() {
             document.body,
           )
         : null}
-    </Panel>
+    </GlassCard>
   );
 }

@@ -12,7 +12,7 @@ import {
 } from '~/app/sessionSearch';
 import { formatDuration, formatNumber, formatTimestamp, formatUsd, safeJsonParse } from '~/utils/format';
 import { Button, Glass } from '~/components/Glass';
-import { Picker } from '~/components/Picker';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { useArchiveContext } from '~/app/context';
 import { authorLabel, parseAuthors } from '~/app/authors';
 
@@ -133,7 +133,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-label="Sessions"
-      className="atrain-panel atrain-glass flex min-h-0 flex-col gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+      className="atrain-panel flex min-h-0 flex-col gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
     >
       <div className="atrain-muted flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold tracking-wide uppercase">Sessions</span>
@@ -143,45 +143,46 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Picker
-          aria-label="Filter by source"
-          className="min-w-0"
-          items={[
+        <GlassSelect
+          label="Source"
+          className="atrain-select-sm atrain-select-labeled"
+          options={[
             { value: '', label: 'All sources' },
             ...dedupe(opts?.source_kinds ?? []).map((v) => ({ value: v, label: v })),
           ]}
           value={ss.source}
-          onValueChange={(v) => setSearch({ source: v })}
+          onValueChange={(v) => setSearch({ source: v ?? '' })}
         />
-        <Picker
-          aria-label="Filter by project"
-          className="min-w-0"
-          items={[
+        <GlassSelect
+          label="Project"
+          className="atrain-select-sm atrain-select-labeled"
+          options={[
             { value: '', label: 'All projects' },
             ...dedupe(opts?.projects ?? []).map((v) => ({ value: v, label: v })),
           ]}
           value={ss.project}
-          onValueChange={(v) => setSearch({ project: v })}
+          onValueChange={(v) => setSearch({ project: v ?? '' })}
         />
-        <Picker
-          aria-label="Filter by provider"
-          className="min-w-0"
-          items={[
+        <GlassSelect
+          label="Provider"
+          className="atrain-select-sm atrain-select-labeled"
+          options={[
             { value: '', label: 'All providers' },
             ...dedupe(opts?.providers ?? []).map((v) => ({ value: v, label: v })),
           ]}
           value={ss.provider}
-          onValueChange={(v) => setSearch({ provider: v })}
+          onValueChange={(v) => setSearch({ provider: v ?? '' })}
         />
-        <Picker
-          aria-label="Filter by committer"
-          className="min-w-0"
-          items={[
+        <GlassSelect
+          label="Committer"
+          className="atrain-select-sm atrain-select-labeled"
+          search="Search committers"
+          options={[
             { value: '', label: 'All committers' },
             ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
           ]}
           value={ss.committer}
-          onValueChange={(v) => setSearch({ committer: v })}
+          onValueChange={(v) => setSearch({ committer: v ?? '' })}
         />
       </div>
 

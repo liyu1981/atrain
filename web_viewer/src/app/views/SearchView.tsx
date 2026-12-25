@@ -6,7 +6,7 @@ import { useArchiveContext } from '~/app/context';
 import { searchParts } from '~/db/queries';
 import { formatTimestamp, shortId } from '~/utils/format';
 import { Panel, Button } from '~/components/Glass';
-import { SearchField } from 'glisse';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { authorLabel, parseAuthors } from '~/app/authors';
 import { Picker } from '~/components/Picker';
 import { HighlightSnippet } from '~/components/HighlightSnippet';
@@ -95,12 +95,12 @@ export function SearchView() {
       <Panel className="shrink-0">
         <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <div className="min-w-0">
-            <SearchField
+            <GlassInput
               aria-label="Full-text search"
               placeholder='Search parts (FTS5): "parse error", token*, a AND b, * for all'
               className="w-full"
               value={draft}
-              onValueChange={(v) => setDraft(v)}
+              onValueChange={(v: string) => setDraft(v)}
             />
           </div>
           <Button type="submit" variant="filled">

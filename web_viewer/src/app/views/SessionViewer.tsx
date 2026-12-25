@@ -13,7 +13,8 @@ import {
   safeJsonParse,
   shortId,
 } from '~/utils/format';
-import { Glass } from '~/components/Glass';
+import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { countOccurrences } from '~/components/Highlight';
 import { LoadingPanel, ErrorPanel } from '~/components/States';
 import { SessionListPane } from '~/components/SessionList';
@@ -38,7 +39,7 @@ function SessionViewerEmpty() {
   const overview = useDbQuery('overview', getOverview);
 
   return (
-    <Glass className="atrain-panel atrain-glass flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+    <GlassCard surface="clear" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
       <h2 className="text-lg font-semibold">Pick a session</h2>
       <p className="atrain-muted max-w-md text-sm">
         Select a session in the left panel to read its messages. Press <span className="atrain-mono">j</span>{' '}
@@ -57,7 +58,7 @@ function SessionViewerEmpty() {
           last activity {formatTimestamp(overview.data.lastStartedAt)}
         </p>
       ) : null}
-    </Glass>
+    </GlassCard>
   );
 }
 
@@ -89,11 +90,12 @@ function messageText(m: MessageRow & { parts: PartRecordRow[] }): string {
 function CopyButton({ getText }: { getText: () => string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
+    <GlassButton
+      size="sm"
+      material="clear"
       title={copied ? 'Copied' : 'Copy message text'}
       aria-label={copied ? 'Copied' : 'Copy message text'}
-      className="atrain-muted shrink-0 transition hover:opacity-80"
+      className="atrain-muted shrink-0"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(getText());
@@ -132,7 +134,7 @@ function CopyButton({ getText }: { getText: () => string }) {
           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
         </svg>
       )}
-    </button>
+    </GlassButton>
   );
 }
 
@@ -219,16 +221,17 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   if (q.error) return <ErrorPanel error={q.error} />;
   if (!q.data) {
     return (
-      <Glass className="atrain-panel atrain-glass min-h-0 flex-1 p-4">
+      <GlassCard surface="clear" className="min-h-0 flex-1 p-4">
         <p>Session not found in this archive.</p>
-        <button
-          type="button"
+        <GlassButton
+          size="sm"
+          material="clear"
+          className="mt-2 self-start"
           onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, session: undefined }) })}
-          className="mt-2 inline-block text-sm underline"
         >
           ← Back to sessions
-        </button>
-      </Glass>
+        </GlassButton>
+      </GlassCard>
     );
   }
 
@@ -237,9 +240,10 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const findHits = message ? countOccurrences(messageText(message), find) : 0;
 
   return (
-    <Glass
+    <GlassCard
+      surface="clear"
       data-pane="content"
-      className="atrain-panel atrain-glass flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
     >
       {/* Session header + tab strip */}
       <div
@@ -272,36 +276,30 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
             ) : null}
           </div>
         </div>
-        <button
-          type="button"
+        <GlassButton
+          size="sm"
+          material="clear"
+          className="shrink-0"
           onClick={() => window.dispatchEvent(new CustomEvent('atrain:open-search', { detail: { sessionId: session.id } }))}
-          className="shrink-0 text-xs underline"
         >
           Search in this session
-        </button>
+        </GlassButton>
       </div>
 
       <div
-        className="flex shrink-0 items-center gap-1 border-b px-2 py-1"
+        className="shrink-0 border-b px-2 py-1"
         style={{ borderColor: 'var(--atrain-border)' }}
-        role="tablist"
-        aria-label="Session views"
       >
-        {(Object.keys(TAB_LABEL) as SessionTab[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={stab === t}
-            onClick={() => setTab(t)}
-            className={`rounded-full px-3 py-1 text-xs transition ${
-              stab === t ? 'bg-emerald-500/20 font-medium' : 'atrain-muted hover:opacity-80'
-            }`}
-          >
-            {TAB_LABEL[t]}
-            {t === 'events' ? ` (${events.length})` : ''}
-          </button>
-        ))}
+        <GlassTabs
+          aria-label="Session views"
+          size="sm"
+          value={stab}
+          onValueChange={(v) => setTab(v as SessionTab)}
+          options={(Object.keys(TAB_LABEL) as SessionTab[]).map((t) => ({
+            value: t,
+            label: t === 'events' ? `${TAB_LABEL[t]} (${events.length})` : TAB_LABEL[t],
+          }))}
+        />
       </div>
 
       {/* Tab content */}
@@ -400,26 +398,28 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                       <span className="atrain-muted atrain-mono">{message.stop_reason}</span>
                     ) : null}
                     <label className="flex items-center gap-1.5">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="atrain-muted size-3.5 shrink-0"
-                        aria-hidden
-                      >
-                        <circle cx="11" cy="11" r="8" />
-                        <path d="m21 21-4.3-4.3" />
-                      </svg>
-                      <input
+                      <GlassInput
+                        size="sm"
+                        className="w-40"
                         value={find}
-                        onChange={(e) => setFind(e.target.value)}
+                        onValueChange={(v: string) => setFind(v)}
                         placeholder="Find in message"
                         aria-label="Find in message"
-                        className="w-40 rounded-lg border bg-transparent px-2 py-1 text-xs outline-none focus:border-emerald-500/60"
-                        style={{ borderColor: 'var(--atrain-border)' }}
+                        start={
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="atrain-muted size-3.5 shrink-0"
+                            aria-hidden
+                          >
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="m21 21-4.3-4.3" />
+                          </svg>
+                        }
                       />
                       {find.trim() ? (
                         <span className="atrain-mono atrain-muted">
@@ -533,6 +533,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       {openMediaId ? (
         <Lightbox mediaId={openMediaId} onClose={() => setOpenMediaId(null)} />
       ) : null}
-    </Glass>
+    </GlassCard>
   );
 }
