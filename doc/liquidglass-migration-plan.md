@@ -1,8 +1,9 @@
 # Plan: migrate the web viewer UI to Liquid Glass (liquidglass on shadcn)
 
-Branch: `liquidglass-exp`. Status: phases 0–4 done (components installed,
-seam rebuilt, views migrated, `glisse` removed); phase 5 verification
-outstanding.
+Branch: `liquidglass-exp`. Status: **done** — phases 0–5 complete
+(components installed, seam rebuilt, views migrated, `glisse` removed,
+verified in both themes and with WebGL2 disabled; client JS delta ≈ +100 KB
+minified, 3.9 MB → 4.0 MB).
 
 Goal: replace the current `glisse`-based glass styling in `web_viewer/` with
 [Liquid Glass UI](https://liquidglass.onemorethink.dev/) components (React,
