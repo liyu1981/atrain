@@ -89,10 +89,10 @@ export default function TimelineView() {
   const sessionsQ = useDbQuery('timeline-sessions', (db) => getTimelineSessions(db));
   const { graph } = useLinksGraph();
 
-  const [agg, setAgg] = useState<Aggregation>('hour');
+  const [agg, setAgg] = useState<Aggregation>('day');
   // "last N <agg-units>" window; switching aggregation resets to that
   // agg's default (the user can then type their own value).
-  const [range, setRange] = useState(DEFAULT_RANGE.hour);
+  const [range, setRange] = useState(DEFAULT_RANGE.day);
   const [showUnregistered, setShowUnregistered] = useState(false);
 
   const onAggChange = (v: Aggregation) => {
