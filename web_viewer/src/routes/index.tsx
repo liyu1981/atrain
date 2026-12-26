@@ -4,8 +4,14 @@ import { useAtom } from 'jotai';
 import { useEffect, useState } from 'react';
 import { homeNoticeAtom, onlineAtom, repoInputAtom, repoRefAtom, customBranchAtom, branchInputAtom } from '~/app/atoms';
 import { evictRepo } from '~/app/archive';
-import { DEFAULT_HOST, canonicalRepoParam, isSha, parseRepoInput, resolveSha } from '~/hosts';
+import { DEFAULT_HOST, FOLDER_HOST, canonicalRepoParam, isSha, parseRepoInput, resolveSha, validateArchive } from '~/hosts';
 import { RepoStore, type RepoMeta } from '~/storage/repoStore';
+import {
+  findRecordForHandle,
+  listFolderRecords,
+  mintFolderUid,
+  saveFolderRecord,
+} from '~/storage/handleStore';
 import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
@@ -27,6 +33,7 @@ function Home() {
   const [error, setError] = useState<string | null>(null);
   const [clientReady, setClientReady] = useState(false);
   const [opfsOk, setOpfsOk] = useState(true);
+  const [folderBusy, setFolderBusy] = useState(false);
   useEffect(() => {
     setClientReady(true);
     setOpfsOk(isOpfsAvailable());
@@ -37,6 +44,51 @@ function Home() {
     enabled: clientReady && opfsOk,
     queryFn: () => RepoStore.list(),
   });
+
+  // Registered local folders (handle registry): outlives cache eviction, so
+  // folders whose cache was deleted still offer a Re-open (doc/local-repo-plan.md L2).
+  const folderRecords = useQuery({
+    queryKey: ['folder-records'],
+    enabled: clientReady && opfsOk,
+    queryFn: listFolderRecords,
+  });
+
+  /**
+   * Pick a local atrain archive folder: validate it, register the handle
+   * (reusing the uid when the folder is already known), then open /r, which
+   * loads it from the folder on demand.
+   */
+  const openLocalFolder = async () => {
+    const picker = (window as unknown as { showDirectoryPicker?: (opts?: unknown) => Promise<FileSystemDirectoryHandle> })
+      .showDirectoryPicker;
+    if (typeof picker !== 'function') {
+      setNotice(
+        'Opening local folders needs a Chromium-based browser (Chrome, Edge, Brave, …). GitHub repos still work everywhere.',
+      );
+      return;
+    }
+    setFolderBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const handle = await picker.call(window, { id: 'atrain-local', mode: 'read' });
+      await validateArchive(handle);
+      const existing = await findRecordForHandle(handle);
+      const uid = existing?.uid ?? mintFolderUid();
+      await saveFolderRecord({ uid, name: handle.name, handle, addedAt: existing?.addedAt ?? Date.now() });
+      queryClient.invalidateQueries({ queryKey: ['folder-records'] });
+      queryClient.invalidateQueries({ queryKey: ['local-repos'] });
+      navigate({ to: '/r', search: { repo: `folder/${uid}`, ref: 'HEAD' } });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        // User cancelled the picker: stay quiet.
+      } else {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      setFolderBusy(false);
+    }
+  };
 
   const evict = useMutation({
     mutationFn: async (meta: RepoMeta) => {
@@ -103,6 +155,11 @@ function Home() {
   };
 
   const cached: RepoMeta[] = repos.data ?? [];
+  const cachedFolderUids = new Set(
+    cached.filter((m) => m.host === FOLDER_HOST).map((m) => m.repo),
+  );
+  // Registered folders without a cache (evicted, or never synced): Re-open.
+  const uncachedFolders = (folderRecords.data ?? []).filter((r) => !cachedFolderUids.has(r.uid));
 
   return (
     <div className="flex flex-col gap-4">
@@ -143,6 +200,14 @@ function Home() {
             Load
           </Button>
         </form>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="glass" loading={folderBusy} onClick={openLocalFolder}>
+            Open local folder…
+          </Button>
+          <span className="atrain-muted text-xs">
+            Load an atrain archive from a folder on this device (Chromium browsers).
+          </span>
+        </div>
         {error ? <p className="mt-2 text-sm text-red-500">{error}</p> : null}
         {notice ? <p className="mt-2 text-sm text-amber-600">{notice}</p> : null}
         {!online ? (
@@ -176,7 +241,7 @@ function Home() {
           </p>
         ) : cached.length === 0 ? (
           <p className="atrain-muted mt-2 text-sm">
-            No cached repos yet. Load one above while online — it will stay available offline.
+            No cached repos yet. Load one above — it will stay available offline.
           </p>
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -190,6 +255,38 @@ function Home() {
             ))}
           </div>
         )}
+        {uncachedFolders.length > 0 ? (
+          <div className="mt-4">
+            <h3 className="text-sm font-semibold">Local folders (not cached)</h3>
+            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {uncachedFolders.map((rec) => (
+                <div
+                  key={rec.uid}
+                  className="flex flex-col gap-3 rounded-xl border p-4"
+                  style={{ borderColor: 'var(--atrain-border)' }}
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium" title={rec.name}>
+                      {rec.name}
+                    </div>
+                    <div className="atrain-muted mt-1 text-xs">
+                      • registered local folder — cache deleted or never synced
+                    </div>
+                  </div>
+                  <div className="mt-auto">
+                    <Button
+                      size="sm"
+                      variant="filled"
+                      onClick={() => navigate({ to: '/r', search: { repo: `folder/${rec.uid}`, ref: 'HEAD' } })}
+                    >
+                      Re-open
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </Panel>
     </div>
   );
@@ -210,6 +307,7 @@ function CachedRepoCard({
   const [updating, setUpdating] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
+  const isFolder = meta.host === FOLDER_HOST;
   // Branch this cache was loaded from (if any): Update follows its head
   // instead of the default branch (doc/web-viewer-branch-plan).
   const sourceBranch = meta.source?.includes('@')
@@ -236,7 +334,12 @@ function CachedRepoCard({
   }, [meta.owner, meta.repo, meta.ref]);
 
   const open = () =>
-    navigate({ to: '/r', search: { repo: `${meta.owner}/${meta.repo}`, ref: meta.ref } });
+    navigate({
+      to: '/r',
+      search: isFolder
+        ? { repo: `folder/${meta.repo}`, ref: meta.ref }
+        : { repo: `${meta.owner}/${meta.repo}`, ref: meta.ref },
+    });
 
   const update = async () => {
     setUpdating(true);
@@ -277,23 +380,31 @@ function CachedRepoCard({
           onClick={open}
           className="block max-w-full truncate text-left font-medium underline-offset-2 hover:underline"
         >
-          {meta.owner}/{meta.repo}
+          {isFolder ? (meta.folderName ?? meta.repo) : `${meta.owner}/${meta.repo}`}
         </button>
         <div className="atrain-muted mt-1 space-y-1 text-xs">
-          <div className="truncate">
-            •{' '}
-            <a
-              href={`https://github.com/${meta.owner}/${meta.repo}`}
-              target="_blank"
-              rel="noreferrer"
-              className="underline-offset-2 hover:underline"
-            >
-              https://github.com/{meta.owner}/{meta.repo}
-            </a>
-          </div>
-          <div className="truncate" title={meta.ref}>
-            • ref {meta.ref}
-          </div>
+          {isFolder ? (
+            <div className="truncate" title={meta.folderName}>
+              • local folder{meta.folderBranch ? ` @ ${meta.folderBranch}` : ''} (working tree)
+            </div>
+          ) : (
+            <>
+              <div className="truncate">
+                •{' '}
+                <a
+                  href={`https://github.com/${meta.owner}/${meta.repo}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline-offset-2 hover:underline"
+                >
+                  https://github.com/{meta.owner}/{meta.repo}
+                </a>
+              </div>
+              <div className="truncate" title={meta.ref}>
+                • ref {meta.ref}
+              </div>
+            </>
+          )}
           {meta.source ? (
             <div className="atrain-mono truncate" title={meta.source}>
               • source {meta.source}
@@ -312,20 +423,22 @@ function CachedRepoCard({
         <Button size="sm" variant="filled" onClick={open}>
           Open
         </Button>
-        <Button
-          size="sm"
-          variant="glass"
-          loading={updating}
-          disabled={!online}
-          title={
-            online
-              ? `Sync this repo to its latest commit${followBranch ? ` on ${followBranch}` : ''} (replaces the cached ref)`
-              : 'Offline — cannot check GitHub'
-          }
-          onClick={() => void update()}
-        >
-          Update
-        </Button>
+        {isFolder ? null : (
+          <Button
+            size="sm"
+            variant="glass"
+            loading={updating}
+            disabled={!online}
+            title={
+              online
+                ? `Sync this repo to its latest commit${followBranch ? ` on ${followBranch}` : ''} (replaces the cached ref)`
+                : 'Offline — cannot check GitHub'
+            }
+            onClick={() => void update()}
+          >
+            Update
+          </Button>
+        )}
         <Button size="sm" variant="glass" destructive loading={evicting} onClick={onEvict}>
           Delete
         </Button>

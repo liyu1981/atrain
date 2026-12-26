@@ -82,6 +82,35 @@ export async function deleteFolderRecord(uid: string): Promise<void> {
 }
 
 /**
+ * The permission API of the File System Access spec (Chrome ships it; the
+ * TS DOM lib does not type it yet).
+ */
+type PermissionAwareHandle = FileSystemDirectoryHandle & {
+  queryPermission?(desc: { mode: string }): Promise<string>;
+  requestPermission?(desc: { mode: string }): Promise<string>;
+};
+
+/**
+ * True when `handle` can be read right now. queryPermission is silent; if the
+ * grant is missing, requestPermission shows the browser's prompt and needs a
+ * user gesture — call this from a click handler.
+ */
+export async function ensureFolderPermission(
+  handle: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  try {
+    const h = handle as PermissionAwareHandle;
+    if (typeof h.queryPermission === 'function') {
+      if ((await h.queryPermission({ mode: 'read' })) === 'granted') return true;
+    }
+    if (typeof h.requestPermission !== 'function') return true;
+    return (await h.requestPermission({ mode: 'read' })) === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The record whose handle is the same folder as `fresh` (platform
  * `isSameEntry`), or null to mint a new uid. Falls back to the fresh handle's
  * comparator when the stored clone lost its methods (test doubles), and to

@@ -11,6 +11,7 @@ import { useSetAtom } from 'jotai';
 import { useEffect, useState } from 'react';
 import { onlineAtom } from '~/app/atoms';
 import { GlassSurfaceProvider } from '@/components/liquid-glass';
+import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { ThemeToggle } from '~/components/ThemeToggle';
 import appCss from '~/styles/app.css?url';
 import logoUrl from '~/assets/logo.svg';
@@ -178,6 +179,7 @@ function RootLayout({ children }: { children: React.ReactNode }) {
               </div>
             </header>
             <main className="flex flex-1 flex-col gap-4">{children}</main>
+            <GlassToaster />
             <footer className="atrain-muted flex flex-col items-center gap-1 pb-2 text-center text-xs">
               <span>
                 © 2026 atrain contributors · MIT · data stays in your browser

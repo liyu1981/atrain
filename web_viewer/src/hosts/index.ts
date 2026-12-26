@@ -3,6 +3,7 @@
 // `repo=<host>/<owner>/<repo>`; legacy two-segment `owner/repo` links parse
 // against the default host and are canonicalized by the router on load.
 import { githubAdapter } from './github';
+import { FOLDER_HOST, folderRepoRef } from './local';
 import type { HostAdapter, RepoRef } from './types';
 
 export { DEFAULT_HOST } from './types';
@@ -48,6 +49,12 @@ export function parseRepoInput(input: string): RepoRef | null {
   const raw = input.trim();
   if (!raw) return null;
 
+  // Local folder ref: `folder/<uid>` (doc/local-repo-plan.md). The minted uid
+  // is the folder's only stable identity in the browser; the display name
+  // lives in the handle registry and the cache meta.
+  const folder = raw.match(/^folder\/([A-Za-z0-9_-]+)$/i);
+  if (folder) return folderRepoRef(folder[1].toLowerCase());
+
   let host: string;
   let path: string;
   const ssh = raw.match(/^git@([^:/]+):(.+?)(?:\.git)?$/);
@@ -91,6 +98,9 @@ export function parseRepoInput(input: string): RepoRef | null {
 
 /** Canonical `repo` query-param form: always host-qualified. */
 export function canonicalRepoParam(ref: RepoRef): string {
+  // Folder refs carry the uid twice (owner and repo); the canonical form is
+  // the short `folder/<uid>`.
+  if (ref.host === FOLDER_HOST) return `${FOLDER_HOST}/${ref.repo}`;
   return `${ref.host}/${ref.owner}/${ref.repo}`;
 }
 

@@ -23,11 +23,14 @@ import {
   DEFAULT_HOST,
   NotFoundError,
   canonicalRepoParam,
+  isFolderRef,
   isSha,
   parseRepoInput,
   resolveSha,
 } from '~/hosts';
 import { RepoStore } from '~/storage/repoStore';
+import { ensureFolderPermission, getFolderRecord } from '~/storage/handleStore';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Button, Panel, Progress, Spinner } from '~/components/Glass';
 import { GlassCard, GlassTabs } from '@/components/liquid-glass';
@@ -71,6 +74,9 @@ function ArchiveRoute() {
   const [epoch, setEpoch] = useState(0);
 
   const parsed = useMemo(() => (sp.repo ? parseRepoInput(sp.repo) : null), [sp.repo]);
+  // Local-folder repos (doc/local-repo-plan.md): no forge, no sha resolution,
+  // no auto-sync — loading needs a user gesture for the folder permission.
+  const isFolder = isFolderRef(parsed?.host ?? '');
 
   // Canonicalize the repo param to the host-qualified form (R3): legacy
   // two-segment links keep working but the address bar pins the new scheme.
@@ -128,14 +134,22 @@ function ArchiveRoute() {
         : null,
     [repoRef, repos.data],
   );
+  // Folder refs that are not cached yet: the registry record gives the display
+  // name and proves the handle is still registered (Re-open flow).
+  const folderRecQuery = useQuery({
+    queryKey: ['folder-record', repoRef?.repo],
+    queryFn: () => getFolderRecord(repoRef!.repo),
+    enabled: isFolder && !!repoRef && !cached,
+  });
   const deepLinkHandled = useRef<string | null>(null);
   useEffect(() => {
     if (!repoRef || !ref || repos.isLoading || cached) return;
     // Online: stay and let the sync below download this ref (fresh Load from
     // home, Update button, or a deep link — all reuse the same flow).
-    // Offline: bounce home with the repo prefilled so the user can pick a
-    // cached archive instead.
-    if (online) return;
+    // Folder refs never bounce: they load on demand from the device anyway.
+    // Offline (forge): bounce home with the repo prefilled so the user can
+    // pick a cached archive instead.
+    if (online || isFolder) return;
     const key = `${canonicalRepoParam(repoRef)}@${ref}`;
     if (deepLinkHandled.current === key) return;
     deepLinkHandled.current = key;
@@ -168,7 +182,7 @@ function ArchiveRoute() {
   // concrete commit hash while online and rewrite the URL, so the cache (and
   // any shared link) pins the sha. A 404 means the branch does not exist:
   // show the invalid-branch error page instead of falling back silently.
-  const needsResolve = !!parsed && !!ref && !isSha(ref);
+  const needsResolve = !!parsed && !!ref && !isSha(ref) && !isFolder;
   const [resolvedSha, setResolvedSha] = useState<string | null>(null);
   const [resolveFailed, setResolveFailed] = useState(false);
   const [branchInvalid, setBranchInvalid] = useState(false);
@@ -257,7 +271,25 @@ function ArchiveRoute() {
   });
 
   const syncMutation = useMutation({
-    mutationFn: () => runSync(repoRef!, { onProgress: (p) => setProgress(p) }),
+    mutationFn: async () => {
+      if (isFolder) {
+        // Folder syncs read through the stored handle; make sure the read
+        // grant is live (the prompt needs this user gesture) before starting.
+        const rec = await getFolderRecord(repoRef!.repo);
+        if (!rec) {
+          throw new Error(
+            'this local folder is no longer registered — re-open it from the home page',
+          );
+        }
+        const ok = await ensureFolderPermission(rec.handle);
+        if (!ok) {
+          throw new Error(
+            'permission to read the folder was denied — re-pick it from the home page',
+          );
+        }
+      }
+      return runSync(repoRef!, { onProgress: (p) => setProgress(p) });
+    },
     onSuccess: () => {
       setProgress(null);
       setSyncError(null);
@@ -289,11 +321,13 @@ function ArchiveRoute() {
   const syncStarted = useMemo(() => ({ done: false }), [key]);
   useEffect(() => {
     if (syncStarted.done) return;
+    // Folder refs sync on demand only (permission gesture); see FolderLoad.
+    if (isFolder) return;
     if (localQuery.isLoading) return;
     if (!online || resolvePending || dupPromptPending) return;
     syncStarted.done = true;
     syncMutation.mutate();
-  }, [localQuery.isLoading, online, resolvePending, dupPromptPending, syncMutation, syncStarted]);
+  }, [isFolder, localQuery.isLoading, online, resolvePending, dupPromptPending, syncMutation, syncStarted]);
 
   const localArchive: ActiveArchive | null = useMemo(() => {
     const local = localQuery.data;
@@ -391,6 +425,20 @@ function ArchiveRoute() {
 
   const error = localQuery.error ?? (archive ? null : syncMutation.error);
 
+  // The File System Access API does not expose absolute paths (privacy), so
+  // the best location string is the folder name (+ branch) — doc/local-repo-plan.md L6.
+  const copyFolderLocation = async () => {
+    const name = archive?.store.meta.folderName ?? owner;
+    const branch = archive?.store.meta.folderBranch;
+    const loc = `folder/${name}${branch ? `@${branch}` : ''}`;
+    try {
+      await navigator.clipboard.writeText(loc);
+      toast({ title: 'Folder location copied', description: loc });
+    } catch {
+      toast({ title: 'Copy failed — location:', description: loc });
+    }
+  };
+
   // Redirecting home, or waiting for the first paint of archive data.
   if (!repoRef || !ref) {
     return (
@@ -475,7 +523,31 @@ function ArchiveRoute() {
         <h2 className="font-semibold">
           Opening {owner}/{repo}@{ref}
         </h2>
-        {!cached && !online ? (
+        {isFolder && repoRef ? (
+          // Local folder, not cached yet: load on demand (the sync mutation
+          // re-requests the read permission inside this user gesture).
+          syncMutation.isPending ? (
+            <SyncBanner owner={folderRecQuery.data?.name ?? owner!} repo={repo!} />
+          ) : (
+            <Panel className="mt-2 flex flex-col gap-3 border-0 p-0">
+              <p className="atrain-muted text-sm">
+                {folderRecQuery.data
+                  ? `The archive is read from "${folderRecQuery.data.name}" on this device — nothing is downloaded from a forge. Load it into the browser cache to browse it.`
+                  : 'This folder is no longer registered in this browser — pick it again from the home page.'}
+              </p>
+              {folderRecQuery.data ? (
+                <div>
+                  <Button variant="filled" onClick={() => syncMutation.mutate()}>
+                    Load from folder
+                  </Button>
+                </div>
+              ) : null}
+              <Link to="/" className="atrain-muted self-start text-sm underline">
+                Back to repo picker
+              </Link>
+            </Panel>
+          )
+        ) : !cached && !online ? (
           <LoadingPanel label="You are offline and this archive is not cached — returning to the repo picker…" />
         ) : cached ? (
           <LoadingPanel label="Opening archive…" />
@@ -507,19 +579,32 @@ function ArchiveRoute() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="truncate text-lg font-semibold">
-                <a
-                  href={`https://${parsed?.host ?? DEFAULT_HOST}/${owner}/${repo}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:underline"
-                  title="Open the repository on GitHub in a new tab"
-                >
-                  {owner}/{repo}
-                  <span className="atrain-muted ml-2 text-sm font-normal">@{ref}</span>
-                </a>
+                {isFolder ? (
+                  <span title="Local folder — no forge">
+                    {archive.store.meta.folderName ?? owner}
+                    <span className="atrain-muted ml-2 text-sm font-normal">
+                      @{archive.store.meta.folderBranch ?? 'working tree'}
+                    </span>
+                  </span>
+                ) : (
+                  <a
+                    href={`https://${parsed?.host ?? DEFAULT_HOST}/${owner}/${repo}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline"
+                    title="Open the repository on GitHub in a new tab"
+                  >
+                    {owner}/{repo}
+                    <span className="atrain-muted ml-2 text-sm font-normal">@{ref}</span>
+                  </a>
+                )}
               </h1>
               <p className="atrain-muted text-xs">
-                {syncedArchive ? 'synced from GitHub' : 'cached in OPFS (offline)'}
+                {syncedArchive
+                  ? isFolder
+                    ? 'synced from local folder'
+                    : 'synced from GitHub'
+                  : 'cached in OPFS (offline)'}
                 {archive.lastSyncAt
                   ? ` · last sync ${new Date(archive.lastSyncAt).toLocaleString()}`
                   : ''}
@@ -551,14 +636,34 @@ function ArchiveRoute() {
                   <path d="m10.5 10.5 3 3" />
                 </svg>
               </Button>
+              {isFolder ? (
+                <Button
+                  size="sm"
+                  variant="glass"
+                  onClick={() => void copyFolderLocation()}
+                  aria-label="Copy folder location"
+                  title="Copy the folder location (name + branch)"
+                >
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+                    <path d="M10.5 5.5v-2a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 4 10h1.5" />
+                  </svg>
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 variant="glass"
                 onClick={() => value.resync()}
                 loading={syncing}
-                disabled={!online}
+                disabled={isFolder ? false : !online}
                 aria-label="Check for updates"
-                title={online ? 'Check for updates — check GitHub for new shards' : 'Offline — cannot sync'}
+                title={
+                  isFolder
+                    ? 'Resync from the local folder — pick up new shards and changed shards'
+                    : online
+                      ? 'Check for updates — check GitHub for new shards'
+                      : 'Offline — cannot sync'
+                }
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
                   <path d="M13.6 8a5.6 5.6 0 1 1-1.7-4" />
@@ -602,7 +707,7 @@ function ArchiveRoute() {
               </Button>
             </div>
           </div>
-          {syncing ? <SyncBanner owner={owner!} repo={repo!} /> : null}
+          {syncing ? <SyncBanner owner={archive.store.meta.folderName ?? owner!} repo={repo!} /> : null}
           {syncError && archive ? (
             <p className="text-xs text-amber-600" role="status">
               Last sync failed: {syncError}. Showing the locally cached archive.
