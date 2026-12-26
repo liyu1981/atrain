@@ -11,9 +11,10 @@
 import { readdirSync, statSync, renameSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import localeConfig from '../src/i18n/locales.json' with { type: 'json' };
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
-const LOCALES = new Set(['en', 'zh']);
+const LOCALES = new Set(localeConfig.map(({ code }) => code).filter((code) => code !== 'en'));
 const INDEX = 'index.html';
 
 function findIndexFiles(dir) {

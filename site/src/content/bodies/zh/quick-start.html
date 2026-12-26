@@ -1,0 +1,143 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">快速开始</span>
+      </nav>
+
+<article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">入门</p>
+          <h1>快速开始</h1>
+          <p class="page-lede">创建一个临时归档，暂存演示会话，封存，并从 CLI 浏览结果。</p>
+        </header>
+<p>本演练会创建一个一次性归档，填入确定性的演示数据，然后浏览结果。它不会读取
+你的任何真实 Agent 会话。</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. 创建归档仓库</h2>
+<p>归档存放在一个 Git 仓库中。atrain 既可以使用已有仓库，也可以使用新仓库；
+<code>init</code> 会创建已提交的清单、目录文件、<code>.gitignore</code> 和
+<code>.gitattributes</code>，以及仅存于本地的 <code>.atrain/</code> 状态。</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>/tmp/atrain-demo
+<span class="nb">cd</span><span class="w"> </span>/tmp/atrain-demo
+git<span class="w"> </span>init
+
+atrain<span class="w"> </span>init
+</code></pre></div>
+
+<p>你应该看到如下输出：</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitattributes
+  created .gitignore entries
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p>打开 <code>atrain.toml</code>，填写 <code>[author]</code>（如果打算发布，还要填写
+<code>[project].repository</code>）。生成的文件只是一个工作模板；每个小节都有默认值。</p>
+<blockquote>
+<p><strong>提示：</strong>当系统中可用 <code>git-lfs</code> 时，<code>atrain init --git-lfs</code>
+还会运行 <code>git lfs install</code>，并跟踪分片与媒体包的文件模式。</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. 暂存一些演示会话</h2>
+<p><code>stage-synthetics</code> 会把确定性的合成会话写入本地暂存区。它是开发与演示辅助
+工具，并不是真实历史进入归档的方式。</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>暂存区位于 <code>.atrain/staging/</code>，永远不会被提交。</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. 将暂存封存为分片</h2>
+<p>封存会把暂存的会话打包成不可变、经 zstd 压缩的分片，存放在
+<code>atrain/shards/YYYY/MM/</code> 下，并向目录文件追加行。</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -&gt; 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>使用 <code>--dry-run</code> 可以查看计划而不写入任何内容：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span>--dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. 构建查询数据库</h2>
+<p>查询数据库是分片的一次性 SQLite 投影。当浏览命令首次需要它时会自动创建，
+但你也可以显式重建：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p><code>.atrain/query.db</code> 是本地的、可重建的。删除它是安全的。</p>
+<h2 id="quick-start--5-browse-the-archive">5. 浏览归档</h2>
+<p>列出会话：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>查看单个会话的时间线（完整 ID 或任意唯一前缀）：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>搜索它：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>FTS5 语法：</strong>不带引号且含连字符的词会被解析为表达式。包含
+<code>-</code>、<code>:</code> 或其他 FTS 操作符的短语要加引号：
+<code>atrain archive search '"parse error"'</code>。</p>
+</blockquote>
+<p>检查归档健康状况：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<h2 id="quick-start--6-archive-real-sessions">6. 归档真实会话</h2>
+<p>演示跑通之后，把 atrain 指向你的真实来源，运行单写者循环。默认情况下它会
+暂存 <code>atrain.toml</code> 中配置的 pi 会话根目录：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># 暂存片段（增量）</span>
+atrain<span class="w"> </span>seal<span class="w">          </span><span class="c1"># 写入分片 + 目录行</span>
+atrain<span class="w"> </span>commit<span class="w"> -m MSG<span class="w"> </span><span class="c1"># LFS 感知的提交</span>
+git<span class="w"> </span>push<span class="w">          </span><span class="c1"># 普通 git；LFS 经 pre-push 钩子上传</span>
+</code></pre></div>
+
+<p>没有新会话就不需要提交。配置与 cron 示例见<a href="scanning-real-sessions.html">扫描真实会话</a>和
+<a href="git-automation.html">Git 自动化</a>。</p>
+<p>想要交互式的本地浏览器，请阅读<a href="terminal-ui.html">终端 UI</a>；
+想在浏览器中浏览已发布的归档，请打开<a href="web-viewer.html">网页浏览器</a>指南。</p>
+<h2 id="quick-start--clean-up">清理</h2>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>该目录之外的任何内容都没有被改动。</p>
+<p>接下来：<a href="core-concepts.html">核心概念</a>将解释暂存、分片、目录文件和
+查询数据库到底是什么。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="installation.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">安装</span></a>
+          <a class="doc-pager-link next" href="core-concepts.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">核心概念</span></a>
+      </nav>

@@ -1,0 +1,159 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">浏览与筛选</span>
+      </nav>
+
+<article class="doc-article prose" id="browsing-and-filtering">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>浏览与筛选</h1>
+          <p class="page-lede">用 SQL 筛选条件列出会话，排序、分页，并查看归档统计。</p>
+        </header>
+<p><code>atrain archive ls</code> 从查询数据库列出已封存的会话。筛选条件以 SQL 组合，
+因此分页和大型归档的开销始终很小；不会为了排序或分页而把数据加载进内存。</p>
+<h2 id="browsing-and-filtering--basic-listing">基本列表</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+5671a392-1dd4-5fc2-b731-d9bb25c1e929   2026-10-27T14:03:12.000Z synthetic  synthetic-model        2 Synthetic session 0
+</code></pre></div>
+
+<p>默认排序是 <code>started_desc</code>（最新优先）。默认上限为 50。</p>
+<h2 id="browsing-and-filtering--filters">筛选</h2>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td><code>pi</code>、<code>pig</code>、<code>opencode</code>、<code>synthetic</code></td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>精确匹配项目 ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>精确匹配模型 ID</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>对标题做不区分大小写的子串匹配</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>开始时间不早于该时间戳</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>开始时间不晚于该时间戳</td>
+</tr>
+</tbody>
+</table>
+<p>示例：</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 来自 pi 的全部内容</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi
+
+<span class="c1"># 某个模型，最新优先</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span>
+
+<span class="c1"># 时间窗口（epoch 毫秒）</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--since<span class="w"> </span><span class="m">1761984000000</span><span class="w"> </span>--until<span class="w"> </span><span class="m">1762070400000</span>
+
+<span class="c1"># 标题搜索</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;parser&quot;</span><span class="w"> </span>--sort<span class="w"> </span>title_asc
+</code></pre></div>
+
+<p>时间戳使用 <strong>epoch 毫秒</strong>。在 shell 中转换：</p>
+<div class="highlight"><pre><span></span><code>date<span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;2026-11-01T00:00:00Z&#39;</span><span class="w"> </span>+%s%3N
+<span class="c1"># macOS：</span>
+<span class="c1"># date -j -f &#39;%Y-%m-%dT%H:%M:%SZ&#39; &#39;2026-11-01T00:00:00Z&#39; +%s000</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--sorting-and-pagination">排序与分页</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_desc<span class="w">   </span><span class="c1"># 默认</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_asc<span class="w">    </span><span class="c1"># 最早优先</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>title_asc<span class="w">      </span><span class="c1"># 标题 A→Z</span>
+</code></pre></div>
+
+<p>别名 <code>newest</code> 和 <code>title</code> 也可接受。用 <code>--limit</code> 和
+<code>--offset</code> 分页：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">0</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">20</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--machine-readable-output">机器可读输出</h2>
+<p>每个命令都支持 <code>--json</code>，在 stdout 上输出稳定的信封结构：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109852000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;model_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic-model&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Synthetic session 1&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;message_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>完整约定见 <a href="json-output-and-exit-codes.html">JSON 输出与退出码</a>。</p>
+<h2 id="browsing-and-filtering--archive-statistics">归档统计</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>人类可读输出是美化后的 JSON。当查询数据库存在时，它包含按天、来源、项目、模型
+和工具用量的汇总，以及 token 与成本总计。没有查询数据库时，它仍会报告
+分片/会话/记录数量和存储情况：</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;shards&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;uncompressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3852</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1068</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compression_ratio&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.277</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;media_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;projected_lfs_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;rollups&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> 估算当前暂存数据经压缩后还会增加多少。</p>
+<h2 id="browsing-and-filtering--health-and-status">健康与状态</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>报告仓库路径、暂存的字节/记录/会话数、分片与目录文件计数、查询库行数、封存
+触发器以及警告。在 <code>atrain stage</code> 之后或封存与提交之前使用它。</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w">        </span><span class="c1"># 检查本地状态、清单/目录漂移、分片完整性</span>
+atrain<span class="w"> </span>doctor<span class="w"> </span>--fix<span class="w">  </span><span class="c1"># 应用安全修复（创建缺失的本地状态）</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">        </span><span class="c1"># 对照目录文件重新哈希每个已索引分片</span>
+</code></pre></div>
+
+<p>接下来：<a href="searching.html">搜索</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="scanning-real-sessions.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">扫描真实会话</span></a>
+          <a class="doc-pager-link next" href="searching.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">搜索</span></a>
+      </nav>

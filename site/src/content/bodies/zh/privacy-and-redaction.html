@@ -1,0 +1,83 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">隐私与脱敏</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">参考</p>
+          <h1>隐私与脱敏</h1>
+          <p class="page-lede">哪些内容会被脱敏，哪些内容绝不会读取，以及归档不保护什么。</p>
+        </header>
+<p>Agent 会话异常敏感：它们可能包含源代码、内部主机名、客户数据、凭据和未完成的
+想法。atrain 的设计旨在减少意外暴露，但它不是保证。请把归档当作敏感数据对待。</p>
+<h2 id="privacy-and-redaction--what-atrain-does">atrain 会做什么</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">存储前脱敏</h3>
+<p>脱敏在 <code>atrain stage</code> 期间、记录进入暂存区之前运行。它覆盖消息文本、思考、
+工具参数和工具结果。匹配到的内容会被替换为源自扫描器规则 ID 的稳定分类型标记：</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>内置模式包括：</p>
+<ul>
+<li>OpenAI/Anthropic 密钥（<code>sk-...</code>、<code>sk-or-v1-...</code>）</li>
+<li>GitHub 令牌（<code>ghp_</code>、<code>gho_</code>、<code>github_pat_</code>）</li>
+<li>GitLab 令牌（<code>glpat-</code>）</li>
+<li>AWS 访问密钥（<code>AKIA...</code>）</li>
+<li>Bearer 令牌</li>
+<li><code>*_API_KEY=</code>、<code>*_TOKEN=</code>、<code>*_SECRET=</code> 赋值</li>
+<li>私钥块</li>
+</ul>
+<p>当前扫描器使用 Kingfisher 内置的规则目录。清单携带 <code>[privacy].extra_patterns</code>
+预留给未来的自定义规则，但 CLI 的 stage 管线尚未应用它们；请把内置目录视为当前的
+覆盖范围。</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">凭据存储绝不会读取</h3>
+<p>源适配器只读取会话/消息/part 数据。对 opencode，只触碰允许列表中的表；
+<code>account</code>、<code>credential</code> 等认证表绝不会读取。</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">本地状态留在本地</h3>
+<p><code>.atrain/</code> 被 gitignore，绝不会提交。它包含暂存区、查询数据库、缓存、锁、
+日志和每个检出的实例 ID。它不是归档身份的一部分。</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">二进制媒体是独立的</h3>
+<p>图片和附件以内容寻址的 blob 形式存储在单独的压缩包中，绝不内联或以 base64 形式
+放在记录中。重复的 blob 只存一次。</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">成本不是浮点数</h3>
+<p>成本以十进制字符串存储。浮点转换只用于显示汇总，因此求和不会悄悄漂移。</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">atrain 不会做什么</h2>
+<ul>
+<li><strong>它不是秘密扫描器的保证。</strong>脱敏基于模式。新的令牌格式、不常见的编码、
+跨消息拆分的秘密，或二进制媒体中的秘密，可能无法被捕获。</li>
+<li><strong>它不加密归档。</strong>分片是压缩的，不是加密的。任何有仓库访问权的人都能
+读取它们。</li>
+<li><strong>它不清扫媒体。</strong>图片和附件字节按原样存储（在内容哈希和打包之后）。</li>
+<li><strong>它不能阻止你提交 <code>.atrain/</code>。</strong>生成的 <code>.gitignore</code>
+已覆盖它；请勿删除那些行。</li>
+<li><strong>它不改写历史。</strong>如果秘密已被提交，请轮换它并把归档视为已暴露；改写
+不可变分片历史不在范围内。</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">建议</h2>
+<ol>
+<li>保持 <code>redact = true</code>。</li>
+<li>推送到共享远程之前，抽查已封存会话的样本。</li>
+<li>个人归档使用<strong>私有</strong>仓库。</li>
+<li>针对你所在组织的令牌格式审查脱敏输出；内置规则并不穷尽。</li>
+<li>除非你已审查内容并接受暴露风险，否则不要把归档存放在公开仓库。</li>
+<li>轮换任何可能已被捕获的凭据，即使脱敏看起来已经捕获了它。</li>
+<li>如果 <code>.atrain/staging/</code> 包含尚未封存的会话，请备份它。查询数据库可重建；
+如果 stage 运行在脱敏完成前失败，本地暂存可能包含未脱敏的源数据。</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">关闭脱敏</h2>
+<p>当前 CLI 的 stage 管线始终脱敏；没有受支持的 <code>atrain</code> 参数可以关闭它。核心
+的 opencode mapper 为库调用方暴露 <code>with_redaction(false)</code> 作为审计逃生口。如果
+使用它，请在隔离的仓库中操作，审查输出，并在之后重新启用脱敏。</p>
+<p>接下来：<a href="recovery-and-troubleshooting.html">恢复与故障排除</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">JSON 输出与退出码</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">恢复与故障排除</span></a>
+      </nav>

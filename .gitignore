@@ -1,5 +1,7 @@
 # Build artifacts
 /target
+/site/dist/
+/site/public/docs/atrain-spec.md
 
 # Local-only atrain state: staging, query DB, cache, locks, logs, instance ID.
 # Nothing under .atrain/ is ever committed (see doc/plan.md section 2).

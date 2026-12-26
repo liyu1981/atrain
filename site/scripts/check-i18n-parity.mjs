@@ -1,11 +1,10 @@
 // i18n catalog parity check.
 //
-// Every locale catalog (src/i18n/<locale>.json) must have exactly the same key
-// structure as English (src/i18n/en.json) — no missing keys (which would fall
-// back to English mid-sentence) and no orphan keys (dead translations). Run as
-// part of CI / `pnpm --dir site check`.
+// Every checked-in translated locale catalog must have exactly the same key
+// structure as English (src/i18n/en.json). Run as part of CI / `pnpm --dir site check`.
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import localeConfig from '../src/i18n/locales.json' with { type: 'json' };
 
 const I18N_DIR = fileURLToPath(new URL('../src/i18n', import.meta.url));
 
@@ -19,7 +18,7 @@ function flatten(obj, prefix = '') {
 const read = (name) => JSON.parse(readFileSync(`${I18N_DIR}/${name}`, 'utf8'));
 const enKeys = new Set(flatten(read('en.json')));
 const locales = readdirSync(I18N_DIR)
-  .filter((f) => f.endsWith('.json') && f !== 'en.json')
+  .filter((f) => f.endsWith('.json') && f !== 'en.json' && localeConfig.some(({ code }) => `${code}.json` === f))
   .map((f) => f.replace(/\.json$/, ''));
 
 let failed = false;

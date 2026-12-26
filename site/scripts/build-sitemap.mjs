@@ -1,17 +1,16 @@
 // Generates dist/sitemap.xml with hreflang alternates for every indexed URL.
 //
-// A page contributes one <url> per locale it is actually available in: English
-// always; a locale only when a body fragment for it exists on disk
-// (bodies/<locale>/<key>.html). Untranslated pages therefore appear under their
-// English URL only, so we never advertise English content as a translation.
-// The 404 page is excluded (GitHub Pages serves one global /404.html).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+// Each generated locale route gets a URL and the full hreflang set. Routes with
+// no translated body render English fallback until that locale's translation
+// wave lands. The normative spec and global 404 are excluded.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import localeConfig from '../src/i18n/locales.json' with { type: 'json' };
 
 const SITE = 'https://liyu1981.github.io';
 const BASE = '/atrain';
-const LOCALES = ['en', 'zh'];
+const LOCALES = localeConfig.map(({ code }) => code);
 
 const manifest = JSON.parse(
   readFileSync(fileURLToPath(new URL('../src/content/pages.json', import.meta.url)), 'utf8')
@@ -27,9 +26,9 @@ function pageUrl(locale, path) {
 const entries = [];
 for (const page of manifest) {
   if (page.kind === 'not-found') continue;
-  const available = LOCALES.filter(
-    (l) => l === 'en' || existsSync(fileURLToPath(new URL(`../src/content/bodies/${l}/${page.key}.html`, import.meta.url)))
-  );
+  // Every generated route exists and falls back to English until its translation
+  // lands. The normative spec itself remains English-only.
+  const available = page.key === 'atrain-spec' ? ['en'] : LOCALES;
   for (const locale of available) {
     const alternates = [
       ...available.map((l) => ({ hreflang: l, href: pageUrl(l, page.path) })),

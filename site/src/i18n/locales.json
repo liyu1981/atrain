@@ -1,0 +1,17 @@
+[
+  { "code": "en", "label": "English" },
+  { "code": "zh", "label": "中文" },
+  { "code": "zh-Hant", "label": "繁體中文" },
+  { "code": "ja", "label": "日本語" },
+  { "code": "ko", "label": "한국어" },
+  { "code": "pt", "label": "Português" },
+  { "code": "es", "label": "Español" },
+  { "code": "fr", "label": "Français" },
+  { "code": "de", "label": "Deutsch" },
+  { "code": "sv", "label": "Svenska" },
+  { "code": "da", "label": "Dansk" },
+  { "code": "no", "label": "Norsk" },
+  { "code": "fi", "label": "Suomi" },
+  { "code": "is", "label": "Íslenska" },
+  { "code": "ru", "label": "Русский" }
+]

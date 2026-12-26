@@ -1,0 +1,197 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">配置</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>配置</h1>
+          <p class="page-lede">atrain.toml 的每个小节，从归档布局到来源与隐私。</p>
+        </header>
+<p>归档由单个已提交文件 <code>atrain.toml</code> 配置。<code>atrain init</code> 从工作模板
+创建它。加载器拒绝未知字段，因此拼写错误会产生清晰的配置错误，而不是被静默
+忽略。</p>
+<blockquote>
+<p>本地状态路径（<code>[query].query_db</code>、<code>staging_dir</code>、
+<code>cache_dir</code>）必须保持在 <code>.atrain/</code> 之下。绝对路径和
+<code>.atrain/</code> 之外的路径都会被拒绝。</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">最小清单</h2>
+<p>严格来说只有 <code>manifest_version</code> 是必需的；其他每个小节都有默认值。</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>新的 <code>atrain init</code> 会写出完整模板，列出所有默认值。</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> 与 <code>[author]</code></h2>
+<p>面向人类和发布的元数据。分享归档之前请填写这些内容。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain&quot;</span>
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Agentic Trajectory Information&quot;</span>
+<span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/liyu1981/atrain&quot;</span>
+<span class="n">license</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MIT&quot;</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Your Name&quot;</span>
+<span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;you@example.com&quot;</span>
+<span class="n">github</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;your-handle&quot;</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>分片、媒体和目录文件的位置，以及记录的编码方式。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/shards&quot;</span>
+<span class="n">media_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/media&quot;</span>
+<span class="n">index_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.index.jsonl&quot;</span>
+<span class="n">sessions_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.sessions.jsonl&quot;</span>
+<span class="n">annotations_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/annotations.jsonl&quot;</span>
+<span class="n">record_codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span><span class="w">    </span><span class="c1"># &quot;jsonl&quot; | &quot;cbor&quot;</span>
+<span class="n">compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span>
+<span class="n">zstd_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<span class="n">zstd_long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span>
+<span class="c1"># dictionary = &quot;dict/atrain-v1.zdict&quot;</span>
+</code></pre></div>
+
+<p><code>jsonl</code> 是 v1 编解码器。<code>cbor</code> 已建模但 v1 尚未实现。字典是可选的；
+v1 不使用字典。</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>暂存数据何时、如何变成分片。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">  </span><span class="c1"># 256 MiB 累积触发器</span>
+<span class="n">shard_target_compressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span><span class="w">     </span><span class="c1"># 64 MiB LFS 软目标</span>
+<span class="n">shard_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">             </span><span class="c1"># 256 MiB 硬上限</span>
+<span class="n">commit_absolute_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">536870912</span><span class="w">        </span><span class="c1"># 512 MiB；超过即拒绝</span>
+<span class="n">seal_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;size&quot;</span><span class="w">                         </span><span class="c1"># &quot;size&quot; | &quot;manual&quot;</span>
+<span class="n">max_record_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8388608</span><span class="w">                   </span><span class="c1"># 更大的文本拆分为 part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4194304</span>
+</code></pre></div>
+
+<p>会话永远不会被拆分到多个分片中。大于触发器的会话独占一个分片，并被报告为超大。
+硬上限和绝对拒绝阈值是为 Git 托管设置的安全护栏。</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>二进制 blob 存储在单独的 zstd 压缩包中，绝不内联。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;separate&quot;</span><span class="w">   </span><span class="c1"># &quot;separate&quot; | &quot;none&quot;</span>
+<span class="n">pack_target_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span>
+<span class="n">pack_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span>
+</code></pre></div>
+
+<p><code>none</code> 跳过图片存储。重复的 blob 按内容哈希只存一次。</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>仅限本地、一次性的路径。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/query.db&quot;</span>
+<span class="n">staging_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/staging&quot;</span>
+<span class="n">cache_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/cache&quot;</span>
+<span class="n">fts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;local&quot;</span>
+</code></pre></div>
+
+<p>这些路径相对于仓库根目录，且必须保持在 <code>.atrain/</code> 之下。查询数据库可重建；
+删除它不会丢失任何归档数据。</p>
+<h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>会话来自哪里。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # 收养遗留会话 cwd 根目录，与仓库根无关</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+
+<span class="k">[sources.deepseek]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.dsh/sessions&quot;</span><span class="w">   </span><span class="c1"># 默认值遵循 $DSH_HOME</span>
+</code></pre></div>
+
+<p><code>~</code> 会被展开。如果省略 <code>root</code>，则使用该来源的默认位置。
+<code>extra_roots</code> 列出其会话会被收养的遗留位置，与会话 cwd 无关：基于文件的适配器
+使用存储目录，opencode 的共享数据库使用会话工作目录根。适配器细节见
+<a href="scanning-real-sessions.html">扫描真实会话</a>。</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> —— 分类型秘密脱敏的策略标志。当前 CLI 的 stage 管线无论如何都会
+脱敏；保持 <code>true</code> 以记录意图。</li>
+<li><code>extra_patterns</code> —— 预留给额外的正则表达式。当前基于 Kingfisher 的扫描器
+尚未应用它们。</li>
+<li><code>store_home_paths</code> —— 为 <code>false</code> 时，核心提供主目录路径重写；CLI 的
+stage 管线目前保留路径。</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">auto_push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="n">commit_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain: &quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> —— 分片与媒体包期望使用 Git LFS。</li>
+<li><code>auto_push</code> —— 预留给未来的自动推送行为；atrain 今天从不推送。发布就是一次
+普通的 <code>git push</code>。</li>
+<li><code>commit_prefix</code> —— 文档约定的提交消息前缀（仅供参考；
+<code>atrain commit</code> 使用你通过 <code>-m</code> 或在编辑器中给出的消息）。</li>
+</ul>
+<h2 id="configuration--environment-and-flags">环境变量与参数</h2>
+<table>
+<thead>
+<tr>
+<th>变量 / 参数</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>操作另一个归档，而不是当前 Git 工作区</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>在 stdout 上输出稳定的 JSON 信封</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>抑制非错误的人类可读输出</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>禁用 TUI/CLI 样式</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>克隆时不下载 LFS 分片内容</td>
+</tr>
+</tbody>
+</table>
+<p>接下来：<a href="terminal-ui.html">终端 UI</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">Git 自动化</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">终端 UI</span></a>
+      </nav>

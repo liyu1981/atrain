@@ -79,5 +79,11 @@
       "development": "Development"
     }
   },
-  "switcher": { "label": "Language" }
+  "switcher": { "label": "Language" },
+  "notFound": {
+    "heading": "That page took a wrong turn.",
+    "body": "The page you are looking for does not exist, or it moved while you were reading.",
+    "home": "Back home",
+    "quickStart": "Quick start"
+  }
 }

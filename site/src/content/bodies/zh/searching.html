@@ -1,0 +1,138 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">搜索</span>
+      </nav>
+
+<article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>搜索</h1>
+          <p class="page-lede">基于 FTS5 的全文搜索，支持筛选、片段和分页。</p>
+        </header>
+<p><code>atrain archive search</code> 在已索引的 part 文本与工具名上运行 SQLite
+<strong>FTS5</strong> 全文搜索，按 BM25 排序并附带片段上下文。系统提示词也包含在内：
+查询层会把 Pi 存放在 <code>sections</code> 字段中的内容投影为可搜索的文本 part。
+如果查询数据库缺失，会自动创建。</p>
+<h2 id="searching--basic-search">基本搜索</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>每条命中都会打印时间戳、来源类型、会话 ID，以及用方括号标出匹配的片段。</p>
+<h2 id="searching--fts5-query-syntax">FTS5 查询语法</h2>
+<p>查询会传给 SQLite FTS5，因此完整的表达式语言都可用：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
+</code></pre></div>
+
+<p>凡是包含 FTS 操作符或标点的内容都要加引号：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<p>用 <code>"*"</code> 匹配所有内容（与筛选条件搭配很有用）：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>常见错误：</strong>像 <code>SYNTH-UNIQUE</code> 这样不带引号的含连字符词会被解析为
+表达式，并报错 <code>no such column: UNIQUE</code>。请加引号：<code>'"SYNTH-UNIQUE"'</code>。</p>
+</blockquote>
+<h2 id="searching--filtering-hits">筛选命中结果</h2>
+<p>这些筛选适用于 <code>atrain archive search</code>。<a href="terminal-ui.html">终端 UI</a>
+和<a href="web-viewer.html">网页浏览器</a>指南介绍它们各自的搜索视图，包括
+已注册 committer 筛选。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>限定为 <code>pi</code>、<code>pig</code>、<code>opencode</code> 等</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>限定为单个会话</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>限定为 <code>user</code> 或 <code>assistant</code> 等消息角色</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>限定为 <code>text</code>、<code>thinking</code>、<code>tool_call</code>、<code>tool_result</code> 等 part 类型</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>最大命中数（默认 20）</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>分页时跳过的命中数</td>
+</tr>
+</tbody>
+</table>
+<p>示例：</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 名为 bash 的工具调用</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
+
+<span class="c1"># 用户问过什么，跨所有来源</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+
+<span class="c1"># 搜索一个长会话</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
+
+<span class="c1"># 翻页浏览全部内容</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+
+<h2 id="searching--json-output">JSON 输出</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;search&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;hits&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0f4c...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793610843000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;snippet&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...the parser returned a [parse error] while reading...&quot;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching--tips-for-large-archives">大型归档的技巧</h2>
+<ul>
+<li>先筛选（<code>--source</code>、<code>--session</code>、<code>--kind</code>），再分页。</li>
+<li>即使预期命中很少也使用 <code>--limit</code>；查询仍会排序并生成片段。</li>
+<li>如果数据库过期或损坏，<code>atrain cache rebuild</code> 会从分片重建 FTS 索引。
+重建后搜索结果完全相同。</li>
+</ul>
+<p>接下来：<a href="inspecting-a-session.html">检查会话</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">浏览与筛选</span></a>
+          <a class="doc-pager-link next" href="inspecting-a-session.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">检查会话</span></a>
+      </nav>

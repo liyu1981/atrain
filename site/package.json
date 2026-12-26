@@ -6,7 +6,7 @@
   "description": "Astro source for the atrain marketing site + docs (i18n).",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/normalize-urls.mjs && node scripts/build-sitemap.mjs",
+    "build": "node ../website/tools/build-spec-page.mjs && node scripts/check-i18n-parity.mjs && astro build && node scripts/normalize-urls.mjs && python3 scripts/build-search-index.py && node scripts/build-sitemap.mjs",
     "preview": "astro preview",
     "extract": "node scripts/extract-bodies.mjs",
     "check": "node scripts/check-i18n-parity.mjs"

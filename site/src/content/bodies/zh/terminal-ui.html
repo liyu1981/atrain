@@ -1,0 +1,163 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">终端 UI</span>
+      </nav>
+
+<article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">TUI</p>
+          <h1>终端 UI</h1>
+          <p class="page-lede">在 TUI 中浏览会话、搜索、扫描、封存、保存并运行维护。</p>
+        </header>
+<p><code>atrain tui</code> 是基于 ratatui 的浏览器与控制面板，使用与 CLI 相同的核心服务。
+它读取查询层进行浏览，并把每次归档写入都放在显式的 <code>y/N</code> 确认之后。
+<strong>TUI 绝不会推送到 Git。</strong>确认后的操作在后台工作线程上运行，因此界面保持
+响应，同时状态行显示实时进度
+（<code>scan: 12/134 (9%) — file.jsonl</code>）。</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
+atrain<span class="w"> </span>tui<span class="w"> </span>--repo<span class="w"> </span>/path/to/archive
+atrain<span class="w"> </span>tui<span class="w"> </span>--no-color<span class="w">       </span><span class="c1"># 同样遵循 NO_COLOR</span>
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class="w">     </span><span class="c1"># 打印按键映射后退出；无需 TTY</span>
+</code></pre></div>
+
+<h2 id="terminal-ui--views">视图</h2>
+<table>
+<thead>
+<tr>
+<th>按键</th>
+<th>视图</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>仪表盘</td>
+<td>暂存与查询大小、计数、封存触发器、健康警告、doctor 报告，以及每项操作
+（扫描、封存、保存、验证、重建、清理）</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>会话</td>
+<td>SQL 组合筛选、模糊过滤、排序/来源/committer 切换、翻页</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>3</code></td>
+<td>提交</td>
+<td>来自 links 映射的提交 ↔ 消息图；Enter 打开该提交的消息</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</code></td>
+<td>搜索</td>
+<td>带片段的 FTS5 查询，七个筛选字段（来源、项目、agent、提供商、角色、类型、
+committer）；跳转到匹配的消息</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</code></td>
+<td>统计与预算</td>
+<td>按来源/模型/工具/committer 汇总、压缩率、预计 LFS 增长</td>
+</tr>
+</tbody>
+</table>
+<p>在会话列表中按 <code>Enter</code> 打开会话抽屉（从右侧滑入的详情面板）。<code>q</code> 从任意
+视图退出；<code>Esc</code> 返回上一级（在仪表盘中则退出）。<code>Ctrl-C</code> 从任何地方退出。
+<code>Ctrl-Y</code> 把当前屏幕捕获为纯文本，并通过 <strong>OSC 52</strong> 转义序列复制到剪贴板：
+由终端模拟器解码 base64 载荷并自行完成复制，因此不需要本地剪贴板助手，在 SSH 和
+无头会话中也能工作（有 toast 提示；某些终端或复用器必须允许剪贴板访问，例如 tmux
+的 <code>set-clipboard</code>）。<code>r</code> 刷新当前视图。<code>?</code> 切换应用内帮助浮层。</p>
+<p>标题下方的标签栏显示每个视图及其数字触发键
+（<code>1 Dashboard │ 2 Sessions │ 3 Commits │ 4 Search │ 5 Stats &amp; budget</code>）。
+<code>Tab</code> / <code>Shift-Tab</code> 在其间循环。鼠标也可用：点击标签切换视图，点击会话行
+打开它，点击操作得到 y/N 确认，点击底部提示行中的 <code>help</code>、<code>refresh</code> 和
+<code>quit</code> 字样，滚轮移动当前选择。</p>
+<h2 id="terminal-ui--keymap">按键映射</h2>
+<p>完整按键映射，也可由 <code>atrain tui --print-keys</code> 打印：</p>
+<div class="highlight"><pre><span></span><code>?            切换本帮助浮层
+q / Esc      从任意视图退出（q）或返回（Esc）
+Ctrl-C       从任何地方退出
+Ctrl-Y       把当前屏幕复制到剪贴板
+1 / d        仪表盘（统计、操作、doctor）
+2 / s        会话列表
+3 / c        提交（提交 ↔ 消息提及映射）
+4 / f        搜索
+5 / t        统计
+1-5          跳转到某个视图（按标签栏顺序）
+Tab / Shift-Tab  在标签栏间循环
+Tab / ← →  （搜索）  聚焦筛选字段并循环其取值（来源、项目、agent、提供商、角色、类型、committer）
+/  （抽屉）  在已打开的会话内过滤消息；n/p 遍历匹配项
+mouse        点击标签、卡片和文字 · 滚轮移动选择
+r            刷新当前视图
+（会话）     / 过滤 · j/k 或 ↑/↓ 移动 · n/p 翻页
+（会话）     o 切换排序 · c 切换来源 · a 切换 committer · Enter 打开
+（抽屉）     Enter 打开 · j/k 移动 · space 展开 · c 规范记录 · n/p 翻页 · Esc 关闭
+（搜索）     / 编辑查询 · Enter 运行 · j/k 选择 · Enter 跳转
+（提交）     j/k 移动 · Enter 在抽屉中打开该提交的消息
+（仪表盘）   j/k 选择操作 · Enter 询问 y/N（从不推送）
+y / n        回答确认提示
+任意键       关闭操作结果对话框
+</code></pre></div>
+
+<h2 id="terminal-ui--sessions-view">会话视图</h2>
+<ul>
+<li><code>/</code> 打开对已加载行的客户端模糊过滤。</li>
+<li><code>j</code>/<code>k</code> 或方向键移动；<code>n</code>/<code>p</code> 翻页。</li>
+<li><code>o</code> 循环排序方式（<code>started_desc</code>、<code>started_asc</code>、<code>title_asc</code>）。</li>
+<li><code>c</code> 循环来源（<code>all</code>、<code>pi</code>、<code>pig</code>、<code>opencode</code> 等）。</li>
+<li><code>a</code> 循环 committer —— 严格限定为 <code>atrain.toml</code> 中注册的
+<code>[[authors]]</code>；暂存的会话没有归属信息，committer 筛选激活时会被排除。</li>
+<li><code>Enter</code> 打开会话抽屉。</li>
+</ul>
+<h2 id="terminal-ui--session-detail">会话抽屉</h2>
+<p>在会话上按 <code>Enter</code> 会从屏幕右缘打开抽屉；下方的视图在左侧保持可见，切换视图
+（或按 <code>Esc</code>）会再次关闭它。时间线是虚拟化的：一次只有一页消息，part 按消息
+惰性加载。<code>space</code> 展开或折叠选中的消息 —— 展开的文本会按抽屉宽度<strong>自动
+换行</strong>而不是截断 —— <code>c</code> 打开规范记录检查器，<code>n</code>/<code>p</code> 翻页，
+<code>j</code>/<code>k</code>（或鼠标滚轮）滚动使选择保持在视野内。<code>/</code> 在已打开的会话内
+过滤消息：头部显示匹配计数，<code>n</code>/<code>p</code> 遍历匹配项（必要时跨消息页翻页）；
+输入时按 <code>Esc</code> 取消输入而不关闭抽屉。头部的 <code>close</code> 和
+<code>message (&lt;[p] 1/19 [n]&gt;</code> 分页器可点击，点击左侧的另一个会话卡片会把抽屉切换到
+那个会话。</p>
+<h2 id="terminal-ui--commits-view">提交视图</h2>
+<p>从归档的 links 映射渲染提交 ↔ 消息图：每个分支一条通道，子→父的弧形丝带，提交行
+按映射顺序排列。<code>j</code>/<code>k</code> 移动选择；<code>Enter</code> 在会话抽屉中打开提及该提交
+的消息。布局无环，适用于任何提交顺序，因此合并很多的映射也能流畅渲染。</p>
+<h2 id="terminal-ui--search-view">搜索视图</h2>
+<p>输入查询并按 <code>Enter</code>。结果显示片段；<code>j</code>/<code>k</code> 选择，<code>Enter</code> 在
+确切的消息行处打开会话抽屉。FTS5 语法适用，包括带引号的短语和用 <code>"*"</code> 匹配
+所有内容。</p>
+<p>查询下方是一行筛选字段，循环切换七个字段 —— 来源、项目、agent、提供商、角色、
+类型和 committer（注册的 <code>[[authors]]</code>）。<code>Tab</code>/<code>Shift-Tab</code> 移动
+焦点括号，<code>←</code>/<code>→</code> 让焦点字段的取值在去重值加 <code>all</code> 之间循环，
+每一步都会重新运行搜索。committer 字段与其他地方一样遵循仅注册规则。</p>
+<h2 id="terminal-ui--operations">仪表盘上的操作</h2>
+<p>仪表盘在一张卡片中列出每项操作（原来的 Scan/Seal/Save 和 Maintenance 视图已合并
+其中），周围是暂存/封存字节数、封存触发器、健康卡片、doctor 报告和媒体/LFS 状态：</p>
+<ul>
+<li><strong>Scan</strong> —— 发现并暂存有变化的源会话。</li>
+<li><strong>Seal</strong> —— 把暂存的会话打包成分片。</li>
+<li><strong>Save</strong> —— 封存并在本地提交。</li>
+<li><strong>Doctor</strong> —— 运行检查（含安全修复）。</li>
+<li><strong>Verify</strong> —— 对照目录哈希检查每个已索引分片。</li>
+<li><strong>Rebuild</strong> —— 从分片重新物化查询库。</li>
+<li><strong>Prune</strong> —— 丢弃一次性的本地缓存。</li>
+</ul>
+<p><code>j</code>/<code>k</code> 选择操作，<code>Enter</code> 询问 <code>y/N</code>；用鼠标可以直接点击。
+每项操作都需确认，在工作线程上运行，按文件或按分片的进度显示在居中的
+<strong>working</strong> 对话框中，视图保持响应 —— 随时可按 <code>q</code> 退出。Save 只在本地
+提交；它不推送。要发布，请在 shell（或 cron）中运行普通的 <code>git push</code>。</p>
+<p>确认提示本身也是对话框（状态行只显示空闲状态），操作完成后其结果在居中的
+<strong>result dialog</strong> 中打开，而不是停在状态行里；任意键或点击即可关闭。操作区
+上方的 doctor 报告会随仪表盘（或 <code>r</code>）一起刷新。</p>
+<h2 id="terminal-ui--colors-and-terminals">颜色与终端</h2>
+<p><code>NO_COLOR=1</code> 或 <code>--no-color</code> 会抑制样式。TUI 在退出时恢复 raw 模式并离开
+备用屏幕，出错时也是如此，因此你的终端不会留在异常状态。</p>
+<p>接下来：<a href="web-viewer.html">网页浏览器</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">配置</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">网页浏览器</span></a>
+      </nav>

@@ -1,0 +1,156 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">恢复与故障排除</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">参考</p>
+          <h1>恢复与故障排除</h1>
+          <p class="page-lede">诊断本地状态、查询数据库、分片和 Git/LFS 问题。</p>
+        </header>
+<p>正常封存会追加新分片；显式的压缩可以替换当前分片布局。大多数操作都可以安全地
+重试。故障通常涉及本地状态、可重建的查询数据库、受损的分片，或 Git/LFS 前置条件。</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">快速诊断</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>暂存/封存是否健康？查询库是否过期？</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>本地状态是否存在，且与清单/目录文件一致？</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>分片字节是否与目录文件匹配？</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>LFS、分片上限、锁和 <code>.gitignore</code> 是否正常？</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">常见问题</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>你所在目录不是已初始化的归档。在仓库根目录运行 <code>atrain init</code>，或传入
+<code>--repo /path/to/archive</code>。</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>默认仓库根是当前 Git 工作区的根目录。请在仓库内运行，或传入 <code>--repo</code>。
+<code>atrain init --repo &lt;path&gt;</code> 可以初始化还不是 Git 仓库的目录，但 Git 操作仍然
+需要它是 Git 仓库。</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">会话前缀有歧义或未知</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>传入更长的前缀。如果是未知 ID，请检查 <code>atrain archive ls</code> 和会话目录文件。</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">搜索报错 <code>no such column: ...</code></h3>
+<p>FTS5 把你查询的一部分解析成了表达式。请给含标点的内容加引号：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">查询数据库损坏或过期</h3>
+<p>查询数据库是派生数据。删除并重建：</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>不会丢失任何归档数据。如果重建失败，运行 <code>atrain archive verify</code> 检查分片。</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">分片未通过验证</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>如果分片被截断、损坏或缺失：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> 会丢弃坏分片及其目录行，然后重建查询数据库。它会准确报告移除了什么。
+完好的分片和媒体包不受影响。<strong>被移除分片中的数据除你有备份（例如另一个克隆或
+Git LFS 副本）外会丢失</strong>。</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">预检失败</h3>
+<p><code>atrain git check</code> 会报告具体的失败项。常见修复：</p>
+<ul>
+<li><strong>LFS 未跟踪分片</strong> —— 运行 <code>atrain init --git-lfs</code>，或把模式加入
+<code>.gitattributes</code>。</li>
+<li><strong>分片超过硬上限</strong> —— 检查 <code>atrain archive stats</code>；封存逻辑本应防止
+这种情况，但手动添加的文件可能触发它。移除有问题的对象。</li>
+<li><strong>锁被占用</strong> —— 另一个 atrain 进程正在写入。等它结束；过期锁在
+<code>.atrain/locks/</code> 下。</li>
+<li><strong><code>.gitignore</code> 缺少 <code>/.atrain/</code></strong> —— 重新添加（或运行
+<code>atrain init</code>，它会追加这些条目）。</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed">未安装 <code>git lfs</code></h3>
+<p>本地初始化、暂存、封存和浏览无需 LFS 即可工作。推送分片则不行。请安装 Git LFS
+并运行：</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">克隆里是 LFS 指针文件而不是分片</h3>
+<p>如果克隆时使用 <code>GIT_LFS_SKIP_SMUDGE=1</code>，分片就是指针文件。获取它们：</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">扫描没有发现内容</h3>
+<ul>
+<li>确认来源根目录存在且包含 <code>.jsonl</code> 会话文件。</li>
+<li>检查 <code>atrain.toml</code> 中的 <code>[sources.pi].enabled</code> 和 <code>root</code>。</li>
+<li>运行 <code>atrain doctor</code> 和 <code>atrain status</code>。</li>
+<li>记住：未变动的文件按设计会被跳过；已完整扫描过的来源就是空操作。</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">封存中止（退出码 5）</h3>
+<p>安全护栏被触发：分片将超过硬上限，或提交将超过绝对最大值。检查
+<code>atrain seal --dry-run</code> 和 <code>atrain archive stats</code>，然后减小批次
+（<code>atrain seal --max-sessions N</code>）或有意调整 <code>[seal]</code> 限制。</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">重建本地状态</h2>
+<p>查询数据库和缓存可以重建。如果 <code>.atrain/staging/</code> 包含尚未封存进归档的会话，
+请保留它；删除它会丢失那些记录。如果本地状态已丢失，重新创建本地文件并重建查询
+数据库：</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>这不会触碰已提交的分片或目录文件。注释在 <code>atrain/annotations.jsonl</code> 中，
+因此会保留。</p>
+<h2 id="recovery-and-troubleshooting--backups">备份</h2>
+<ul>
+<li><strong>已提交归档</strong> —— 克隆/推送仓库，包括 LFS 对象。</li>
+<li><strong>目录文件与注释</strong> —— 普通 Git 文件。</li>
+<li><strong>本地暂存/查询库</strong> —— 查询库可重建；暂存可能包含未封存的会话，无法从
+归档重建。请把两者都当作敏感数据；它们可能包含失败 stage 运行留下的未脱敏数据。</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">获取帮助</h2>
+<p>提交 bug 报告时请附上：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>请脱敏任何你不愿意分享的路径或会话内容。</p>
+<p>接下来：<a href="development.html">开发</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">隐私与脱敏</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">开发</span></a>
+      </nav>

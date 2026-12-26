@@ -1,9 +1,13 @@
 # i18n plan — website + web viewer
 
-Status: plan only, nothing implemented. Two surfaces, two strategies:
+Status: website Astro routing, deploy integration, hreflang sitemap, locale
+switcher, 404 routing, and per-locale search indexes are implemented in
+`site/`. English and Chinese chrome catalogs are present, with a Chinese
+installation page; untranslated locale catalogs and page bodies still use the
+English fallback. The web viewer work in Part B remains plan only.
 
-- **Website** (`website/`, static hand-written HTML, GitHub Pages): a
-  framework decision is needed — options and a recommendation in Part A.
+- **Website** (`site/`, Astro static output, GitHub Pages): locale-prefixed
+  routes and static translation catalogs (Part A).
 - **Web viewer** (`web_viewer/`, React 19 + TanStack Start): decided —
   **react-i18next** (Part B).
 
@@ -37,9 +41,9 @@ own UI strings (upstream dependency).
   - Web viewer: **client-side only** (localStorage + browser detection). The
     viewer is an app behind `/atrain/app/`, not SEO content; path locales
     would double the route tree for zero benefit.
-- **Translation workflow**: English strings live in code/catalogs; the other
-  locale catalogs are drafted in-repo (machine-drafted + human review) under
-  `locales/<locale>/`. A CI parity check (missing/extra keys) runs per
+- **Translation workflow**: English strings live in code/catalogs; website
+  catalogs live in `site/src/i18n/<locale>.json` and translated page bodies in
+  `site/src/content/bodies/<locale>/`. A CI parity check (missing/extra keys) runs per
   surface, per locale. With fourteen non-English locales, the translation
   passes (A3, B5) run in waves, each shipping independently: **W1** `zh` →
   **W2** `zh-Hant`, `ja`, `ko` → **W3** `pt`, `es` → **W4** `fr`, `de`,
@@ -52,24 +56,21 @@ own UI strings (upstream dependency).
 
 ## 2. Part A — website
 
-### 2.1 Current state (facts)
+### 2.1 Current state
 
-- 26 hand-written HTML files under `website/`: `index.html`, `docs.html`,
-  `404.html`, 22 `docs/*.html`, plus the `app/` viewer shell. No build step
-  for the site itself — `pages.yml` uploads `website/` verbatim (only the
-  viewer is built into `website/app/`).
-- The same chrome (head meta/theme script, topbar, docs sidebar, prev/next
-  pager) is duplicated on every page — the duplication that motivated
-  `doc/website-generation-plan.md`. That plan's TanStack Start app in `site/`
-  was built (B1–B3) and then **deleted as unused** (`007bf63`), so it is not
-  a standing commitment; reviving it is one option below, not an assumption.
-- `docs/atrain-spec.html` is generated from `spec/atrain-spec.md` by
-  `website/tools/build-spec-page.mjs`, which also owns site-wide sync
-  (sidebar entries, pagers, `llms.txt`). Any i18n scheme must keep that
-  generator working.
-- Search: `website/tools/build_search_index.py` → `assets/search-index.js`
-  (one index over English page text).
-- All pages are `lang="en"`; `sitemap.xml` and `llms.txt` are single-locale.
+- Astro in `site/` builds the marketing page, docs, and 15 locale-prefixed
+  static trees. English remains at the root. `pages.yml` builds the viewer,
+  stages it under `/app/`, then deploys `site/dist/`.
+- Shared Astro layouts/components own the chrome. English and Chinese catalog
+  strings are parity-checked; other locales currently use English fallback.
+- `website/tools/build-spec-page.mjs` generates the normative English spec
+  fragment consumed by Astro and the downloadable Markdown. It also keeps the
+  legacy HTML sources in sync while those sources remain in the repo.
+- Search indexes are generated from each rendered locale tree into
+  `assets/<locale>/search-index.js` (English uses `assets/search-index.js`).
+- Locale pages emit canonical URLs, `hreflang` alternates, and locale-specific
+  `og:locale`; the sitemap includes each generated locale route. The spec is
+  English-only and the 404 is emitted in every locale tree.
 
 ### 2.2 Options considered
 
@@ -127,16 +128,17 @@ already sank one site refactor.
   migration.
 - **A1. App skeleton**: full Astro app mirroring `website/` output paths;
   topbar/sidebar/pager as shared components; verbatim page bodies;
-  `pages.yml` swapped to build `website/` from Astro output (the deleted
-  `site/` plan's URL-normalisation notes still apply).
+  `pages.yml` builds and deploys `site/dist/` with URL normalization.
 - **A2. i18n wiring**: locale routing, the locale trees, switcher, hreflang,
   sitemap alternates, per-locale search index; spec page English-only with
   `build-spec-page.mjs` re-pointed.
-- **A3. Translation pass**: extract all English strings to the `en`
-  catalog, draft wave 1 (`zh`), human review; CI key-parity check. Waves
-  2–5 follow the W1–W5 order.
-- **A4. Cutover**: delete the hand-written sources once the generated site
-  is verified (same end-state the `site/` plan intended).
+- **A3. Translation pass**: English and Chinese chrome catalogs are in place,
+  and the Chinese installation page is translated. Remaining Chinese pages and
+  locale waves 2–5 still need translation and review; the parity check covers
+  every locale catalog that has landed.
+- **A4. Cutover**: Pages now deploys Astro output. Removing the legacy HTML
+  sources remains pending because the spec generator still uses them for
+  synchronization and as a shell template.
 
 ## 3. Part B — web viewer (react-i18next)
 

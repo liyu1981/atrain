@@ -1,0 +1,438 @@
+<section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> 开源 · MIT · 开发初期</p>
+          <h1>代码是廉价的，<br><span class="text-gradient">给我看你的对话 …… 用 Atrain</span></h1>
+          <p class="sr-only">atrain 是一个开源命令行工具，用于归档和搜索 AI 编程 Agent 的会话历史。它把来自 Claude Code、Codex CLI、Antigravity、DeepSeek Harness、pi 和 PiG 的对话保存为不可变、经压缩的分片，存储在 Git 与 Git LFS 中，并可通过 CLI、终端 UI 或网页浏览器浏览与全文搜索。</p>
+          <p class="hero-lede">
+            我们开发者过去习惯让代码说话 —— 但有了 Agent，我们说话比写代码
+            更多。代码照样签入仓库，产出它们的对话却被丢在一边；而我们往往
+            更想读那些对话，而不是生成的代码。atrain 是对一个简单问题的
+            <span class="text-gradient hl">开放回答</span>：
+            <span class="text-gradient hl">"给我看你和写出这些代码的 Agent 的对话。"</span>
+            它把本地 Agent 历史变成<span class="text-gradient hl">持久、可查询的
+            归档</span> —— 规范记录、不可变 zstd 分片、开放规范之下的 Git + Git
+            LFS 存储 —— 其工具与浏览器让你即时浏览和搜索这些对话，或让 LLM
+            来分析它们。
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="docs/quick-start.html">
+              开始快速演练
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+            </a>
+            <a class="btn btn-ghost" href="../app/">
+              打开网页浏览器
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7Z"></path>
+              </svg>
+              在 GitHub 上查看
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="亮点">
+            <li>Rust</li>
+            <li>Git + LFS</li>
+            <li>SQLite FTS5</li>
+            <li>MIT</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <span class="terminal-title">atrain — ~/archive</span>
+            </div>
+            <pre><code><span class="t-prompt">$</span> atrain init
+<span class="t-muted">initialized atrain archive at ~/archive</span>
+
+<span class="t-prompt">$</span> atrain stage &amp;&amp; atrain seal &amp;&amp; atrain commit -m <span class="t-str">"atrain: seal"</span>
+<span class="t-muted">scanned 128 sessions · sealed 1 shard · committed</span>
+
+<span class="t-prompt">$</span> atrain archive search <span class="t-str">'"timeout"'</span>
+<span class="t-time">2026-11-02T09:14Z</span>  <span class="t-tag">[pi]</span>   <span class="t-hit">[timeout]</span> while connecting…
+<span class="t-time">2026-11-01T18:03Z</span>  <span class="t-tag">[pig]</span>  retrying after <span class="t-hit">[timeout]</span>
+
+<span class="t-prompt">$</span> <span class="t-cursor"></span></code></pre>
+          </div>
+          <div class="floating-card floating-card-a">
+            <span class="fc-label">归档</span>
+            <strong>1 个分片</strong>
+            <span class="fc-sub">压缩后 3.2 MiB</span>
+          </div>
+          <div class="floating-card floating-card-b">
+            <span class="fc-label">搜索</span>
+            <strong>FTS5</strong>
+            <span class="fc-sub">BM25 排序</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="设计原则">
+      <div class="container stats-grid">
+        <div class="stat"><strong>哈希校验</strong><span>封存的分片保持固定；压缩是显式操作</span></div>
+        <div class="stat"><strong>本地优先</strong><span>你的查询数据库从不离开本机</span></div>
+        <div class="stat"><strong>Git 原生</strong><span>普通目录文件，LFS 分片</span></div>
+        <div class="stat"><strong>可脚本化</strong><span>稳定的 JSON 与退出码</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">快速开始</p>
+          <h2>一条命令使用或安装 atrain。</h2>
+          <p>
+            用 <code>npx</code> 或 <code>pnpm dlx</code> 立即运行，或使用 Linux 和
+            Windows 安装器。每种方式都会获取经过校验和的、匹配你平台的发行版
+            二进制文件，并把 <code>atrain</code> 放进你的 <code>PATH</code>。
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="安装方式">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="复制 npx 命令">复制</button>
+            </div>
+            <p class="install-meta">直接运行 atrain —— 无需全局安装。需要 Node.js 18 或更高版本。可在后面附加任意 <code>atrain</code> 子命令，例如 <code>npx @liyu1981/atrain stage</code>。</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="复制 pnpm dlx 命令">复制</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code> 是 pnpm 对 <code>npx</code> 的等价实现 —— 不安装即可运行 atrain。需要 pnpm 7+ 或 Node.js 18 或更高版本。</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="复制 Linux 安装命令">复制</button>
+            </div>
+            <p class="install-meta">Linux x86_64 或 arm64。把最新发行版二进制文件安装到 <code>~/.local/bin</code>。</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">&gt;</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="复制 Windows 安装命令">复制</button>
+            </div>
+            <p class="install-meta">Windows x86_64，需 PowerShell 5.1+。安装到 <code>%LOCALAPPDATA%\atrain\bin</code> 并加入用户 PATH。</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          更想把 <code>atrain</code> 放进 <code>PATH</code>？用
+          <code>npm install -g @liyu1981/atrain</code> 或
+          <code>pnpm add -g @liyu1981/atrain</code> 全局安装，或阅读
+          <a href="docs/installation.html">安装指南</a>。
+        </p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">为什么选 atrain</p>
+          <h2>为比聊天窗口更长寿、与代码相伴而生的历史而建。</h2>
+          <p>Agent 会话是有价值的工程记录。Atrain 给它们一个在同一个 Git 仓库中的持久归宿，采用开放格式，并提供快捷的回归路径。</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8v9a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 17V8"></path>
+                <path d="m3.3 7.1 8.7 4.9 8.7-4.9M12 22V12"></path>
+                <path d="M12 2v3M7 4.5 12 7l5-2.5"></path>
+              </svg>
+            </span>
+            <h3>构造上不可变</h3>
+            <p>封存的分片带有逻辑哈希和文件哈希，绝不原地编辑。显式的 <code>atrain compact</code> 命令可以在保留会话记录与哈希的前提下替换分片布局。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+                <path d="M8 11h6M11 8v6"></path>
+              </svg>
+            </span>
+            <h3>暂存、封存、提交</h3>
+            <p><code>atrain stage</code> 收集新的会话历史，<code>atrain seal</code> 把它打包成不可变分片，<code>atrain commit</code> 通过 LFS 感知的处理把归档记入 Git。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                <path d="M12 14v3"></path>
+              </svg>
+            </span>
+            <h3>默认私密</h3>
+            <p>秘密信息在暂存前脱敏，凭据表绝不读取，<code>.atrain/</code> 下的本地状态不进入 Git。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="5" r="2.5"></circle>
+                <circle cx="6" cy="19" r="2.5"></circle>
+                <circle cx="18" cy="12" r="2.5"></circle>
+                <path d="M6 7.5v9M8.5 5H13a3 3 0 0 1 3 3v1.5M8.5 19H13a3 3 0 0 0 3-3v-1.5"></path>
+              </svg>
+            </span>
+            <h3>与代码同处一个 Git 仓库</h3>
+            <p>把 Agent 历史保存在它们参与创造的代码旁边。分片使用 Git LFS；目录文件和注释保持为普通、可审查的 Git 文件，普通的 Git 远程即可承载归档。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4.5 6v6c0 4.4 3.1 7.7 7.5 9 4.4-1.3 7.5-4.6 7.5-9V6L12 3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <h3>开放的归档规范</h3>
+            <p>轨迹格式的设计目标是跨 Agent 工具互操作。其开放规范让各实现交换归档；Atrain 只是该格式的一个实现。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3M13 15h4"></path>
+              </svg>
+            </span>
+            <h3>CLI、TUI 与网页浏览器</h3>
+            <p>用 CLI 自动化归档工作，用 TUI 在终端中浏览，或用只读的网页浏览器探索公开归档。三者都让会话更易于浏览、搜索和审计。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="demos">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">演示</p>
+          <h2>TUI 与网页浏览器</h2>
+          <p class="sr-only">Atrain 包含终端 UI（TUI）和只读网页浏览器，用于浏览归档的 AI 编程会话、搜索会话历史、查看 Git 提交和检查使用统计。</p>
+          <p>用 TUI 工作，用网页浏览器探索。</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>终端 UI</h3>
+              </div>
+              <p>终端中的五个交互视图 —— 无需浏览器。</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="TUI 截图">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_dashboard.png" alt="atrain TUI 仪表盘，含分片、索引与 doctor 面板" loading="lazy">
+                    <figcaption>仪表盘</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_sessions.png" alt="atrain TUI 会话列表" loading="lazy">
+                    <figcaption>会话</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_search.png" alt="atrain TUI 全文搜索结果" loading="lazy">
+                    <figcaption>搜索</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_commits.png" alt="atrain TUI 提交历史" loading="lazy">
+                    <figcaption>提交</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_stats.png" alt="atrain TUI 使用统计" loading="lazy">
+                    <figcaption>统计</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="上一张 TUI 截图">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="下一张 TUI 截图">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>网页浏览器</h3>
+                <a class="demo-live" href="https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&amp;ref=HEAD" target="_blank" rel="noopener">
+                  在线试用
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+              <p>面向公开归档的只读浏览器，由 GitHub Pages 静态托管。</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="网页浏览器截图">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_timeline.png" alt="网页浏览器时间线视图" loading="lazy">
+                    <figcaption>时间线</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_sessions.png" alt="网页浏览器会话列表" loading="lazy">
+                    <figcaption>会话</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_assistant.png" alt="网页浏览器助手对话视图" loading="lazy">
+                    <figcaption>助手</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_commits.png" alt="网页浏览器提交历史" loading="lazy">
+                    <figcaption>提交</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_stats.png" alt="网页浏览器使用统计" loading="lazy">
+                    <figcaption>统计</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="上一张网页浏览器截图">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="下一张网页浏览器截图">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">管线</p>
+          <h2>暂存会话，封存归档，与代码放在一起。</h2>
+          <p>三条显式命令把本地会话历史带入 Git。然后用 CLI、TUI 或网页浏览器浏览归档。</p>
+        </div>
+
+        <ol class="pipeline">
+          <li class="pipeline-step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>暂存</h3>
+              <p><code>atrain stage</code> 增量读取配置的会话来源，规范化其记录，并在存入本地暂存区之前进行隐私脱敏。</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>封存</h3>
+              <p><code>atrain seal</code> 把暂存的会话打包成不可变、经压缩的分片，并更新归档目录文件。</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>提交</h3>
+              <p><code>atrain commit</code> 把归档文件记入 Git，并通过 Git LFS 处理分片上传。用 <code>git push</code> 与远程同步。</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">04</span>
+            <div>
+              <h3>浏览</h3>
+              <p>用 CLI 命令或 TUI 探索和搜索归档。只读的网页浏览器可以浏览公开的 GitHub 归档。</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">文档</p>
+          <h2>找到你的下一步。</h2>
+          <p class="sr-only">Atrain 文档：创建第一个归档的快速开始指南、扫描并归档来自 Claude Code、Codex 等 Agent 的真实会话的工作流指南，以及完整的 CLI 命令参考。</p>
+          <p>让归档跑起来、接入你的会话来源，或查询命令及其选项。</p>
+        </div>
+
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/quick-start.html">
+            <span class="doc-card-kicker">刚开始用 atrain</span>
+            <h3>快速开始</h3>
+            <p>创建临时归档，暂存演示会话，封存，并从 CLI 浏览结果。</p>
+            <span class="doc-card-link">开始演练
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <span class="doc-card-kicker">归档真实历史</span>
+            <h3>处理会话</h3>
+            <p>配置会话来源，增量暂存历史，脱敏秘密信息，并将会话封存进归档。</p>
+            <span class="doc-card-link">阅读工作流指南
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/cli-reference.html">
+            <span class="doc-card-kicker">需要某个命令？</span>
+            <h3>CLI 参考</h3>
+            <p>查询命令、参数、示例、JSON 输出和退出码。</p>
+            <span class="doc-card-link">浏览参考
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <p class="eyebrow">随时开始</p>
+          <h2>给你的 Agent 历史一个正式的归宿。</h2>
+          <p class="sr-only">安装 atrain，把来自 Claude Code、Codex、pi 和 PiG 的 AI Agent 聊天记录归档到你可以在 CLI、终端或浏览器中搜索的 Git 仓库。</p>
+          <p>在临时目录中创建一个演练归档，一分钟内看完整条管线。</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="docs/quick-start.html">快速开始</a>
+          <a class="btn btn-ghost" href="docs/cli-reference.html">CLI 参考</a>
+        </div>
+      </div>
+    </section>

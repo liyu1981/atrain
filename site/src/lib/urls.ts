@@ -11,8 +11,12 @@ export const BASE = '/atrain';
 
 /** Final (post-normalization) URL for a page path in a given locale. */
 export function pageUrl(locale: string, path: string): string {
+  // The normative archive spec has one canonical English page.
+  if (path === 'docs/atrain-spec') locale = 'en';
   const prefix = locale === 'en' ? '' : `/${locale}`;
-  if (path === '') return `${BASE}${prefix}/`;
+  // With trailingSlash: 'never', locale roots resolve at /<locale>, not
+  // /<locale>/. Keep the default site root conventional for existing links.
+  if (path === '') return locale === 'en' ? `${BASE}/` : `${BASE}${prefix}`;
   if (path === '404') return `${BASE}${prefix}/404.html`;
   return `${BASE}${prefix}/${path}.html`;
 }

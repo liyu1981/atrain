@@ -1,0 +1,90 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">常见问题</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">项目</p>
+          <h1>常见问题</h1>
+          <p class="page-lede">关于来源、存储、隐私、Git 和归档大小的常见问题。</p>
+        </header>
+<h3 id="faq--what-is-atrain">atrain 是什么？</h3>
+<p>本地 Agent 会话历史的持久化、可查询归档。它把各 agent 工具的会话规范化为规范
+记录，封存为不可变的压缩分片，存储在 Git + Git LFS 中，并投影为一次性的 SQLite
+数据库，用于列出、搜索和浏览。</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">atrain 会取代 pi / PiG / opencode 吗？</h3>
+<p>不会。它读取它们的会话数据；不运行 agent，也不重放会话。各 agent 保留自己的
+历史，atrain 归档的是一份规范化的副本。</p>
+<h3 id="faq--where-is-my-data-stored">我的数据存储在哪里？</h3>
+<ul>
+<li><strong>归档</strong> —— 在你初始化的 Git 仓库中，位于 <code>atrain/</code> 下：
+<code>atrain/shards/</code>、<code>atrain/media/</code> 和 JSONL 目录文件。</li>
+<li><strong>本地状态</strong> —— 同一仓库的 <code>.atrain/</code> 下：暂存区、查询数据库、
+缓存、锁、日志。绝不会提交。</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">atrain 会把我的会话上传到任何地方吗？</h3>
+<p>只有当你向配置的远程运行普通的 <code>git push</code> 时才会。没有 atrain 服务器，也
+没有遥测；atrain 绝不会自行推送。</p>
+<h3 id="faq--can-i-use-atrain-without-git">可以不用 Git 使用 atrain 吗？</h3>
+<p>可以用 <code>--repo</code> 初始化、暂存会话来源或合成数据、封存并在本地浏览。提交工作流
+和克隆已有归档需要 Git。归档格式本身是普通文件，所以如果愿意，也可以不用 Git
+备份它。</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">两台机器能写同一个归档吗？</h3>
+<p>不能。设计是<strong>单写者</strong>。一台机器或一个 cron 任务推送；其他机器可以克隆
+并读取。并发写者可能冲突，且分片不可变，恢复很麻烦。如果你需要多写者同步，这个
+工具不适合你。</p>
+<h3 id="faq--which-sources-are-supported">支持哪些来源？</h3>
+<p><code>atrain stage</code> 目前支持 <strong>pi</strong>、<strong>PiG</strong>、<strong>Codex CLI</strong>、
+<strong>Antigravity</strong>、<strong>Claude Code</strong> 和 <strong>DeepSeek Harness</strong>。opencode
+读取器存在于核心中，但尚未接入 stage 管线。来源路径与细节见
+<a href="scanning-real-sessions.html">扫描真实会话</a>。</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">为什么没有 <code>atrain ingest</code> 命令？</h3>
+<p>摄取被刻意拆分为显式步骤：<code>atrain stage</code> 暂存片段，<code>atrain seal</code>
+写入分片，因此边界保持清晰，每一步都可以单独运行、检查和重试。TUI 把两者都暴露为
+操作。</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">脱敏能保证不存储秘密吗？</h3>
+<p>不能。脱敏基于模式且尽力而为。它能捕获常见令牌格式但不是全部，也不清扫二进制
+媒体。请使用私有仓库并在发布前审查。见<a href="privacy-and-redaction.html">隐私与脱敏</a>。</p>
+<h3 id="faq--can-i-delete-atrain">可以删除 <code>.atrain/</code> 吗？</h3>
+<p>查询数据库、锁、日志和缓存都可以重建或重新创建。对 <code>.atrain/staging/</code> 要
+小心：它可能包含尚未封存的会话，删除它会丢失这些待处理记录。清除 stage 光标还会
+让下一次 <code>atrain stage</code> 重新处理源文件，包括已在归档中的会话。暂存或封存
+运行期间请勿删除 <code>.atrain/</code>。</p>
+<h3 id="faq--how-big-will-the-archive-get">归档会有多大？</h3>
+<p>取决于你和 agent 聊多少。分片经 zstd 压缩；<code>atrain archive stats</code> 报告压缩比
+和当前暂存的 <code>projected_lfs_bytes</code>。留意 Git LFS 存储和带宽配额。256 MiB
+未压缩分片目标和 64 MiB 压缩软目标让单个对象保持可控。</p>
+<h3 id="faq--why-is-the-query-database-not-committed">为什么查询数据库不提交？</h3>
+<p>它是派生投影。提交 SQLite 会产生二进制合并冲突、重复数据和第二个事实来源。分片
+是事实来源；查询数据库按需重建。</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">可以在网页浏览器中浏览归档吗？</h3>
+<p>可以。只读的<a href="../../app/">网页浏览器</a>可以在浏览器中浏览公开的 GitHub
+归档；它在浏览器本地缓存归档数据，不会写入归档。本地归档操作仍使用 CLI 和 TUI。</p>
+<h3 id="faq--how-do-i-start-over">如何从头开始？</h3>
+<p>对于临时归档：</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>对于真实归档，<strong>不要</strong>随意删除已提交的分片。如果本地状态丢失，重新初始化
+并重建查询数据库。任何未封存的暂存数据都会丢失，因此如果 <code>.atrain/staging/</code>
+包含待处理的会话，请保留它：</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">许可证是什么？</h3>
+<p>MIT。见仓库中的 <code>LICENSE</code> 文件。</p>
+<h3 id="faq--where-do-i-report-bugs">在哪里报告 bug？</h3>
+<p>在 <a href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a> 提 issue。请附上
+<code>atrain --version</code>、<code>atrain status --json</code> 和
+<code>atrain doctor --json</code> 的输出，必要时对路径和内容脱敏。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">开发</span></a>
+      </nav>

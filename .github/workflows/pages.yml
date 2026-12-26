@@ -35,10 +35,21 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: web_viewer/pnpm-lock.yaml
+          cache-dependency-path: |
+            web_viewer/pnpm-lock.yaml
+            site/pnpm-lock.yaml
 
       - name: Build web viewer into website/app
         run: bash web_viewer/scripts/deploy-site.sh
+
+      - name: Install Astro site dependencies
+        run: pnpm --dir site install --frozen-lockfile
+
+      - name: Build Astro site
+        run: |
+          mkdir -p site/public/app
+          cp -a website/app/. site/public/app/
+          pnpm --dir site build
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -46,7 +57,7 @@ jobs:
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: website
+          path: site/dist
 
   deploy:
     name: Deploy to GitHub Pages

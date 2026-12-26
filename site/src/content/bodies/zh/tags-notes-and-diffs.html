@@ -1,0 +1,69 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">标签、笔记与差异</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>标签、笔记与差异</h1>
+          <p class="page-lede">不改写分片地为会话添加注释，并对两个会话做结构化比较。</p>
+        </header>
+<p>分片是不可变的，因此 atrain 把人类元数据保存在单独的仅追加文件中。标签和笔记
+存放在 <code>atrain/annotations.jsonl</code>（普通 Git，绝不走 LFS），并会物化进查询
+数据库。添加笔记绝不会改写任何分片。</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">添加标签</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">添加笔记</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> 和 <code>--note</code> 在同一次调用中互斥；两者都要加就运行两次命令。
+会话参数接受完整 ID 或唯一前缀。</p>
+<h2 id="tags-notes-and-diffs--list-annotations">列出注释</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>筛选条件可以组合：例如 <code>atrain archive annotations --kind tag --value review-later</code>
+会显示所有被标记为待审查的会话。</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">为什么要单独的文件？</h2>
+<ul>
+<li><strong>仅追加</strong> —— 添加标签不可能破坏或使分片哈希失效。</li>
+<li><strong>可合并</strong> —— 普通 JSONL 行比改写后的二进制分片合并起来干净得多。</li>
+<li><strong>重建安全</strong> —— 注释能在 <code>atrain cache rebuild</code> 后保留，因为它们
+会从 <code>atrain/annotations.jsonl</code> 重放进新数据库。</li>
+<li><strong>低成本</strong> —— 一条单词笔记不需要解压、重新压缩或 LFS 上传。</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">比较会话</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>输出会对齐轮次与工具序列：</p>
+<ul>
+<li><code>same</code> —— 内容完全相同的对齐轮次；</li>
+<li><code>changed</code> —— 带文本相似度分数的对齐轮次；</li>
+<li><code>only-A</code> / <code>only-B</code> —— 只存在于其中一个会话的轮次。</li>
+</ul>
+<p>这是结构化比较，不是逐行 diff。它面向这样的问题：“重试改变了工具调用吗？”或
+“这两次运行在哪里开始分叉？”</p>
+<h2 id="tags-notes-and-diffs--export-annotations">导出注释</h2>
+<p>注释是查询数据库的一部分，并在相关处以 <code>--json</code> 输出包含。需要持久副本时，
+<code>atrain/annotations.jsonl</code> 本身就是归档仓库中的纯文本文件；随仓库其余部分
+一起备份即可。</p>
+<p>接下来：<a href="exporting.html">导出</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">检查会话</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">导出</span></a>
+      </nav>

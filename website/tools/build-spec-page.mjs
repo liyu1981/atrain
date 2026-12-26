@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Render `spec/atrain-spec.md` into `website/docs/atrain-spec.html` so the
-// published page and the spec document can never diverge. The page shell is
-// taken from an existing docs page so it stays in the site's design.
+// Render `spec/atrain-spec.md` into the hand-written compatibility page and the
+// Astro content fragment so the published page and normative source stay in sync.
 //
 // The script also owns the site-wide sync for this page, idempotently:
 //   * sidebar entries on every docs page (and the docs index),
@@ -10,7 +9,7 @@
 //
 // Usage: node website/tools/build-spec-page.mjs   (from anywhere)
 
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +21,10 @@ const docsDir = join(website, 'docs');
 const MD_PATH = join(repoRoot, 'spec', 'atrain-spec.md');
 const TEMPLATE = join(docsDir, 'core-concepts.html'); // shell donor
 const OUT = join(docsDir, 'atrain-spec.html');
+const ASTRO_BODY = join(repoRoot, 'site', 'src', 'content', 'bodies', 'en', 'atrain-spec.html');
+const ASTRO_TOC = join(repoRoot, 'site', 'src', 'content', 'tos', 'en', 'atrain-spec.toc.html');
+const ASTRO_DOWNLOAD = join(repoRoot, 'site', 'public', 'docs', 'atrain-spec.md');
+mkdirSync(dirname(ASTRO_DOWNLOAD), { recursive: true });
 
 const PAGE_ID = 'atrain-spec';
 const PAGE_TITLE = 'Atrain Spec';
@@ -280,8 +283,22 @@ function pagerHtml(id) {
 
 /* ---------------- run ---------------- */
 
-writeFileSync(OUT, buildPage(mdToHtml(readFileSync(MD_PATH, 'utf8'))));
+const rendered = buildPage(mdToHtml(readFileSync(MD_PATH, 'utf8')));
+writeFileSync(OUT, rendered);
 console.log(`wrote ${OUT}`);
+
+const mainStart = rendered.indexOf('<main');
+const mainOpenEnd = rendered.indexOf('>', mainStart);
+const mainEnd = rendered.lastIndexOf('</main>');
+if (mainStart < 0 || mainOpenEnd < 0 || mainEnd < 0) throw new Error('generated spec page has no main element');
+writeFileSync(ASTRO_BODY, rendered.slice(mainOpenEnd + 1, mainEnd).trim() + '\n');
+const tocStart = rendered.indexOf('<aside class="docs-toc"');
+if (tocStart >= 0) {
+  const tocEnd = rendered.indexOf('</aside>', tocStart);
+  writeFileSync(ASTRO_TOC, rendered.slice(tocStart, tocEnd + '</aside>'.length) + '\n');
+}
+writeFileSync(ASTRO_DOWNLOAD, readFileSync(MD_PATH, 'utf8'));
+console.log(`wrote Astro body ${ASTRO_BODY}`);
 
 // Publish the original Markdown next to the page so agents can download it.
 writeFileSync(join(docsDir, 'atrain-spec.md'), readFileSync(MD_PATH, 'utf8'));

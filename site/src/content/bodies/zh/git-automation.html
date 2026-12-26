@@ -1,0 +1,195 @@
+<nav class="breadcrumbs" aria-label="面包屑导航">
+        <a href="../index.html">主页</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文档</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Git 自动化</span>
+      </nav>
+
+<article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Git 自动化</h1>
+          <p class="page-lede">提交、预检、钩子、cron 与 Git LFS。</p>
+        </header>
+<p>归档是为<strong>单写者</strong>设计的 —— 一台机器、一个 cron 任务或一个人 ——
+推送到 Git 远程。Git 就是同步机制；没有同步服务器，也没有实时多写者合并。</p>
+<h2 id="git-automation--the-commands">命令</h2>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain commit</code></td>
+<td>LFS 感知的归档提交：安装 git-lfs 仓库配置（幂等），运行预检，
+暂存待处理的分片/目录文件、生成的 <code>atrain/links</code> 映射和
+<code>.gitattributes</code>，然后提交。带 <code>-m</code> 时使用该消息；不带时 git
+打开编辑器。没有待处理内容 ⇒ 不提交。</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>预检：锁、Git 状态、LFS 跟踪、分片上限、<code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-install</code></td>
+<td>安装 atrain 管理的 <code>pre-commit</code> 和 <code>pre-push</code> 钩子</td>
+</tr>
+<tr>
+<td><code>atrain git hook-uninstall</code></td>
+<td>只移除 atrain 管理的钩子，绝不动用户钩子</td>
+</tr>
+</tbody>
+</table>
+<p>摄取保持显式 —— <code>atrain stage</code> 和 <code>atrain seal</code> 是边界清晰的
+独立命令 —— 而 pull/push 是普通的 git 命令，atrain 刻意不去包装它们。</p>
+<h2 id="git-automation--typical-loop">典型循环</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># 在写者机器上</span>
+atrain stage
+atrain seal
+atrain commit -m <span class="s2">"atrain: seal"</span>
+git push
+</code></pre></div>
+
+<p><code>git push</code> 就是普通 git；git-lfs 的 pre-push 钩子（由
+<code>atrain init --git-lfs</code> 或 <code>atrain commit</code> 安装）会自动上传 LFS
+对象。要从另一台机器拉取，使用普通的 <code>git pull --rebase</code>。</p>
+<h2 id="git-automation--cron-example">Cron 示例</h2>
+<p>每六小时运行一次写者：</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain stage --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>把日志放在归档仓库之外，或加入 <code>.gitignore</code>。仓库 CI 包含一个
+<code>cron-archive-loop</code> 任务，针对临时仓库和 <code>file://</code> 远程演练这个循环，
+无需网络访问。</p>
+<h2 id="git-automation--preflight-checks">预检</h2>
+<p>在改动归档之前，atrain 会检查：</p>
+<ul>
+<li>单写者锁是否可用；</li>
+<li>Git 是否可用，工作区是否处于可用状态；</li>
+<li>分片大小是否在配置的上限之内；</li>
+<li>Git LFS 是否跟踪分片与媒体模式；</li>
+<li><code>.gitignore</code> 是否排除了本地状态。</li>
+</ul>
+<p>显式运行：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<p>检查失败会以非零退出码退出并打印原因。修复报告的问题后重新运行。
+<code>atrain commit</code> 在提交前运行相同的检查。</p>
+<h2 id="git-automation--hooks">钩子</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+</code></pre></div>
+
+<p>安装：</p>
+<ul>
+<li><strong>pre-commit</strong> —— 如果 atrain 预检失败，或分片 blob
+（<code>.jsonl.zst</code>）会在 Git LFS 之外被提交（暂存后直接
+<code>git commit</code> 的陷阱），则阻止提交；</li>
+<li><strong>pre-push</strong> —— 推送前就归档状态发出警告。</li>
+</ul>
+<p>钩子带有注释标记，因此 <code>atrain git hook-uninstall</code> 只移除 atrain 管理的
+钩子。已有的用户钩子不受影响。</p>
+<h2 id="git-automation--git-lfs">Git LFS</h2>
+<p>已封存的分片和媒体包存储在 Git LFS 中。<code>atrain init --git-lfs</code> 运行
+<code>git lfs install</code> 并跟踪以下模式：<code>atrain commit</code> 也会在提交前
+（重新）安装仓库本地的 LFS 配置（<code>git lfs install --local</code>，幂等），
+因此即使在启用 LFS 之前建立的仓库中，分片也始终经过 LFS 过滤器。</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
+</code></pre></div>
+
+<p>目录文件和注释保留在普通 Git 中。推荐的托管布局是：LFS 与代码、目录文件放在
+<strong>同一个仓库</strong>。</p>
+<p>GitHub 免费的 LFS 配额很小（存储和每月带宽）。用以下命令观察增长：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> 估算封存当前暂存内容还会增加多少。如果归档接近
+配额，请清理本地缓存、使用付费 LFS 套餐，或把归档迁移到 LFS 限额更大的远程。</p>
+<blockquote>
+<p>请勿改写归档历史或强制推送。分片是不可变的，其他克隆可能已经获取了它们。</p>
+</blockquote>
+<h2 id="git-automation--compacting">压缩分片</h2>
+<p>随着提交增多，<code>atrain seal</code> 会不断追加小分片。当 <code>atrain doctor</code>
+报告布局退化（分片很多、中位数很小）时，运行 <code>atrain compact</code>：它把每个
+已索引分片合并为一个大分片，改写目录文件，删除旧分片文件，并重建查询库。会话
+内容逐字复制，因此会话哈希不变；该操作可安全中断（中断的运行只会留下孤儿分片
+文件，下次运行会清除）。</p>
+<p>下一次 <code>atrain commit</code> 通过分片目录的 pathspec 记录这些删除，因此新提交包含
+一个新增分片和 N 个被移除的分片。两条 LFS 注意事项：</p>
+<ul>
+<li><strong>本地存储</strong>：推送后，<code>git lfs prune</code> 回收近期提交不再引用的
+本地 LFS 对象。</li>
+<li><strong>远程历史</strong>：GitHub 会在历史中保留旧分片对象；compact 不会缩小它们。
+只有改写历史（对旧分片路径运行 <code>git filter-repo</code>）才能做到，而改写历史会
+破坏已固定的引用 —— 上面的引用块依然适用，所以请把它当作显式的手动决定，而不是
+例行维护。</li>
+</ul>
+<h2 id="git-automation--what-is-committed">会提交什么</h2>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>跟踪方式</th>
+<th>是否提交</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Git</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Git</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>atrain/shards/**/*.zst</code></td>
+<td>Git LFS</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>atrain/media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>从不（已 gitignore）</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>是</td>
+</tr>
+</tbody>
+</table>
+<p>接下来：<a href="configuration.html">配置</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文档">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">上一页</span><span class="doc-pager-title">导出</span></a>
+          <a class="doc-pager-link next" href="configuration.html"><span class="doc-pager-label">下一页</span><span class="doc-pager-title">配置</span></a>
+      </nav>

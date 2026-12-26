@@ -8,13 +8,15 @@
 // (resolveBody), so every locale URL exists and the switcher never 404s.
 import Base from '../layouts/Base.astro';
 import DocsSidebar from '../components/DocsSidebar.astro';
-import { PAGES, resolveBody } from '../content/pages';
-import { LOCALES } from '../i18n';
+import { PAGES, resolveBody, resolveToc } from '../content/pages';
+import { LOCALES, t } from '../i18n';
+import { pageUrl } from '../lib/urls';
 
 export function getStaticPaths() {
   return PAGES.flatMap((page) =>
-    // The 404 page is English-only (GitHub Pages serves one /404.html globally).
-    LOCALES.filter((locale) => page.kind !== 'not-found' || locale === 'en').map((locale) => ({
+    LOCALES.filter((locale) =>
+      page.key !== 'atrain-spec' || locale === 'en'
+    ).map((locale) => ({
       params: {
         path:
           locale === 'en'
@@ -43,11 +45,25 @@ const searchBase = page.kind === 'docs-index' ? 'docs/' : page.kind === 'doc' ? 
 
 <Base locale={locale} page={page} bodyClass={bodyClass} dataPage={dataPage} searchBase={searchBase}>
   {
-    hasDocsShell ? (
+    page.kind === 'not-found' ? (
+      <main id="main">
+        <section class="not-found">
+          <div class="container not-found-inner">
+            <p class="eyebrow">404</p>
+            <h1>{t(locale, 'notFound.heading')}</h1>
+            <p>{t(locale, 'notFound.body')}</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href={pageUrl(locale, '')}>{t(locale, 'notFound.home')}</a>
+              <a class="btn btn-ghost" href={pageUrl(locale, 'docs/quick-start')}>{t(locale, 'notFound.quickStart')}</a>
+            </div>
+          </div>
+        </section>
+      </main>
+    ) : hasDocsShell ? (
       <div class="docs-shell">
         <DocsSidebar locale={locale} activeSlug={page.key} />
         <main class="docs-main" id="main" set:html={body}></main>
-        {page.toc && <Fragment set:html={page.toc} />}
+        {resolveToc(page, locale) && <Fragment set:html={resolveToc(page, locale)} />}
       </div>
     ) : (
       <main id="main" set:html={body}></main>
