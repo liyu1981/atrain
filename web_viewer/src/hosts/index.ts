@@ -21,6 +21,12 @@ export {
   type ShardIndexEntry,
   type SessionCatalogEntry,
 } from './common';
+export {
+  FOLDER_HOST,
+  folderRepoRef,
+  isFolderRef,
+  validateArchive,
+} from './local';
 
 const ADAPTERS: HostAdapter[] = [githubAdapter];
 

@@ -319,3 +319,32 @@ export async function applyProjectedShard(
 
   return { outcome: 'applied', duplicate_sessions: duplicateSessions };
 }
+
+/**
+ * Remove every row a projected shard contributed (shard, its sessions, and
+ * their events/messages/parts/FTS rows). Used when a local folder's shard
+ * changed hash: the old projection must go before the new bytes are
+ * projected, or applyProjectedShard would reject the differing file hash.
+ * No-op when the shard is not in the DB.
+ */
+export async function removeProjectedShard(db: MemoryDatabase, shardId: string): Promise<void> {
+  await withTransaction(db, async () => {
+    const sessionsOfShard = 'SELECT id FROM sessions WHERE shard_id = ?';
+    // FTS rows carry no shard id; part_id matches parts.id of the shard's
+    // sessions. UNINDEXED columns still filter (full-scan) in FTS5.
+    await db.run(
+      `DELETE FROM parts_fts WHERE part_id IN (
+         SELECT id FROM parts WHERE session_id IN (${sessionsOfShard})
+       )`,
+      [shardId],
+    );
+    await db.run(
+      `DELETE FROM session_events WHERE session_id IN (${sessionsOfShard})`,
+      [shardId],
+    );
+    await db.run(`DELETE FROM messages WHERE session_id IN (${sessionsOfShard})`, [shardId]);
+    await db.run(`DELETE FROM parts WHERE session_id IN (${sessionsOfShard})`, [shardId]);
+    await db.run('DELETE FROM sessions WHERE shard_id = ?', [shardId]);
+    await db.run('DELETE FROM shards WHERE shard_id = ?', [shardId]);
+  });
+}

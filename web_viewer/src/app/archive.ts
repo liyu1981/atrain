@@ -2,7 +2,10 @@ import type { MemoryDatabase } from '~/db/sqlite';
 import type { ArchiveCatalogs, RepoRef } from '~/hosts';
 import type { RepoStore } from '~/storage/repoStore';
 import { RepoStore as Store } from '~/storage/repoStore';
+import { getFolderRecord } from '~/storage/handleStore';
+import { isFolderRef } from '~/hosts/local';
 import { openLocalArchive, syncRepo, type SyncProgress } from '~/sync/sync';
+import { syncLocalRepo } from '~/sync/syncLocal';
 import { initAtrainWasm } from '~/wasm/atrain';
 
 export interface ActiveArchive {
@@ -41,11 +44,35 @@ export interface SyncRunOptions {
   onProgress?: (p: SyncProgress) => void;
 }
 
-/** Fetch catalogs/shards from GitHub and project into the query DB. */
+/** Fetch catalogs/shards from the forge (or a local folder) and project them. */
 export async function runSync(
   ref: RepoRef,
   opts: SyncRunOptions = {},
 ): Promise<ActiveArchive> {
+  if (isFolderRef(ref.host)) {
+    const record = await getFolderRecord(ref.repo);
+    if (!record) {
+      throw new Error(
+        'this local folder is no longer registered — re-open it from the home page',
+      );
+    }
+    const res = await syncLocalRepo(ref, record.handle, opts);
+    const catalogs =
+      (res.store.meta as unknown as { catalog?: ArchiveCatalogs }).catalog ?? null;
+    return {
+      host: ref.host,
+      owner: ref.owner,
+      repo: ref.repo,
+      ref: ref.ref,
+      source: res.store.meta.source,
+      key: archiveKey(ref),
+      store: res.store,
+      db: res.db,
+      catalogs,
+      offline: true,
+      lastSyncAt: res.store.meta.lastSyncAt,
+    };
+  }
   const res = await syncRepo(ref, opts);
   const catalogs =
     (res.store.meta as unknown as { catalog?: ArchiveCatalogs }).catalog ?? null;

@@ -73,7 +73,7 @@ export interface SyncResult {
   totalSessions: number;
 }
 
-async function openExistingDb(store: RepoStore): Promise<MemoryDatabase | null> {
+export async function openExistingDb(store: RepoStore): Promise<MemoryDatabase | null> {
   const bytes = await store.loadQueryDb();
   if (!bytes || bytes.byteLength === 0) return null;
   try {
@@ -86,7 +86,7 @@ async function openExistingDb(store: RepoStore): Promise<MemoryDatabase | null> 
   }
 }
 
-async function projectShardInto(
+export async function projectShardInto(
   db: MemoryDatabase,
   bytes: Uint8Array,
   entry: Pick<ShardIndexEntry, 'shard_id' | 'path' | 'file_sha256'>,
@@ -205,7 +205,7 @@ const DOWNLOAD_CONCURRENCY = 6;
  * Run `worker` over `items` with at most `limit` in flight. Stops claiming new
  * items after the first failure (in-flight ones still settle) and rethrows it.
  */
-async function runPool<T>(
+export async function runPool<T>(
   items: T[],
   limit: number,
   worker: (item: T) => Promise<void>,
