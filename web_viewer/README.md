@@ -74,6 +74,36 @@ The production build is emitted to `web_viewer/dist/`.
    the LFS batch API, whose pre-signed download actions need no auth header.
    Public reads stay on the raw/media hosts unchanged.
 
+### Loading a local folder
+
+Archives can also be loaded from a folder on the device instead of GitHub,
+via the File System Access API (Chromium-only in v1; the forge flow remains
+the universal path). Design: [`doc/local-repo-plan.md`](../doc/local-repo-plan.md),
+spike harness + findings: [`doc/local-repo-spike.md`](../doc/local-repo-spike.md).
+
+- **Open local folder…** on the home page picks the folder, validates it
+  (`atrain/atrain.index.jsonl` must exist), and registers the handle in an
+  IndexedDB registry. The folder's identity is a minted uid — the leaf name is
+  display-only, so two folders named `repo` never collide, and re-picking a
+  known folder reuses its uid (`isSameEntry`).
+- The viewer opens at `/r?repo=folder/<uid>`; **Load from folder** (a user
+  gesture, which the browser's read-permission prompt needs) copies the
+  catalogs and shards into the same OPFS cache the forge flow uses, then
+  projects them exactly like a GitHub sync. Nothing is uploaded anywhere.
+- Cached folder archives open fully offline. **Resync** re-reads the folder:
+  new shards are copied in, and shards whose file hash changed on disk are
+  re-copied and re-projected (the only source that can mutate under the cache).
+- Evicting a folder cache keeps the registry entry, so the home page lists it
+  under **Local folders (not cached)** with a **Re-open** button.
+- The header's copy button copies `folder/<name>@<branch>` — the File System
+  Access API deliberately exposes no absolute paths, so that is the best
+  location string available (the toast says what was copied).
+- Edges: a revoked permission or a moved/renamed folder surfaces a
+  re-pick-the-folder message; a nearly-full OPFS warns before copying and a
+  quota failure says to evict a cache; shard files that are still Git LFS
+  pointers fail loudly with a `git lfs pull` hint; browsers without
+  `showDirectoryPicker` get a switch-browser notice.
+
 ### Deviations / notes
 
 - The CLI's `shards.uncompressed_bytes` is left at 0 by `atrain-core`; the
