@@ -8,7 +8,8 @@
     "dev": "astro dev",
     "build": "astro build && node scripts/normalize-urls.mjs && node scripts/build-sitemap.mjs",
     "preview": "astro preview",
-    "extract": "node scripts/extract-bodies.mjs"
+    "extract": "node scripts/extract-bodies.mjs",
+    "check": "node scripts/check-i18n-parity.mjs"
   },
   "dependencies": {
     "astro": "^7.5.3"

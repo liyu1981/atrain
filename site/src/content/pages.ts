@@ -6,17 +6,15 @@
 // to English (see `resolveBody`).
 //
 // To add a translation: drop the fragment at `bodies/<locale>/<key>.html` and wire
-// it into `bodyOverrides` below.
+// it into `bodyOverrides` below (import + entry).
 import { PAGES_BASE, SIDEBAR_SECTIONS, type PageEntry } from './pages.generated';
+import installationZh from './bodies/zh/installation.html?raw';
 
-// Per-locale body overrides, keyed by page key. Only translated pages appear here;
-// everything else falls back to English at render time.
-const bodyOverrides: Partial<Record<keyof typeof import('./pages.generated').PAGES_BASE[number]['key'], string>> &
-  Record<string, Partial<Record<'zh', string>>> = {};
-
-// Wave 1 (zh) translations are added here as their fragments land, e.g.:
-//   bodyOverrides.home = { zh: homeZh };
-// with a matching `import homeZh from './bodies/zh/home.html?raw';` at the top.
+// Per-locale body overrides: page key → locale → fragment. Only translated pages
+// appear here; everything else falls back to English at render time.
+const bodyOverrides: Record<string, Partial<Record<'zh', string>>> = {
+  installation: { zh: installationZh },
+};
 
 export const PAGES: PageEntry[] = PAGES_BASE.map((page) => ({
   ...page,
