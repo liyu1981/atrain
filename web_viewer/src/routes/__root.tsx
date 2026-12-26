@@ -15,12 +15,19 @@ import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { ThemeToggle } from '~/components/ThemeToggle';
 import appCss from '~/styles/app.css?url';
 import logoUrl from '~/assets/logo.svg';
+import i18n, { applyDetectedLocale } from '~/i18n';
+import { I18nextProvider, useTranslation } from 'react-i18next';
+import { LangSwitcher } from '~/components/LangSwitcher';
 
 /** Applies the resolved theme before first paint (no flash); see ThemeToggle.
  *  The stored mode is light/dark/system (unset = system); data-theme always
  *  holds the resolved value so Tailwind's dark: variant matches the CSS
  *  variables, and system mode live-updates when the OS preference changes. */
 const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=='light'&&t!=='dark')t='system';var r=function(m){return m==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;};var d=function(x){document.documentElement.dataset.theme=x;document.documentElement.classList.toggle('dark',x==='dark');};d(r(t));if(t==='system'){window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){d(r('system'));});}}catch(e){}`;
+
+/** Sets <html lang> before first paint from the stored/browser locale, so the
+ *  chrome (rendered right after hydration) starts in the right language. */
+const LANG_INIT_SCRIPT = `try{var l=localStorage.getItem('atrain-lang');if(l!=='en'&&l!=='zh'){l=/^zh(-Hans)?$/i.test(navigator.language)?'zh':'en';}document.documentElement.lang=l;}catch(e){}`;
 
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';
@@ -45,16 +52,13 @@ export function isMobileBrowser(): boolean {
 }
 
 function MobileSorryPage() {
+  const { t } = useTranslation();
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 p-6 text-center">
-      <h1 className="text-xl font-semibold">Desktop browser required</h1>
-      <p className="atrain-muted text-sm">
-        Sorry — the atrain web viewer is not available on mobile browsers. The
-        session tables, keyboard search, and the assistant tab are built for a
-        desktop screen; please open the viewer on a desktop or laptop.
-      </p>
+      <h1 className="text-xl font-semibold">{t('mobile.title')}</h1>
+      <p className="atrain-muted text-sm">{t('mobile.body')}</p>
       <a href={SITE_URL} className="text-sm underline">
-        atrain website
+        {t('mobile.link')}
       </a>
     </div>
   );
@@ -80,27 +84,32 @@ export const Route = createRootRoute({
     ],
   }),
   component: RootComponent,
-  notFoundComponent: () => (
-    <div className="mx-auto max-w-3xl p-6">
-      <h1 className="text-xl font-semibold">Not found</h1>
-      <p className="mt-2 text-sm">
-        <Link to="/" className="underline">
-          Back to the repo picker
-        </Link>
-      </p>
-    </div>
-  ),
+  notFoundComponent: () => {
+    const { t } = useTranslation();
+    return (
+      <div className="mx-auto max-w-3xl p-6">
+        <h1 className="text-xl font-semibold">{t('notFound.title')}</h1>
+        <p className="mt-2 text-sm">
+          <Link to="/" className="underline">
+            {t('notFound.back')}
+          </Link>
+        </p>
+      </div>
+    );
+  },
 });
 
 function RootComponent() {
   return (
-    // One glass for the whole app (doc/liquidglass-migration-plan.md phase 2):
-    // hybrid reads as liquid on the dark theme and adapts in light.
-    <GlassSurfaceProvider surface="hybrid">
-      <RootLayout>
-        <Outlet />
-      </RootLayout>
-    </GlassSurfaceProvider>
+    <I18nextProvider i18n={i18n}>
+      {/* One glass for the whole app (doc/liquidglass-migration-plan.md phase 2):
+          hybrid reads as liquid on the dark theme and adapts in light. */}
+      <GlassSurfaceProvider surface="hybrid">
+        <RootLayout>
+          <Outlet />
+        </RootLayout>
+      </GlassSurfaceProvider>
+    </I18nextProvider>
   );
 }
 
@@ -117,6 +126,11 @@ function RootLayout({ children }: { children: React.ReactNode }) {
       }),
   );
   const setOnline = useSetAtom(onlineAtom);
+  const { t } = useTranslation();
+  // <html lang> stays "en" through SSR + the first client pass (no hydration
+  // mismatch); the pre-paint script sets the DOM value, and this syncs state to
+  // the detected locale right after mount.
+  const [lang, setLang] = useState('en');
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -144,19 +158,21 @@ function RootLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMounted(true);
     setMobile(isMobileBrowser());
+    setLang(applyDetectedLocale());
   }, []);
 
   return (
-    <html lang="en" data-theme={domTheme}>
+    <html lang={lang} data-theme={domTheme}>
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: LANG_INIT_SCRIPT }} />
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
           {!mounted ? (
             <div className="atrain-muted mx-auto mt-24 text-center text-sm">
-              Loading atrain viewer…
+              {t('app.loading')}
             </div>
           ) : mobile ? (
             <MobileSorryPage />
@@ -165,16 +181,17 @@ function RootLayout({ children }: { children: React.ReactNode }) {
             <header className="flex flex-wrap items-center justify-between gap-3">
               <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                 <img src={logoUrl} width="32" height="32" alt="" className="h-8 w-8" />
-                atrain <span className="atrain-muted text-sm font-normal">web viewer</span>
+                atrain <span className="atrain-muted text-sm font-normal">{t('app.tagline')}</span>
               </Link>
               <div className="atrain-muted flex items-center gap-3 text-xs">
-                <span className="hidden sm:inline">read-only · offline-first · shards cached in OPFS</span>
+                <span className="hidden sm:inline">{t('topbar.hint')}</span>
+                <LangSwitcher />
                 <ThemeToggle />
                 <a href={SITE_URL} className="underline" target="_blank" rel="noopener">
-                  Website
+                  {t('nav.website')}
                 </a>
                 <a href={REPO_URL} className="underline" target="_blank" rel="noopener">
-                  GitHub
+                  {t('nav.github')}
                 </a>
               </div>
             </header>
@@ -182,20 +199,20 @@ function RootLayout({ children }: { children: React.ReactNode }) {
             <GlassToaster />
             <footer className="atrain-muted flex flex-col items-center gap-1 pb-2 text-center text-xs">
               <span>
-                © 2026 atrain contributors · MIT · data stays in your browser
+                {t('footer.copyright')}
               </span>
               <span className="flex items-center gap-3">
                 <a href={REPO_URL} className="underline" target="_blank" rel="noopener">
-                  GitHub
+                  {t('nav.github')}
                 </a>
                 <a href={REPO_ISSUES_URL} className="underline" target="_blank" rel="noopener">
-                  Issues
+                  {t('nav.issues')}
                 </a>
                 <a href={REPO_LICENSE_URL} className="underline" target="_blank" rel="noopener">
-                  License
+                  {t('nav.license')}
                 </a>
                 <a href={SITE_URL} className="underline" target="_blank" rel="noopener">
-                  Website
+                  {t('nav.website')}
                 </a>
               </span>
             </footer>
