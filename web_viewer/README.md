@@ -132,7 +132,10 @@ language (a brief flash on locale change is accepted — no gating).
 
 - **Fallback**: every locale falls back to English. `zh-Hant` deliberately
   does NOT fall back to `zh` (a Traditional reader never sees Simplified
-  copy) until a `zh-Hant` catalog exists — it falls through to English.
+  copy) — it has its own catalog.
+- **Locales**: `en`, `zh` (Simplified), `zh-Hant` (Traditional), `ja`, `ko`.
+  Browser detection maps `zh-TW`/`zh-HK`/`zh-Hant*` → `zh-Hant` and
+  `zh`/`zh-Hans`/`zh-CN` → `zh`.
 - **Adding a locale**: add a catalog module next to `en.ts`/`zh.ts`, register
   it in `src/i18n/index.ts` (`LOCALES`, resources, `isLocale`, labels), and
   extend `LANG_INIT_SCRIPT` if the detection regex needs it. The locale set

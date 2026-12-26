@@ -5,7 +5,10 @@ import { LOCALES, LOCALE_LABELS, setLocale, type Locale } from '~/i18n';
  *  deliberately light); switching persists to localStorage + updates <html lang>. */
 export function LangSwitcher() {
   const { t, i18n } = useTranslation();
-  const current: Locale = i18n.resolvedLanguage === 'zh' ? 'zh' : 'en';
+  const resolved = i18n.resolvedLanguage as string | undefined;
+  const current: Locale = (LOCALES as readonly string[]).includes(resolved ?? '')
+    ? (resolved as Locale)
+    : 'en';
   return (
     <span className="inline-flex items-center gap-1">
       <span className="sr-only">{t('lang.label')}</span>

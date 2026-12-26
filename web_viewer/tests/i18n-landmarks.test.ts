@@ -22,6 +22,27 @@ describe('i18n landmark strings (wave B)', () => {
     expect(i18n.t('commits.countCommits', { count: 3 })).toBe('3 个提交');
   });
 
+  it('switching to zh-Hant resolves the zh-Hant landmarks (never zh)', async () => {
+    await i18n.changeLanguage('zh-Hant');
+    expect(i18n.t('home.title')).toBe('瀏覽 atrain 檔案');
+    expect(i18n.t('viewer.tabTimeline')).toBe('時間軸');
+    expect(i18n.t('session.pickTitle')).toBe('選擇一個會話');
+  });
+
+  it('switching to ja resolves the ja landmarks', async () => {
+    await i18n.changeLanguage('ja');
+    expect(i18n.t('home.title')).toBe('atrain アーカイブを閲覧');
+    expect(i18n.t('viewer.tabTimeline')).toBe('タイムライン');
+    expect(i18n.t('session.pickTitle')).toBe('セッションを選択');
+  });
+
+  it('switching to ko resolves the ko landmarks', async () => {
+    await i18n.changeLanguage('ko');
+    expect(i18n.t('home.title')).toBe('atrain 아카이브 탐색');
+    expect(i18n.t('viewer.tabTimeline')).toBe('타임라인');
+    expect(i18n.t('session.pickTitle')).toBe('세션 선택');
+  });
+
   it('switching back to en restores the en landmarks', async () => {
     await i18n.changeLanguage('en');
     expect(i18n.t('home.title')).toBe('Browse an atrain archive');
