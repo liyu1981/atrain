@@ -8,13 +8,10 @@ import type { HostAdapter, RepoRef } from './types';
 export { DEFAULT_HOST } from './types';
 export type { HostAdapter, RepoRef } from './types';
 export { isSha, NotFoundError } from './github';
+export { fetchCatalogs, fetchMediaIndex, fetchRawText, fetchLfsOrRawFile } from './github';
 export {
   dedupeShardIndex,
-  fetchCatalogs,
   normalizeSessionCatalogEntry,
-  fetchMediaIndex,
-  fetchRawText,
-  fetchLfsOrRawFile,
   parseJsonl,
   parseLfsPointer,
   MEDIA_INDEX_PATH,
@@ -23,7 +20,7 @@ export {
   type MediaIndexEntry,
   type ShardIndexEntry,
   type SessionCatalogEntry,
-} from './github';
+} from './common';
 
 const ADAPTERS: HostAdapter[] = [githubAdapter];
 

@@ -30,6 +30,13 @@ export interface RepoMeta {
   source?: string;
   addedAt: number;
   lastSyncAt?: number;
+  /**
+   * Local-folder caches only (host `folder`): the folder's leaf name and the
+   * branch read from `.git/HEAD` at sync time. Display-only; the identity is
+   * the minted uid in `owner`/`repo` (doc/local-repo-plan.md L2).
+   */
+  folderName?: string;
+  folderBranch?: string;
   /** Archive schema_version from atrain.toml / query_meta when known. */
   archiveSchemaVersion?: number;
   /** Last synced shard catalog (deduped index) snapshot. */
