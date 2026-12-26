@@ -16,4 +16,9 @@ export default defineConfig({
   base: '/atrain',
   trailingSlash: 'never',
   build: { format: 'directory' },
+  // Listen on all interfaces (0.0.0.0) instead of just localhost, so the dev
+  // and preview servers are reachable from any IP (LAN/phone/tethered device).
+  // The site still lives under the /atrain base path.
+  server: { host: true },
+  preview: { host: true },
 });
