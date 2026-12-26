@@ -36,6 +36,7 @@ import { Button, Panel, Progress, Spinner } from '~/components/Glass';
 import { GlassCard, GlassTabs } from '@/components/liquid-glass';
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog';
 import { formatBytes, shortId } from '~/utils/format';
+import { Trans, useTranslation } from 'react-i18next';
 import type { DownloadRow } from '~/sync/sync';
 import { SessionViewer } from '~/app/views/SessionViewer';
 import { SearchView } from '~/app/views/SearchView';
@@ -56,6 +57,7 @@ export const Route = createFileRoute('/r')({
 });
 
 function ArchiveRoute() {
+  const { t } = useTranslation();
   const sp = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -159,9 +161,7 @@ function ArchiveRoute() {
     const branchish = ref !== 'HEAD' && !isSha(ref);
     setCustomBranch(branchish);
     setBranchInput(branchish ? ref : '');
-    setHomeNotice(
-      `Not cached yet: ${key} is prefilled below — press Load to download it.`,
-    );
+    setHomeNotice(t('viewer.notCachedNotice', { key }));
     navigate({ to: '/', replace: true });
   }, [
     repoRef,
@@ -277,15 +277,11 @@ function ArchiveRoute() {
         // grant is live (the prompt needs this user gesture) before starting.
         const rec = await getFolderRecord(repoRef!.repo);
         if (!rec) {
-          throw new Error(
-            'this local folder is no longer registered — re-open it from the home page',
-          );
+          throw new Error(t('viewer.folderUnregisteredSync'));
         }
         const ok = await ensureFolderPermission(rec.handle);
         if (!ok) {
-          throw new Error(
-            'permission to read the folder was denied — re-pick it from the home page',
-          );
+          throw new Error(t('viewer.folderPermissionDenied'));
         }
       }
       return runSync(repoRef!, { onProgress: (p) => setProgress(p) });
@@ -433,9 +429,9 @@ function ArchiveRoute() {
     const loc = `folder/${name}${branch ? `@${branch}` : ''}`;
     try {
       await navigator.clipboard.writeText(loc);
-      toast({ title: 'Folder location copied', description: loc });
+      toast({ title: t('viewer.folderLocationCopied'), description: loc });
     } catch {
-      toast({ title: 'Copy failed — location:', description: loc });
+      toast({ title: t('viewer.copyFailed'), description: loc });
     }
   };
 
@@ -443,19 +439,19 @@ function ArchiveRoute() {
   if (!repoRef || !ref) {
     return (
       <Panel>
-        <h2 className="font-semibold">Opening archive…</h2>
-        <LoadingPanel label="Checking the local cache…" />
+        <h2 className="font-semibold">{t('viewer.opening')}</h2>
+        <LoadingPanel label={t('viewer.checkingCache')} />
       </Panel>
     );
   }
   if (branchInvalid) {
     return (
       <ErrorPanel
-        title={`Branch "${ref}" does not exist in ${owner}/${repo}`}
-        error="The requested branch or tag could not be found. Check the name and try again."
+        title={t('viewer.branchInvalidTitle', { ref, owner, repo })}
+        error={t('viewer.branchInvalidBody')}
       >
         <Link to="/" className="text-sm underline">
-          Back to repo picker
+          {t('viewer.backToPicker')}
         </Link>
       </ErrorPanel>
     );
@@ -466,22 +462,25 @@ function ArchiveRoute() {
     return (
       <Panel className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">
-          Another cache of {owner}/{repo} already exists
+          {t('viewer.dupTitle', { owner, repo })}
         </h2>
         <p className="atrain-muted text-sm">
-          Found a cached archive at{' '}
-          <span className="atrain-mono" title={sib.ref}>
-            {shortId(sib.ref)}
-          </span>
-          {sib.source ? ` (source ${sib.source})` : ''}
-          {sib.lastSyncAt
-            ? ` · last sync ${new Date(sib.lastSyncAt).toLocaleString()}`
-            : ''}
-          , but this link asks for{' '}
-          <span className="atrain-mono" title={ref}>
-            {shortId(ref)}
-          </span>
-          {siblings.length > 1 ? ` and ${siblings.length - 1} more cache(s) exist` : ''}.
+          <Trans
+            i18nKey="viewer.dupBody"
+            values={{
+              cachedRef: shortId(sib.ref),
+              wantedRef: shortId(ref),
+              source: sib.source ? t('viewer.dupSource', { source: sib.source }) : '',
+              synced: sib.lastSyncAt
+                ? ` · ${t('viewer.lastSync', { date: new Date(sib.lastSyncAt).toLocaleString() })}`
+                : '',
+              more: siblings.length > 1 ? t('viewer.dupMore', { count: siblings.length - 1 }) : '',
+            }}
+            components={{
+              cachedRef: <span className="atrain-mono" title={sib.ref} />,
+              wantedRef: <span className="atrain-mono" title={ref} />,
+            }}
+          />
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -496,13 +495,13 @@ function ArchiveRoute() {
               });
             }}
           >
-            Upgrade existing cache
+            {t('viewer.upgradeCache')}
           </Button>
           <Button variant="glass" onClick={() => setDupChoice('create')}>
-            Create a new cache
+            {t('viewer.createNewCache')}
           </Button>
           <Link to="/" className="atrain-muted self-center text-sm underline">
-            Back to repo picker
+            {t('viewer.backToPicker')}
           </Link>
         </div>
       </Panel>
@@ -511,9 +510,12 @@ function ArchiveRoute() {
   if (!archive) {
     if (syncError) {
       return (
-        <ErrorPanel title={`Cannot open ${owner}/${repo}@${ref}`} error={syncError}>
+        <ErrorPanel
+          title={t('viewer.cannotOpen', { owner, repo, ref })}
+          error={syncError}
+        >
           <Link to="/" className="text-sm underline">
-            Back to repo picker
+            {t('viewer.backToPicker')}
           </Link>
         </ErrorPanel>
       );
@@ -521,7 +523,7 @@ function ArchiveRoute() {
     return (
       <Panel>
         <h2 className="font-semibold">
-          Opening {owner}/{repo}@{ref}
+          {t('viewer.openingRepo', { owner, repo, ref })}
         </h2>
         {isFolder && repoRef ? (
           // Local folder, not cached yet: load on demand (the sync mutation
@@ -532,25 +534,25 @@ function ArchiveRoute() {
             <Panel className="mt-2 flex flex-col gap-3 border-0 p-0">
               <p className="atrain-muted text-sm">
                 {folderRecQuery.data
-                  ? `The archive is read from "${folderRecQuery.data.name}" on this device — nothing is downloaded from a forge. Load it into the browser cache to browse it.`
-                  : 'This folder is no longer registered in this browser — pick it again from the home page.'}
+                  ? t('viewer.folderLoadIntro', { name: folderRecQuery.data.name })
+                  : t('viewer.folderUnregistered')}
               </p>
               {folderRecQuery.data ? (
                 <div>
                   <Button variant="filled" onClick={() => syncMutation.mutate()}>
-                    Load from folder
+                    {t('viewer.loadFromFolder')}
                   </Button>
                 </div>
               ) : null}
               <Link to="/" className="atrain-muted self-start text-sm underline">
-                Back to repo picker
+                {t('viewer.backToPicker')}
               </Link>
             </Panel>
           )
         ) : !cached && !online ? (
-          <LoadingPanel label="You are offline and this archive is not cached — returning to the repo picker…" />
+          <LoadingPanel label={t('viewer.offlineNotCached')} />
         ) : cached ? (
-          <LoadingPanel label="Opening archive…" />
+          <LoadingPanel label={t('viewer.opening')} />
         ) : (
           // Not cached yet (online): show the download/verify progress while
           // the sync runs.
@@ -562,11 +564,11 @@ function ArchiveRoute() {
   if (!value) {
     return (
       <ErrorPanel
-        title={`Cannot open ${owner}/${repo}@${ref}`}
-        error={error ?? 'No archive data available — check the repository contains an atrain/ folder.'}
+        title={t('viewer.cannotOpen', { owner, repo, ref })}
+        error={error ?? t('viewer.noArchiveData')}
       >
         <Link to="/" className="text-sm underline">
-          Back to repo picker
+          {t('viewer.backToPicker')}
         </Link>
       </ErrorPanel>
     );
@@ -580,10 +582,10 @@ function ArchiveRoute() {
             <div className="min-w-0">
               <h1 className="truncate text-lg font-semibold">
                 {isFolder ? (
-                  <span title="Local folder — no forge">
+                  <span title={t('viewer.localForge')}>
                     {archive.store.meta.folderName ?? owner}
                     <span className="atrain-muted ml-2 text-sm font-normal">
-                      @{archive.store.meta.folderBranch ?? 'working tree'}
+                      @{archive.store.meta.folderBranch ?? t('viewer.workingTree')}
                     </span>
                   </span>
                 ) : (
@@ -592,7 +594,7 @@ function ArchiveRoute() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:underline"
-                    title="Open the repository on GitHub in a new tab"
+                    title={t('viewer.openRepoTitle')}
                   >
                     {owner}/{repo}
                     <span className="atrain-muted ml-2 text-sm font-normal">@{ref}</span>
@@ -602,11 +604,11 @@ function ArchiveRoute() {
               <p className="atrain-muted text-xs">
                 {syncedArchive
                   ? isFolder
-                    ? 'synced from local folder'
-                    : 'synced from GitHub'
-                  : 'cached in OPFS (offline)'}
+                    ? t('viewer.syncedFromFolder')
+                    : t('viewer.syncedFromGitHub')
+                  : t('viewer.cachedInOpfs')}
                 {archive.lastSyncAt
-                  ? ` · last sync ${new Date(archive.lastSyncAt).toLocaleString()}`
+                  ? ` · ${t('viewer.lastSync', { date: new Date(archive.lastSyncAt).toLocaleString() })}`
                   : ''}
               </p>
               {archive.source ? (
@@ -614,22 +616,22 @@ function ArchiveRoute() {
                   className="atrain-muted atrain-mono truncate text-xs"
                   title={archive.source}
                 >
-                  source {archive.source}
+                  {t('viewer.source')} {archive.source}
                 </p>
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {syncing ? (
                 <span className="atrain-muted flex items-center gap-2 text-xs">
-                  <Spinner /> syncing…
+                  <Spinner /> {t('viewer.syncing')}
                 </span>
               ) : null}
               <Button
                 size="sm"
                 variant="glass"
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search archive"
-                title="Search archive"
+                aria-label={t('viewer.searchAria')}
+                title={t('viewer.searchAria')}
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
                   <circle cx="7" cy="7" r="4.5" />
@@ -641,8 +643,8 @@ function ArchiveRoute() {
                   size="sm"
                   variant="glass"
                   onClick={() => void copyFolderLocation()}
-                  aria-label="Copy folder location"
-                  title="Copy the folder location (name + branch)"
+                  aria-label={t('viewer.copyLocationAria')}
+                  title={t('viewer.copyLocationTitle')}
                 >
                   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
                     <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
@@ -656,13 +658,13 @@ function ArchiveRoute() {
                 onClick={() => value.resync()}
                 loading={syncing}
                 disabled={isFolder ? false : !online}
-                aria-label="Check for updates"
+                aria-label={t('viewer.resyncAria')}
                 title={
                   isFolder
-                    ? 'Resync from the local folder — pick up new shards and changed shards'
+                    ? t('viewer.resyncFolderTitle')
                     : online
-                      ? 'Check for updates — check GitHub for new shards'
-                      : 'Offline — cannot sync'
+                      ? t('viewer.resyncOnlineTitle')
+                      : t('viewer.resyncOfflineTitle')
                 }
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
@@ -696,8 +698,8 @@ function ArchiveRoute() {
                     setEvicting(false);
                   }
                 }}
-                aria-label="Delete cache"
-                title="Delete cache — remove the locally cached archive (OPFS)"
+                aria-label={t('viewer.deleteAria')}
+                title={t('viewer.deleteTitle')}
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
                   <path d="M2.5 4.2h11" />
@@ -710,23 +712,25 @@ function ArchiveRoute() {
           {syncing ? <SyncBanner owner={archive.store.meta.folderName ?? owner!} repo={repo!} /> : null}
           {syncError && archive ? (
             <p className="text-xs text-amber-600" role="status">
-              Last sync failed: {syncError}. Showing the locally cached archive.
+              {t('viewer.syncFailedNotice', { error: syncError })}
             </p>
           ) : null}
-          {evictError ? <p className="text-sm text-red-500">Delete failed: {evictError}</p> : null}
+          {evictError ? (
+            <p className="text-sm text-red-500">{t('viewer.deleteFailed', { error: evictError })}</p>
+          ) : null}
         </GlassCard>
         {/* Tab triggers live with their content in one card, not the header. */}
         <GlassCard surface="frosted" className="flex flex-col gap-3 p-4">
           <GlassTabs
-            aria-label="Archive views"
+            aria-label={t('viewer.tabsAria')}
             value={tab}
             onValueChange={(v) => goTab(v)}
             options={[
-              { value: 'timeline', label: 'Timeline' },
-              { value: 'stats', label: 'Stats' },
-              { value: 'sessions', label: 'Sessions' },
-              { value: 'commits', label: 'Commits' },
-              { value: 'assistant', label: 'Assistant' },
+              { value: 'timeline', label: t('viewer.tabTimeline') },
+              { value: 'stats', label: t('viewer.tabStats') },
+              { value: 'sessions', label: t('viewer.tabSessions') },
+              { value: 'commits', label: t('viewer.tabCommits') },
+              { value: 'assistant', label: t('viewer.tabAssistant') },
             ]}
           />
           {tab === 'sessions' ? (
@@ -744,13 +748,13 @@ function ArchiveRoute() {
         <GlassDialog open={searchOpen} onOpenChange={setSearchOpen}>
           <GlassDialogContent className="flex max-h-[90dvh] w-[min(1100px,95vw)] flex-col gap-0 overflow-hidden p-5">
             <div className="flex shrink-0 items-center justify-between gap-3 pb-2">
-              <GlassDialogTitle>Search</GlassDialogTitle>
+              <GlassDialogTitle>{t('viewer.searchDialogTitle')}</GlassDialogTitle>
               <Button
                 size="sm"
                 variant="glass"
                 onClick={() => setSearchOpen(false)}
-                aria-label="Close search dialog"
-                title="Close"
+                aria-label={t('viewer.closeSearch')}
+                title={t('viewer.close')}
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
                   <path d="m4 4 8 8M12 4l-8 8" />
@@ -833,6 +837,7 @@ function SyncBanner({ owner, repo }: { owner: string; repo: string }) {
 
 /** One docker-pull style line: status, shard id, path, bar, byte counts. */
 function DownloadLine({ row }: { row: DownloadRow }) {
+  const { t } = useTranslation();
   const pct =
     row.totalBytes && row.totalBytes > 0
       ? Math.min(100, (row.bytes / row.totalBytes) * 100)
@@ -852,12 +857,12 @@ function DownloadLine({ row }: { row: DownloadRow }) {
         style={row.status === 'downloading' ? { color: 'var(--atrain-accent, #2563eb)' } : undefined}
       >
         {row.status === 'verifying'
-          ? 'Verifying'
+          ? t('sync.verifying')
           : row.status === 'done'
-            ? 'Done'
+            ? t('sync.done')
             : row.status === 'failed'
-              ? 'Failed'
-              : '↓ Downloading'}
+              ? t('sync.failed')
+              : t('sync.downloading')}
       </span>
       <span className="atrain-muted w-20 shrink-0" title={row.shardId}>
         {shortId(row.shardId)}

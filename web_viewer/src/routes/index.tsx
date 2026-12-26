@@ -16,12 +16,14 @@ import { isOpfsAvailable } from '~/storage/opfs';
 import { Button, Panel, Spinner } from '~/components/Glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { formatBytes, formatTimestamp } from '~/utils/format';
+import { Trans, useTranslation } from 'react-i18next';
 
 export const Route = createFileRoute('/')({
   component: Home,
 });
 
 function Home() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [input, setInput] = useAtom(repoInputAtom);
@@ -62,9 +64,7 @@ function Home() {
     const picker = (window as unknown as { showDirectoryPicker?: (opts?: unknown) => Promise<FileSystemDirectoryHandle> })
       .showDirectoryPicker;
     if (typeof picker !== 'function') {
-      setNotice(
-        'Opening local folders needs a Chromium-based browser (Chrome, Edge, Brave, …). GitHub repos still work everywhere.',
-      );
+      setNotice(t('home.folderUnsupported'));
       return;
     }
     setFolderBusy(true);
@@ -127,9 +127,7 @@ function Home() {
     e.preventDefault();
     const parsed = parseRepoInput(input);
     if (!parsed) {
-      setError(
-        'Enter a GitHub repo like owner/repo, owner/repo@branch, or https://github.com/owner/repo',
-      );
+      setError(t('home.invalidRepo'));
       return;
     }
     let ref = repoRef ?? parsed.ref;
@@ -137,7 +135,7 @@ function Home() {
     if (customBranch) {
       const name = branchInput.trim();
       if (!name) {
-        setError('Enter a branch name, or uncheck “custom branch”.');
+        setError(t('home.emptyBranch'));
         return;
       }
       // The custom-branch input wins over the input's own ref / deep link;
@@ -164,18 +162,19 @@ function Home() {
   return (
     <div className="flex flex-col gap-4">
       <Panel className="p-5">
-        <h1 className="text-xl font-semibold">Browse an atrain archive</h1>
+        <h1 className="text-xl font-semibold">{t('home.title')}</h1>
         <p className="atrain-muted mt-1 text-sm">
-          Point at any public GitHub repo containing an <code className="atrain-mono">atrain/</code>{' '}
-          archive folder. The archive catalogs and shards are downloaded into your browser's
-          OPFS, projected into a local SQLite database, and can then be browsed offline.
+          <Trans
+            i18nKey="home.intro"
+            components={{ code: <code className="atrain-mono" /> }}
+          />
         </p>
         <form onSubmit={submit} className="mt-4 flex flex-wrap items-center gap-2">
           <GlassInput
-            aria-label="GitHub repository"
+            aria-label={t('home.repoLabel')}
             value={input}
             onValueChange={setInput}
-            placeholder="owner/repo, owner/repo@branch or https://github.com/owner/repo"
+            placeholder={t('home.repoPlaceholder')}
             className="w-72 min-w-0 flex-1"
           />
           <label className="atrain-muted flex shrink-0 items-center gap-2 text-sm">
@@ -184,64 +183,65 @@ function Home() {
               checked={customBranch}
               onChange={(e) => setCustomBranch(e.target.checked)}
             />
-            custom branch
+            {t('home.customBranch')}
           </label>
           {customBranch ? (
             <GlassInput
-              aria-label="Branch or tag name"
+              aria-label={t('home.branchLabel')}
               value={branchInput}
               onValueChange={setBranchInput}
-              placeholder="branch or tag name"
+              placeholder={t('home.branchPlaceholder')}
               size="sm"
               className="w-44 shrink-0"
             />
           ) : null}
           <Button type="submit" variant="filled">
-            Load
+            {t('home.load')}
           </Button>
         </form>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button size="sm" variant="glass" loading={folderBusy} onClick={openLocalFolder}>
-            Open local folder…
+            {t('home.openLocalFolder')}
           </Button>
           <span className="atrain-muted text-xs">
-            Load an atrain archive from a folder on this device (Chromium browsers).
+            {t('home.openLocalFolderHint')}
           </span>
         </div>
         {error ? <p className="mt-2 text-sm text-red-500">{error}</p> : null}
         {notice ? <p className="mt-2 text-sm text-amber-600">{notice}</p> : null}
         {!online ? (
           <p className="mt-2 text-sm text-amber-600">
-            You are offline. Only repos cached in OPFS can be opened.
+            {t('home.offline')}
           </p>
         ) : null}
         {clientReady && !opfsOk ? (
           <div className="mt-3 rounded-xl border border-amber-400/50 bg-amber-500/10 p-3 text-sm">
-            <p className="font-medium">OPFS is unavailable in this browser context.</p>
+            <p className="font-medium">{t('home.opfsTitle')}</p>
             <p className="mt-1 text-xs">
-              The app stores archives in the Origin Private File System, which browsers only
-              expose in a secure context. Open the app via <code className="atrain-mono">https://</code>{' '}
-              or <code className="atrain-mono">http://localhost</code> — a LAN IP over plain
-              http (e.g. <code className="atrain-mono">http://192.168.x.x:5173</code>) is not
-              secure, so <code className="atrain-mono">navigator.storage</code> is undefined
-              there.
+              <Trans
+                i18nKey="home.opfsBody"
+                components={{ code: <code className="atrain-mono" /> }}
+              />
             </p>
           </div>
         ) : null}
         <p className="atrain-muted mt-3 text-xs">
-          Try <code className="atrain-mono">liyu1981/atrain</code> (the atrain repo itself).
+          <Trans
+            i18nKey="home.tryExample"
+            components={{ code: <code className="atrain-mono" /> }}
+          />
         </p>
       </Panel>
 
       <Panel>
-        <h2 className="text-base font-semibold">Cached repos</h2>
+        <h2 className="text-base font-semibold">{t('home.cachedRepos')}</h2>
         {repos.isLoading ? (
           <p className="atrain-muted mt-2 flex items-center gap-2 text-sm">
-            <Spinner /> Reading OPFS…
+            <Spinner /> {t('home.readingOpfs')}
           </p>
         ) : cached.length === 0 ? (
           <p className="atrain-muted mt-2 text-sm">
-            No cached repos yet. Load one above — it will stay available offline.
+            {t('home.noCached')}
           </p>
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -257,7 +257,7 @@ function Home() {
         )}
         {uncachedFolders.length > 0 ? (
           <div className="mt-4">
-            <h3 className="text-sm font-semibold">Local folders (not cached)</h3>
+            <h3 className="text-sm font-semibold">{t('home.localFoldersHeading')}</h3>
             <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {uncachedFolders.map((rec) => (
                 <div
@@ -270,7 +270,7 @@ function Home() {
                       {rec.name}
                     </div>
                     <div className="atrain-muted mt-1 text-xs">
-                      • registered local folder — cache deleted or never synced
+                      • {t('home.registeredFolder')}
                     </div>
                   </div>
                   <div className="mt-auto">
@@ -279,7 +279,7 @@ function Home() {
                       variant="filled"
                       onClick={() => navigate({ to: '/r', search: { repo: `folder/${rec.uid}`, ref: 'HEAD' } })}
                     >
-                      Re-open
+                      {t('home.reopen')}
                     </Button>
                   </div>
                 </div>
@@ -302,6 +302,7 @@ function CachedRepoCard({
   evicting: boolean;
   onEvict: () => void;
 }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [online] = useAtom(onlineAtom);
   const [updating, setUpdating] = useState(false);
@@ -352,7 +353,7 @@ function CachedRepoCard({
         ref: followBranch,
       });
       if (sha === meta.ref) {
-        setMsg('Already up to date.');
+        setMsg(t('home.card.upToDate'));
         setUpdating(false);
         return;
       }
@@ -385,7 +386,10 @@ function CachedRepoCard({
         <div className="atrain-muted mt-1 space-y-1 text-xs">
           {isFolder ? (
             <div className="truncate" title={meta.folderName}>
-              • local folder{meta.folderBranch ? ` @ ${meta.folderBranch}` : ''} (working tree)
+              •{' '}
+              {t('home.card.folderLine', {
+                branch: meta.folderBranch ? ` @ ${meta.folderBranch}` : '',
+              })}
             </div>
           ) : (
             <>
@@ -401,27 +405,27 @@ function CachedRepoCard({
                 </a>
               </div>
               <div className="truncate" title={meta.ref}>
-                • ref {meta.ref}
+                • {t('home.card.ref')} {meta.ref}
               </div>
             </>
           )}
           {meta.source ? (
             <div className="atrain-mono truncate" title={meta.source}>
-              • source {meta.source}
+              • {t('home.card.source')} {meta.source}
             </div>
           ) : null}
           <div className="truncate">
-            • last synced {formatTimestamp(meta.lastSyncAt)}
+            • {t('home.card.lastSynced')} {formatTimestamp(meta.lastSyncAt)}
           </div>
           <div className="truncate">
-            • cache {cacheBytes === null ? '…' : formatBytes(cacheBytes)}
+            • {t('home.card.cache')} {cacheBytes === null ? '…' : formatBytes(cacheBytes)}
           </div>
         </div>
         {msg ? <div className="mt-1 text-xs text-amber-600">{msg}</div> : null}
       </div>
       <div className="mt-auto flex items-center gap-2">
         <Button size="sm" variant="filled" onClick={open}>
-          Open
+          {t('home.card.open')}
         </Button>
         {isFolder ? null : (
           <Button
@@ -431,16 +435,18 @@ function CachedRepoCard({
             disabled={!online}
             title={
               online
-                ? `Sync this repo to its latest commit${followBranch ? ` on ${followBranch}` : ''} (replaces the cached ref)`
-                : 'Offline — cannot check GitHub'
+                ? followBranch
+                  ? t('home.card.updateTitleBranch', { branch: followBranch })
+                  : t('home.card.updateTitle')
+                : t('home.card.updateTitleOffline')
             }
             onClick={() => void update()}
           >
-            Update
+            {t('home.card.update')}
           </Button>
         )}
         <Button size="sm" variant="glass" destructive loading={evicting} onClick={onEvict}>
-          Delete
+          {t('home.card.delete')}
         </Button>
       </div>
     </div>
