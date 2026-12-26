@@ -103,6 +103,20 @@ for (const slug of DOC_SLUGS) {
   addPage({ key: slug, kind: 'doc', path: `docs/${slug}`, file: `docs/${slug}.html`, withToc: true });
 }
 
+// Emit a JSON manifest (page metadata only) for the sitemap + search builders so
+// they don't have to parse TypeScript or depend on the hand-written website/.
+const sectionOf = Object.fromEntries(SIDEBAR.flatMap((s) => s.pages.map((slug) => [slug, s.headingKey])));
+const manifest = pages.map((p) => ({
+  key: p.key,
+  kind: p.kind,
+  path: p.path,
+  title: p.title,
+  description: p.description,
+  section: sectionOf[p.key] ?? null,
+  hasToc: p.hasToc,
+}));
+writeFileSync(join(ROOT, 'site/src/content/pages.json'), JSON.stringify(manifest, null, 2) + '\n');
+
 // Emit the registry. Page bodies (and docs TOCs) are imported with ?raw.
 const ident = (key) => key.replace(/-/g, '_');
 const imports = pages.flatMap((p) => {

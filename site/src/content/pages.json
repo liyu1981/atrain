@@ -1,0 +1,209 @@
+[
+  {
+    "key": "home",
+    "kind": "home",
+    "path": "",
+    "title": "atrain",
+    "description": "Open-source CLI and Git-native archive for AI coding agent sessions. Archive, redact, and full-text search histories from Claude Code, Codex, PiG, and more.",
+    "section": null,
+    "hasToc": false
+  },
+  {
+    "key": "docs-index",
+    "kind": "docs-index",
+    "path": "docs",
+    "title": "Documentation",
+    "description": "Installation, quick start, CLI, TUI, and Web Viewer guides, CLI reference, archive format, privacy, and recovery for atrain.",
+    "section": null,
+    "hasToc": false
+  },
+  {
+    "key": "not-found",
+    "kind": "not-found",
+    "path": "404",
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist.",
+    "section": null,
+    "hasToc": false
+  },
+  {
+    "key": "installation",
+    "kind": "doc",
+    "path": "docs/installation",
+    "title": "Installation",
+    "description": "Try atrain with npx, install a release binary, or build from source.",
+    "section": "gettingStarted",
+    "hasToc": true
+  },
+  {
+    "key": "quick-start",
+    "kind": "doc",
+    "path": "docs/quick-start",
+    "title": "Quick start",
+    "description": "Create a scratch archive, stage demo sessions, seal, and browse from the CLI.",
+    "section": "gettingStarted",
+    "hasToc": true
+  },
+  {
+    "key": "core-concepts",
+    "kind": "doc",
+    "path": "docs/core-concepts",
+    "title": "Core concepts",
+    "description": "Canonical records, staging, shards, catalogs, query projection, and single-writer sync.",
+    "section": "gettingStarted",
+    "hasToc": true
+  },
+  {
+    "key": "atrain-spec",
+    "kind": "doc",
+    "path": "docs/atrain-spec",
+    "title": "Atrain Spec",
+    "description": "Normative spec for the atrain archive format: manifest fields, canonical records, shard integrity, catalogs, media packs, and links.",
+    "section": "gettingStarted",
+    "hasToc": true
+  },
+  {
+    "key": "scanning-real-sessions",
+    "kind": "doc",
+    "path": "docs/scanning-real-sessions",
+    "title": "Scanning real sessions",
+    "description": "Configure supported sources, stage histories incrementally, redact secrets, and seal sessions into your archive.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "browsing-and-filtering",
+    "kind": "doc",
+    "path": "docs/browsing-and-filtering",
+    "title": "Browsing and filtering",
+    "description": "List sessions with SQL filters, sort, paginate, and inspect archive statistics.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "searching",
+    "kind": "doc",
+    "path": "docs/searching",
+    "title": "Searching",
+    "description": "Full-text search with FTS5, filters, snippets, and pagination.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "inspecting-a-session",
+    "kind": "doc",
+    "path": "docs/inspecting-a-session",
+    "title": "Inspecting a session",
+    "description": "Render session timelines as text, JSON, or canonical JSONL.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "tags-notes-and-diffs",
+    "kind": "doc",
+    "path": "docs/tags-notes-and-diffs",
+    "title": "Tags, notes, and diffs",
+    "description": "Annotate sessions without rewriting shards, and compare two sessions structurally.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "exporting",
+    "kind": "doc",
+    "path": "docs/exporting",
+    "title": "Exporting",
+    "description": "Export sessions as Markdown, JSON, or canonical JSONL.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "git-automation",
+    "kind": "doc",
+    "path": "docs/git-automation",
+    "title": "Git automation",
+    "description": "Commit, preflight checks, hooks, cron, and Git LFS.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "configuration",
+    "kind": "doc",
+    "path": "docs/configuration",
+    "title": "Configuration",
+    "description": "Every section of atrain.toml, from archive layout to sources and privacy.",
+    "section": "cli",
+    "hasToc": true
+  },
+  {
+    "key": "terminal-ui",
+    "kind": "doc",
+    "path": "docs/terminal-ui",
+    "title": "Terminal UI",
+    "description": "Browse sessions, search, scan, seal, save, and run maintenance from the TUI.",
+    "section": "tui",
+    "hasToc": true
+  },
+  {
+    "key": "web-viewer",
+    "kind": "doc",
+    "path": "docs/web-viewer",
+    "title": "Web Viewer",
+    "description": "Open public GitHub archives in the browser, explore views, search, and use the offline cache.",
+    "section": "webViewer",
+    "hasToc": true
+  },
+  {
+    "key": "cli-reference",
+    "kind": "doc",
+    "path": "docs/cli-reference",
+    "title": "CLI reference",
+    "description": "Every command and flag, with defaults and usage.",
+    "section": "reference",
+    "hasToc": true
+  },
+  {
+    "key": "json-output-and-exit-codes",
+    "kind": "doc",
+    "path": "docs/json-output-and-exit-codes",
+    "title": "JSON output and exit codes",
+    "description": "The stable JSON envelope, stdout/stderr contract, and exit codes.",
+    "section": "reference",
+    "hasToc": true
+  },
+  {
+    "key": "privacy-and-redaction",
+    "kind": "doc",
+    "path": "docs/privacy-and-redaction",
+    "title": "Privacy and redaction",
+    "description": "What is redacted, what is never read, and what the archive does not protect.",
+    "section": "reference",
+    "hasToc": true
+  },
+  {
+    "key": "recovery-and-troubleshooting",
+    "kind": "doc",
+    "path": "docs/recovery-and-troubleshooting",
+    "title": "Recovery and troubleshooting",
+    "description": "Diagnose local state, query database, shard, and Git/LFS problems.",
+    "section": "reference",
+    "hasToc": true
+  },
+  {
+    "key": "development",
+    "kind": "doc",
+    "path": "docs/development",
+    "title": "Development",
+    "description": "Build, test, lint, preview the site, and contribute.",
+    "section": "project",
+    "hasToc": true
+  },
+  {
+    "key": "faq",
+    "kind": "doc",
+    "path": "docs/faq",
+    "title": "FAQ",
+    "description": "Common questions about sources, storage, privacy, Git, and archive size.",
+    "section": "project",
+    "hasToc": true
+  }
+]
