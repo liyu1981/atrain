@@ -45,6 +45,27 @@ interface CopyTask {
 }
 
 /**
+ * Map raw folder-read failures to user-facing messages (phase 4): a revoked
+ * permission and a full OPFS both deserve guidance, not a DOMException name.
+ * Anything else passes through untouched.
+ */
+export function mapFolderSyncError(err: unknown): unknown {
+  if (err instanceof DOMException) {
+    if (err.name === 'NotAllowedError' || err.name === 'SecurityError') {
+      return new Error(
+        'permission to read the folder was denied or revoked — re-pick it from the home page',
+      );
+    }
+    if (err.name === 'QuotaExceededError') {
+      return new Error(
+        'browser storage (OPFS) is full — evict a cached repo from the home page, then resync',
+      );
+    }
+  }
+  return err;
+}
+
+/**
  * Sync a local-folder atrain archive. `ref` is a folder ref
  * (`folderRepoRef(uid)`); `dir` is the picked directory handle with read
  * permission already granted (the caller owns the permission prompt).
@@ -73,7 +94,11 @@ export async function syncLocalRepo(
     return p;
   };
 
-  await validateArchive(dir);
+  try {
+    await validateArchive(dir);
+  } catch (err) {
+    throw mapFolderSyncError(err);
+  }
 
   const catalogPhase = startPhase('catalog', 'Reading archive catalogs', 1);
   emitAll('Reading archive catalogs…');
@@ -131,6 +156,21 @@ export async function syncLocalRepo(
       }
     }
 
+    // Phase 4: warn (non-fatal) when OPFS is nearly full before copying —
+    // local shards duplicate the on-disk originals inside the browser cache.
+    let storageTight = false;
+    if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+      try {
+        const est = await navigator.storage.estimate();
+        if (est.quota && est.usage !== undefined && est.usage / est.quota > 0.9) {
+          storageTight = true;
+          console.warn('OPFS storage nearly full before local-folder sync');
+        }
+      } catch {
+        // estimate() unsupported: skip the warning.
+      }
+    }
+
     // Pass 2: copy missing/changed shards from the folder (bounded). Source
     // bytes are LFS-guarded and hash-verified before the OPFS write.
     const active = new Map<string, DownloadRow>();
@@ -151,7 +191,9 @@ export async function syncLocalRepo(
         };
         active.set(entry.shard_id, row);
         shardsPhase.rows = [...finished, ...active.values()];
-        emitAll(`Copying shards… (${copied}/${toCopy.length} done)`);
+        emitAll(
+          `Copying shards…${storageTight ? ' (storage nearly full)' : ''} (${copied}/${toCopy.length} done)`,
+        );
         let ok = false;
         try {
           const bytes = await readLocalShard(dir, entry, (received) => {
@@ -166,6 +208,8 @@ export async function syncLocalRepo(
           await store.saveShard(entry.shard_id, bytes);
           copied += 1;
           ok = true;
+        } catch (err) {
+          throw mapFolderSyncError(err);
         } finally {
           active.delete(entry.shard_id);
           row.status = ok ? 'done' : 'failed';
@@ -230,7 +274,8 @@ export async function syncLocalRepo(
     if (catalogs.annotations) await store.writeCatalog('annotations', catalogs.annotations);
     store.meta.lastSyncAt = Date.now();
     store.meta.folderName = dir.name;
-    store.meta.folderBranch = await readFolderBranch(dir) ?? undefined;
+    // Display-only: a failed branch read must not fail the whole sync.
+    store.meta.folderBranch = (await readFolderBranch(dir).catch(() => null)) ?? undefined;
     (store.meta as unknown as { catalog?: unknown }).catalog = catalogs;
     await store.saveMeta();
 

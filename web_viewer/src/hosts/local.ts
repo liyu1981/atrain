@@ -38,19 +38,33 @@ export function folderRepoRef(uid: string): RepoRef {
   return { host: FOLDER_HOST, owner: uid, repo: uid, ref: 'HEAD' };
 }
 
-/** Throws a user-facing error when the folder is not an atrain archive. */
+/** Throws a user-facing error when the folder is not an atrain archive.
+ *  Only "missing entry" counts as not-an-archive; permission revocations and
+ *  moved folders rethrow so the sync can report them accurately. */
 export async function validateArchive(dir: FileSystemDirectoryHandle): Promise<void> {
-  const sub = await dir.getDirectoryHandle('atrain').catch(() => null);
+  const missing = (err: unknown) =>
+    err instanceof DOMException && err.name === 'NotFoundError';
+  const sub = await dir.getDirectoryHandle('atrain').catch((err) => {
+    if (missing(err)) return null;
+    throw err;
+  });
   if (!sub) {
     throw new Error(`"${dir.name}" is not an atrain archive (no atrain/ directory)`);
   }
-  const index = await sub.getFileHandle('atrain.index.jsonl').catch(() => null);
+  const index = await sub.getFileHandle('atrain.index.jsonl').catch((err) => {
+    if (missing(err)) return null;
+    throw err;
+  });
   if (!index) {
     throw new Error(`"${dir.name}" is not an atrain archive (missing atrain/atrain.index.jsonl)`);
   }
 }
 
-/** Walk repo-relative path segments; null when any segment is missing. */
+/**
+ * Resolve a repo-relative path, throwing anything that is not a plain
+ * "missing entry" (a revoked permission or a moved folder must surface, not
+ * look like an absent file).
+ */
 async function resolveFile(
   dir: FileSystemDirectoryHandle,
   rel: string,
@@ -58,13 +72,21 @@ async function resolveFile(
   const segments = rel.split('/').filter(Boolean);
   const name = segments.pop();
   if (!name) return null;
+  const missing = (err: unknown) =>
+    err instanceof DOMException && err.name === 'NotFoundError';
   let current = dir;
   for (const segment of segments) {
-    const next = await current.getDirectoryHandle(segment).catch(() => null);
+    const next = await current.getDirectoryHandle(segment).catch((err) => {
+      if (missing(err)) return null;
+      throw err;
+    });
     if (!next) return null;
     current = next;
   }
-  return current.getFileHandle(name).catch(() => null);
+  return current.getFileHandle(name).catch((err) => {
+    if (missing(err)) return null;
+    throw err;
+  });
 }
 
 /** Read a repo-relative text file; null when absent. */
