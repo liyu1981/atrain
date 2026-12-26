@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>atrain — File System Access spike (phase 0)</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; }
+  button { font: inherit; padding: .4rem .8rem; margin-right: .5rem; margin-bottom: .5rem; cursor: pointer; }
+  pre { background: #f4f4f5; padding: .75rem; border-radius: .5rem; overflow-x: auto; white-space: pre-wrap; }
+  .ok { color: #15803d; } .bad { color: #b91c1c; } .warn { color: #b45309; }
+  fieldset { margin-bottom: 1rem; border-radius: .5rem; }
+</style>
+</head>
+<body>
+<h1>File System Access API spike — atrain local-folder plan (phase 0)</h1>
+<p>
+  Open this page from a local server (<code>npx vite preview</code> or any static server on
+  localhost/https) in <b>Chromium</b>, then run the checks below in order. Results are logged
+  here and to the console; record them in <code>doc/local-repo-spike.md</code>.
+</p>
+
+<fieldset>
+  <legend>1. Support + pick</legend>
+  <button id="pick">Pick a folder (mode: read)</button>
+  <button id="pick2">Pick again (for isSameEntry)</button>
+  <div id="picked">no folder picked</div>
+</fieldset>
+
+<fieldset>
+  <legend>2. Inspect the handle</legend>
+  <button id="inspect" disabled>Inspect</button>
+  <pre id="inspect-out">(run after picking)</pre>
+</fieldset>
+
+<fieldset>
+  <legend>3. Persist in IndexedDB, reload, re-access</legend>
+  <button id="persist" disabled>Save handle to IndexedDB</button>
+  <button id="reload-reaccess" disabled>Reload &amp; re-access (manual: reload the page, then run this)</button>
+  <pre id="persist-out">(run after picking)</pre>
+</fieldset>
+
+<fieldset>
+  <legend>4. Copy throughput (largest shard)</legend>
+  <label>shard path inside the picked repo, e.g. <code>atrain/shards/&lt;file&gt;.zst</code>:
+    <input id="shard-path" size="48" value="atrain/shards/" />
+  </label>
+  <button id="copy" disabled>Time a full copy</button>
+  <pre id="copy-out">(run after picking)</pre>
+</fieldset>
+
+<fieldset>
+  <legend>5. Storage quota</legend>
+  <button id="quota">Estimate</button>
+  <pre id="quota-out">(click)</pre>
+</fieldset>
+
+<script>
+const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log(s); };
+const $ = (id) => document.getElementById(id);
+let handle = null, handle2 = null;
+
+function openDb() {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('fs-spike', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('handles', { keyPath: 'name' });
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+async function idbSave(name, h) {
+  const db = await openDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put({ name, handle: h, at: Date.now() });
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbLoad(name) {
+  const db = await openDb();
+  return new Promise((res, rej) => {
+    const rq = db.transaction('handles').objectStore('handles').get(name);
+    rq.onsuccess = () => res(rq.result?.handle ?? null);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+
+$('pick').onclick = async () => {
+  try {
+    handle = await window.showDirectoryPicker({ id: 'atrain-spike', mode: 'read' });
+    $('picked').textContent = `picked: ${handle.name} (kind=${handle.kind})`;
+    for (const id of ['inspect', 'persist', 'reload-reaccess', 'copy']) $(id).disabled = false;
+    log('picked:', handle.name, handle.kind);
+  } catch (e) {
+    $('picked').textContent = `pick failed: ${e.name}: ${e.message}`;
+    log(e);
+  }
+};
+
+$('pick2').onclick = async () => {
+  try {
+    handle2 = await window.showDirectoryPicker({ id: 'atrain-spike', mode: 'read' });
+    log('picked #2:', handle2.name);
+    if (handle) {
+      const same = await handle.isSameEntry(handle2);
+      log('isSameEntry(handle, handle2):', same, same ? '(same folder — uid reuse works)' : '(different folder — new uid minted)');
+      $('persist-out').textContent += `\nisSameEntry vs pick #2: ${same}`;
+    }
+  } catch (e) { log(e); }
+};
+
+$('inspect').onclick = async () => {
+  const out = [];
+  out.push(`name: ${handle.name}`);
+  out.push(`kind: ${handle.kind}`);
+  out.push(`parent: ${handle.parent ? handle.parent.name ?? '(handle, no name)' : 'null (no parent access — expected for a directly-picked folder)'}`);
+  // Path-exposure probes (L6): anything beyond .name would change the copy-location spec.
+  out.push(`'path' in handle: ${'path' in handle} / typeof handle.path: ${typeof handle.path}`);
+  out.push(`'paths' in handle: ${'paths' in handle}`);
+  out.push(`toJSON(): ${JSON.stringify(handle.toJSON?.() ?? null)}`);
+  // Prove read access works: list the top level.
+  const names = [];
+  for await (const [n, h] of handle.entries()) { names.push(`${n}${h.kind === 'directory' ? '/' : ''}`); if (names.length > 40) break; }
+  out.push(`top-level entries (${names.length}${names.length === 40 ? '+' : ''}): ${names.join(', ')}`);
+  $('inspect-out').textContent = out.join('\n');
+  log(out.join('\n'));
+};
+
+$('persist').onclick = async () => {
+  await idbSave(handle.name, handle);
+  $('persist-out').textContent =
+    `saved handle under key "${handle.name}".\n` +
+    `NOW: reload the page, click "Pick again" for the SAME folder, then run "Reload & re-access".\n` +
+    `Expected: queryPermission says 'granted' (Chrome remembers read grants for stored handles)\n` +
+    `or 'prompt' (then requestPermission needs a click — the Reconnect card design covers this).`;
+};
+
+$('reload-reaccess').onclick = async () => {
+  const out = [];
+  const stored = await idbLoad(handle?.name ?? '');
+  // After a reload the in-memory `handle` is gone; the button reads what was stashed pre-reload.
+  const h = stored ?? handle;
+  if (!h) { out.push('nothing stored under that name yet'); }
+  else {
+    out.push(`stored handle found for "${h.name}"`);
+    out.push(`queryPermission: ${await h.queryPermission({ mode: 'read' })}`);
+    const perm = await h.requestPermission({ mode: 'read' });
+    out.push(`requestPermission: ${perm}`);
+    if (perm === 'granted') {
+      const gitHead = await h.getFileHandle('.git/HEAD').catch(() => null);
+      out.push(`.git/HEAD readable: ${!!gitHead}`);
+      if (gitHead) {
+        const f = await gitHead.getFile();
+        out.push(`.git/HEAD content: ${(await f.text()).trim()}`);
+      }
+    }
+  }
+  $('persist-out').textContent += '\n--- re-access ---\n' + out.join('\n');
+  log(out.join('\n'));
+};
+
+$('copy').onclick = async () => {
+  const out = [];
+  const rel = $('shard-path').value.trim();
+  const segs = rel.split('/').filter(Boolean);
+  const fname = segs.pop();
+  let dir = handle;
+  for (const s of segs) dir = await dir.getDirectoryHandle(s);
+  const fh = await dir.getFileHandle(fname);
+  const file = await fh.getFile();
+  out.push(`file: ${fname} — ${file.size} bytes`);
+  const t0 = performance.now();
+  const buf = await file.arrayBuffer();
+  const ms = performance.now() - t0;
+  out.push(`read into memory: ${(buf.byteLength / 1e6).toFixed(1)} MB in ${ms.toFixed(0)} ms (${(buf.byteLength / 1e6 / (ms / 1000)).toFixed(0)} MB/s)`);
+  // OPFS write timing (same path the sync uses).
+  const root = await navigator.storage.getDirectory();
+  const t1 = performance.now();
+  const of = await root.getFileHandle('spike-copy.bin', { create: true });
+  const w = await of.createSyncAccessHandle();
+  w.write(buf, 0); w.close();
+  const ms2 = performance.now() - t1;
+  out.push(`OPFS write: ${ms2.toFixed(0)} ms (${(buf.byteLength / 1e6 / (ms2 / 1000)).toFixed(0)} MB/s)`);
+  await root.removeEntry('spike-copy.bin');
+  $('copy-out').textContent = out.join('\n');
+  log(out.join('\n'));
+};
+
+$('quota').onclick = async () => {
+  const { usage, quota } = await navigator.storage.estimate();
+  $('quota-out').textContent =
+    `usage: ${(usage / 1e9).toFixed(2)} GB / quota: ${(quota / 1e9).toFixed(2)} GB ` +
+    `(${((usage / quota) * 100).toFixed(1)}%)`;
+};
+
+if (typeof window.showDirectoryPicker !== 'function') {
+  $('pick').disabled = true;
+  $('picked').innerHTML = '<span class="bad">showDirectoryPicker is not available in this browser — the plan\'s "switch to Chromium" error path is what users would see.</span>';
+}
+</script>
+</body>
+</html>
