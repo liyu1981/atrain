@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { highlightText } from '~/components/Highlight';
 import { formatDuration, safeJsonParse } from '~/utils/format';
+import { useTranslation } from 'react-i18next';
 
 export interface PartData {
   id: string;
@@ -16,13 +17,14 @@ export interface PartData {
   metadata_json: string | null;
 }
 
-const KIND_LABEL: Record<string, string> = {
-  text: 'text',
-  thinking: 'thinking',
-  tool_call: 'tool call',
-  tool_result: 'tool result',
-  image: 'image',
-  other: 'part',
+/** Part-kind badge labels live in the i18n catalog (parts.kind*). */
+const KIND_KEY: Record<string, string> = {
+  text: 'parts.kindText',
+  thinking: 'parts.kindThinking',
+  tool_call: 'parts.kindToolCall',
+  tool_result: 'parts.kindToolResult',
+  image: 'parts.kindImage',
+  other: 'parts.kindOther',
 };
 
 export function PartView({
@@ -36,9 +38,12 @@ export function PartView({
   /** Case-insensitive find box: matching substrings get <mark>. */
   highlight?: string;
 }) {
+  const { t } = useTranslation();
   const isSystemPrompt = part.id.endsWith(':system-prompt');
   const [open, setOpen] = useState(part.kind === 'text' && !isSystemPrompt);
-  const label = isSystemPrompt ? 'system prompt' : (KIND_LABEL[part.kind] ?? part.kind);
+  const label = isSystemPrompt
+    ? t('parts.systemPrompt')
+    : (KIND_KEY[part.kind] ? t(KIND_KEY[part.kind]) : part.kind);
   const text = part.text ?? '';
   const args = part.tool_args_json ? safeJsonParse(part.tool_args_json) : null;
 
@@ -64,7 +69,7 @@ export function PartView({
         ) : null}
         {part.is_error ? (
           <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-600 dark:text-red-300">
-            error
+            {t('parts.error')}
           </span>
         ) : null}
         {part.duration_ms != null ? (
@@ -75,7 +80,7 @@ export function PartView({
             <span
               role="button"
               tabIndex={0}
-              title="Load image from the media pack"
+              title={t('parts.loadMedia')}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenMedia(part.media_id!);
@@ -89,10 +94,10 @@ export function PartView({
               }}
               className="atrain-mono cursor-pointer rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-700 hover:bg-sky-500/30 dark:text-sky-300"
             >
-              🖼 media {part.media_id.slice(0, 12)}…
+              🖼 {t('parts.media')} {part.media_id.slice(0, 12)}…
             </span>
           ) : (
-            <span className="atrain-muted atrain-mono">media {part.media_id.slice(0, 12)}…</span>
+            <span className="atrain-muted atrain-mono">{t('parts.media')} {part.media_id.slice(0, 12)}…</span>
           )
         ) : null}
         {!open && text ? (
@@ -113,12 +118,12 @@ export function PartView({
           ) : null}
           {!text && args == null && part.kind === 'text' ? (
             <p className="atrain-muted text-xs">
-              (oversized text is stored as part_chunk records and not projected into the query DB)
+              {t('parts.oversized')}
             </p>
           ) : null}
           {part.metadata_json ? (
             <details className="text-xs">
-              <summary className="atrain-muted cursor-pointer">metadata</summary>
+              <summary className="atrain-muted cursor-pointer">{t('parts.metadata')}</summary>
               <pre className="atrain-mono mt-1 overflow-auto whitespace-pre-wrap">
                 {JSON.stringify(safeJsonParse(part.metadata_json), null, 2)}
               </pre>

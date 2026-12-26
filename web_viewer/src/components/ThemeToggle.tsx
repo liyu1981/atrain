@@ -3,6 +3,7 @@
 // __root.tsx, which also drives Tailwind's dark: variant). The chosen mode is
 // persisted in localStorage; "system" follows the OS and live-updates on change.
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 type Mode = 'light' | 'dark' | 'system';
 const STORAGE_KEY = 'atrain-theme';
@@ -23,6 +24,7 @@ function resolveMode(mode: Mode): 'light' | 'dark' {
 }
 
 export function ThemeToggle() {
+  const { t } = useTranslation();
   // 'system' until mounted: the server/prerender has no choice stored yet, and
   // the inline script has already resolved data-theme client-side.
   const [mode, setMode] = useState<Mode>('system');
@@ -67,8 +69,8 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={cycle}
-      aria-label={`Theme: ${mode}. Switch to ${next} theme`}
-      title={`Theme: ${mode} — click for ${next}`}
+      aria-label={t('theme.aria', { mode: t(`theme.${mode}`), next: t(`theme.${next}`) })}
+      title={t('theme.title', { mode: t(`theme.${mode}`), next: t(`theme.${next}`) })}
       className="inline-flex h-7 w-7 items-center justify-center rounded-full border text-sm transition hover:opacity-80"
       style={{ borderColor: 'var(--atrain-border)' }}
     >

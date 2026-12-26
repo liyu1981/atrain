@@ -1,8 +1,17 @@
+// Date/number formatting wires the active i18n locale into Intl so the
+// viewer's locale (not just the browser's) drives the output (doc/i18n-plan.md
+// B4). i18next defaults to 'en' until the client applies the detected locale.
+import i18next from '~/i18n';
+
+function intlLocale(): string | undefined {
+  return i18next.language || undefined;
+}
+
 export function formatTimestamp(ms: number | null | undefined): string {
   if (ms == null) return '—';
   const d = new Date(ms);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString(intlLocale(), {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
@@ -13,7 +22,7 @@ export function formatTimestamp(ms: number | null | undefined): string {
 
 export function formatDate(ms: number | null | undefined): string {
   if (ms == null) return '—';
-  return new Date(ms).toLocaleDateString(undefined, {
+  return new Date(ms).toLocaleDateString(intlLocale(), {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
@@ -32,7 +41,7 @@ export function formatDuration(start: number, end: number | null | undefined): s
 
 export function formatNumber(n: number | null | undefined): string {
   if (n == null) return '—';
-  return n.toLocaleString();
+  return n.toLocaleString(intlLocale());
 }
 
 export function formatCompact(n: number | null | undefined): string {

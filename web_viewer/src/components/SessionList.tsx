@@ -15,6 +15,7 @@ import { Button, Glass } from '~/components/Glass';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { useArchiveContext } from '~/app/context';
 import { authorLabel, parseAuthors } from '~/app/authors';
+import { useTranslation } from 'react-i18next';
 
 function sourcePillClass(source: string): string {
   const colors: Record<string, string> = {
@@ -30,6 +31,7 @@ function sourcePillClass(source: string): string {
 }
 
 export function SessionListPane({ selectedId }: { selectedId?: string | null }) {
+  const { t } = useTranslation();
   const search = useSearch({ from: '/r' });
   const { archive } = useArchiveContext();
   // Strictly registered-only committer options (manifest `[[authors]]`).
@@ -132,11 +134,11 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
       data-pane="sessions"
       tabIndex={0}
       onKeyDown={onKeyDown}
-      aria-label="Sessions"
+      aria-label={t('sessionList.title')}
       className="atrain-panel flex min-h-0 flex-col gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
     >
       <div className="atrain-muted flex items-center justify-between gap-2 text-xs">
-        <span className="font-semibold tracking-wide uppercase">Sessions</span>
+        <span className="font-semibold tracking-wide uppercase">{t('sessionList.title')}</span>
         <span className="atrain-mono">
           {formatNumber(total)} · p{ss.page + 1}/{pages}
         </span>
@@ -144,41 +146,41 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
 
       <div className="grid grid-cols-2 gap-2">
         <GlassSelect
-          label="Source"
+          label={t('sessionList.source')}
           className="atrain-select-sm atrain-select-labeled"
           options={[
-            { value: '', label: 'All sources' },
+            { value: '', label: t('sessionList.allSources') },
             ...dedupe(opts?.source_kinds ?? []).map((v) => ({ value: v, label: v })),
           ]}
           value={ss.source}
           onValueChange={(v) => setSearch({ source: v ?? '' })}
         />
         <GlassSelect
-          label="Project"
+          label={t('sessionList.project')}
           className="atrain-select-sm atrain-select-labeled"
           options={[
-            { value: '', label: 'All projects' },
+            { value: '', label: t('sessionList.allProjects') },
             ...dedupe(opts?.projects ?? []).map((v) => ({ value: v, label: v })),
           ]}
           value={ss.project}
           onValueChange={(v) => setSearch({ project: v ?? '' })}
         />
         <GlassSelect
-          label="Provider"
+          label={t('sessionList.provider')}
           className="atrain-select-sm atrain-select-labeled"
           options={[
-            { value: '', label: 'All providers' },
+            { value: '', label: t('sessionList.allProviders') },
             ...dedupe(opts?.providers ?? []).map((v) => ({ value: v, label: v })),
           ]}
           value={ss.provider}
           onValueChange={(v) => setSearch({ provider: v ?? '' })}
         />
         <GlassSelect
-          label="Committer"
+          label={t('sessionList.committer')}
           className="atrain-select-sm atrain-select-labeled"
-          search="Search committers"
+          search={t('sessionList.searchCommitters')}
           options={[
-            { value: '', label: 'All committers' },
+            { value: '', label: t('sessionList.allCommitters') },
             ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
           ]}
           value={ss.committer}
@@ -188,13 +190,13 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
 
       <div ref={listRef} className="atrain-pane-scroll atrain-scroll flex flex-col gap-1 pr-1">
         {list.isLoading ? (
-          <p className="atrain-muted p-2 text-sm">Loading…</p>
+          <p className="atrain-muted p-2 text-sm">{t('common.loading')}</p>
         ) : list.error ? (
           <p className="p-2 text-sm text-red-500">
             {list.error instanceof Error ? list.error.message : String(list.error)}
           </p>
         ) : rows.length === 0 ? (
-          <p className="atrain-muted p-2 text-sm">No sessions match the current filters.</p>
+          <p className="atrain-muted p-2 text-sm">{t('sessionList.noMatches')}</p>
         ) : (
           rows.map((s, idx) => {
             const active = s.id === selectedId;
@@ -227,12 +229,12 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
                       {s.source_kind}
                     </span>
                     <span className="atrain-mono">{formatTimestamp(s.started_at)}</span>
-                    <span className="atrain-mono">{formatNumber(s.message_count)} msgs</span>
+                    <span className="atrain-mono">{t('session.msgs', { count: s.message_count })}</span>
                     <span className="atrain-mono">
                       {formatDuration(s.started_at, s.ended_at)}
                     </span>
                     {totalTokens != null ? (
-                      <span className="atrain-mono">{formatNumber(totalTokens)} tok</span>
+                      <span className="atrain-mono">{t('session.tok', { count: totalTokens })}</span>
                     ) : null}
                     {s.cost_usd ? <span className="atrain-mono">{formatUsd(Number(s.cost_usd))}</span> : null}
                   </div>
@@ -250,7 +252,7 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           disabled={ss.page <= 0 || list.isLoading}
           onClick={() => setPage(Math.max(0, ss.page - 1))}
         >
-          ← Newer
+          {t('sessionList.newer')}
         </Button>
         <Button
           size="sm"
@@ -258,10 +260,10 @@ export function SessionListPane({ selectedId }: { selectedId?: string | null }) 
           disabled={ss.page + 1 >= pages || list.isLoading}
           onClick={() => setPage(ss.page + 1)}
         >
-          Older →
+          {t('sessionList.older')}
         </Button>
       </div>
-      <p className="atrain-muted text-[10px]">click pane · j/k move · Enter open</p>
+      <p className="atrain-muted text-[10px]">{t('sessionList.hint')}</p>
     </Glass>
   );
 }
