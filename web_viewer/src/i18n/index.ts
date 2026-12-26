@@ -10,8 +10,10 @@ import zh from './zh';
 import zhHant from './zh-Hant';
 import ja from './ja';
 import ko from './ko';
+import pt from './pt';
+import es from './es';
 
-export const LOCALES = ['en', 'zh', 'zh-Hant', 'ja', 'ko'] as const;
+export const LOCALES = ['en', 'zh', 'zh-Hant', 'ja', 'ko', 'pt', 'es'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const LOCALE_LABELS: Record<Locale, string> = {
@@ -20,6 +22,8 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   'zh-Hant': '繁體中文',
   ja: '日本語',
   ko: '한국어',
+  pt: 'Português (Brasil)',
+  es: 'Español',
 };
 
 const STORAGE_KEY = 'atrain-lang';
@@ -43,6 +47,8 @@ export function detectLocale(): Locale {
     if (/^zh(?:-Hans)?(?:-CN)?$/i.test(lang)) return 'zh';
     if (/^ja/i.test(lang)) return 'ja';
     if (/^ko/i.test(lang)) return 'ko';
+    if (/^pt/i.test(lang)) return 'pt';
+    if (/^es/i.test(lang)) return 'es';
   }
   return 'en';
 }
@@ -54,6 +60,8 @@ void i18next.use(initReactI18next).init({
     'zh-Hant': { translation: zhHant },
     ja: { translation: ja },
     ko: { translation: ko },
+    pt: { translation: pt },
+    es: { translation: es },
   },
   // Default to English on the server / first pass so SSR and the first client
   // render agree; RootLayout syncs <html lang> to the detected locale after

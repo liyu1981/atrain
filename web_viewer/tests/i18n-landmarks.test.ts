@@ -43,6 +43,20 @@ describe('i18n landmark strings (wave B)', () => {
     expect(i18n.t('session.pickTitle')).toBe('세션 선택');
   });
 
+  it('switching to pt resolves the pt landmarks', async () => {
+    await i18n.changeLanguage('pt');
+    expect(i18n.t('home.title')).toBe('Navegar em um arquivo atrain');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Linha do tempo');
+    expect(i18n.t('session.pickTitle')).toBe('Escolha uma sessão');
+  });
+
+  it('switching to es resolves the es landmarks', async () => {
+    await i18n.changeLanguage('es');
+    expect(i18n.t('home.title')).toBe('Explorar un archivo atrain');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Cronología');
+    expect(i18n.t('session.pickTitle')).toBe('Elige una sesión');
+  });
+
   it('switching back to en restores the en landmarks', async () => {
     await i18n.changeLanguage('en');
     expect(i18n.t('home.title')).toBe('Browse an atrain archive');
