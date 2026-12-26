@@ -26,12 +26,14 @@ import { GlassCard } from '@/components/liquid-glass';
 import { GlassTabs } from '@/components/liquid-glass';
 import { StatCard } from '~/components/StatCard';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
+import { Trans, useTranslation } from 'react-i18next';
 
 
 /** Every chart panel draws at this height so the grid rows line up. */
 const CHART_HEIGHT = 300;
 
 export function StatsView() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const stats = useDbQuery('stats', getStats);
@@ -49,7 +51,7 @@ export function StatsView() {
   const daily = useDailyStats(stats.data);
 
   if (stats.isLoading || overview.isLoading) {
-    return <LoadingPanel label="Computing stats…" />;
+    return <LoadingPanel label={t('stats.computing')} />;
   }
   if (stats.error) return <ErrorPanel error={stats.error} />;
   if (overview.error) return <ErrorPanel error={overview.error} />;
@@ -69,139 +71,150 @@ export function StatsView() {
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Sessions" value={formatNumber(totalSessions)} />
-        <StatCard label="Records" value={formatCompact(records)} />
-        <StatCard label="Tokens" value={formatCompact(totalTokens)} />
-        <StatCard label="Cost" value={formatUsd(totalCost)} />
-        <StatCard label="Sources" value={formatNumber(s.bySource.length)} />
-        <StatCard label="Models" value={formatNumber(s.byModel.length)} />
+        <StatCard label={t('stats.labels.sessions')} value={formatNumber(totalSessions)} />
+        <StatCard label={t('stats.labels.records')} value={formatCompact(records)} />
+        <StatCard label={t('stats.labels.tokens')} value={formatCompact(totalTokens)} />
+        <StatCard label={t('stats.labels.cost')} value={formatUsd(totalCost)} />
+        <StatCard label={t('stats.labels.sources')} value={formatNumber(s.bySource.length)} />
+        <StatCard label={t('stats.labels.models')} value={formatNumber(s.byModel.length)} />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <StatCard
-          label="Date range"
+          label={t('stats.labels.dateRange')}
           value={
             <span className="text-sm font-medium">
               {formatDate(o.firstStartedAt)} → {formatDate(o.lastStartedAt)}
             </span>
           }
         />
-        <StatCard label="Shards" value={formatNumber(index.length)} />
+        <StatCard label={t('stats.labels.shards')} value={formatNumber(index.length)} />
         <StatCard
-          label="Uncompressed"
+          label={t('stats.labels.uncompressed')}
           value={formatBytes(uncompressed)}
-          hint={index.length > 0 ? `across ${formatNumber(index.length)} shard(s)` : undefined}
+          hint={index.length > 0 ? t('stats.shardsHint', { count: formatNumber(index.length) }) : undefined}
         />
         <StatCard
-          label="Compressed"
+          label={t('stats.labels.compressed')}
           value={formatBytes(compressed)}
-          hint={`${ratio.toFixed(1)}% of uncompressed`}
+          hint={t('stats.compressedHint', { ratio: ratio.toFixed(1) })}
         />
-        <StatCard label="Active days" value={formatNumber(s.byDay.length)} />
+        <StatCard label={t('stats.labels.activeDays')} value={formatNumber(s.byDay.length)} />
       </div>
 
       <GlassCard surface="clear" className="p-4">
-        <h2 className="text-base font-semibold">Tokens</h2>
+        <h2 className="text-base font-semibold">{t('stats.tokensSection')}</h2>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard label="Input" value={formatCompact(o.inputTokens)} />
-          <StatCard label="Output" value={formatCompact(o.outputTokens)} />
-          <StatCard label="Cache read" value={formatCompact(o.cacheReadTokens)} />
-          <StatCard label="Cache write" value={formatCompact(o.cacheWriteTokens)} />
-          <StatCard label="Total" value={formatCompact(o.totalTokens)} />
+          <StatCard label={t('stats.tokens.input')} value={formatCompact(o.inputTokens)} />
+          <StatCard label={t('stats.tokens.output')} value={formatCompact(o.outputTokens)} />
+          <StatCard label={t('stats.tokens.cacheRead')} value={formatCompact(o.cacheReadTokens)} />
+          <StatCard label={t('stats.tokens.cacheWrite')} value={formatCompact(o.cacheWriteTokens)} />
+          <StatCard label={t('stats.tokens.total')} value={formatCompact(o.totalTokens)} />
         </div>
         <p className="atrain-muted mt-2 text-xs">
-          Totals come from each session's recorded <code className="atrain-mono">tokens_json</code>{' '}
-          rollup; sources that don't report usage show no tokens.
+          <Trans
+            i18nKey="stats.tokensNote"
+            components={{ mono: <code className="atrain-mono" /> }}
+          />
         </p>
       </GlassCard>
 
       {/* Tile grid: one column on phones, two on tablets, three on wide screens. */}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <ChartPanel
-          title="By committer"
-          hint={`${committerMetric === 'sessions' ? 'Sessions' : 'Messages'} by registered committer.`}
+          title={t('stats.byCommitter')}
+          hint={
+            committerMetric === 'sessions'
+              ? t('stats.committerHintSessions')
+              : t('stats.committerHintMessages')
+          }
           height={CHART_HEIGHT}
-          ariaLabel={`${committerMetric} by committer`}
+          ariaLabel={
+            committerMetric === 'sessions'
+              ? t('stats.committerAriaSessions')
+              : t('stats.committerAriaMessages')
+          }
           idPrefix="stats-committer"
           definition={committers?.definition}
           actions={
             <GlassTabs
-              aria-label="Committer metric"
+              aria-label={t('stats.metricAriaCommitter')}
               value={committerMetric}
               onValueChange={setCommitterMetric}
               size="sm"
               options={[
-                { value: 'sessions', label: 'Sessions' },
-                { value: 'messages', label: 'Messages' },
+                { value: 'sessions', label: t('stats.metricSessions') },
+                { value: 'messages', label: t('stats.metricMessages') },
               ]}
             />
           }
           empty={
             committerStats.isLoading
-              ? 'Counting sessions and messages…'
-              : 'No registered committers — run atrain setup register.'
+              ? t('stats.countingSM')
+              : t('stats.noCommitters')
           }
         />
         <ChartPanel
-          title="By source"
-          hint="Sessions per source kind."
+          title={t('stats.bySource')}
+          hint={t('stats.sourceHint')}
           height={CHART_HEIGHT}
-          ariaLabel="Sessions by source"
+          ariaLabel={t('stats.sourceAria')}
           idPrefix="stats-source"
           definition={source?.definition}
-          empty="No sessions."
+          empty={t('stats.noSessions')}
         />
         <ChartPanel
-          title="By model"
+          title={t('stats.byModel')}
           hint={
             model && s.byModel.length > model.rows.length
-              ? `Top ${model.rows.length} of ${s.byModel.length} models.`
-              : 'Per-model totals.'
+              ? t('stats.modelHintTop', { top: model.rows.length, total: s.byModel.length })
+              : t('stats.modelHintAll')
           }
           height={CHART_HEIGHT}
-          ariaLabel="Sessions by model"
+          ariaLabel={t('stats.modelAria')}
           idPrefix="stats-model"
           definition={model?.definition}
           legend={model?.rows.map((r) => ({ label: r.label, color: r.swatch }))}
           actions={
             <GlassTabs
-              aria-label="Model metric"
+              aria-label={t('stats.metricAriaModel')}
               value={modelMetric}
               onValueChange={setModelMetric}
               size="sm"
               options={[
-                { value: 'sessions', label: 'Sessions' },
-                { value: 'messages', label: 'Messages' },
-                { value: 'cost', label: 'Cost' },
+                { value: 'sessions', label: t('stats.metricSessions') },
+                { value: 'messages', label: t('stats.metricMessages') },
+                { value: 'cost', label: t('stats.labels.cost') },
               ]}
             />
           }
-          empty="No model metadata recorded."
+          empty={t('stats.noModelMeta')}
         />
         <ChartPanel
-          title="Sessions per day"
-          hint={`Daily session counts, tinted by month (${formatNumber(s.byDay.length)} days, ${
-            daily?.months.length ?? 0
-          } months).`}
+          title={t('stats.perDay')}
+          hint={t('stats.perDayHint', {
+            days: formatNumber(s.byDay.length),
+            months: daily?.months.length ?? 0,
+          })}
           height={CHART_HEIGHT}
-          ariaLabel="Sessions per day"
+          ariaLabel={t('stats.perDayAria')}
           idPrefix="stats-day"
           definition={daily?.definition}
-          empty="No sessions."
+          empty={t('stats.noSessions')}
         />
         <ChartPanel
-          title="Tool usage"
-          hint="Tool calls per tool (errors in the tooltip)."
+          title={t('stats.toolUsage')}
+          hint={t('stats.toolHint')}
           height={CHART_HEIGHT}
-          ariaLabel="Tool calls by tool"
+          ariaLabel={t('stats.toolAria')}
           idPrefix="stats-tools"
           definition={tool?.definition}
-          empty={tools.isLoading ? 'Counting tool calls…' : 'No tool calls recorded.'}
+          empty={tools.isLoading ? t('stats.countingTools') : t('stats.noToolCalls')}
         />
       </div>
 
       <GlassCard surface="clear" className="p-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Shards</h2>
+          <h2 className="text-base font-semibold">{t('stats.shardsSection')}</h2>
           <button
             type="button"
             onClick={() =>
@@ -210,21 +223,21 @@ export function StatsView() {
             }
             className="text-sm underline"
           >
-            Browse sessions →
+            {t('stats.browseSessions')}
           </button>
         </div>
         {shards.isLoading ? (
-          <p className="atrain-muted mt-2 text-sm">Loading…</p>
+          <p className="atrain-muted mt-2 text-sm">{t('stats.loading')}</p>
         ) : (
           <div className="atrain-scroll mt-3 overflow-x-auto">
             <table className="w-full min-w-[620px] text-left text-sm">
               <thead className="atrain-muted text-xs uppercase">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">Shard</th>
-                  <th className="py-1 pr-3 font-medium">Sessions</th>
-                  <th className="py-1 pr-3 font-medium">Records</th>
-                  <th className="py-1 pr-3 font-medium">Size</th>
-                  <th className="py-1 pr-3 font-medium">Created</th>
+                  <th className="py-1 pr-3 font-medium">{t('stats.table.shard')}</th>
+                  <th className="py-1 pr-3 font-medium">{t('stats.table.sessions')}</th>
+                  <th className="py-1 pr-3 font-medium">{t('stats.table.records')}</th>
+                  <th className="py-1 pr-3 font-medium">{t('stats.table.size')}</th>
+                  <th className="py-1 pr-3 font-medium">{t('stats.table.created')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -273,6 +286,7 @@ function ChartPanel({
   actions?: ReactNode;
   empty: string;
 }) {
+  const { t } = useTranslation();
   return (
     <GlassCard surface="clear" className="flex min-w-0 flex-col p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -293,7 +307,7 @@ function ChartPanel({
         <p className="atrain-muted mt-2 text-sm">{empty}</p>
       )}
       {legend && legend.length > 0 ? (
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label={`${title} legend`}>
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label={t('stats.legendAria', { title })}>
           {legend.map((item) => (
             <li key={item.label} className="flex min-w-0 items-center gap-1.5">
               <span

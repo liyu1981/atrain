@@ -17,6 +17,7 @@ import { useDbQuery, useLinksGraph } from '~/app/hooks';
 import { getCommitsByCommitter } from '~/db/queries';
 import { GlassCard } from '@/components/liquid-glass';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
+import { Trans, useTranslation } from 'react-i18next';
 
 // Vertical layout (natural pixels; the container scrolls, nothing is
 // fit-down): three vertical streams — commits | messages | sessions. The left
@@ -56,6 +57,7 @@ const DEFAULT_SELECTION_COUNT = 10;
 const selectionCache = new Map<string, Set<string>>();
 
 export function CommitsView() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const { graph, q } = useLinksGraph();
@@ -224,7 +226,7 @@ export function CommitsView() {
   );
   const gutterW = Math.max(gitLayout.width, 24);
 
-  if (q.isLoading) return <LoadingPanel label="Loading links…" />;
+  if (q.isLoading) return <LoadingPanel label={t('commits.loadingLinks')} />;
   if (q.error) return <ErrorPanel error={q.error} />;
 
   const sessionColor = (s: SessionNode | null | undefined): string => {
@@ -315,8 +317,11 @@ export function CommitsView() {
     return (
       <GlassCard surface="clear" className="p-4 text-sm">
         <p style={{ color: 'var(--atrain-muted)' }}>
-          No links map at {archive.host}/{archive.owner}/{archive.repo}@{archive.ref} — run{' '}
-          <code>atrain links</code> and commit <code>atrain/links/</code> to populate it.
+          <Trans
+            i18nKey="commits.noLinks"
+            values={{ repoRef: `${archive.host}/${archive.owner}/${archive.repo}@${archive.ref}` }}
+            components={{ mono: <code /> }}
+          />
         </p>
       </GlassCard>
     );
@@ -394,7 +399,7 @@ export function CommitsView() {
           {/* Drag handle: resize the commit picker panel. */}
           <div
             role="separator"
-            aria-label="Resize commits panel"
+            aria-label={t('commits.resizePanel')}
             onPointerDown={startPanelDrag}
             onPointerMove={onPanelDragMove}
             onPointerUp={endPanelDrag}
@@ -415,9 +420,9 @@ export function CommitsView() {
                   className="min-w-0 flex-1"
                   value={commitFilter}
                   onValueChange={(v: string) => setCommitFilter(v)}
-                  placeholder="Filter commits (hash or title)"
-                  aria-label="Filter commits"
-                  clearLabel="Clear filter"
+                  placeholder={t('commits.filterPlaceholder')}
+                  aria-label={t('commits.filterAria')}
+                  clearLabel={t('commits.clearFilter')}
                 />
               </div>
               <div className="relative">
@@ -428,7 +433,7 @@ export function CommitsView() {
                 height={gitLayout.height}
                 viewBox={`0 0 ${gitLayout.width} ${gitLayout.height}`}
                 role="img"
-                aria-label="Commit history tree"
+                aria-label={t('commits.treeAria')}
               >
                 {Array.from({ length: Object.keys(gitLayout.branchColors).length }, (_, lane) => (
                   lane % 2 === 1 ? (
@@ -522,7 +527,7 @@ export function CommitsView() {
                           ) : null}
                         </span>
                         <span className="w-full truncate text-sm">
-                          {c.subject || '(no subject)'}
+                          {c.subject || t('commits.noSubject')}
                         </span>
                       </button>
                     </li>
@@ -551,8 +556,8 @@ export function CommitsView() {
               setSelected(new Set());
               selectionCache.set(selKey, new Set());
             }}
-            aria-label="Clear commits selection"
-            title="Clear commits selection"
+            aria-label={t('commits.clearSelection')}
+            title={t('commits.clearSelection')}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
               <circle cx="8" cy="8" r="6" />
@@ -561,11 +566,11 @@ export function CommitsView() {
           </GlassButton>
         ) : null}
         <GlassSelect
-          label={<span className="sr-only">Committer</span>}
+          label={<span className="sr-only">{t('commits.committerSr')}</span>}
           className="atrain-select-sm w-56!"
-          search="Search committers"
+          search={t('commits.searchCommitters')}
           options={[
-            { value: '', label: 'All committers' },
+            { value: '', label: t('commits.allCommitters') },
             ...committerAuthors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
           ]}
           value={committer}
@@ -574,21 +579,21 @@ export function CommitsView() {
           }
         />
         <GlassTabs
-          aria-label="Session color mode"
+          aria-label={t('commits.colorModeAria')}
           value={colorMode}
           onValueChange={setColorMode}
           size="sm"
           options={[
-            { value: 'harness', label: 'Harness' },
-            { value: 'model', label: 'Model' },
+            { value: 'harness', label: t('commits.harness') },
+            { value: 'model', label: t('commits.model') },
           ]}
         />
         <span className="ml-auto flex items-center gap-1">
           <GlassButton
             size="sm"
             material="clear"
-            aria-label="Zoom in"
-            title="Zoom in"
+            aria-label={t('timeline.zoomIn')}
+            title={t('timeline.zoomIn')}
             onClick={() => zoomBy(1.25)}
           >
             +
@@ -596,8 +601,8 @@ export function CommitsView() {
           <GlassButton
             size="sm"
             material="clear"
-            aria-label="Zoom out"
-            title="Zoom out"
+            aria-label={t('timeline.zoomOut')}
+            title={t('timeline.zoomOut')}
             onClick={() => zoomBy(1 / 1.25)}
           >
             −
@@ -605,15 +610,15 @@ export function CommitsView() {
           <GlassButton
             size="sm"
             material="clear"
-            aria-label="Fit diagram in area"
-            title="Fit diagram in area"
+            aria-label={t('timeline.fit')}
+            title={t('timeline.fit')}
             onClick={fitArea}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
               <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
             </svg>
           </GlassButton>
-          <span>drag or scroll to move · click a node to pin its card</span>
+          <span>{t('commits.dragHint')}</span>
         </span>
         </div>
         {/* Right: diagram of the selection (or everything). */}
@@ -630,7 +635,7 @@ export function CommitsView() {
             height={natH * k}
             viewBox={`0 0 ${natW} ${natH}`}
             role="img"
-            aria-label="Commit to message to session flow diagram"
+            aria-label={t('commits.diagramAria')}
             // margin:auto centres the canvas when it is smaller than the
             // viewport (and collapses to start-alignment, staying scrollable,
             // when it is larger).
@@ -689,7 +694,7 @@ export function CommitsView() {
                     fontSize={11}
                     fill={on ? 'var(--atrain-fg)' : 'var(--atrain-muted)'}
                   >
-                    {(c.subject || '(no subject)').slice(0, 24)}
+                    {(c.subject || t('commits.noSubject')).slice(0, 24)}
                   </text>
                   <text
                     x={X1 - 10}
@@ -792,11 +797,13 @@ export function CommitsView() {
               {active.kind === 'commit' && 'subject' in (hoverNode as object) ? (
                 <>
                   <div className="font-medium">
-                    {(hoverNode as { subject: string }).subject || '(no subject)'}
+                    {(hoverNode as { subject: string }).subject || t('commits.noSubject')}
                   </div>
                   <div style={{ color: 'var(--atrain-muted)' }}>
                     {(hoverNode as { sha: string }).sha.slice(0, 12)} ·{' '}
-                    {(hoverNode as { messages: string[] }).messages.length} message(s)
+                    {t('commits.cardMessages', {
+                      count: (hoverNode as { messages: string[] }).messages.length,
+                    })}
                   </div>
                 </>
               ) : null}
@@ -804,7 +811,7 @@ export function CommitsView() {
                 <>
                   <div className="font-medium break-all">{(hoverNode as { id: string }).id}</div>
                   <div style={{ color: 'var(--atrain-muted)' }}>
-                    session:{' '}
+                    {t('commits.sessionLabel')}{' '}
                     {view.sessions[sessionIdx.get((hoverNode as { session: string | null }).session ?? '') ?? -1]?.title ??
                       (hoverNode as { session: string | null }).session ??
                       '—'}
@@ -824,8 +831,8 @@ export function CommitsView() {
                 <GlassButton
                   size="sm"
                   material="clear"
-                  aria-label="Close card"
-                  title="Close"
+                  aria-label={t('commits.closeCard')}
+                  title={t('viewer.close')}
                   className="absolute! top-0.5! right-1! px-1!"
                   onClick={() => setPinned(null)}
                 >
@@ -839,10 +846,12 @@ export function CommitsView() {
                       (hoverNode as { id: string }).id}
                   </div>
                   <div style={{ color: 'var(--atrain-muted)' }}>
-                    {(hoverNode as { count: number }).count} message(s) · harness{' '}
-                    {(hoverNode as { harness: string }).harness}
+                    {t('commits.cardSession', {
+                      count: (hoverNode as { count: number }).count,
+                      harness: (hoverNode as { harness: string }).harness,
+                    })}
                     {(hoverNode as { model: string | null }).model
-                      ? ` · model ${(hoverNode as { model: string }).model}`
+                      ? t('commits.cardModel', { model: (hoverNode as { model: string }).model })
                       : ''}
                   </div>
                 </>
@@ -859,7 +868,7 @@ export function CommitsView() {
                     )
                   }
                 >
-                  open in session ↗
+                  {t('commits.openInSession')}
                 </GlassButton>
               ) : null}
               {active.kind === 'session' ? (
@@ -869,7 +878,7 @@ export function CommitsView() {
                   className="mt-1 self-start"
                   onClick={() => openInSessions((hoverNode as { id: string }).id)}
                 >
-                  open in session ↗
+                  {t('commits.openInSession')}
                 </GlassButton>
               ) : null}
             </div>
@@ -881,27 +890,28 @@ export function CommitsView() {
           style={{ borderColor: 'var(--atrain-border)', color: 'var(--atrain-muted)' }}
         >
         <span>
-          {nC} commits · {nM} messages · {nS} sessions
-          {selected.size > 0 ? ` · ${selected.size} selected` : ''}
+          {t('commits.countCommits', { count: nC })} · {t('commits.countMessages', { count: nM })} ·{' '}
+          {t('commits.countSessions', { count: nS })}
+          {selected.size > 0 ? t('commits.selectedSuffix', { count: selected.size }) : ''}
         </span>
-        <span className="flex flex-wrap items-center gap-2" aria-label="Shape legend">
+        <span className="flex flex-wrap items-center gap-2" aria-label={t('commits.shapeLegend')}>
           <span className="inline-flex items-center gap-1">
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
               <rect x="1" y="1" width="8" height="8" rx="2" fill={COMMIT_COLOR} />
             </svg>
-            commit
+            {t('commits.legendCommit')}
           </span>
           <span className="inline-flex items-center gap-1">
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
               <circle cx="5" cy="5" r="4" fill={MESSAGE_COLOR} />
             </svg>
-            message
+            {t('commits.legendMessage')}
           </span>
           <span className="inline-flex items-center gap-1">
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
               <path d="M5,0.5L9.5,5L5,9.5L0.5,5Z" fill="var(--atrain-muted)" />
             </svg>
-            session
+            {t('commits.legendSession')}
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">

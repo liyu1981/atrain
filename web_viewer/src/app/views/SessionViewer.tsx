@@ -20,6 +20,8 @@ import { LoadingPanel, ErrorPanel } from '~/components/States';
 import { SessionListPane } from '~/components/SessionList';
 import { PartView, type PartData } from '~/components/PartView';
 import { Lightbox } from '~/components/Lightbox';
+import { Trans, useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
 export function SessionViewer() {
   const search = useSearch({ from: '/r' });
@@ -35,27 +37,29 @@ export function SessionViewer() {
 
 /** Right pane when no session is open yet. */
 function SessionViewerEmpty() {
+  const { t } = useTranslation();
   const search = useSearch({ from: '/r' });
   const overview = useDbQuery('overview', getOverview);
 
   return (
     <GlassCard surface="clear" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-      <h2 className="text-lg font-semibold">Pick a session</h2>
+      <h2 className="text-lg font-semibold">{t('session.pickTitle')}</h2>
       <p className="atrain-muted max-w-md text-sm">
-        Select a session in the left panel to read its messages. Press <span className="atrain-mono">j</span>{' '}
-        / <span className="atrain-mono">k</span> to move through the list,{' '}
-        <span className="atrain-mono">Enter</span> to open.
+        <Trans
+          i18nKey="session.pickHint"
+          components={{ kbd: <span className="atrain-mono" /> }}
+        />
       </p>
       {overview.data ? (
         <p className="atrain-muted atrain-mono mt-2 text-xs">
-          {formatNumber(overview.data.sessionCount)} sessions ·{' '}
-          {formatNumber(overview.data.messageCount)} messages · {formatUsd(overview.data.costUsd)} · ref{' '}
-          {search.ref}
+          {t('session.sessionsStat', { count: overview.data.sessionCount })} ·{' '}
+          {t('session.messagesStat', { count: overview.data.messageCount })} ·{' '}
+          {formatUsd(overview.data.costUsd)} · {t('session.refLabel', { ref: search.ref })}
         </p>
       ) : null}
       {overview.data?.lastStartedAt ? (
         <p className="atrain-muted text-xs">
-          last activity {formatTimestamp(overview.data.lastStartedAt)}
+          {t('session.lastActivity', { date: formatTimestamp(overview.data.lastStartedAt) })}
         </p>
       ) : null}
     </GlassCard>
@@ -66,10 +70,11 @@ function SessionViewerEmpty() {
  *  the exact view (the open session itself lives in the URL). */
 const messageSelBySession = new Map<string, number>();
 
-const TAB_LABEL: Record<SessionTab, string> = {
-  messages: 'Messages',
-  events: 'Events',
-  meta: 'Session',
+/** Tab labels per session tab (translated at the call site). */
+const TAB_KEYS: Record<SessionTab, string> = {
+  messages: 'session.tabMessages',
+  events: 'session.tabEvents',
+  meta: 'session.tabMeta',
 };
 
 /** Full text of a message (all parts), for the copy-to-clipboard button. */
@@ -88,13 +93,14 @@ function messageText(m: MessageRow & { parts: PartRecordRow[] }): string {
 
 /** Small icon copy-to-clipboard button with brief "Copied" feedback. */
 function CopyButton({ getText }: { getText: () => string }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   return (
     <GlassButton
       size="sm"
       material="clear"
-      title={copied ? 'Copied' : 'Copy message text'}
-      aria-label={copied ? 'Copied' : 'Copy message text'}
+      title={copied ? t('session.copied') : t('session.copyText')}
+      aria-label={copied ? t('session.copied') : t('session.copyText')}
       className="atrain-muted shrink-0"
       onClick={async () => {
         try {
@@ -139,7 +145,10 @@ function CopyButton({ getText }: { getText: () => string }) {
 }
 
 /** One-line preview of a message for the message list. */
-function messagePreview(m: MessageRow & { parts: PartRecordRow[] }): string {
+function messagePreview(
+  m: MessageRow & { parts: PartRecordRow[] },
+  t: TFunction,
+): string {
   for (const p of m.parts) {
     if (p.kind === 'tool_call' && p.tool_name) return `→ ${p.tool_name}`;
     if (p.text) {
@@ -147,11 +156,14 @@ function messagePreview(m: MessageRow & { parts: PartRecordRow[] }): string {
       if (flat) return flat.length > 120 ? `${flat.slice(0, 120)}…` : flat;
     }
   }
-  return m.parts.length ? `${m.parts.length} part(s)` : '(no parts)';
+  return m.parts.length
+    ? t('session.parts', { count: m.parts.length })
+    : t('session.noParts');
 }
 
 /** Right pane of the session viewer: tabbed header (messages / events / meta). */
 function SessionDetail({ sessionId }: { sessionId: string }) {
+  const { t } = useTranslation();
   const search = useSearch({ from: '/r' });
   const stab = search.stab ?? 'messages';
   const msgAnchor = search.msg;
@@ -217,19 +229,19 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [messages.length, stab]);
 
-  if (q.isLoading) return <LoadingPanel label="Loading session…" />;
+  if (q.isLoading) return <LoadingPanel label={t('session.loading')} />;
   if (q.error) return <ErrorPanel error={q.error} />;
   if (!q.data) {
     return (
       <GlassCard surface="clear" className="min-h-0 flex-1 p-4">
-        <p>Session not found in this archive.</p>
+        <p>{t('session.notFound')}</p>
         <GlassButton
           size="sm"
           material="clear"
           className="mt-2 self-start"
           onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, session: undefined }) })}
         >
-          ← Back to sessions
+          {t('session.back')}
         </GlassButton>
       </GlassCard>
     );
@@ -270,7 +282,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
             <span className="atrain-mono">
               {formatDuration(session.started_at, session.ended_at)}
             </span>
-            <span className="atrain-mono">{formatNumber(session.message_count)} msgs</span>
+            <span className="atrain-mono">{t('session.msgs', { count: session.message_count })}</span>
             {session.cost_usd ? (
               <span className="atrain-mono">{formatUsd(Number(session.cost_usd))}</span>
             ) : null}
@@ -282,7 +294,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           className="shrink-0"
           onClick={() => window.dispatchEvent(new CustomEvent('atrain:open-search', { detail: { sessionId: session.id } }))}
         >
-          Search in this session
+          {t('session.searchInSession')}
         </GlassButton>
       </div>
 
@@ -291,13 +303,16 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
         style={{ borderColor: 'var(--atrain-border)' }}
       >
         <GlassTabs
-          aria-label="Session views"
+          aria-label={t('session.viewsAria')}
           size="sm"
           value={stab}
           onValueChange={(v) => setTab(v as SessionTab)}
-          options={(Object.keys(TAB_LABEL) as SessionTab[]).map((t) => ({
-            value: t,
-            label: t === 'events' ? `${TAB_LABEL[t]} (${events.length})` : TAB_LABEL[t],
+          options={(Object.keys(TAB_KEYS) as SessionTab[]).map((key) => ({
+            value: key,
+            label:
+              key === 'events'
+                ? `${t(TAB_KEYS[key])} (${events.length})`
+                : t(TAB_KEYS[key]),
           }))}
         />
       </div>
@@ -311,11 +326,11 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
             style={{ borderColor: 'var(--atrain-border)' }}
           >
             <div className="atrain-muted shrink-0 px-2 py-1 text-[10px]">
-              {formatNumber(messages.length)} messages · j/k move
+              {t('session.messagesHeader', { count: messages.length })}
             </div>
             <div className="atrain-pane-scroll atrain-scroll flex flex-col gap-1 px-1 pb-1">
               {messages.length === 0 ? (
-                <p className="atrain-muted p-2 text-sm">No messages in this session.</p>
+                <p className="atrain-muted p-2 text-sm">{t('session.noMessages')}</p>
               ) : (
                 messages.map((m, idx) => (
                   <button
@@ -348,12 +363,12 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                       </span>
                       {m.total_tokens != null ? (
                         <span className="atrain-muted atrain-mono">
-                          {formatNumber(m.total_tokens)} tok
+                          {formatNumber(m.total_tokens)} {t('session.tok', { count: m.total_tokens })}
                         </span>
                       ) : null}
                     </div>
                     <div className="atrain-muted mt-0.5 line-clamp-2 text-xs">
-                      {messagePreview(m)}
+                      {messagePreview(m, t)}
                     </div>
                   </button>
                 ))
@@ -367,7 +382,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           >
             <div className="atrain-pane-scroll atrain-scroll flex flex-col gap-2 p-3">
               {!message ? (
-                <p className="atrain-muted text-sm">Select a message.</p>
+                <p className="atrain-muted text-sm">{t('session.selectMessage')}</p>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -386,7 +401,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                     ) : null}
                     {message.total_tokens != null ? (
                       <span className="atrain-muted atrain-mono">
-                        {formatNumber(message.total_tokens)} tok
+                        {formatNumber(message.total_tokens)} {t('session.tok', { count: message.total_tokens })}
                       </span>
                     ) : null}
                     {message.cost_usd ? (
@@ -403,8 +418,8 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                         className="w-40"
                         value={find}
                         onValueChange={(v: string) => setFind(v)}
-                        placeholder="Find in message"
-                        aria-label="Find in message"
+                        placeholder={t('session.find')}
+                        aria-label={t('session.find')}
                         start={
                           <svg
                             viewBox="0 0 24 24"
@@ -423,14 +438,14 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                       />
                       {find.trim() ? (
                         <span className="atrain-mono atrain-muted">
-                          {findHits} hit{findHits === 1 ? '' : 's'}
+                          {t('session.hits', { count: findHits })}
                         </span>
                       ) : null}
                     </label>
                     <CopyButton getText={() => messageText(message)} />
                   </div>
                   {message.parts.length === 0 ? (
-                    <p className="atrain-muted text-xs">(no parts recorded)</p>
+                    <p className="atrain-muted text-xs">{t('session.noPartsRecorded')}</p>
                   ) : (
                     <div className="flex flex-col gap-2">
                       {message.parts.map((p) => (
@@ -445,7 +460,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   )}
                   {message.metadata_json ? (
                     <details className="text-xs">
-                      <summary className="atrain-muted cursor-pointer">message metadata</summary>
+                      <summary className="atrain-muted cursor-pointer">{t('session.metadata')}</summary>
                       <pre className="atrain-mono mt-1 overflow-auto whitespace-pre-wrap">
                         {JSON.stringify(safeJsonParse(message.metadata_json), null, 2)}
                       </pre>
@@ -459,7 +474,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       ) : stab === 'events' ? (
         <div className="atrain-pane-scroll atrain-scroll min-h-0 flex-1 p-3">
           {events.length === 0 ? (
-            <p className="atrain-muted text-sm">No session events recorded.</p>
+            <p className="atrain-muted text-sm">{t('session.noEvents')}</p>
           ) : (
             <ul className="flex flex-col gap-2 text-sm">
               {events.map((e) => (
@@ -470,7 +485,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 >
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="atrain-mono font-medium">{e.type}</span>
-                    <span className="atrain-muted atrain-mono">seq {e.seq}</span>
+                    <span className="atrain-muted atrain-mono">{t('session.seq', { n: e.seq })}</span>
                     <span className="atrain-muted atrain-mono">{formatTimestamp(e.timestamp)}</span>
                   </div>
                   <pre className="atrain-mono mt-1 overflow-auto text-xs whitespace-pre-wrap">
@@ -486,36 +501,36 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           <dl className="atrain-muted atrain-mono grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
             <dt>id</dt>
             <dd className="break-all">{session.id}</dd>
-            <dt>shard</dt>
+            <dt>{t('session.meta.shard')}</dt>
             <dd>{session.shard_id.slice(0, 8)}</dd>
-            <dt>hash</dt>
+            <dt>{t('session.meta.hash')}</dt>
             <dd>{shortId(session.session_hash, 12)}</dd>
-            <dt>title</dt>
+            <dt>{t('session.meta.title')}</dt>
             <dd className="break-all">{session.title ?? '—'}</dd>
             <dt>cwd</dt>
             <dd className="break-all">{session.cwd ?? '—'}</dd>
             <dt>agent</dt>
             <dd>{session.agent ?? '—'}</dd>
-            <dt>project</dt>
+            <dt>{t('session.meta.project')}</dt>
             <dd>{session.project_id ?? '—'}</dd>
-            <dt>source</dt>
+            <dt>{t('session.meta.source')}</dt>
             <dd>{session.source_kind}</dd>
-            <dt>model</dt>
+            <dt>{t('session.meta.model')}</dt>
             <dd>
               {session.model_provider ? `${session.model_provider} / ` : ''}
               {session.model_id ?? '—'}
             </dd>
-            <dt>started</dt>
+            <dt>{t('session.meta.started')}</dt>
             <dd>{formatTimestamp(session.started_at)}</dd>
-            <dt>ended</dt>
+            <dt>{t('session.meta.ended')}</dt>
             <dd>{session.ended_at ? formatTimestamp(session.ended_at) : '—'}</dd>
-            <dt>duration</dt>
+            <dt>{t('session.meta.duration')}</dt>
             <dd>{formatDuration(session.started_at, session.ended_at)}</dd>
-            <dt>messages</dt>
+            <dt>{t('session.meta.messages')}</dt>
             <dd>{formatNumber(session.message_count)}</dd>
-            <dt>records</dt>
+            <dt>{t('session.meta.records')}</dt>
             <dd>{formatNumber(session.record_count)}</dd>
-            <dt>cost</dt>
+            <dt>{t('session.meta.cost')}</dt>
             <dd>{session.cost_usd ? formatUsd(Number(session.cost_usd)) : '—'}</dd>
             {session.tokens_json
               ? Object.entries(safeJsonParse(session.tokens_json) as Record<string, unknown>).map(

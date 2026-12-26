@@ -12,10 +12,12 @@ import { Picker } from '~/components/Picker';
 import { HighlightSnippet } from '~/components/HighlightSnippet';
 import { ErrorPanel } from '~/components/States';
 import { linkMessageKey } from '~/app/linksGraph';
+import { Trans, useTranslation } from 'react-i18next';
 
 const PAGE_SIZE = 25;
 
 export function SearchView() {
+  const { t } = useTranslation();
   const sp = useSearch({ from: '/r' });
   const { graph } = useLinksGraph();
   /** message id → position within its session's message order. */
@@ -96,24 +98,24 @@ export function SearchView() {
         <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <div className="min-w-0">
             <GlassInput
-              aria-label="Full-text search"
-              placeholder='Search parts (FTS5): "parse error", token*, a AND b, * for all'
+              aria-label={t('search.queryAria')}
+              placeholder={t('search.placeholder')}
               className="w-full"
               value={draft}
               onValueChange={(v: string) => setDraft(v)}
             />
           </div>
           <Button type="submit" variant="filled">
-            Search
+            {t('search.submit')}
           </Button>
         </form>
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <div className="min-w-[160px] flex-1">
-            <label className="atrain-muted mb-1 block text-xs">Session</label>
+            <label className="atrain-muted mb-1 block text-xs">{t('search.session')}</label>
             <Picker
-              aria-label="Filter session"
+              aria-label={t('search.sessionAria')}
               items={[
-                { value: '', label: 'All sessions' },
+                { value: '', label: t('search.allSessions') },
                 ...(archive.catalogs?.sessions ?? [])
                   .map((s) => ({
                     value: s.session_id,
@@ -126,11 +128,11 @@ export function SearchView() {
             />
           </div>
           <div className="min-w-[140px] flex-1">
-            <label className="atrain-muted mb-1 block text-xs">Source</label>
+            <label className="atrain-muted mb-1 block text-xs">{t('search.source')}</label>
             <Picker
-              aria-label="Filter source"
+              aria-label={t('search.sourceAria')}
               items={[
-                { value: '', label: 'Any source' },
+                { value: '', label: t('search.anySource') },
                 ...(archive.catalogs?.sessions ?? [])
                   .map((s) => s.source_kind)
                   .filter((v, i, a) => v && a.indexOf(v) === i)
@@ -141,11 +143,11 @@ export function SearchView() {
             />
           </div>
           <div className="min-w-[140px] flex-1">
-            <label className="atrain-muted mb-1 block text-xs">Committer</label>
+            <label className="atrain-muted mb-1 block text-xs">{t('search.committer')}</label>
             <Picker
-              aria-label="Filter committer"
+              aria-label={t('search.committerAria')}
               items={[
-                { value: '', label: 'Any committer' },
+                { value: '', label: t('search.anyCommitter') },
                 ...authors.map((a) => ({ value: a.hash, label: authorLabel(a) })),
               ]}
               value={committer}
@@ -153,11 +155,11 @@ export function SearchView() {
             />
           </div>
           <div className="min-w-[140px] flex-1">
-            <label className="atrain-muted mb-1 block text-xs">Role</label>
+            <label className="atrain-muted mb-1 block text-xs">{t('search.role')}</label>
             <Picker
-              aria-label="Filter role"
+              aria-label={t('search.roleAria')}
               items={[
-                { value: '', label: 'Any role' },
+                { value: '', label: t('search.anyRole') },
                 { value: 'user', label: 'user' },
                 { value: 'assistant', label: 'assistant' },
                 { value: 'system', label: 'system' },
@@ -168,11 +170,11 @@ export function SearchView() {
             />
           </div>
           <div className="min-w-[140px] flex-1">
-            <label className="atrain-muted mb-1 block text-xs">Part kind</label>
+            <label className="atrain-muted mb-1 block text-xs">{t('search.kind')}</label>
             <Picker
-              aria-label="Filter part kind"
+              aria-label={t('search.kindAria')}
               items={[
-                { value: '', label: 'Any kind' },
+                { value: '', label: t('search.anyKind') },
                 { value: 'text', label: 'text' },
                 { value: 'thinking', label: 'thinking' },
                 { value: 'tool_call', label: 'tool_call' },
@@ -185,22 +187,28 @@ export function SearchView() {
           </div>
         </div>
         <p className="atrain-muted mt-2 text-xs">
-          Mirrors the CLI <code className="atrain-mono">atrain query search</code>: FTS5 over{' '}
-          <code className="atrain-mono">parts_fts</code> (part text + tool names), ranked by bm25.
+          <Trans
+            i18nKey="search.hint"
+            components={{ mono: <code className="atrain-mono" /> }}
+          />
         </p>
       </Panel>
 
       {!q.trim() ? (
         <Panel className="atrain-muted text-sm">
-          Type a query above to search message parts across the archive.
+          {t('search.empty')}
         </Panel>
       ) : hits.isLoading ? (
-        <Panel className="text-sm">Searching…</Panel>
+        <Panel className="text-sm">{t('search.searching')}</Panel>
       ) : hits.error ? (
-        <ErrorPanel title="Search failed" error={hits.error} />
+        <ErrorPanel title={t('search.failed')} error={hits.error} />
       ) : rows.length === 0 ? (
         <Panel className="atrain-muted text-sm">
-          No matches for <code className="atrain-mono">{q}</code>.
+          <Trans
+            i18nKey="search.noMatches"
+            values={{ q }}
+            components={{ mono: <code className="atrain-mono" /> }}
+          />
         </Panel>
       ) : (
         <Panel className="flex min-h-0 flex-1 flex-col overflow-hidden p-2">
@@ -215,7 +223,7 @@ export function SearchView() {
               >
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
-                    {h.source_kind ?? 'unknown'}
+                    {h.source_kind ?? t('search.unknown')}
                   </span>
                   {h.role ? <span className="atrain-mono">{h.role}</span> : null}
                   {h.kind ? <span className="atrain-muted atrain-mono">{h.kind}</span> : null}
@@ -225,7 +233,7 @@ export function SearchView() {
                     </span>
                   ) : null}
                   <span className="atrain-muted atrain-mono">{formatTimestamp(h.timestamp)}</span>
-                  <span className="atrain-muted atrain-mono">rank {h.rank.toFixed(2)}</span>
+                  <span className="atrain-muted atrain-mono">{t('search.rank', { score: h.rank.toFixed(2) })}</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap">
                   <HighlightSnippet text={h.snippet} />
@@ -247,7 +255,7 @@ export function SearchView() {
                         })
                       }
                     >
-                      view by commit {linked[0]?.slice(0, 7)}
+                      {t('search.viewByCommit', { sha: linked[0]?.slice(0, 7) })}
                       {linked.length > 1 ? ' …' : ''} ↗
                     </button>
                   ) : null}
@@ -272,7 +280,7 @@ export function SearchView() {
                       })
                     }
                   >
-                    open in session {shortId(h.session_id)} →
+                    {t('search.openInSession', { id: shortId(h.session_id) })}
                   </button>
                 </div>
               </li>
@@ -285,18 +293,18 @@ export function SearchView() {
               disabled={page <= 0}
               onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, page: Math.max(0, page - 1) }) })}
             >
-              ← Previous
+              {t('search.prev')}
             </Button>
             <span className="atrain-muted text-xs">
-              page {page + 1}
-              {rows.length === PAGE_SIZE ? '' : ' (last page)'}
+              {t('search.page', { page: page + 1 })}
+              {rows.length === PAGE_SIZE ? '' : t('search.lastPage')}
             </span>
             <Button
               variant="glass"
               disabled={rows.length < PAGE_SIZE}
               onClick={() => navigate({ to: '/r', search: (prev) => ({ ...prev, page: page + 1 }) })}
             >
-              Next →
+              {t('search.next')}
             </Button>
           </div>
         </Panel>

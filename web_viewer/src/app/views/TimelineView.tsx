@@ -40,6 +40,7 @@ import {
 } from '~/app/timeline';
 import { harnessColor } from '~/app/linksGraph';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
+import { Trans, useTranslation } from 'react-i18next';
 import '~/styles/timeline.css';
 
 const AGGREGATIONS = ['minute', 'hour', 'day', 'week', 'month'] as const;
@@ -56,14 +57,8 @@ const DEFAULT_RANGE: Record<Aggregation, number> = {
   month: 6,
 };
 
-/** Plural unit labels for the range input. */
-const RANGE_UNITS: Record<Aggregation, string> = {
-  minute: 'minutes',
-  hour: 'hours',
-  day: 'days',
-  week: 'weeks',
-  month: 'months',
-};
+/** Plural unit labels for the range input live in the i18n catalog
+ *  (timeline.unit.<agg>). */
 
 /** Zoom bounds, same as the Commits tab's canvas. */
 const K_MIN = 0.15;
@@ -82,6 +77,7 @@ interface PopupState {
 }
 
 export default function TimelineView() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { archive } = useArchiveContext();
   const authors = useMemo(() => parseAuthors(archive.catalogs?.toml), [archive.catalogs]);
@@ -142,14 +138,14 @@ export default function TimelineView() {
       ).length;
       opts.push({
         value: UNREGISTERED,
-        label: 'unregistered',
+        label: t('timeline.unregistered'),
         color: '#94a3b8',
         count,
       });
     }
     // Stable sort: contribution desc; ties keep author order.
     return opts.sort((a, b) => b.count - a.count);
-  }, [authors, sessionsQ.data, showUnregistered]);
+  }, [authors, sessionsQ.data, showUnregistered, t]);
 
   const defaultSelected = useMemo(
     () => new Set(committerOptions.slice(0, 5).map((o) => o.value)),
@@ -245,7 +241,7 @@ export default function TimelineView() {
           const n = ev.commits.length;
           item.title =
             `${ev.sourceKind} · ${formatEventTimestamp(ev.startedAt)}` +
-            (n > 0 ? ` · ${n} commit mention${n > 1 ? 's' : ''}` : '');
+            (n > 0 ? ` · ${t('timeline.commitMentions', { count: n })}` : '');
 
           // Source pill + title (the lib only renders plain text).
           const color = harnessColor(ev.sourceKind);
@@ -288,7 +284,7 @@ export default function TimelineView() {
               const more = document.createElement('span');
               more.className = 'tl-commit-chip tl-more-chip atrain-mono';
               more.dataset.session = ev.id;
-              more.title = 'Show all mentioned commits';
+              more.title = t('timeline.showAllCommits');
               more.textContent = `+${n - COMMIT_CHIPS_MAX}…`;
               row.append(more);
             }
@@ -311,8 +307,8 @@ export default function TimelineView() {
             more.dataset.committer = lane.committer;
             more.dataset.bucket = ev.bucketKey;
             const hiddenCount = ev.bucketSize - SESSION_ITEMS_MAX;
-            more.title = `Show all ${ev.bucketSize} sessions in this period`;
-            more.textContent = `+${hiddenCount} session${hiddenCount === 1 ? '' : 's'}…`;
+            more.title = t('timeline.showAllSessions', { count: ev.bucketSize });
+            more.textContent = t('timeline.moreSessions', { count: hiddenCount });
             row.append(more);
             item.append(row);
           }
@@ -442,7 +438,7 @@ export default function TimelineView() {
       el.removeEventListener('click', onClick);
       el.innerHTML = '';
     };
-  }, [lanes, agg, sessionsInRange, natW, navigate]);
+  }, [lanes, agg, sessionsInRange, natW, navigate, t]);
 
   // Close the commit popup on outside click or Escape. The popup is
   // portaled to <body>, so clicks inside it are excluded by attribute rather
@@ -540,13 +536,13 @@ export default function TimelineView() {
       <div className="flex flex-wrap items-center gap-3">
         <GlassMenu>
           <GlassMenuTrigger
-            aria-label="Committers"
+            aria-label={t('timeline.committersAria')}
             className="h-8! max-w-64! px-3! text-xs!"
           >
             <span className="truncate">
               {selected.size === 0
-                ? 'No committers'
-                : `${selected.size} committer${selected.size === 1 ? '' : 's'} selected`}
+                ? t('timeline.noCommitters')
+                : t('timeline.committersSelected', { count: selected.size })}
             </span>
           </GlassMenuTrigger>
           <GlassMenuContent>
@@ -569,7 +565,7 @@ export default function TimelineView() {
           </GlassMenuContent>
         </GlassMenu>
         <GlassTabs
-          aria-label="Timeline aggregation"
+          aria-label={t('timeline.aggregationAria')}
           value={agg}
           onValueChange={(v) => onAggChange(v)}
           size="sm"
@@ -580,14 +576,14 @@ export default function TimelineView() {
           type="number"
           min={1}
           step={1}
-          start={<span className="atrain-muted text-xs">last</span>}
-          end={<span className="atrain-muted text-xs">{RANGE_UNITS[agg]}</span>}
+          start={<span className="atrain-muted text-xs">{t('timeline.rangeLast')}</span>}
+          end={<span className="atrain-muted text-xs">{t(`timeline.unit.${agg}`)}</span>}
           value={String(range)}
           onValueChange={(v: string) => {
             const n = Math.floor(Number(v));
             setRange(Number.isFinite(n) && n >= 1 ? n : 1);
           }}
-          aria-label={`Time range in ${RANGE_UNITS[agg]}`}
+          aria-label={t('timeline.rangeAria', { unit: t(`timeline.unit.${agg}`) })}
           clearable={false}
           className="w-44!"
           inputClassName="text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -595,22 +591,22 @@ export default function TimelineView() {
         <Checkbox
           checked={showUnregistered}
           onChange={setShowUnregistered}
-          label="show unregistered"
+          label={t('timeline.showUnregistered')}
           size="sm"
         />
         <span className="atrain-muted text-xs">
-          {built.sessionCount} session{built.sessionCount === 1 ? '' : 's'} ·{' '}
-          {built.lanes.length} committer{built.lanes.length === 1 ? '' : 's'}
+          {t('timeline.sessionsCount', { count: built.sessionCount })} ·{' '}
+          {t('timeline.committersCount', { count: built.lanes.length })}
           {built.skippedUnregistered > 0 && !showUnregistered
-            ? ` · ${built.skippedUnregistered} skipped (unregistered)`
+            ? ` ${t('timeline.skipped', { count: built.skippedUnregistered })}`
             : ''}
         </span>
         <span className="ml-auto flex items-center gap-1">
           <GlassButton
             size="sm"
             material="clear"
-            aria-label="Zoom in"
-            title="Zoom in"
+            aria-label={t('timeline.zoomIn')}
+            title={t('timeline.zoomIn')}
             onClick={() => zoomBy(ZOOM_STEP)}
           >
             +
@@ -618,8 +614,8 @@ export default function TimelineView() {
           <GlassButton
             size="sm"
             material="clear"
-            aria-label="Zoom out"
-            title="Zoom out"
+            aria-label={t('timeline.zoomOut')}
+            title={t('timeline.zoomOut')}
             onClick={() => zoomBy(1 / ZOOM_STEP)}
           >
             −
@@ -627,42 +623,46 @@ export default function TimelineView() {
           <GlassButton
             size="sm"
             material="clear"
-            aria-label="Fit diagram in area"
-            title="Fit diagram in area"
+            aria-label={t('timeline.fit')}
+            title={t('timeline.fit')}
             onClick={fitArea}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
               <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
             </svg>
           </GlassButton>
-          <span className="atrain-muted ml-1 text-xs">drag or scroll to move</span>
+          <span className="atrain-muted ml-1 text-xs">{t('timeline.dragHint')}</span>
         </span>
       </div>
 
       {authors.length === 0 ? (
         <p className="atrain-muted p-4 text-sm">
-          No registered committers: add <span className="atrain-mono">[[authors]]</span> entries to{' '}
-          <span className="atrain-mono">atrain/atrain.toml</span> to group sessions into timeline
-          lanes.
+          <Trans
+            i18nKey="timeline.noAuthors"
+            components={{ mono: <span className="atrain-mono" /> }}
+          />
         </p>
       ) : built.lanes.length === 0 ? (
         sessionsInRange.length === 0 ? (
           <p className="atrain-muted p-4 text-sm">
-            No sessions in the last {range} {RANGE_UNITS[agg]} — widen the range above{' '}
-            ({(sessionsQ.data ?? []).length} session{(sessionsQ.data ?? []).length === 1 ? '' : 's'} in the archive otherwise).
+            {t('timeline.noSessionsInRange', {
+              range,
+              unit: t(`timeline.unit.${agg}`),
+              total: (sessionsQ.data ?? []).length,
+              count: (sessionsQ.data ?? []).length,
+            })}
           </p>
         ) : (
           <p className="atrain-muted p-4 text-sm">
-            No sessions for the registered committers
+            {t('timeline.noCommittersBase')}
             {built.skippedUnregistered > 0
-              ? ` (${built.skippedUnregistered} session${built.skippedUnregistered === 1 ? '' : 's'} have an unregistered committer hash — enable “show unregistered”)`
-              : ''}
-            .
+              ? ` (${t('timeline.noCommittersSkipped', { count: built.skippedUnregistered })}).`
+              : '.'}
           </p>
         )
       ) : selected.size === 0 ? (
         <p className="atrain-muted p-4 text-sm">
-          No committers selected — pick some in the committer selector above.
+          {t('timeline.noCommittersSelected')}
         </p>
       ) : null}
 
@@ -691,7 +691,7 @@ export default function TimelineView() {
 
       {lanes.length > 0 ? (
         <div className="atrain-muted flex flex-wrap items-center gap-3 text-xs">
-          <span>sources:</span>
+          <span>{t('timeline.sources')}</span>
           {sources.map((s) => (
             <span
               key={s}
@@ -702,7 +702,7 @@ export default function TimelineView() {
             </span>
           ))}
           <span className="ml-auto">
-            click a session node to open it · ⎇ chips jump to the commit · +N lists the rest
+            {t('timeline.legendHint')}
           </span>
         </div>
       ) : null}
@@ -720,7 +720,7 @@ export default function TimelineView() {
               <div
                 role="dialog"
                 aria-modal="true"
-                aria-label="Sessions in this period"
+                aria-label={t('timeline.periodSessionsAria')}
                 data-tl-popup
                 className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
                 onClick={() => setSessionDialog(null)}
@@ -732,14 +732,14 @@ export default function TimelineView() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-medium">
-                      {list.length} session{list.length === 1 ? '' : 's'} ·{' '}
+                      {t('timeline.periodCount', { count: list.length })} ·{' '}
                       {sessionDialog.bucket}
                     </p>
                     <GlassButton
                       size="sm"
                       material="clear"
-                      aria-label="Close"
-                      title="Close"
+                      aria-label={t('viewer.close')}
+                      title={t('viewer.close')}
                       onClick={() => setSessionDialog(null)}
                       className="w-8! px-0!"
                     >
@@ -812,7 +812,7 @@ export default function TimelineView() {
                               {s.commits.length > 3 ? (
                                 <button
                                   type="button"
-                                  title="Show all mentioned commits"
+                                  title={t('timeline.showAllCommits')}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     const rect = e.currentTarget.getBoundingClientRect();
@@ -843,7 +843,7 @@ export default function TimelineView() {
           createPortal(
             <div
               role="dialog"
-              aria-label="Mentioned commits"
+              aria-label={t('timeline.mentionedCommitsAria')}
               data-tl-popup
               className="atrain-panel fixed z-50 max-h-72 w-80 overflow-auto p-2 text-xs"
               style={{
@@ -857,7 +857,7 @@ export default function TimelineView() {
               }}
             >
               <p className="atrain-muted mb-1 font-medium">
-                {popupCommits.length} commits mentioned
+                {t('timeline.commitsMentioned', { count: popupCommits.length })}
               </p>
               {popupCommits.map((c) => (
                 <button

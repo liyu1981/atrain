@@ -4,6 +4,7 @@ import { ASSISTANT_SYSTEM_PROMPT } from '~/app/assistantPrompt';
 import { createAssistantMarkdown } from '~/app/views/assistantMarkdown';
 import { assistantIdFor, assistantPrefix } from '~/storage/assistantStore';
 import type { RepoRef } from '~/hosts/types';
+import { useTranslation } from 'react-i18next';
 
 /** The resolved viewer theme, following `data-theme` on <html> live. */
 function useResolvedTheme(): 'light' | 'dark' {
@@ -30,6 +31,7 @@ function useResolvedTheme(): 'light' | 'dark' {
  * keeps its own history and Updates (new shas) never reset the conversation.
  */
 export default function ReAgentView({ repo }: { repo: RepoRef | null }) {
+  const { t } = useTranslation();
   const theme = useResolvedTheme();
   const [prefix, setPrefix] = useState<string | null>(null);
 
@@ -47,7 +49,7 @@ export default function ReAgentView({ repo }: { repo: RepoRef | null }) {
   if (!prefix) {
     return (
       <div className="atrain-muted flex h-full items-center justify-center p-6 text-sm">
-        Preparing the assistant…
+        {t('assistant.preparing')}
       </div>
     );
   }
