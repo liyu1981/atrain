@@ -2,6 +2,7 @@
 // Per-locale overrides live in ./pages.ts.
 import homeBody from './bodies/en/home.html?raw';
 import docs_indexBody from './bodies/en/docs-index.html?raw';
+import docs_indexToc from './tos/en/docs-index.toc.html?raw';
 import not_foundBody from './bodies/en/not-found.html?raw';
 import installationBody from './bodies/en/installation.html?raw';
 import installationToc from './tos/en/installation.toc.html?raw';
@@ -71,7 +72,8 @@ export const PAGES_BASE: PageEntry[] = [
     path: "docs",
     title: "Documentation",
     description: "Installation, quick start, CLI, TUI, and Web Viewer guides, CLI reference, archive format, privacy, and recovery for atrain.",
-    hasToc: false,
+    hasToc: true,
+    toc: docs_indexToc,
     body: { en: docs_indexBody },
   },
   {

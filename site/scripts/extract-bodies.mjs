@@ -95,7 +95,7 @@ function addPage({ key, kind, path, file, withToc }) {
 
 // Home + docs index + 404 (plain <main>, no sidebar/TOC).
 addPage({ key: 'home', kind: 'home', path: '', file: 'index.html', withToc: false });
-addPage({ key: 'docs-index', kind: 'docs-index', path: 'docs', file: 'docs.html', withToc: false });
+addPage({ key: 'docs-index', kind: 'docs-index', path: 'docs', file: 'docs.html', withToc: true });
 addPage({ key: 'not-found', kind: 'not-found', path: '404', file: '404.html', withToc: false });
 
 // Docs pages (content pane + optional TOC; sidebar + footer are chrome).

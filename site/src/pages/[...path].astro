@@ -31,6 +31,11 @@ export function getStaticPaths() {
 const { page, locale } = Astro.props;
 const body = resolveBody(page, locale);
 const isDoc = page.kind === 'doc';
+// Individual docs and the docs index both use the 3-column docs shell
+// (sidebar + main + toc). The index carries its own "On this page" toc that
+// links to the section anchors in its card grid; without the shell the page
+// lost the .docs-main max-width constraint and stretched full-bleed.
+const hasDocsShell = isDoc || page.kind === 'docs-index';
 const bodyClass = page.kind === 'home' || page.kind === 'not-found' ? 'page-home' : 'page-docs';
 const dataPage = page.kind === 'home' ? 'home' : page.kind === 'not-found' ? '404' : 'docs';
 const searchBase = page.kind === 'docs-index' ? 'docs/' : page.kind === 'doc' ? '' : undefined;
@@ -38,7 +43,7 @@ const searchBase = page.kind === 'docs-index' ? 'docs/' : page.kind === 'doc' ? 
 
 <Base locale={locale} page={page} bodyClass={bodyClass} dataPage={dataPage} searchBase={searchBase}>
   {
-    isDoc ? (
+    hasDocsShell ? (
       <div class="docs-shell">
         <DocsSidebar locale={locale} activeSlug={page.key} />
         <main class="docs-main" id="main" set:html={body}></main>

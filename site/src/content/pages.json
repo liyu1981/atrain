@@ -15,7 +15,7 @@
     "title": "Documentation",
     "description": "Installation, quick start, CLI, TUI, and Web Viewer guides, CLI reference, archive format, privacy, and recovery for atrain.",
     "section": null,
-    "hasToc": false
+    "hasToc": true
   },
   {
     "key": "not-found",
