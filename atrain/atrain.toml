@@ -82,3 +82,8 @@ root = "/home/yli/.gemini/antigravity-cli/brain"
 [sources.8c74fff3.claude]
 enabled = true
 root = "/home/yli/.claude/projects"
+
+[sources.8c74fff3.copilot]
+enabled = true
+experimental = false
+root = "/home/yli/.copilot"
