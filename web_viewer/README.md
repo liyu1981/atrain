@@ -119,3 +119,30 @@ spike harness + findings: [`doc/local-repo-spike.md`](../doc/local-repo-spike.md
   truth and `query.db` is disposable/rebuildable.
 - `wa-sqlite` is vendored in `vendor/wa-sqlite` because the npm prebuilt lacks
   FTS5; see its README for the rebuild command.
+
+### Internationalization
+
+The viewer is client-side only (doc/i18n-plan.md, wave B): strings live in
+bundled TS catalogs (`src/i18n/en.ts` is the source of truth, `zh.ts` mirrors
+it key-for-key), react-i18next renders them, and the locale is chosen at
+runtime — localStorage → `navigator.language` → English. The topbar language
+switcher persists the choice and updates `<html lang>`; an inline pre-paint
+script sets `lang` before first render so the chrome starts in the right
+language (a brief flash on locale change is accepted — no gating).
+
+- **Fallback**: every locale falls back to English. `zh-Hant` deliberately
+  does NOT fall back to `zh` (a Traditional reader never sees Simplified
+  copy) until a `zh-Hant` catalog exists — it falls through to English.
+- **Adding a locale**: add a catalog module next to `en.ts`/`zh.ts`, register
+  it in `src/i18n/index.ts` (`LOCALES`, resources, `isLocale`, labels), and
+  extend `LANG_INIT_SCRIPT` if the detection regex needs it. The locale set
+  stays a config list — adding a locale is data, not architecture.
+- **Parity**: `tests/i18n.test.ts` fails when a key exists in one catalog but
+  not the other, or when a `zh` value is empty. Plurals use i18next
+  `_one`/`_other` suffixes; `zh` defines both even though it has one form.
+- **Never translated**: file paths, shard ids, repo refs, code samples, CLI
+  command lines, media type names, and the vendored liquid-glass kit.
+- Dates/numbers in `src/utils/format.ts` pass the active locale into `Intl`,
+  so timestamps and counts follow the chosen language.
+- Known gap: the sync engine's phase labels (`src/sync/*.ts`, emitted from
+  non-React modules) are still English.
