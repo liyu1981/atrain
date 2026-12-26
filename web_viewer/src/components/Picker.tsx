@@ -5,6 +5,7 @@
 // can never render outside the panel — while the dropdown lists every option
 // at full width and narrows as the user types.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface PickerItem {
   value: string;
@@ -39,6 +40,7 @@ export function Picker({
   className,
   ...aria
 }: PickerProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -152,8 +154,8 @@ export function Picker({
               setActive(0);
             }}
             onKeyDown={onInputKey}
-            placeholder="Type to filter…"
-            aria-label={`${aria['aria-label']} — type to filter`}
+            placeholder={t('picker.filterPlaceholder')}
+            aria-label={t('picker.filterAria', { label: aria['aria-label'] })}
             className="mx-1 mt-1 rounded-lg border px-2 py-1 text-xs outline-none"
             style={{
               borderColor: 'var(--atrain-border)',
@@ -162,7 +164,7 @@ export function Picker({
           />
           <div ref={listRef} role="listbox" className="max-h-56 overflow-auto p-1">
             {filtered.length === 0 ? (
-              <p className="atrain-muted px-2 py-1 text-xs">No matches.</p>
+              <p className="atrain-muted px-2 py-1 text-xs">{t('picker.noMatches')}</p>
             ) : (
               filtered.map((item, i) => {
                 const isSelected = item.value === value;

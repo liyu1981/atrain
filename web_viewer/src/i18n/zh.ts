@@ -440,6 +440,11 @@ const zh: typeof en = {
     loadFailed: '加载媒体 {{id}}… 失败：{{error}}',
     viewerAria: '媒体查看器',
   },
+  picker: {
+    filterPlaceholder: '输入以筛选…',
+    filterAria: '{{label}} —— 输入以筛选',
+    noMatches: '没有匹配项。',
+  },
 };
 
 export default zh;

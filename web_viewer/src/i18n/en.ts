@@ -443,4 +443,9 @@ export default {
     loadFailed: 'Failed to load media {{id}}…: {{error}}',
     viewerAria: 'Media viewer',
   },
+  picker: {
+    filterPlaceholder: 'Type to filter…',
+    filterAria: '{{label}} — type to filter',
+    noMatches: 'No matches.',
+  },
 };
