@@ -1,0 +1,16 @@
+{
+  "name": "atrain-site",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Astro source for the atrain marketing site + docs (i18n).",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/normalize-urls.mjs",
+    "preview": "astro preview",
+    "extract": "node scripts/extract-bodies.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.5.3"
+  }
+}

@@ -1,0 +1,48 @@
+---
+// Site footer (4 columns). All strings come from the catalog so they translate.
+import { t } from '../i18n';
+import { pageUrl, assetUrl } from '../lib/urls';
+
+interface Props {
+  locale: string;
+}
+const { locale } = Astro.props;
+const doc = (slug: string) => pageUrl(locale, `docs/${slug}`);
+---
+
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href={pageUrl(locale, '')}>
+        <img src={assetUrl('logo.svg')} width="26" height="26" alt="" />
+        <span>atrain</span>
+      </a>
+      <p>{t(locale, 'footer.tagline')}</p>
+    </div>
+    <div class="footer-col">
+      <h3>{t(locale, 'footer.documentation')}</h3>
+      <a href={doc('installation')}>{t(locale, 'footer.links.installation')}</a>
+      <a href={doc('quick-start')}>{t(locale, 'footer.links.quickStart')}</a>
+      <a href={doc('scanning-real-sessions')}>{t(locale, 'footer.links.scanning')}</a>
+      <a href={doc('terminal-ui')}>{t(locale, 'footer.links.terminalUi')}</a>
+      <a href={doc('web-viewer')}>{t(locale, 'footer.links.webViewer')}</a>
+    </div>
+    <div class="footer-col">
+      <h3>{t(locale, 'footer.reference')}</h3>
+      <a href={doc('cli-reference')}>{t(locale, 'footer.links.cli')}</a>
+      <a href={doc('atrain-spec')}>{t(locale, 'footer.links.spec')}</a>
+      <a href={doc('privacy-and-redaction')}>{t(locale, 'footer.links.privacy')}</a>
+      <a href={doc('recovery-and-troubleshooting')}>{t(locale, 'footer.links.recovery')}</a>
+    </div>
+    <div class="footer-col">
+      <h3>{t(locale, 'footer.project')}</h3>
+      <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">{t(locale, 'footer.links.github')}</a>
+      <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">{t(locale, 'footer.links.issues')}</a>
+      <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">{t(locale, 'footer.links.license')}</a>
+      <a href={doc('development')}>{t(locale, 'footer.links.development')}</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>{t(locale, 'footer.license')}</span>
+  </div>
+</footer>

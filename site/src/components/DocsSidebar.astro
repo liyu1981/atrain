@@ -1,0 +1,41 @@
+---
+// Docs sidebar navigation. Structure comes from the generated registry
+// (SIDEBAR_SECTIONS); headings + page labels are translated from the catalog.
+import { t } from '../i18n';
+import { pageUrl } from '../lib/urls';
+import { SIDEBAR_SECTIONS } from '../content/pages.generated';
+
+interface Props {
+  locale: string;
+  activeSlug?: string;
+}
+const { locale, activeSlug } = Astro.props;
+---
+
+<aside class="docs-sidebar" id="docs-sidebar" aria-label={t(locale, 'sidebar.label')}>
+  <div class="sidebar-inner">
+    {
+      SIDEBAR_SECTIONS.map((section) => (
+        <div class="sidebar-section">
+          <p class="sidebar-heading">{t(locale, `sidebar.headings.${section.headingKey}`)}</p>
+          <ul>
+            {section.pages.map((slug) => {
+              const active = slug === activeSlug;
+              return (
+                <li>
+                  <a
+                    href={pageUrl(locale, `docs/${slug}`)}
+                    class={active ? 'active' : undefined}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {t(locale, `sidebar.labels.${slug}`)}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+</aside>

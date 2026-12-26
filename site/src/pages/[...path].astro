@@ -1,0 +1,51 @@
+---
+// Catch-all route: prerenders every (locale, page) pair from the registry.
+//
+// This is the i18n routing mechanism. Astro's built-in i18n middleware is
+// request-time only, so for a fully static GitHub Pages site we generate each
+// locale variant explicitly here. English keeps the historical root URLs; other
+// locales are prefixed (/zh/…). Pages without a translation fall back to English
+// (resolveBody), so every locale URL exists and the switcher never 404s.
+import Base from '../layouts/Base.astro';
+import DocsSidebar from '../components/DocsSidebar.astro';
+import { PAGES, resolveBody } from '../content/pages';
+import { LOCALES } from '../i18n';
+
+export function getStaticPaths() {
+  return PAGES.flatMap((page) =>
+    // The 404 page is English-only (GitHub Pages serves one /404.html globally).
+    LOCALES.filter((locale) => page.kind !== 'not-found' || locale === 'en').map((locale) => ({
+      params: {
+        path:
+          locale === 'en'
+            ? page.path
+            : page.path
+              ? `${locale}/${page.path}`
+              : locale,
+      },
+      props: { page, locale },
+    }))
+  );
+}
+
+const { page, locale } = Astro.props;
+const body = resolveBody(page, locale);
+const isDoc = page.kind === 'doc';
+const bodyClass = page.kind === 'home' || page.kind === 'not-found' ? 'page-home' : 'page-docs';
+const dataPage = page.kind === 'home' ? 'home' : page.kind === 'not-found' ? '404' : 'docs';
+const searchBase = page.kind === 'docs-index' ? 'docs/' : page.kind === 'doc' ? '' : undefined;
+---
+
+<Base locale={locale} page={page} bodyClass={bodyClass} dataPage={dataPage} searchBase={searchBase}>
+  {
+    isDoc ? (
+      <div class="docs-shell">
+        <DocsSidebar locale={locale} activeSlug={page.key} />
+        <main class="docs-main" id="main" set:html={body}></main>
+        {page.toc && <Fragment set:html={page.toc} />}
+      </div>
+    ) : (
+      <main id="main" set:html={body}></main>
+    )
+  }
+</Base>

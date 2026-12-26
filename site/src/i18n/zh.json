@@ -1,0 +1,83 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain 文档"
+  },
+  "skip": "跳到主要内容",
+  "brand": { "home": "atrain 主页" },
+  "nav": {
+    "primary": "主导航",
+    "docs": "文档",
+    "cli": "CLI",
+    "faq": "常见问题",
+    "viewer": "网页浏览器",
+    "skill": "Agent 技能",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "搜索文档",
+    "label": "搜索文档"
+  },
+  "theme": { "toggle": "切换主题" },
+  "menu": {
+    "open": "打开文档导航",
+    "close": "关闭文档导航"
+  },
+  "sidebar": {
+    "label": "文档导航",
+    "toc": "本页目录",
+    "headings": {
+      "gettingStarted": "入门",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "网页浏览器",
+      "reference": "参考",
+      "project": "项目"
+    },
+    "labels": {
+      "installation": "安装",
+      "quick-start": "快速开始",
+      "core-concepts": "核心概念",
+      "atrain-spec": "Atrain 规范",
+      "scanning-real-sessions": "扫描真实会话",
+      "browsing-and-filtering": "浏览与筛选",
+      "searching": "搜索",
+      "inspecting-a-session": "检查会话",
+      "tags-notes-and-diffs": "标签、笔记与差异",
+      "exporting": "导出",
+      "git-automation": "Git 自动化",
+      "configuration": "配置",
+      "terminal-ui": "终端 UI",
+      "web-viewer": "网页浏览器",
+      "cli-reference": "CLI 参考",
+      "json-output-and-exit-codes": "JSON 输出与退出码",
+      "privacy-and-redaction": "隐私与脱敏",
+      "recovery-and-troubleshooting": "恢复与故障排除",
+      "development": "开发",
+      "faq": "常见问题"
+    }
+  },
+  "footer": {
+    "tagline": "用于本地 Agent 会话历史的持久化、可查询归档。",
+    "documentation": "文档",
+    "reference": "参考",
+    "project": "项目",
+    "license": "© 2026 atrain 贡献者 · MIT",
+    "links": {
+      "installation": "安装",
+      "quickStart": "快速开始",
+      "scanning": "扫描会话",
+      "terminalUi": "终端 UI",
+      "webViewer": "网页浏览器",
+      "cli": "CLI",
+      "spec": "Atrain 规范",
+      "privacy": "隐私",
+      "recovery": "恢复",
+      "github": "GitHub",
+      "issues": "问题",
+      "license": "许可证",
+      "development": "开发"
+    }
+  },
+  "switcher": { "label": "语言" }
+}

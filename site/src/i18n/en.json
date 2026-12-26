@@ -1,0 +1,83 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain docs"
+  },
+  "skip": "Skip to content",
+  "brand": { "home": "atrain home" },
+  "nav": {
+    "primary": "Primary",
+    "docs": "Docs",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Web viewer",
+    "skill": "Agent skill",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Search documentation",
+    "label": "Search docs"
+  },
+  "theme": { "toggle": "Toggle color theme" },
+  "menu": {
+    "open": "Open documentation navigation",
+    "close": "Close documentation navigation"
+  },
+  "sidebar": {
+    "label": "Documentation navigation",
+    "toc": "On this page",
+    "headings": {
+      "gettingStarted": "Getting started",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Web Viewer",
+      "reference": "Reference",
+      "project": "Project"
+    },
+    "labels": {
+      "installation": "Installation",
+      "quick-start": "Quick start",
+      "core-concepts": "Core concepts",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Scanning real sessions",
+      "browsing-and-filtering": "Browsing and filtering",
+      "searching": "Searching",
+      "inspecting-a-session": "Inspecting a session",
+      "tags-notes-and-diffs": "Tags, notes, and diffs",
+      "exporting": "Exporting",
+      "git-automation": "Git automation",
+      "configuration": "Configuration",
+      "terminal-ui": "Terminal UI",
+      "web-viewer": "Web Viewer",
+      "cli-reference": "CLI reference",
+      "json-output-and-exit-codes": "JSON output and exit codes",
+      "privacy-and-redaction": "Privacy and redaction",
+      "recovery-and-troubleshooting": "Recovery and troubleshooting",
+      "development": "Development",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "A durable, queryable archive for local agent session histories.",
+    "documentation": "Documentation",
+    "reference": "Reference",
+    "project": "Project",
+    "license": "© 2026 atrain contributors · MIT",
+    "links": {
+      "installation": "Installation",
+      "quickStart": "Quick start",
+      "scanning": "Scanning sessions",
+      "terminalUi": "Terminal UI",
+      "webViewer": "Web Viewer",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Privacy",
+      "recovery": "Recovery",
+      "github": "GitHub",
+      "issues": "Issues",
+      "license": "License",
+      "development": "Development"
+    }
+  },
+  "switcher": { "label": "Language" }
+}

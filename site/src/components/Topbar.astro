@@ -1,0 +1,57 @@
+---
+// Site chrome: brand, primary nav, language switcher, search trigger, theme toggle.
+// Mirrors the hand-written topbar so assets/app.js hooks (data-search-open,
+// .theme-toggle) keep working.
+import { t } from '../i18n';
+import { pageUrl, assetUrl } from '../lib/urls';
+import LangSwitcher from './LangSwitcher.astro';
+import type { PageEntry } from '../content/pages';
+
+interface Props {
+  locale: string;
+  page: PageEntry;
+}
+const { locale, page } = Astro.props;
+const viewerUrl = `${pageUrl(locale, '')}app/`;
+---
+
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href={pageUrl(locale, '')} aria-label={t(locale, 'brand.home')}>
+      <img src={assetUrl('logo.svg')} width="28" height="28" alt="" />
+      <span>atrain</span>
+    </a>
+
+    <nav class="topnav" aria-label={t(locale, 'nav.primary')}>
+      <a href={pageUrl(locale, 'docs')}>{t(locale, 'nav.docs')}</a>
+      <a href={pageUrl(locale, 'docs/cli-reference')}>{t(locale, 'nav.cli')}</a>
+      <a href={pageUrl(locale, 'docs/faq')}>{t(locale, 'nav.faq')}</a>
+      <a href={viewerUrl}>{t(locale, 'nav.viewer')}</a>
+      <a href={`${ '/atrain' }/skills/atrain/SKILL.md`}>{t(locale, 'nav.skill')}</a>
+      <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">{t(locale, 'nav.github')}</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <LangSwitcher locale={locale} page={page} />
+
+      <button class="search-trigger" type="button" data-search-open aria-label={t(locale, 'search.open')}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <span class="search-trigger-label">{t(locale, 'search.label')}</span>
+        <kbd class="search-kbd">⌘K</kbd>
+      </button>
+
+      <button class="icon-button theme-toggle" type="button" aria-label={t(locale, 'theme.toggle')} title={t(locale, 'theme.toggle')}>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>

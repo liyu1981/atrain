@@ -1,0 +1,56 @@
+---
+// Language switcher: links the current page to its equivalents in the other
+// locales. Pages without a translation fall back to English at the target URL
+// (see content/pages.ts resolveBody), so the switcher never 404s.
+import { LOCALES, LOCALE_LABELS, t } from '../i18n';
+import { pageUrl } from '../lib/urls';
+import type { PageEntry } from '../content/pages';
+
+interface Props {
+  locale: string;
+  page: PageEntry;
+}
+const { locale, page } = Astro.props;
+const others = LOCALES.filter((l) => l !== locale);
+---
+
+<div class="lang-switcher">
+  <span class="lang-switcher-label">{t(locale, 'switcher.label')}</span>
+  <nav aria-label={t(locale, 'switcher.label')}>
+    {
+      others.map((l) => (
+        <a class="lang-link" href={pageUrl(l, page.path)} hreflang={l} lang={l}>
+          {LOCALE_LABELS[l]}
+        </a>
+      ))
+    }
+  </nav>
+</div>
+
+<style>
+  .lang-switcher {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .lang-switcher-label {
+    font-size: 0.75rem;
+    opacity: 0.6;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .lang-switcher nav {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .lang-link {
+    padding: 0.25rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    text-decoration: none;
+    border: 1px solid transparent;
+  }
+  .lang-link:hover {
+    border-color: var(--border, rgba(128, 128, 128, 0.3));
+  }
+</style>
