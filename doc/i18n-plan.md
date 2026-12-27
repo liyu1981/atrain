@@ -5,9 +5,8 @@ switcher, 404 routing, and per-locale search indexes are implemented in
 `site/`. Chrome catalogs and full page bodies ship for `en` and `zh`. Wave 2
 (`zh-Hant`, `ja`, `ko`) is landed: chrome catalogs for all three (parity-
 clean), complete `zh-Hant` page bodies (OpenCC s2tw conversion + TW
-terminology), complete `ja` page bodies (all 21 pages), and `ko` home +
-docs index; remaining `ko` docs pages and waves 3–5 still use the English
-fallback.
+terminology), complete `ja` page bodies (all 21 pages), and complete `ko`
+page bodies (all 21 pages); waves 3–5 still use the English fallback.
 The web viewer work in Part B is implemented for waves 1–5
 (`en` + `zh` + `zh-Hant` + `ja` + `ko` + `pt` + `es` + `fr` + `de` + `ru` +
 `sv` + `da` + `no` + `fi` + `is`): react-i18next foundation, chrome/views/
@@ -143,10 +142,9 @@ already sank one site refactor.
   `build-spec-page.mjs` re-pointed.
 - **A3. Translation pass**: English and Chinese chrome catalogs and all Chinese
   page bodies are in place. Wave 2 landed `zh-Hant` (complete bodies), `ja`
-  (complete bodies — all 21 pages), and `ko` chrome catalogs, with `ko` home
-  and docs index translated; the remaining `ko` docs pages and waves 3–5 still
-  need translation and review. The parity check covers every locale catalog
-  that has landed.
+  (complete bodies — all 21 pages), and `ko` (complete bodies — all 21 pages);
+  waves 3–5 still need translation and review. The parity check covers every
+  locale catalog that has landed.
 - **A4. Cutover**: Pages now deploys Astro output. Removing the legacy HTML
   sources remains pending because the spec generator still uses them for
   synchronization and as a shell template.

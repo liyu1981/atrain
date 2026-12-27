@@ -1,0 +1,150 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON 출력 및 종료 코드</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">레퍼런스</p>
+          <h1>JSON 출력 및 종료 코드</h1>
+          <p class="page-lede">안정된 JSON 봉투, stdout/stderr 계약, 종료 코드.</p>
+        </header>
+<p>모든 명령은 스크립팅용 <code>--json</code>을 지원합니다. 계약은 의도적으로
+작고 안정적입니다.</p>
+<h2 id="json-output-and-exit-codes--the-envelope">봉투</h2>
+<p>성공 시:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>실패 시:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verify&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;integrity: shard ... does not match catalog&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>필드</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>명령이 성공했는지 여부</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>안정된 명령 경로(예: <code>cache rebuild</code>, <code>archive ls</code>, <code>git check</code>)</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>명령별 페이로드. 실패 시 <code>null</code></td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>치명적이지 않은 메시지</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>치명적 오류 문자열. 성공 시 비어 있음</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code>은 <strong>stdout</strong>을 소유합니다. 진행과 사람 출력은
+stderr로 가고, JSON 봉투가 stdout의 유일한 내용이 됩니다. 그래서
+<code>jq</code>로 파이프하는 것이 안전합니다.</p>
+<h2 id="json-output-and-exit-codes--examples">예시</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.staging&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;.data.sessions[].session_id&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.hits | length&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.records | length&#39;</span>
+</code></pre></div>
+
+<p>스크립트에서 성공을 확인합니다:</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;.ok&#39;</span><span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive is healthy&quot;</span>
+<span class="k">else</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive needs attention&quot;</span>
+<span class="k">fi</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">종료 코드</h2>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>의미</th>
+<th>전형적인 원인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>성공</td>
+<td>명령 완료</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>런타임 / IO / 파싱</td>
+<td>파일 없음, 잘못된 JSON, 시간 파싱</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>사용법 또는 설정</td>
+<td>잘못된 플래그, <code>atrain.toml</code> 없음, 잘못된 매니페스트</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>무결성</td>
+<td>손상된 샤드, 카탈로그 불일치, 알려지지 않은 세션</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Git / LFS 전제 조건</td>
+<td>사전 점검 실패, LFS 미추적, 잠금 보유</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>봉인 중단됨</td>
+<td>봉인 안전 레일 걸림</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code>은 종료 코드를 바꾸지 않습니다. 실패한 명령은 유효한 봉투를
+출력하더라도 여전히 0이 아닌 코드로 종료합니다.</p>
+<h2 id="json-output-and-exit-codes--human-output">사람 출력</h2>
+<p><code>--json</code>이 없으면 명령은 명령에 따라 읽기 좋은 텍스트나 예쁜 JSON을
+출력합니다. <code>--quiet</code>은 오류가 아닌 출력을 억제합니다. 오류는 여전히
+stderr로 갑니다. 진행 메시지는 stderr에 쓰므로 stdout을 리디렉션해도 절대
+잃어버리지 않습니다.</p>
+<h2 id="json-output-and-exit-codes--stability">안정성</h2>
+<ul>
+<li>명령 이름과 봉투 키는 안정적입니다.</li>
+<li><code>data</code> 형태는 공개되는 곳에서 명령별로 문서화되어 있습니다
+(<code>status</code>, <code>ls</code>, <code>search</code>, <code>show</code>,
+<code>stats</code>, <code>export</code>, <code>git</code>).</li>
+<li>새 필드가 추가될 수 있습니다. 소비자는 알 수 없는 키를 무시해야 합니다.</li>
+<li>종료 코드는 계약의 일부입니다. 스크립트가 이를 의존할 수 있습니다.</li>
+</ul>
+<p>다음: <a href="privacy-and-redaction.html">개인정보 및 비공개 처리</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">CLI 레퍼런스</span></a>
+          <a class="doc-pager-link next" href="privacy-and-redaction.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">개인정보 및 비공개 처리</span></a>
+      </nav>

@@ -1,0 +1,163 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">탐색 및 필터링</span>
+      </nav>
+
+<article class="doc-article prose" id="browsing-and-filtering">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>탐색 및 필터링</h1>
+          <p class="page-lede">SQL 필터로 세션을 나열하고, 정렬하고, 페이지네이션하고, 아카이브 통계를 점검합니다.</p>
+        </header>
+<p><code>atrain archive ls</code>는 쿼리 데이터베이스에서 봉인된 세션을 나열합니다.
+필터는 SQL로 결합되므로 페이지네이션과 큰 아카이브도 저렴하게 유지됩니다. 정렬이나
+페이지네이션을 위해 메모리에 아무것도 로드되지 않습니다.</p>
+<h2 id="browsing-and-filtering--basic-listing">기본 나열</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+5671a392-1dd4-5fc2-b731-d9bb25c1e929   2026-10-27T14:03:12.000Z synthetic  synthetic-model        2 Synthetic session 0
+</code></pre></div>
+
+<p>기본 정렬은 <code>started_desc</code>(최신 우선)입니다. 기본 제한은 50입니다.</p>
+<h2 id="browsing-and-filtering--filters">필터</h2>
+<table>
+<thead>
+<tr>
+<th>플래그</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td><code>pi</code>, <code>pig</code>, <code>opencode</code>, <code>synthetic</code></td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>정확한 프로젝트 ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>정확한 모델 ID</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>제목에 대한 대소문자 구분 없는 부분 문자열 일치</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>이 타임스탬프 이후에 시작됨</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>이 타임스탬프 이전에 시작됨</td>
+</tr>
+</tbody>
+</table>
+<p>예시:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Everything from pi</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi
+
+<span class="c1"># One model, newest first</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span>
+
+<span class="c1"># A time window (epoch milliseconds)</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--since<span class="w"> </span><span class="m">1761984000000</span><span class="w"> </span>--until<span class="w"> </span><span class="m">1762070400000</span>
+
+<span class="c1"># Title search</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;parser&quot;</span><span class="w"> </span>--sort<span class="w"> </span>title_asc
+</code></pre></div>
+
+<p>타임스탬프는 <strong>epoch 밀리초</strong>입니다. 셸에서 변환하려면:</p>
+<div class="highlight"><pre><span></span><code>date<span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;2026-11-01T00:00:00Z&#39;</span><span class="w"> </span>+%s%3N
+<span class="c1"># macOS:</span>
+<span class="c1"># date -j -f &#39;%Y-%m-%dT%H:%M:%SZ&#39; &#39;2026-11-01T00:00:00Z&#39; +%s000</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--sorting-and-pagination">정렬과 페이지네이션</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_desc<span class="w">   </span><span class="c1"># default</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_asc<span class="w">    </span><span class="c1"># oldest first</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>title_asc<span class="w">      </span><span class="c1"># title A→Z</span>
+</code></pre></div>
+
+<p>별칭 <code>newest</code>와 <code>title</code>도 허용됩니다. <code>--limit</code>과
+<code>--offset</code>으로 페이지네이션하세요:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">0</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">20</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--machine-readable-output">기계 가독 출력</h2>
+<p>모든 명령은 <code>--json</code>을 지원하며 stdout에 안정된 봉투를 출력합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109852000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;model_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic-model&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Synthetic session 1&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;message_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>전체 계약은<a href="json-output-and-exit-codes.html">JSON 출력 및 종료 코드</a>를
+참조하세요.</p>
+<h2 id="browsing-and-filtering--archive-statistics">아카이브 통계</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>사람 출력은 예쁘게 정렬된 JSON입니다. 쿼리 데이터베이스가 있으면 일별, 소스별,
+프로젝트별, 모델별, 도구 사용량 요약과 토큰 및 비용 합계를 포함합니다. 쿼리
+데이터베이스가 없어도 샤드/세션/레코드 수와 저장량을 보고합니다:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;shards&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;uncompressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3852</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1068</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compression_ratio&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.277</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;media_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;projected_lfs_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;rollups&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code>는 현재 스테이징된 데이터가 압축 후 얼마나
+더해질지 추정합니다.</p>
+<h2 id="browsing-and-filtering--health-and-status">상태와 점검</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>저장소 경로, 스테이징 바이트/레코드/세션, 샤드 및 카탈로그 수, 쿼리 DB 행 수,
+봉인 트리거, 경고를 보고합니다. <code>atrain stage</code> 이후나 봉인 및 커밋 전에
+사용하세요.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w">        </span><span class="c1"># checks local state, manifest/catalog drift, shard integrity</span>
+atrain<span class="w"> </span>doctor<span class="w"> </span>--fix<span class="w">  </span><span class="c1"># applies safe repairs (creates missing local state)</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">        </span><span class="c1"># re-hashes every indexed shard against the catalogs</span>
+</code></pre></div>
+
+<p>다음: <a href="searching.html">검색</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="scanning-real-sessions.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">실제 세션 스캔</span></a>
+          <a class="doc-pager-link next" href="searching.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">검색</span></a>
+      </nav>

@@ -75,28 +75,55 @@ def check(locale: str) -> int:
     for path in sorted((ROOT / locale).glob('*.html')):
         text = path.read_text(encoding='utf8')
         # strip code blocks/attributes? keep simple: check whole file.
+        # U+FFFD replacement characters anywhere.
+        if '\ufffd' in text:
+            print(f'{path.name}: contains U+FFFD replacement character')
+            problems += 1
         if locale in ('ja',):
             hits = {ch for ch in text if ch in SIMPLIFIED_JA}
             if hits:
                 print(f'{path.name}: simplified-only chars: {"".join(sorted(hits))}')
                 problems += 1
         if locale == 'ko':
-            kana = re.findall(r'[\u3040-\u30ff]+', text)
-            if kana:
-                print(f'{path.name}: kana in Korean: {kana[:5]}')
+            # Korean copy is hangul-only: anything outside hangul/ASCII/common
+            # CJK punctuation (CJK ideographs, kana, Vietnamese, ...) is a stray.
+            def ko_ok(ch: str) -> bool:
+                o = ord(ch)
+                return (o < 128
+                        or o in (0xB7, 0xA0, 0xAB, 0xBB)  # middle dot, nbsp, « »
+                        or 0x2190 <= o <= 0x21FF  # arrows
+                        or 0x2500 <= o <= 0x25FF  # box drawing + geometric shapes
+                        or 0x2000 <= o <= 0x206F  # general punctuation (— … " ' etc.)
+                        or 0x1100 <= o <= 0x11FF   # jamo
+                        or 0x3130 <= o <= 0x318F  # compatibility jamo
+                        or 0xA960 <= o <= 0xA97F
+                        or 0xAC00 <= o <= 0xD7A3  # syllables
+                        or 0x3000 <= o <= 0x303F  # CJK punctuation
+                        or 0xFF00 <= o <= 0xFFEF)  # fullwidth forms
+            stray = {ch for ch in text if not ko_ok(ch)}
+            if stray:
+                print(f'{path.name}: non-Korean chars: {"".join(sorted(stray))}')
                 problems += 1
-        # ASCII word glued to CJK (no space on either side where a word would be)
-        for m in re.finditer(r'(?<![A-Za-z0-9_\-/."\'=])([A-Za-z]{2,})(?![A-Za-z0-9_\-/."\'=])', text):
-            word = m.group(1)
-            before = text[m.start() - 1] if m.start() else ''
-            after = text[m.end()] if m.end() < len(text) else ''
-            if HAN.match(before or ' ') or HAN.match(after or ' '):
-                # allow known-safe tokens adjacent to CJK (brand names, ids, tags)
-                if word.lower() in ('atrain', 'cli', 'tui', 'git', 'lfs', 'json', 'jsonl', 'sqlite', 'fts', 'fts5', 'zstd', 'sha', 'id', 'ids', 'api', 'llm', 'opfs', 'cwd', 'toml', 'md', 'html', 'css', 'js', 'ts', 'uv', 'npm', 'pnpm', 'npx', 'dlx', 'curl', 'bash', 'irm', 'iex', 'cargo', 'rustc', 'rustup', 'cron', 'hook', 'hooks', 'sql', 'http', 'https', 'github', 'pages', 'owner', 'repo', 'ref', 'head', 'main', 'master', 'dev'):
-                    continue
-                line = text[: m.start()].count('\n') + 1
-                print(f'{path.name}:{line}: stray English word "{word}" adjacent to CJK')
+        if locale == 'ja':
+            hangul = {ch for ch in text if '\uac00' <= ch <= '\ud7a3' or '\u1100' <= ch <= '\u11ff'}
+            if hangul:
+                print(f'{path.name}: hangul in Japanese: {"".join(sorted(hangul))}')
                 problems += 1
+        # ASCII word glued to CJK (no space on either side where a word would be).
+        # ja only: English glued to hangul via particles is grammatical in Korean.
+        if locale == 'ja':
+            glue = re.compile(r'[\u4e00-\u9fff\u3040-\u30ff]')
+            for m in re.finditer(r'(?<![A-Za-z0-9_\-/."\'=])([A-Za-z]{2,})(?![A-Za-z0-9_\-/."\'=])', text):
+                word = m.group(1)
+                before = text[m.start() - 1] if m.start() else ''
+                after = text[m.end()] if m.end() < len(text) else ''
+                if glue.match(before or ' ') or glue.match(after or ' '):
+                    # allow known-safe tokens adjacent to CJK (brand names, ids, tags)
+                    if word.lower() in ('atrain', 'cli', 'tui', 'git', 'lfs', 'json', 'jsonl', 'sqlite', 'fts', 'fts5', 'zstd', 'sha', 'id', 'ids', 'api', 'llm', 'opfs', 'cwd', 'toml', 'md', 'html', 'css', 'js', 'ts', 'uv', 'npm', 'pnpm', 'npx', 'dlx', 'curl', 'bash', 'irm', 'iex', 'cargo', 'rustc', 'rustup', 'cron', 'hook', 'hooks', 'sql', 'http', 'https', 'github', 'pages', 'owner', 'repo', 'ref', 'head', 'main', 'master', 'dev'):
+                        continue
+                    line = text[: m.start()].count('\n') + 1
+                    print(f'{path.name}:{line}: stray English word "{word}" adjacent to CJK')
+                    problems += 1
         # English function words in prose (code stripped) — ja/ko only.
         if locale in ('ja', 'ko'):
             prose = strip_code(text)

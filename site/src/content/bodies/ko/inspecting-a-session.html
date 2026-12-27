@@ -1,0 +1,82 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">세션 검사</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>세션 검사</h1>
+          <p class="page-lede">세션 타임라인을 텍스트, JSON, 정규 JSONL로 렌더링합니다.</p>
+        </header>
+<p><code>atrain archive show</code>는 한 세션 타임라인을 렌더링합니다. 전체 세션 ID나
+유일한 접두사를 전달하세요. 모호한 접두사는 목록과 함께 거부되고, 없는 ID는 무결성
+오류입니다.</p>
+<h2 id="inspecting-a-session--text-timeline">텍스트 타임라인</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>첫 줄은 세션 헤더입니다: ID, 제목, 시작 시각, 모델 프로바이더/모델. 메시지는
+<code>seq</code>로 번호가 매겨집니다. 파트는 해당 메시지의 아래에 들여쓰기되고 종류로
+표기됩니다(<code>text</code>, <code>thinking</code>, <code>tool_call</code>,
+<code>tool_result</code>, ...).</p>
+<p>도구 파트는 도구 이름과 호출 ID를 포함하고, 실패한 결과는 <code>[ERROR]</code>로
+표시됩니다. 이 뷰에서 긴 텍스트는 100자로 잘립니다. 전체 콘텐츠는
+<code>--format json</code> 또는 <code>--format jsonl</code>을 사용하세요.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON과 JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
+</code></pre></div>
+
+<p><code>jsonl</code>은 샤드 내부에서 사용되는 정규 줄 형식입니다. 안정적이며
+정렬되어 있고, 정규 export/import 워크플로를 통해 재가져오기 가능합니다.</p>
+<h2 id="inspecting-a-session--global-json-mode">전역 JSON 모드</h2>
+<p><code>--json</code>은 stdout을 소유하고 표준 봉투 안에 레코드를 반환합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">데이터의 출처</h2>
+<p><code>show</code>는 <code>atrain/atrain.sessions.jsonl</code>를 통해 세션을 해석하고,
+<code>atrain/atrain.index.jsonl</code>에서 샤드를 찾고, 레코드를 샤드에서 직접
+스트리밍합니다. 쿼리 데이터베이스가 필요하지 않으므로
+<code>.atrain/query.db</code>를 삭제한 후에도 동작합니다. 샤드가 진리의 소스로
+남습니다.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">두 세션 비교</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>diff는 구조적입니다. 턴과 도구 시퀀스를 정렬하고, 정렬된 턴을
+<code>same</code> 또는 <code>changed</code>(텍스트 유사도 점수와 함께)로 표시하고,
+정렬되지 않은 턴을 <code>only-A</code> 또는 <code>only-B</code>로 보고합니다. 같은
+프롬프트의 두 실행을 비교하거나 재시도가 도구 동작을 바꿨는지 확인할 때 유용합니다.</p>
+<p>다음: <a href="tags-notes-and-diffs.html">태그, 노트, 차이</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">검색</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">태그, 노트, 차이</span></a>
+      </nav>

@@ -1,0 +1,98 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">개인정보 및 비공개 처리</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">레퍼런스</p>
+          <h1>개인정보 및 비공개 처리</h1>
+          <p class="page-lede">무엇이 비공개 처리되는지, 무엇이 결코 읽히지 않는지, 그리고 아카이브가 보호하지 못하는 것.</p>
+        </header>
+<p>에이전트 세션은 유난히 민감합니다. 소스 코드, 내부 호스트 이름, 고객 데이터,
+자격 증명, 반쯤 완성된 생각을 담을 수 있습니다. atrain은 우발적 노출을 줄이도록
+설계되었지만 보장은 아닙니다. 아카이브를 민감한 데이터로 다루세요.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">atrain이 하는 일</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">저장 전 비공개 처리</h3>
+<p>비공개 처리는 <code>atrain stage</code> 중, 레코드가 스테이징에 도달하기 전에
+실행됩니다. 메시지 텍스트, 사고, 도구 인자, 도구 결과를 다룹니다. 일치는 스캐너의
+규칙 ID에서 파생된 안정된 타입 마커로 교체됩니다:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>내장 패턴에는 다음이 포함됩니다:</p>
+<ul>
+<li>OpenAI/Anthropic 키(<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub 토큰(<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab 토큰(<code>glpat-</code>)</li>
+<li>AWS 액세스 키(<code>AKIA...</code>)</li>
+<li>Bearer 토큰</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> 대입</li>
+<li>비밀 키 블록</li>
+</ul>
+<p>현재 스캐너는 Kingfisher의 내장 규칙 카탈로그를 사용합니다. 매니페스트는 미래의
+사용자 정의 규칙용 <code>[privacy].extra_patterns</code>를 싣지만, CLI stage
+파이프라인은 아직 이를 적용하지 않습니다. 현재 커버리지는 내장 카탈로그로
+간주하세요.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">자격 증명 저장소는 결코 읽지 않음</h3>
+<p>소스 어댑터는 세션/메시지/파트 데이터만 읽습니다. opencode의 경우 허용 목록에
+있는 테이블만 건드리며, <code>account</code>, <code>credential</code> 및 기타 인증
+테이블은 결코 읽히지 않습니다.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">로컬 상태는 로컬에 유지</h3>
+<p><code>.atrain/</code>은 gitignore되며 커밋되지 않습니다. 스테이징, 쿼리
+데이터베이스, 캐시, 잠금, 로그, 체크아웃별 인스턴스 ID가 들어 있습니다. 아카이브
+ID의 일부가 아닙니다.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">바이너리 미디어는 별도</h3>
+<p>이미지와 첨부 파일은 별도 팩의 콘텐츠 주소 blob로 저장되며, 레코드에 인라인되
+거나 base64로 저장되지 않습니다. 중복 blob은 한 번만 저장됩니다.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">비용은 float이 아님</h3>
+<p>비용은 Decimal 문자열로 저장됩니다. float 캐스트는 표시용 요약에만 사용되므로
+합계가 조용히 어긋나지 않습니다.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">atrain이 하지 않는 일</h2>
+<ul>
+<li><strong>시크릿 스캐너 보장이 아닙니다.</strong> 비공개 처리는 패턴 기반입니다.
+새로운 토큰 형식, 특이한 인코딩, 메시지에 걸친 시크릿, 바이너리 미디어 속
+시크릿은 잡히지 않을 수 있습니다.</li>
+<li><strong>아카이브를 암호화하지 않습니다.</strong> 샤드는 압축되지 암호화가
+아닙니다. 저장소 접근 권한이 있는 사람이라면 누구든 읽을 수 있습니다.</li>
+<li><strong>미디어를 정리하지 않습니다.</strong> 이미지와 첨부 파일 바이트는
+(콘텐츠 해싱과 패킹 후) 있는 그대로 저장됩니다.</li>
+<li><strong><code>.atrain/</code>을 커밋하는 것을 막지 않습니다.</strong> 생성된
+<code>.gitignore</code>가 커버합니다. 해당 줄을 제거하지 마세요.</li>
+<li><strong>기록을 다시 쓰지 않습니다.</strong> 시크릿이 커밋되었다면 교체하고
+아카이브를 노출된 것으로 취급하세요. 불변 샤드 기록을 다시 쓰는 것은 범위
+밖입니다.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">권장 사항</h2>
+<ol>
+<li><code>redact = true</code>를 유지하세요.</li>
+<li>공유 원격에 푸시하기 전에 봉인된 세션의 표본을 검토하세요.</li>
+<li>개인 아카이브에는 <strong>프라이빗</strong> 저장소를 사용하세요.</li>
+<li>조직의 토큰 형식에 대해 비공개 처리 출력을 검토하세요. 내장 규칙은 배타적이지
+  않습니다.</li>
+<li>콘텐츠를 검토하고 노출을 감수하지 않는 한, 아카이브를 공개 저장소에
+  저장하지 마세요.</li>
+<li>캡처되었을 수 있는 모든 자격 증명은 교체하세요. 비공개 처리가 잡은 것으로
+  보여도 그렇습니다.</li>
+<li>아직 봉인되지 않은 세션을 포함한다면 <code>.atrain/staging/</code>을
+  백업하세요. 쿼리 데이터베이스는 재구축 가능하지만, 로컬 스테이징은 비공개 처리가
+  완료되기 전에 stage 실행이 실패했다면 비공개 처리되지 않은 소스 데이터를
+  포함할 수 있습니다.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">비공개 처리 비활성화</h2>
+<p>현재 CLI stage 파이프라인은 항상 비공개 처리하며, 이를 끄는 지원되는
+<code>atrain</code> 플래그는 없습니다. 코어 opencode 매퍼는 라이브러리 호출자를 위한
+감사 우회 장치로 <code>with_redaction(false)</code>를 노출합니다. 사용한다면
+격리된 저장소에서 사용하고, 출력을 검토한 뒤 비공개 처리를 다시 활성화하세요.</p>
+<p>다음: <a href="recovery-and-troubleshooting.html">복구 및 문제 해결</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">JSON 출력 및 종료 코드</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">복구 및 문제 해결</span></a>
+      </nav>

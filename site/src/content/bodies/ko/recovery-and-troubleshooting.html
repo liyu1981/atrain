@@ -1,0 +1,171 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">복구 및 문제 해결</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">레퍼런스</p>
+          <h1>복구 및 문제 해결</h1>
+          <p class="page-lede">로컬 상태, 쿼리 데이터베이스, 샤드, Git/LFS 문제를 진단합니다.</p>
+        </header>
+<p>정상적인 봉인은 새 샤드를 추가합니다. 명시적인 컴팩트는 현재 샤드 레이아웃을
+교체할 수 있습니다. 대부분의 작업은 재시도해도 안전합니다. 실패는 보통 로컬 상태,
+재구축 가능한 쿼리 데이터베이스, 손상된 샤드, Git/LFS 전제 조건과 관련됩니다.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">빠른 진단</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>답하는 질문</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>스테이징/봉인이 정상인가? 쿼리 DB가 오래되었는가?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>로컬 상태가 존재하고 매니페스트/카탈로그와 일관적인가?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>샤드 바이트가 카탈로그와 일치하는가?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>LFS, 샤드 상한, 잠금, <code>.gitignore</code>가 괜찮은가?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">흔한 문제</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>초기화되지 않은 아카이브가 아닌 디렉터리에 있습니다. 저장소 루트에서
+<code>atrain init</code>을 실행하거나 <code>--repo /path/to/archive</code>를
+전달하세요.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>기본 저장소 루트는 현재 Git 워크트리 루트입니다. 저장소 안에서 실행하거나
+<code>--repo</code>를 전달하세요. <code>atrain init --repo &lt;path&gt;</code>는 아직 Git
+저장소가 아닌 디렉터리도 초기화할 수 있지만, Git 작업에는 여전히 저장소가
+필요합니다.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">모호하거나 알 수 없는 세션 접두사</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>더 긴 접두사를 전달하세요. 알 수 없는 ID라면 <code>atrain archive ls</code>와
+세션 카탈로그를 확인하세요.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">검색이 <code>no such column: ...</code>로 실패</h3>
+<p>FTS5가 쿼리의 일부를 표현식으로 해석했습니다. 구두점을 인용하세요:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">쿼리 데이터베이스가 손상되었거나 오래됨</h3>
+<p>쿼리 데이터베이스는 파생물입니다. 삭제하고 재구축하세요:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>아카이브 데이터는 손실되지 않습니다. 재구축이 실패하면
+<code>atrain archive verify</code>를 실행해 샤드를 확인하세요.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">샤드 검증 실패</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>샤드가 잘렸거나, 손상되거나, 없다면:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code>는 나쁜 샤드와 그 카탈로그 줄을 제거한 뒤 쿼리 데이터베이스를
+재구축합니다. 제거된 내역을 정확히 보고합니다. 좋은 샤드와 미디어 팩은
+건드리지 않습니다. <strong>제거된 샤드의 데이터는 백업이 없으면 손실됩니다</strong>
+(예: 다른 클론이나 Git LFS 사본).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">사전 점검 실패</h3>
+<p><code>atrain git check</code>가 구체적인 실패를 보고합니다. 전형적인 수정 방법:</p>
+<ul>
+<li><strong>LFS가 샤드를 추적하지 않음</strong> — <code>atrain init --git-lfs</code>를
+실행하거나 패턴을 <code>.gitattributes</code>에 추가하세요.</li>
+<li><strong>샤드가 하드 상한 초과</strong> — <code>atrain archive stats</code>를
+점검하세요. 봉인 로직은 이를 막아야 하지만, 수동으로 추가된 파일이 이를 걸릴 수
+있습니다. 문제의 객체를 제거하세요.</li>
+<li><strong>잠금 보유</strong> — 다른 atrain 프로세스가 쓰는 중입니다. 끝날 때까지
+기다리오. 오래된 잠금은 <code>.atrain/locks/</code>에 있습니다.</li>
+<li><strong><code>.gitignore</code>에 <code>/.atrain/</code>이 없음</strong> — 다시
+추가하세요(또는 항목을 추가하는 <code>atrain init</code>을 실행하세요).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code>가 설치되지 않음</h3>
+<p>로컬 초기화, 스테이징, 봉인, 탐색은 LFS 없이 동작합니다. 샤드 푸시는
+그렇지 않습니다. Git LFS를 설치하고 실행하세요:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">클론에 샤드 대신 LFS 포인터 파일이 있음</h3>
+<p>클론이 <code>GIT_LFS_SKIP_SMUDGE=1</code>으로 만들어졌다면 샤드가 포인터입니다.
+가져오세요:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">스캔이 아무것도 찾지 못함</h3>
+<ul>
+<li>소스 루트가 존재하고 <code>.jsonl</code> 세션 파일을 포함하는지 확인하세요.</li>
+<li><code>atrain.toml</code>의 <code>[sources.pi].enabled</code>와
+<code>root</code>를 확인하세요.</li>
+<li><code>atrain doctor</code>와 <code>atrain status</code>를 실행하세요.</li>
+<li>변경되지 않은 파일은 설계상 건너뛰어진다는 점을 기억하세요. 완전히 스캔된
+소스는 no-op입니다.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">봉인 중단됨 (종료 코드 5)</h3>
+<p>안전 레일이 걸렸습니다. 샤드가 하드 상한을 초과하거나 커밋이 절대 최댓값을
+초과하게 됩니다. <code>atrain seal --dry-run</code>과
+<code>atrain archive stats</code>를 점검한 뒤 배치를 줄이세요(
+<code>atrain seal --max-sessions N</code>) 또는 <code>[seal]</code> 한계를
+의도적으로 조정하세요.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">로컬 상태 재구축</h2>
+<p>쿼리 데이터베이스와 캐시는 재구축할 수 있습니다. <code>.atrain/staging/</code>에
+아직 아카이브에 봉인되지 않은 세션이 있다면 보존하세요. 삭제하면 해당 레코드를
+잃습니다. 로컬 상태를 잃었다면 로컬 파일을 다시 만들고 쿼리 데이터베이스를
+재구축하세요:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>이것은 커밋된 샤드나 카탈로그를 건드리지 않습니다. 주석은
+<code>atrain/annotations.jsonl</code>에 있으므로 살아남습니다.</p>
+<h2 id="recovery-and-troubleshooting--backups">백업</h2>
+<ul>
+<li><strong>커밋된 아카이브</strong> — LFS 객체를 포함해 저장소를 클론/푸시하세요.</li>
+<li><strong>카탈로그와 주석</strong> — 평범한 Git 파일입니다.</li>
+<li><strong>로컬 스테이징/쿼리 DB</strong> — 쿼리 DB는 재구축 가능하지만
+스테이징은 봉인되지 않은 세션을 포함할 수 있고 아카이브에서 재구성할 수
+없습니다. 둘 다 민감하게 다루세요. 실패한 stage 실행에서 비공개 처리되지 않은
+데이터를 포함할 수 있습니다.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">도움 받기</h2>
+<p>버그 보고서에 다음을 포함하세요:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>공유하고 싶이지 않은 경로나 세션 콘텐츠는 비공개 처리하세요.</p>
+<p>다음: <a href="development.html">개발</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">개인정보 및 비공개 처리</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">개발</span></a>
+      </nav>

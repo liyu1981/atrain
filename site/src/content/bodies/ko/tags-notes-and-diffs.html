@@ -1,0 +1,77 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">태그, 노트, 차이</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>태그, 노트, 차이</h1>
+          <p class="page-lede">샤드를 다시 쓰지 않고 세션에 주석을 달고, 두 세션을 구조적으로 비교합니다.</p>
+        </header>
+<p>샤드는 불변이므로 atrain은 사람 메타데이터를 별도의 추가 전용 파일에 보관합니다.
+태그와 노트는 <code>atrain/annotations.jsonl</code>에 있습니다(평범한 Git, LFS가
+아님) 그리고 쿼리 데이터베이스에 머티리얼라이즈됩니다. 노트를 추가하려고 샤드를 다시 쓰는 일은
+결코 없습니다.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">태그 추가</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">노트 추가</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code>과 <code>--note</code>는 한 번의 호출에서 상호 배타적입니다. 둘 다
+추가하려면 명령을 두 번 실행하세요. 세션 인수는 전체 ID나 유일한 접두사를
+수용합니다.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">주석 나열</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>필터는 결합됩니다. 예를 들어
+<code>atrain archive annotations --kind tag --value review-later</code>는 검토용으로
+태그된 모든 세션을 보여줍니다.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">왜 별도 파일인가?</h2>
+<ul>
+<li><strong>추가 전용</strong> — 태그 추가가 샤드 해시를 손상시키거나 무효화할 수
+없습니다.</li>
+<li><strong>병합 가능</strong> — 평범한 JSONL 줄은 다시 쓰인 바이너리 샤드보다 훨씬
+깨끗하게 병합됩니다.</li>
+<li><strong>재구축 안전</strong> — 주석은 <code>atrain/annotations.jsonl</code>에서 새
+데이터베이스로 리플레이되므로 <code>atrain cache rebuild</code> 후에도
+남아 있습니다.</li>
+<li><strong>저렴</strong> — 한 단어 노트를 위해 압축 해제, 재압축, LFS 업로드가
+없습니다.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">세션 비교</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>출력은 턴과 도구 시퀀스를 정렬합니다:</p>
+<ul>
+<li><code>same</code> — 내용이 동일한 정렬된 턴;</li>
+<li><code>changed</code> — 텍스트 유사도 점수가 있는 정렬된 턴;</li>
+<li><code>only-A</code> / <code>only-B</code> — 한 세션에만 있고 다른 세션에는 없는
+턴.</li>
+</ul>
+<p>이것은 줄 단위 diff가 아닌 구조적 비교입니다. "재시도가 도구 호출을 바꿨니?"나
+"이 두 실행은 어디에서 갈라졌니?" 같은 질문에 위해 설계되었습니다.</p>
+<h2 id="tags-notes-and-diffs--export-annotations">주석 내보내기</h2>
+<p>주석은 쿼리 데이터베이스의 일부이며 관련되는 곳에서 <code>--json</code> 출력에
+포함됩니다. 내구적인 사본을 원한다면 <code>atrain/annotations.jsonl</code>은 이미
+아카이브 저장소 안의 평문 파일입니다. 저장소 나머지와 함께 백업하세요.</p>
+<p>다음: <a href="exporting.html">내보내기</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">세션 검사</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">내보내기</span></a>
+      </nav>

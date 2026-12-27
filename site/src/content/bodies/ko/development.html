@@ -1,0 +1,114 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">개발</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">프로젝트</p>
+          <h1>개발</h1>
+          <p class="page-lede">빌드, 테스트, 린트, 사이트 미리보기, 기여하기.</p>
+        </header>
+<p>atrain은 Rust 워크스페이스입니다. 아카이브와 쿼리 로직은
+<code>atrain-core</code>에 있고, <code>atrain</code> 바이너리(CLI + TUI)는
+<code>atrain-cli</code>에 있습니다.</p>
+<h2 id="development--layout">레이아웃</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
+crates/atrain-cli/    # `atrain` binary: clap commands and the ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymized/synthetic test inputs
+doc/                  # design and execution plans
+website/              # static documentation site (HTML/CSS/JS)
+scripts/              # release helper
+.atrain/              # local-only state (gitignored)
+</code></pre></div>
+
+<h2 id="development--build-and-test">빌드와 테스트</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build
+cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--all
+cargo<span class="w"> </span>fmt<span class="w"> </span>--all<span class="w"> </span>--<span class="w"> </span>--check
+cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
+</code></pre></div>
+
+<p>CI는 Linux, macOS, Windows에서 형식, clippy, 테스트 점검을 실행합니다. 코드
+빌드가 작게 유지되도록 LFS 스머지는 비활성화되어 있습니다.</p>
+<h2 id="development--try-a-local-archive">로컬 아카이브 사용해 보기</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+</code></pre></div>
+
+<p>테스트와 스크립트에서 명령 출력에 대한 단정을 하려면 <code>--json</code>을
+사용하세요.</p>
+<h2 id="development--documentation-site">문서 사이트</h2>
+<p>사이트는 <code>website/</code>에 있는 평범한 정적 HTML, CSS, JavaScript입니다.
+빌드 단계도 프레임워크도 없습니다:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          landing page
+├── docs.html           all documentation in one page
+├── 404.html            not-found page
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>로컬에서 미리보기:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span>-d<span class="w"> </span>website<span class="w"> </span><span class="m">8000</span>
+<span class="c1"># open http://localhost:8000/</span>
+</code></pre></div>
+
+<p>GitHub Actions 워크플로 <code>.github/workflows/pages.yml</code>는
+<code>master</code>/<code>main</code>에 대한 모든 푸시마다 <code>website/</code>를 GitHub Pages에
+직접 업로드합니다. 저장소 설정에서 <strong>Settings → Pages → Build and
+deployment → Source: GitHub Actions</strong>를 한 번 활성화하세요.</p>
+<h3 id="development--writing-docs">문서 작성</h3>
+<ul>
+<li><code>website/docs.html</code>에
+<code>&lt;article class="doc-article" id="..."&gt;</code>를 추가하고 사이드바에 대응하는
+링크를 넣으세요.</li>
+<li>명령어를 복사해 붙여 넣을 수 있게 하고 <code>atrain --help</code>와 일치하게
+유지하세요.</li>
+<li>커밋하기 전에 스크래치 아카이브에서 코드 예제를 테스트하세요.</li>
+<li>검색, 목차, 테마 전환, 코드 복사 버튼은
+<code>website/assets/app.js</code>가 처리합니다. 생성된 인덱스는 필요하지
+않습니다.</li>
+</ul>
+<h2 id="development--design-documents">설계 문서</h2>
+<p>저장소는 설계와 실행 계획을 <code>doc/</code>에 보관합니다:</p>
+<ul>
+<li><code>doc/plan.md</code> — 아키텍처, 데이터 모델, 저장소 결정.</li>
+<li><code>doc/execution-plan.md</code> — 단계, 작업, 게이트.</li>
+<li><code>doc/decisions.md</code> — 고정된 v1 결정과 연기된 항목.</li>
+<li><code>doc/research-notes.md</code> — 관찰된 소스 형식과 측정값.</li>
+</ul>
+<p>아카이브 형식, 해싱, 저장소 동작을 바꾸기 전에 이들을 읽으세요.</p>
+<h2 id="development--contributing">기여하기</h2>
+<ul>
+<li>봉인된 샤드 파일은 불변으로 유지하세요. <code>atrain compact</code>가 명시적인
+유지 보수 예외입니다. 대체 샤드를 쓰고 일반 커밋에서 카탈로그를 업데이트합니다.</li>
+<li>동작 변경에 대한 테스트를 추가하세요. 특히 해싱, 봉인, 비공개 처리, 쿼리
+재구축 주변에.</li>
+<li>풀 리퀘스트를 열기 전에 전체 점검 세트를 실행하세요:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li><code>.atrain/</code> 아래는 어떤 것도 커밋하지 마세요.</li>
+<li>요청받지 않고 다른 사람을 대신해 커밋을 만들지 마세요.</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">복구 및 문제 해결</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">FAQ</span></a>
+      </nav>

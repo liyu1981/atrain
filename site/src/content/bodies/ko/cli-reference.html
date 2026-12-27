@@ -1,0 +1,436 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">CLI 레퍼런스</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">레퍼런스</p>
+          <h1>CLI 레퍼런스</h1>
+          <p class="page-lede">모든 명령과 플래그, 기본값과 사용법.</p>
+        </header>
+<p><code>atrain</code>은 CLI와 TUI를 모두 포함합니다.</p>
+<div class="highlight"><pre><span></span><code>atrain [GLOBAL OPTIONS] &lt;COMMAND&gt;
+</code></pre></div>
+
+<h2 id="cli-reference--global-options">전역 옵션</h2>
+<table>
+<thead>
+<tr>
+<th>옵션</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>저장소 루트(기본값: 현재 Git 워크트리 루트)</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>stdout에 안정된 JSON 봉투 출력</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>오류가 아닌 사람 출력 억제</td>
+</tr>
+<tr>
+<td><code>-h</code>, <code>--help</code></td>
+<td>도움말 출력</td>
+</tr>
+<tr>
+<td><code>-V</code>, <code>--version</code></td>
+<td>버전 출력</td>
+</tr>
+</tbody>
+</table>
+<p>모든 명령은 <code>--repo</code>, <code>--json</code>, <code>--quiet</code>을
+수용합니다. 종료 코드는<a href="json-output-and-exit-codes.html">JSON 출력 및 종료
+코드</a>에 문서화되어 있습니다.</p>
+<h2 id="cli-reference--commands">명령어</h2>
+<h3 id="cli-reference--init"><code>init</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>--git-lfs<span class="o">]</span>
+</code></pre></div>
+
+<p><code>atrain.toml</code>, <code>.gitignore</code> 항목, <code>.gitattributes</code>,
+카탈로그 파일, <code>.atrain/</code> 로컬 상태를 만듭니다.
+<code>--git-lfs</code>는 <code>git-lfs</code>를 사용할 수 있을 때
+<code>git lfs install</code>을 실행하고 샤드/미디어 패턴을 추적합니다.</p> <p class="atrain-muted"><code>atrain setup init</code>의 단축 경로.</p>
+<h3 id="cli-reference--stage"><code>stage</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
+</code></pre></div>
+
+<p>설정된 소스를 커서를 통해 증분으로 <code>.atrain/staging</code>에 스캔합니다
+(수집 파이프라인). <code>--author-hash</code>는 등록된 커미터로 동작합니다. <a href="scanning-real-sessions.html">실제 세션
+스캔</a>을 참조하세요.</p>
+<h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
+</code></pre></div>
+
+<p>데모와 테스트용 결정론적 합성 세션 <code>N</code>개를 스테이징합니다(기본값
+3). 실제 수집 경로가 아닙니다.</p>
+<h3 id="cli-reference--seal"><code>seal</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-links<span class="o">]</span>
+</code></pre></div>
+
+<p>스테이징된 세션을 불변 샤드로 봉인하고 카탈로그 줄을 추가합니다.
+<code>--max-sessions</code>은 한 번의 실행에서 봉인되는 세션 수에 상한을
+설정합니다. <code>--dry-run</code>은 플랜을 출력하고 아무것도 쓰지 않습니다.
+봉인 후 커밋-언급 맵이 자동으로 재생성됩니다(<code>atrain cache link-commits</code>).
+<code>--no-links</code>는 그 단계를 건너뜁니다. 터미널에서는 샤드별 라이브 진행
+줄이 stderr에 그려집니다. 출력이 파이프되거나 <code>--json</code>/<code>--quiet</code>이
+사용되면 억제됩니다.</p>
+<h3 id="cli-reference--compact"><code>compact</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>모든 인덱싱된 샤드를 큰 샤드 하나로 병합합니다. 세션 레코드 실행은 그대로
+복사되고(세션 해시는 불변), <code>(started_at, id)</code> 순서로 정렬되고, 단일
+증분 zstd 인코더로 쓰이며, 두 카탈로그가 다시 쓰이고, 오래된 샤드 파일이 삭제되고,
+쿼리 DB가 재구축됩니다. <code>--dry-run</code>은 쓰지 않고 플랜(새 샤드 id,
+크기, 비율)을 출력합니다. 샤드가 하나 이하인 경우에도 고아 샤드 파일을 제거하는
+no-op입니다. <code>atrain doctor</code>는 샤드 레이아웃을 보고하고 아카이브에
+작은 샤드가 많을 때 <code>compact</code>를 제안합니다. 다음
+<code>atrain commit</code>이 삭제를 기록합니다. 오래된 LFS 객체는 정리되거나
+다시 쓰이기 전까지 기록에 남습니다(<a href="git-automation.html">Git 자동화</a>
+참조). 같은 작업은 <code>atrain cache compact</code>로도 사용할 수 있습니다.</p>
+<h3 id="cli-reference--status"><code>status</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>스테이징 바이트/레코드/세션, 샤드 및 카탈로그 수, 쿼리 DB 행 수, 봉인 트리거,
+경고를 보고합니다. JSON 데이터는 <code>status::snapshot</code> 객체입니다.</p>
+<h3 id="cli-reference--doctor"><code>doctor</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
+</code></pre></div>
+
+<p>로컬 상태, 매니페스트/카탈로그 드리프트, 샤드 무결성을 확인합니다. 샤드
+레이아웃 조사(개수, 크기, 압축 비율, 고아 파일)도 실행하고
+<code>atrain compact</code>를 실행할 만한 가치가 있을 때 경고합니다. 등록된
+<code>[[authors]]</code> 항목 없이 샤드 작성자 해시가 있는 경우도 경고합니다 —
+등록되지 않은 커미터로, 건강한 저장소에서는 결코 일어나면 안 됩니다.
+<code>atrain setup register</code>로 소스를 등록하세요. <code>--fix</code>는 안전한
+복구를 적용합니다(없는 로컬 상태 생성). 자동으로 컴팩트하지는 않습니다.</p>
+<h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+</code></pre></div>
+
+<p>LFS를 고려하는 아카이브 커밋: pending 샤드/카탈로그/<code>.gitattributes</code>를
+스테이징하고, 사전 점검을 실행하고, 커밋합니다. <a href="git-automation.html">Git 자동화</a>를
+참조하세요.</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>사전 점검과 훅 관리. LFS를 고려하는 커밋은 최상위 단계의
+<code>atrain commit</code>에 있습니다. <a href="git-automation.html">Git 자동화</a>를
+참조하세요.</p>
+<h3 id="cli-reference--skill"><code>skill</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>skill
+</code></pre></div>
+
+<p>내장 에이전트 스킬 — 웹사이트에 게시되는 것과 같은 <code>SKILL.md</code> —
+을 stdout에 출력합니다. 그래서 에이전트가 이를 자체 설치할 수 있습니다(예:
+<code>~/.pig/skills/atrain/</code>에). <code>--json</code>은 봉투의
+<code>data.content</code>로 묶어서 제공합니다.</p>
+<h2 id="cli-reference--setup">setup — 저장소 설정</h2>
+<h3 id="cli-reference--setup-init"><code>setup init</code></h3>
+<p><code>atrain.toml</code>, 카탈로그, <code>.atrain/</code> 로컬 상태를
+만듭니다. 최상위 <code>init</code>은 단축 경로입니다. 위의 <code>init</code>
+항목을 참조하세요.</p>
+<h3 id="cli-reference--setup-register"><code>setup register</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--email<span class="w"> </span>EMAIL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pi-root<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pig-root<span class="w"> </span>PATH<span class="o">]</span>
+</code></pre></div>
+<p>현재 git 사용자(또는 <code>--name</code>/<code>--email</code>)를 저자로
+등록하고 그 세션 소스를 <code>atrain/atrain.toml</code>에 추가합니다.
+멱등합니다.</p>
+<h3 id="cli-reference--setup-update-sources"><code>setup update-sources</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>update-sources<span class="w"> </span><span class="o">[</span>--clean-not-found<span class="o">]</span>
+</code></pre></div>
+<p>현재 사용자의 잘 알려진 어댑터 폴더(pi, pig, codex, antigravity, claude,
+deepseek, opencode)를 스캔하고 없는 것들을 <code>atrain/atrain.toml</code>에
+추가합니다. 폴더가 사라진 등록된 소스는 보고됩니다.
+<code>--clean-not-found</code>가 없으면 명령이 소스별로 확인하고, 플래그가
+있으면 확인 없이 제거합니다.</p>
+<h2 id="cli-reference--cache">cache — 로컬 <code>.atrain</code> 상태</h2>
+<h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
+</code></pre></div>
+
+<p>stage 커서를 재설정하여 소스가 처음부터 다시 스테이징되도록 합니다(예: 파서
+수정 후 미디어를 재아카이브). <code>--path</code>는 소스 경로에 부분 문자열을
+포함하는 커서만 재설정합니다.</p>
+<h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p><code>.atrain/query.db</code>를 삭제하고 모든 샤드에서 재구축합니다.
+터미널에서는 샤드별 진행을 보고하는 자체 갱신 stderr 줄이 있습니다. 출력이
+파이프되거나 <code>--json</code>/<code>--quiet</code>이 사용되면 억제됩니다. 재구축은
+또한 <code>atrain/links/*.jsonl</code>에서 링크 테이블(<code>link_commits</code>,
+<code>link_messages</code>, <code>link_mentions</code>)을 새로 고침하므로, TUI와
+CLI는 다시 파싱하지 않고 SQLite에서 맵을 쿼리합니다.</p>
+<h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
+<p>모든 인덱싱된 샤드를 하나로 병합합니다. 최상위 <code>compact</code>는 단축
+경로입니다. 위의 <code>compact</code> 항목을 참조하세요.</p>
+<h3 id="cli-reference--cache-link-commits"><code>cache link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+</code></pre></div>
+
+<p>커밋 ↔ 대화 언급 맵을 재생성합니다. 봉인된 샤드 텍스트에서 커밋 해시 언급을
+스캔하고, <code>git rev-list</code>로 검증하고, <code>atrain/links/messages.jsonl</code>
+(순방향)과 <code>atrain/links/commits.jsonl</code>(역방향)을 씁니다.
+<code>--out</code>은 출력 디렉터리(저장소 루트 기준)를 재정의합니다. 저장소에
+봉인된 샤드가 없으면 오류입니다. <code>--no-links</code>가 주어지지 않으면
+<code>seal</code> 후 자동으로 실행됩니다.</p>
+<h2 id="cli-reference--archive">archive — 봉인된 데이터</h2>
+<h3 id="cli-reference--ls"><code>archive ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>옵션</th>
+<th>기본값</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>50</td>
+<td>최대 행 수</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>페이지네이션을 위한 행 건너뛰기</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>소스 종류</td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>—</td>
+<td>정확한 프로젝트 ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>정확한 모델 ID</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>이후에 시작됨</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>이전에 시작됨</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>—</td>
+<td>대소문자 구분 없는 제목 부분 문자열</td>
+</tr>
+<tr>
+<td><code>--sort &lt;order&gt;</code></td>
+<td><code>started_desc</code></td>
+<td><code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--search"><code>archive search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>옵션</th>
+<th>기본값</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>20</td>
+<td>최대 결과 수</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>결과 건너뛰기</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>소스 종류</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>—</td>
+<td>한 세션</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>—</td>
+<td>메시지 역할</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>—</td>
+<td>파트 종류</td>
+</tr>
+</tbody>
+</table>
+<p>쿼리는 FTS5 일치 표현식입니다. 모두와 일치시키려면 <code>"*"</code>를
+사용하고, 구두점을 포함하는 낱말은 인용하세요.</p>
+<h3 id="cli-reference--show"><code>archive show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+</code></pre></div>
+
+<p>한 세션 타임라인을 렌더링합니다. 기본값은 <code>text</code>입니다.
+<code>json</code>은 예쁜 레코드 배열을 출력하고, <code>jsonl</code>은 정규 레코드
+스트림을 출력합니다. <code>--json</code>은 대신 표준 봉투 안에 레코드를
+반환합니다.</p>
+<h3 id="cli-reference--stats"><code>archive stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>샤드/세션/레코드/저장소 수를 출력하고, 쿼리 데이터베이스가 있으면 일별/
+소스별/프로젝트별/모델별 요약과 도구 사용량을 출력합니다.</p>
+<h3 id="cli-reference--export"><code>archive export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>옵션</th>
+<th>기본값</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--format &lt;fmt&gt;</code></td>
+<td><code>md</code></td>
+<td><code>md</code>, <code>json</code>, <code>jsonl</code></td>
+</tr>
+<tr>
+<td><code>--canonical</code></td>
+<td>off</td>
+<td>정규 JSONL 스트림 강제</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout</td>
+<td>파일에 쓰기</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>집합 내보내기 필터</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>집합 내보내기 필터</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>100</td>
+<td>집합 내보내기 상한</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--annotate"><code>archive annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+</code></pre></div>
+
+<p><code>atrain/annotations.jsonl</code>에 추가합니다. <code>--tag</code>과
+<code>--note</code>는 한 번의 호출에서 충돌합니다.</p>
+<h3 id="cli-reference--annotations"><code>archive annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+</code></pre></div>
+
+<p>주석을 나열합니다. 필터는 결합됩니다.</p>
+<h3 id="cli-reference--diff"><code>archive diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>턴/도구 시퀀스의 구조적 비교.</p>
+<h3 id="cli-reference--verify"><code>archive verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>모든 인덱싱된 샤드를 카탈로그와 대조해 다시 해싱하고 헤더/푸터를 확인합니다.
+무결성 실패는 코드 3으로 종료합니다. 터미널에서는 진행이 단일 자체 갱신 stderr
+줄(<code>verify: 3/12 (25%) — &lt;shard&gt;</code>)로 표시되고, 파이프되면 샤드별
+<code>[ok]</code> 로그 줄이 대신 출력됩니다.</p>
+<h3 id="cli-reference--repair"><code>archive repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p>손상이나 누락된 샤드와 그 카탈로그 줄을 제거한 뒤 쿼리 데이터베이스를
+재구축합니다. 좋은 샤드와 미디어 팩은 건드리지 않습니다. 제거된 내역을 정확히
+보고합니다.</p>
+<h3 id="cli-reference--tui"><code>tui</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui<span class="w"> </span><span class="o">[</span>--repo<span class="w"> </span>&lt;path&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-color<span class="o">]</span><span class="w"> </span><span class="o">[</span>--print-keys<span class="o">]</span>
+</code></pre></div>
+
+<p>터미널 UI를 시작합니다. <code>--print-keys</code>는 TTY 없이도 킵맵을 출력하고
+종료합니다. <a href="terminal-ui.html">터미널 UI</a>를 참조하세요.</p>
+<h2 id="cli-reference--exit-codes">종료 코드</h2>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>성공</td>
+</tr>
+<tr>
+<td>1</td>
+<td>런타임 / IO / 파싱 오류</td>
+</tr>
+<tr>
+<td>2</td>
+<td>사용법 또는 설정 오류</td>
+</tr>
+<tr>
+<td>3</td>
+<td>무결성 오류</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Git / LFS 전제 조건</td>
+</tr>
+<tr>
+<td>5</td>
+<td>봉인 중단됨</td>
+</tr>
+</tbody>
+</table>
+<p>다음: <a href="json-output-and-exit-codes.html">JSON 출력 및 종료 코드</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="web-viewer.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">웹 뷰어</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">JSON 출력 및 종료 코드</span></a>
+      </nav>

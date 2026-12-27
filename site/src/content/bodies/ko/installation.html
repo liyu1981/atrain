@@ -1,0 +1,105 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">설치</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">시작하기</p>
+          <h1>설치</h1>
+          <p class="page-lede">npx로 atrain을 경험해 보고, release 바이너리를 설치하거나 소스에서 빌드합니다.</p>
+        </header>
+<p>atrain은 CLI와 터미널 UI를 모두 담은 단일 바이너리입니다. 가장 빠른 경험
+경로는 <code>npx</code>이고, <code>PATH</code>에 상주 명령을 두려면 release 설치
+프로그램을 사용하고, 프로젝트에서 작업하고 싶다면 소스에서 빌드하세요.</p>
+<h2 id="installation--try-without-installing">설치 없이 사용해 보기</h2>
+<p>Node.js 18 이상이 있으면 npm 래퍼를 바로 실행하세요. 처음 사용할 때 플랫폼에
+맞는 release 바이너리를 다운로드하고 <code>atrain</code>을 전역 설치하지 않고
+실행합니다:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--version
+npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--help
+</code></pre></div>
+<p>패키지 이름 뒤에 모든 CLI 명령을 같은 방식으로 넘길 수 있습니다. 예를 들어
+<code>npx @liyu1981/atrain status</code>. 상주 설치를 정하기 전에 atrain을
+경험해 보려면 이 방법을 사용하세요.</p>
+<h2 id="installation--one-line">한 줄 설치</h2>
+<p><code>PATH</code>에 독립적인 <code>atrain</code> 명령을 두려면 최신 release 바이너리를
+설치하세요:</p>
+<p>Linux/macOS:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
+</code></pre></div>
+<p>Windows (PowerShell):</p>
+<div class="highlight"><pre><span></span><code>irm<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1<span class="w"> </span>|<span class="w"> </span>iex
+</code></pre></div>
+
+<p>두 스크립트 모두 플랫폼에 맞는 체크섬이 있는 release tarball을 다운로드하여
+<code>~/.local/bin</code>(Windows에서는 <code>%LOCALAPPDATA%\atrain\bin</code>)에
+설치합니다. <code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code>으로 버전을,
+<code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>으로 설치 디렉터리를
+바꿀 수 있습니다.</p>
+<h2 id="installation--prerequisites">사전 준비</h2>
+<ul>
+<li><strong>Rust stable</strong>(edition 2024, 즉 Rust <strong>1.85+</strong>). 없다면
+<a href="https://rustup.rs/">rustup</a>으로 설치하세요.</li>
+<li><strong>Git</strong> — 아카이브 자체가 Git 저장소입니다.</li>
+<li><strong>Git LFS</strong> — 봉인된 샤드를 원격에 push할 때 필요합니다. 로컬
+아카이브 생성과 탐색은 없어도 동작합니다.</li>
+<li>이 사이트의 예제에는 Unix 계열 셸이 필요합니다. 코드는 Windows와 CI에서
+지원되며 경로는 필요에 따라 조정하세요.</li>
+</ul>
+<p>툴체인을 확인합니다:</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># optional, but recommended</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">소스에서 빌드</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>PATH</code>에 설치합니다:</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code>는 최적화된 바이너리를 빌드하여
+<code>~/.cargo/bin</code>에 복사합니다. 도구를 단순히 경험해 보고 싶다면
+<code>./target/release/atrain</code> 경로도 동일하게 동작합니다.</p>
+<h2 id="installation--release-packaging">Release 패키징</h2>
+<p>저장소는 release 바이너리를 빌드하고 그 옆에 SHA-256 체크섬을 쓰는 작은
+보조 스크립트를 제공합니다:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">아카이브 저장소 클론</h2>
+<p>클론하려는 저장소가 이미 Git LFS로 추적되는 봉인된 샤드를 담고 있다면, 일반
+클론은 샤드 내용을 다운로드합니다. 아카이브 데이터가 필요 없는 코드 전용
+체크아웃이라면 LFS smudge를 건너뛰세요:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>이렇게 하면 체크아웃이 작게 유지되고 LFS 포인터 파일은 그대로 남습니다.
+포인터만 있는 샤드를 아카이브로 다시 커밋하지 마세요.</p>
+<h2 id="installation--verify-the-install">설치 확인</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code>는 모든 명령을 나열합니다. <code>tui --print-keys</code>는 인터랙티브
+터미널 없이도 터미널 키맵을 출력합니다.</p>
+<p>다음: <a href="quick-start.html">빠른 시작</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">빠른 시작</span></a>
+      </nav>

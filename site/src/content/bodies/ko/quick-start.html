@@ -1,0 +1,146 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">빠른 시작</span>
+      </nav>
+
+<article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">시작하기</p>
+          <h1>빠른 시작</h1>
+          <p class="page-lede">스크래치 아카이브를 만들고, 데모 세션을 스테이징하고, 봉인한 뒤 CLI에서 살펴봅니다.</p>
+        </header>
+<p>이 투어는 일회용 아카이브를 만들고, 결정론적인 데모 데이터를 채운 뒤 결과를
+살펴봅니다. 실제 에이전트 세션은 읽지 않습니다.</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. 아카이브 저장소 만들기</h2>
+<p>아카이브는 Git 저장소에 있습니다. atrain은 기존 저장소나 새 저장소를
+모두 쓸 수 있습니다. <code>init</code>은 커밋되는 매니페스트, 카탈로그,
+<code>.gitignore</code>, <code>.gitattributes</code>를 만들고, <code>.atrain/</code> 아래에
+로컬 전용 상태를 만듭니다.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>/tmp/atrain-demo
+<span class="nb">cd</span><span class="w"> </span>/tmp/atrain-demo
+git<span class="w"> </span>init
+
+atrain<span class="w"> </span>init
+</code></pre></div>
+
+<p>다음과 같은 출력이 보여야 합니다:</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitattributes
+  created .gitignore entries
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p><code>atrain.toml</code>을 열고 <code>[author]</code>를 채우고(게시할 계획이라면
+<code>[project].repository</code>도) 작성하세요. 생성된 파일은 동작하는 템플릿이며
+모든 섹션에 기본값이 있습니다.</p>
+<blockquote>
+<p><strong>팁:</strong> <code>atrain init --git-lfs</code>는 <code>git-lfs</code>를 사용할 수 있을 때
+<code>git lfs install</code>도 실행하고 샤드와 미디어 팩 패턴을 추적합니다.</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. 데모 세션 스테이징</h2>
+<p><code>stage-synthetics</code>는 결정론적인 합성 세션을 로컬 스테이징에 씁니다. 개발과
+데모를 위한 보조 수단이며, 실제 기록이 아카이브에 들어오는 방법이 아닙니다.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>스테이징은 <code>.atrain/staging/</code>에 있으며 커밋되지 않습니다.</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. 스테이징을 샤드로 봉인</h2>
+<p>봉인은 스테이징된 세션을 <code>atrain/shards/YYYY/MM/</code> 아래의 불변이고
+zstd로 압축된 샤드로 패킹하고, 카탈로그에 줄을 추가합니다.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -&gt; 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>아무것도 쓰지 않고 플랜을 보려면 <code>--dry-run</code>을 사용하세요:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span>--dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. 쿼리 데이터베이스 구축</h2>
+<p>쿼리 데이터베이스는 샤드의 폐기 가능한 SQLite 프로젝션입니다. 탐색 명령이
+처음으로 필요로 할 때 자동으로 생성되지만, 명시적으로 재구축할 수도 있습니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p><code>.atrain/query.db</code>는 로컬이고 재구축 가능합니다. 삭제해도 안전합니다.</p>
+<h2 id="quick-start--5-browse-the-archive">5. 아카이브 살펴보기</h2>
+<p>세션을 나열합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>한 세션의 타임라인을 표시합니다(전체 ID 또는 유일한 접두사):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>검색합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>FTS5 구문:</strong> 하이픈이 있는 낱말은 표현식으로 해석됩니다. <code>-</code>,
+<code>:</code>, 기타 FTS 연산자를 포함하는 문구는 인용하세요:
+<code>atrain archive search '"parse error"'</code>.</p>
+</blockquote>
+<p>아카이브 상태를 확인합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<h2 id="quick-start--6-archive-real-sessions">6. 실제 세션 아카이브</h2>
+<p>데모가 동작하면 atrain을 실제 소스로 향하게 하고 단일 작성자 루프를
+실행하세요. 기본값은 <code>atrain.toml</code>에 설정된 pi 세션 루트를 스테이징합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># stage fragments (incremental)</span>
+atrain<span class="w"> </span>seal<span class="w">          </span><span class="c1"># write shards + catalog lines</span>
+atrain<span class="w"> </span>commit<span class="w"> </span>-m MSG<span class="w"> </span><span class="c1"># LFS-aware commit</span>
+git<span class="w"> </span>push<span class="w">          </span><span class="c1"># plain git; LFS uploads via the pre-push hook</span>
+</code></pre></div>
+
+<p>새 세션이 없으면 커밋도 없습니다. 설정과 cron 예제는<a href="scanning-real-sessions.html">실제 세션
+스캔</a>과 <a href="git-automation.html">Git 자동화</a>를 참조하세요.</p>
+<p>인터랙티브한 로컬 브라우저는 <a href="terminal-ui.html">터미널 UI</a>로 계속하고,
+브라우저에서 게시된 아카이브를 살펴보려면 <a href="web-viewer.html">웹 뷰어</a>
+가이드를 여세요.</p>
+<h2 id="quick-start--clean-up">정리</h2>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>그 디렉터리 밖은 어떤 것도 건드리지 않았습니다.</p>
+<p>다음: <a href="core-concepts.html">핵심 개념</a>에서 스테이징, 샤드, 카탈로그,
+쿼리 데이터베이스가 실제로 무엇인지 설명합니다.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="installation.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">설치</span></a>
+          <a class="doc-pager-link next" href="core-concepts.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">핵심 개념</span></a>
+      </nav>

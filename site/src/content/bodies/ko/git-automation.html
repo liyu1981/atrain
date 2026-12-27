@@ -1,0 +1,207 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Git 자동화</span>
+      </nav>
+
+<article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Git 자동화</h1>
+          <p class="page-lede">커밋, 사전 점검, 훅, cron, Git LFS.</p>
+        </header>
+<p>아카이브는 <strong>단일 작성자</strong>를 위해 설계되었습니다 — 한 대의 머신,
+하나의 cron 작업, 한 사람 — 이 Git 원격에 푸시합니다. Git이 동기화 메커니즘입니다.
+동기화 서버도, 실시간 다중 작성자 병합도 없습니다.</p>
+<h2 id="git-automation--the-commands">명령어들</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain commit</code></td>
+<td>LFS를 고려하는 아카이브 커밋: git-lfs 저장소 설정을 설치하고(멱등),
+사전 점검을 실행하고, pending 샤드/카탈로그, 생성된 <code>atrain/links</code>
+맵과 <code>.gitattributes</code>를 스테이징한 뒤 커밋합니다. <code>-m</code>이
+있으면 그 메시지가 사용되고, 없으면 git이 편집기를 엽니다. pending 것이 없으면 ⇒
+커밋도 없습니다.</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>사전 점검: 잠금, Git 상태, LFS 추적, 샤드 상한, <code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-install</code></td>
+<td>atrain 관리 <code>pre-commit</code>과 <code>pre-push</code> 훅 설치</td>
+</tr>
+<tr>
+<td><code>atrain git hook-uninstall</code></td>
+<td>atrain 관리 훅만 제거. 사용자 훅은 절대 제거하지 않음</td>
+</tr>
+</tbody>
+</table>
+<p>수집은 명시적으로 유지됩니다 — <code>atrain stage</code>와 <code>atrain seal</code>은
+분명한 경계를 가진 별개 명령이고, pull/push는 atrain이 의도적으로 래핑하지 않는
+평범한 git 명령입니다.</p>
+<h2 id="git-automation--typical-loop">일반적인 루프</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># On the writer machine</span>
+atrain stage
+atrain seal
+atrain commit -m <span class="s2">"atrain: seal"</span>
+git push
+</code></pre></div>
+
+<p><code>git push</code>는 평범한 git입니다. git-lfs pre-push 훅(
+<code>atrain init --git-lfs</code>나 <code>atrain commit</code>이 설치)이 LFS 객체를
+자동으로 업로드합니다. 다른 머신에서 풀려면 평범한 <code>git pull --rebase</code>를
+사용하세요.</p>
+<h2 id="git-automation--cron-example">cron 예시</h2>
+<p>작성기를 6시간마다 실행합니다:</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain stage --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>로그는 아카이브 저장소 밖에 두거나 <code>.gitignore</code>에 추가하세요.
+저장소 CI에는 이 루프를 스크래치 저장소와 <code>file://</code> 원격에 대해
+실행하는 <code>cron-archive-loop</code> 작업이 있으며, 네트워크 접근은 없습니다.</p>
+<h2 id="git-automation--preflight-checks">사전 점검</h2>
+<p>아카이브를 변경하기 전에 atrain은 다음을 확인합니다:</p>
+<ul>
+<li>단일 작성자 잠금을 사용할 수 있는지;</li>
+<li>Git을 사용할 수 있고 작업 트리가 사용 가능한 상태인지;</li>
+<li>샤드 크기가 설정된 상한 아래인지;</li>
+<li>Git LFS가 샤드와 미디어 패턴을 추적하는지;</li>
+<li><code>.gitignore</code>가 로컬 상태를 제외하는지.</li>
+</ul>
+<p>명시적으로 실행하려면:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<p>실패한 점검은 0이 아닌 코드로 종료되고 이유를 출력합니다. 보고된 문제를
+수정한 뒤 다시 실행하세요. <code>atrain commit</code>은 커밋 전에 같은 점검을
+실행합니다.</p>
+<h2 id="git-automation--hooks">훅</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+</code></pre></div>
+
+<p>설치하는 것:</p>
+<ul>
+<li><strong>pre-commit</strong> — atrain 사전 점검이 실패하거나 샤드 blob(
+<code>.jsonl.zst</code>)이 Git LFS 밖에서 커밋되려고 하면(스테이징 후의 평범한
+<code>git commit</code> 함정) 커밋을 차단합니다;</li>
+<li><strong>pre-push</strong> — 푸시 전에 아카이브 상태를 경고합니다.</li>
+</ul>
+<p>훅에는 주석 표시가 있어서 <code>atrain git hook-uninstall</code>이 atrain 관리
+훅만 제거할 수 있습니다. 기존 사용자 훅은 그대로 둡니다.</p>
+<h2 id="git-automation--git-lfs">Git LFS</h2>
+<p>봉인된 샤드와 미디어 팩은 Git LFS에 저장됩니다. <code>atrain init --git-lfs</code>는
+<code>git lfs install</code>을 실행하고 다음을 추적합니다:
+<code>atrain commit</code>은 또한 커밋 전에 저장소 로컬 LFS 설정을 (재)설치하므로
+(<code>git lfs install --local</code>, 멱등) LFS가 활성화되기 전에 설정된 저장소에서도
+샤드는 항상 LFS 필터를 통과합니다.</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
+</code></pre></div>
+
+<p>카탈로그와 주석은 평범한 Git에 남습니다. 권장 호스팅 레이아웃은 코드와 카탈로그와
+<strong>같은 저장소</strong>에 LFS를 두는 것입니다.</p>
+<p>무료 GitHub LFS 할당량은 작습니다(저장 용량과 월 대역폭). <code>atrain archive
+stats</code>로 증가를 관찰하세요:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code>는 현재 스테이징을 봉인하면 얼마나 더해질지
+추정합니다. 아카이브가 할당량에 가까워지면 로컬 캐시를 정리하거나, 유료 LFS 팩을
+사용하거나, LFS 제한이 더 큰 원격으로 아카이브를 옮기세요.</p>
+<blockquote>
+<p>아카이브 기록을 다시 쓰거나 강제 푸시하지 마세요. 샤드는 불변이고 다른 클론은
+이미 가져왔을 수 있습니다.</p>
+</blockquote>
+<h2 id="git-automation--compacting">샤드 컴팩트</h2>
+<p>여러 커밋과 함께 <code>atrain seal</code>은 계속 작은 샤드를 추가합니다.
+<code>atrain doctor</code>가 저하된 레이아웃(샤드가 많고 중간값이 작음)을 보고하면
+<code>atrain compact</code>를 실행하세요. 모든 인덱싱된 샤드를 큰 샤드 하나로
+병합하고, 카탈로그를 다시 쓰고, 오래된 샤드 파일을 삭제하고, 쿼리 DB를
+재구축합니다. 세션 콘텐츠는 그대로 복사되므로 세션 해시는 바뀌지 않고, 작업은
+중단 안전합니다(중단된 실행은 고아 샤드 파일만 남기고, 다음 실행이 이를
+제거합니다).</p>
+<p>다음 <code>atrain commit</code>은 샤드 디렉터리 pathspec을 통해 삭제를 기록하므로
+새 커밋에는 추가된 샤드 하나와 제거된 N개가 들어갑니다. LFS 참고 두 가지:</p>
+<ul>
+<li><strong>로컬 저장소</strong>: 푸시 후 <code>git lfs prune</code>가 최근 커밋이 더
+이상 참조하지 않는 로컬 LFS 객체를 회수합니다.</li>
+<li><strong>원격 기록</strong>: GitHub는 오래된 샤드 객체를 기록에 보관하며
+컴팩트는 이를 줄이지 않습니다. 기록 다시 쓰기(오래된 샤드 경로에 대한
+<code>git filter-repo</code>)가 필요합니다. 이것이 기록을 다시 쓰고 고정된 ref를
+깨뜨립니다 — 위의 인용 블록이 여전히 적용되므로, 이를 명시적이고 수동적인 결정으로
+다루세요. 일상적인 유지 보수가 아닙니다.</li>
+</ul>
+<h2 id="git-automation--what-is-committed">커밋되는 것</h2>
+<table>
+<thead>
+<tr>
+<th>경로</th>
+<th>추적 주체</th>
+<th>커밋</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Git</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Git</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>atrain/shards/**/*.zst</code></td>
+<td>Git LFS</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>atrain/media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>아니오 (gitignore됨)</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>예</td>
+</tr>
+</tbody>
+</table>
+<p>다음: <a href="configuration.html">설정</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">내보내기</span></a>
+          <a class="doc-pager-link next" href="configuration.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">설정</span></a>
+      </nav>

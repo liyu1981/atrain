@@ -1,0 +1,266 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">실제 세션 스캔</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>실제 세션 스캔</h1>
+          <p class="page-lede">지원되는 소스를 설정하고, 기록을 증분으로 스테이징하고, 비밀을 마스킹하고, 세션을 아카이브에 봉인합니다.</p>
+        </header>
+<p>실제 기록은 <code>atrain stage</code>를 통해 아카이브에 들어옵니다. 이 명령은
+설정된 소스 데이터를 발견하고, 정규 레드로 해석하고, 비밀을 마스킹하고, 세션
+프래그먼트를 로컬 스테이징에 씁니다. <code>atrain seal</code>과 <code>atrain commit</code>은
+별개의 명시적인 단계입니다.</p>
+<blockquote>
+<p><strong><code>atrain stage</code>가 지원하는 것:</strong> pi, PiG, opencode, Codex CLI,
+Antigravity, Claude Code, DeepSeek Harness. opencode 세션은 SQLite 데이터베이스에서
+읽습니다. <strong>실험적:</strong> Cursor(Grok Build)와 GitHub Copilot은 명시적인
+<code>experimental = true</code> 매니페스트 플래그 뒤에서 사용할 수 있습니다.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">소스 설정</h2>
+<p><code>atrain init</code>은 완전한 <code>atrain.toml</code>을 씁니다. 소스 섹션은 다음과
+ 같습니다:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+</code></pre></div>
+
+<p><code>~</code>는 확장됩니다. <code>root</code>를 생략하면 atrain은 해당 소스의 기본
+위치를 사용합니다. 표준이 아닌 디렉터리에서 아카이브하려면 <code>root</code>를 그곳에
+향하게 하세요. 소스를 건너뛰려면 <code>enabled = false</code>를 설정합니다.</p>
+<p>현재 저장소 폴더 밖에 있는 레거시 프로젝트 기록을 채택하려면 그 위치를
+<code>extra_roots</code>에 추가하세요. 파일 기반 소스에서는 세션 저장소 디렉터리이고,
+opencode에서는 공유 데이터베이스 안의 세션 작업 디렉터리 루트입니다. opencode의
+<code>extra_roots</code>를 변경하면 다음 stage 실행 때 그대로인 데이터베이스가
+다시 매핑됩니다.</p>
+<p>atrain이 보는 것을 확인합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--default-source-locations">기본 소스 위치</h2>
+<p><code>~</code>는 홈 디렉터리로 해석됩니다: 먼저 <code>$HOME</code>, 그다음
+<code>USERPROFILE</code>(<code>HOME</code>이 설정되지 않은 경우의 Windows 기본값). 각
+소스는 잘 알려진 기본 루트를 가지며, 매니페스트가 <code>root</code>를 생략할 때마다
+사용됩니다:</p>
+<table>
+<thead>
+<tr>
+<th>소스</th>
+<th>기본 루트</th>
+<th>Windows 예시 (<code>USERPROFILE=C:\Users\alice</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>, 없으면 <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>, 없으면 <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>(실험적)</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>(실험적)</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p>Windows 주의 사항 두 가지: <code>HOME</code>이 표준이 아닌 값으로 설정되어
+있으면(Git Bash와 일부 셸이 설정함), <code>~</code>는 <code>USERPROFILE</code>이
+아니라 <code>HOME</code>을 기준으로 해석됩니다 — 확실하지 않을 때는 <code>root</code>를
+명시적인 경로에 향하게 하세요. 그리고 일부 도구는 홈 디렉터리 대신
+<code>%APPDATA%</code>나 <code>%LOCALAPPDATA%</code> 아래에 데이터를 저장합니다. 소스를
+찾을 수 없으면 해당 도구의 문서를 확인하고 <code>root</code>를 적절하게 설정하세요.
+cursor와 copilot의 기본값은 검증되지 않았습니다 — 디스크 레이아웃은 여전히 실험적
+관찰 게이트 뒤에 있습니다.</p>
+<h2 id="scanning-real-sessions--other-agent-sources">다른 에이전트 소스</h2>
+<p>이 추가 에이전트 저장소들은 기본 루트에서 발견됩니다(<code>root</code>로 재정의):</p>
+<ul>
+<li><strong>opencode</strong> — <code>~/.local/share/opencode/opencode.db</code>에 있는
+opencode SQLite 데이터베이스(레거시와 v2 세션 테이블, 허용 목록만. 데이터베이스
+스냅샷에는 WAL 변경도 포함됩니다).</li>
+<li><strong>codex</strong> — OpenAI Codex CLI 롤아웃:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code>(<code>session_meta</code>,
+<code>response_item</code> 메시지와 도구 호출, <code>token_count</code> 사용량).</li>
+<li><strong>antigravity</strong> — Google Antigravity CLI 대화:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+(<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code> 단계. 제목과
+워크스페이스는 <code>cache/conversation_metadata.json</code>에서 옵니다).</li>
+<li><strong>claude-code</strong> — Claude Code 세션:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code>(텍스트/사고/
+tool_use/tool_result 블록이 있는 user/assistant 줄. <code>summary</code> 줄이 세션에
+제목을 붙입니다). 문서화된 형식으로 구현됨. 의존하기 전에 실제 설치본과 대조해
+검증하세요.</li>
+<li><strong>deepseek-harness</strong> — DeepSeek Harness 세션:
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code> 아래의
+<code>$DSH_HOME</code>(없으면 <code>~/.dsh</code>). 세션 디렉터리별로 가장 최신의 정규
+세대가 승리합니다. user/assistant 메시지, 도구 결과, 제목은 매핑됩니다. 알려지지
+ 않은 이벤트 타입은 경고와 함께 건너뛰어집니다.</li>
+</ul>
+<p>어떤 어댑터도 자격 증명 저장소(예: <code>~/.codex/auth.json</code>)는 읽지
+않습니다. 모든 텍스트는 다른 모든 소스처럼 마스킹을 통과합니다.</p>
+
+<h2 id="scanning-real-sessions--scan-and-save">스테이징, 봉인, 커밋</h2>
+<p>수집은 명시적인 단계의 순서입니다:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragments (incremental)</span>
+atrain seal                          <span class="c1"># write shards + catalog lines</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS-aware commit</span>
+git push                            <span class="c1"># plain git; LFS uploads via the pre-push hook</span>
+</code></pre></div>
+
+<p><code>atrain stage</code> 실행이 하는 일:</p>
+<ol>
+<li>설정된 소스 루트 아래에서 세션 파일을 발견합니다.</li>
+<li>각 파일을 커서와 비교하고 변경되지 않은 파일을 건너뜁니다.</li>
+<li>변경된 파일을 정규 레코드로해석합니다.</li>
+<li>메시지 텍스트, 사고, 도구 인자, 도구 결과에서 비밀을 마스킹합니다.</li>
+<li>세션 프래그먼트를 <code>.atrain/staging/</code>에 씁니다.</li>
+</ol>
+<p>봉인은 스테이징된 프래그먼트를 불변 샤드에 쓰고 카탈로그 줄을 추가합니다. 이어서
+<code>atrain commit</code>이 샤드, 카탈로그, <code>.gitattributes</code>를 커밋합니다. 새
+것이 없는 stage 실행은 no-op이고, pending 것이 없는 봉인과 커밋도 그렇습니다. LFS
+객체도 새 커밋도 없습니다.</p>
+<h2 id="scanning-real-sessions--incremental-behavior">증분 동작</h2>
+<p>각 소스 파일은 <code>(size, mtime_ns, inode, prefix_hash, last_offset)</code>을 가진
+커서를 얻습니다. 다음 stage 실행 때:</p>
+<table>
+<thead>
+<tr>
+<th>변경</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>커서 없음, 접두사 해시 변경, 파일 축소, inode 변경</td>
+<td>전체 재해석</td>
+</tr>
+<tr>
+<td>같은 접두사, 크기, mtime</td>
+<td>건너뜀</td>
+</tr>
+<tr>
+<td>같은 접두사, 더 큰 파일</td>
+<td>마지막 완전한 줄부터 추가</td>
+</tr>
+</tbody>
+</table>
+<p>마지막 줄이 불완전한 파일은 쓰는 쪽이 완성한 후 다음 stage 실행에서 다시
+읽습니다. 프래그먼트는 해당 세션에 대해 통째로 교체되므로 재스캔은 멱등입니다.</p>
+<p>커서는 <code>.atrain/</code> 아래에 있고 프래그먼트가 성공적으로 쓰인 후에만
+전진합니다. 스캔이 도중에 크래시해도 진행 중이던 파일이 고작 1개만 반복될 뿐입니다.</p>
+<h2 id="scanning-real-sessions--redaction">비공개 처리</h2>
+<p>비공개 처리는 기본적으로 켜져 있습니다. 흔한 자격 증명 형태를 커버합니다:</p>
+<ul>
+<li>OpenAI/Anthropic 키(<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub 토큰(<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab 토큰(<code>glpat-</code>)</li>
+<li>AWS 액세스 키(<code>AKIA...</code>)</li>
+<li>Bearer 토큰</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> 대입</li>
+<li>비밀 키 블록</li>
+</ul>
+<p>일치는 <code>«redacted:openai-api-key»</code> 같은 안정된 타입 마커가 됩니다.
+매니페스트는 정책을 기록합니다:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>현재 스캐너는 Kingfisher의 내장 규칙 카탈로그를 사용합니다. <code>extra_patterns</code>는
+미래의 사용자 정의 규칙용으로 예약되어 있습니다. CLI stage 파이프라인은 항상
+마스킹합니다. 전체 그림은<a href="privacy-and-redaction.html">개인정보 및 비공개 처리</a>를
+참조하세요.</p>
+<h2 id="scanning-real-sessions--what-gets-stored">저장되는 것</h2>
+<p>세션 레코드는 다음을 보존합니다:</p>
+<ul>
+<li>소스 종류와 소스 식별자</li>
+<li>프로젝트, 작업 디렉터리, 에이전트, 모델 프로바이더, 모델 ID</li>
+<li>시작/종료 타임스탬프</li>
+<li>토큰 사용량과 비용(비용은 Decimal 문자열)</li>
+<li>롤, 시퀀스, 부모 링크, 타임스탬프가 있는 메시지</li>
+<li>파트: 텍스트, 사고, 도구 호출(이름, 인자, 호출 ID), 도구 결과(오류 플래그
+포함), 미디어 참조</li>
+<li>서브 에이전트 토폴로지를 위한 부모/루트 세션 ID</li>
+</ul>
+<p>바이너리 미디어는 레코드에 인라인되지 않습니다. <code>atrain/media/</code> 아래
+zstd 압축 팩에 콘텐츠 해시로 한 번만 저장되고,
+<code>atrain/media/media.index.jsonl</code>이 해시를 팩, 오프셋, 길이에 매핑합니다.</p>
+<h2 id="scanning-real-sessions--verify-the-result">결과 검증</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sealed vs query-db health</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash every indexed shard against the catalogs</span>
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># refresh the disposable query database</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>스캔이 아무것도 만들지 않았다면, 설정된 루트가 존재하고 <code>.jsonl</code> 세션
+파일을 포함하는지 확인한 다음 <code>atrain doctor</code>를 실행하세요.</p>
+<p>다음: <a href="browsing-and-filtering.html">탐색 및 필터링</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="../../docs/atrain-spec.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">Atrain Spec (영문)</span></a>
+          <a class="doc-pager-link next" href="browsing-and-filtering.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">탐색 및 필터링</span></a>
+      </nav>

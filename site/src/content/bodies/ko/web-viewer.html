@@ -1,0 +1,181 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">웹 뷰어</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">웹 뷰어</p>
+          <h1>웹 뷰어</h1>
+          <p class="page-lede">게시된 아카이브를 브라우저에서 열고, 탐색하고, 검색하고, 분석합니다 — 읽기 전용, 오프라인 우선.</p>
+        </header>
+<p><a href="../app/">웹 뷰어</a>는 공개 GitHub 저장소에 호스팅된 <code>atrain/</code>
+아카이브용 클라이언트 측 브라우저입니다. 아카이브 카탈로그와 샤드를 브라우저의
+Origin Private File System(OPFS)으로 다운로드하고, 로컬에서 검증하고 디코딩한
+뒤, FTS5가 있는 폐기 가능한 SQLite 데이터베이스에 투영합니다. 아카이브에 쓰는
+일은 결코 없으며 서버가 필요하지 않습니다.</p>
+<h2 id="web-viewer--open-an-archive">아카이브 열기</h2>
+<p>홈 페이지에서 저장소를 <code>owner/repo</code>, <code>owner/repo@branch</code>,
+또는 <code>https://github.com/owner/repo</code> 같은 GitHub URL로 입력한 뒤
+<strong>불러오기</strong>를 누릅니다. 브랜치나 태그를 명시적으로 고르려면
+<strong>사용자 정의 브랜치</strong>를 체크하고 이름을 입력하세요. atrain 저장소
+자체(<code>liyu1981/atrain</code>)가 좋은 예입니다.</p>
+<ul>
+<li><strong>공개 저장소만.</strong> 뷰어는 백엔드가 없고 인증된 GitHub API
+요구를 하지 않습니다. 프라이빗 아카이브는 지원되지 않습니다.</li>
+<li><strong>브랜치와 태그는 고정됩니다.</strong> 이름은 인증 없는 GitHub API를
+통해 현재 커밋 SHA로 해석되고, URL과 캐시 키가 그 SHA를 사용합니다. 읽기 좋은
+소스(예: <code>github.com/owner/repo@branch</code>)는 기억되어 저장소 카드와
+아카이브 헤더에 표시됩니다. 없는 브랜치나 태그는 오류 페이지를 보여줍니다.</li>
+<li><strong>데스크톱 브라우저 필요.</strong> 휴대폰과 태블릿 브라우저는
+데스크톱 필요 안내 뒤에 있습니다. OPFS는 보안 컨텍스트도 요구합니다(
+<code>https://</code> 또는 <code>http://localhost</code>). 평범한 HTTP LAN
+주소에는 아카이브를 저장할 수 없습니다.</li>
+<li><strong>아카이브 데이터는 커밋되어 있어야 합니다.</strong> 저장소는
+<code>atrain.toml</code>, JSONL 카탈로그, 샤드가 있는 커밋된 <code>atrain/</code>
+폴더가 필요합니다. 뷰어는 GitHub raw 호스트에서 카탈로그와 샤드를 가져오고 Git
+LFS 포인터를 자동으로 해석합니다.</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">동기화와 캐시</h2>
+<p>저장소를 불러오면 뷰어가 샤드를 다운로드하고 검증하고, 쿼리 데이터베이스를
+투영하고, 둘을 브라우저 OPFS 캐시에 저장합니다. 이후 방문에서는 네트워크 접근
+없이 캐시된 아카이브가 열립니다.</p>
+<ul>
+<li>홈 페이지의 <strong>캐시된 저장소</strong>는 모든 로컬 아카이브 사본을
+보여줍니다. <strong>열기</strong>가 이를 열고, <strong>업데이트</strong>가 GitHub에서
+새 샤드를 확인하고, <strong>삭제</strong>가 캐시된 사본을 OPFS에서 제거합니다.</li>
+<li><strong>업데이트</strong>는 캐시가 원래 로드된 브랜치(브랜치를 지정하지
+않은 경우 기본 브랜치)를 따릅니다. 새 샤드가 없으면 캐시가 이미 최신이라고
+보고합니다.</li>
+<li>같은 저장소가 다른 커밋에서 캐시되어 있으면, 다른 ref를 열 때
+<strong>기존 캐시 업그레이드</strong>인지 <strong>새 캐시 만들기</strong>인지
+묻습니다.</li>
+<li>오프라인 상태에서도 캐시된 아카이브는 열립니다. 동기화 컨트롤은
+비활성화됩니다. 캐시되지 않은 아카이브 링크는 저장소가 미리 채워진 홈 페이지로
+돌아갑니다.</li>
+<li>아카이브 헤더는 소스와 마지막 동기화 시각을 반복하고, 아카이브 검색,
+<strong>업데이트 확인</strong>, <strong>캐시 삭제</strong> 버튼을 제공합니다.</li>
+</ul>
+<h2 id="web-viewer--views">뷰</h2>
+<p>아카이브는 다섯 개의 탭으로 열립니다. 열린 세션, 필터, 페이지네이션 같은 뷰
+상태는 URL에 전달되므로 뷰와 개별 세션은 공유 가능한 링크입니다.</p>
+<table>
+<thead>
+<tr>
+<th>탭</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>타임라인</td>
+<td>시간을 따라 등록된 커미터당 하나의 레인. 커미터, 집계 단위(분, 시간, 일,
+주, 월), 시간 창을 고르고, 선택적으로 등록되지 않은 세션을 포함합니다. 세션
+노드는 소스 알약과 언급된 커밋 칩을 보여주고, 확대·맞춤·드래그 이동을
+ 제공합니다. 세션을 클릭해 열고, 커밋 칩을 클릭해 커밋 뷰로 이동합니다.</td>
+</tr>
+<tr>
+<td>통계</td>
+<td>개요 카드, 토큰 합계, 등록된 커미터·소스·모델·요일·도구 사용량별 차트,
+샤드 테이블.</td>
+</tr>
+<tr>
+<td>세션</td>
+<td>선택된 세션 옆에 있는 필터 가능하고 페이지네이션된 세션 목록. 필터는
+소스, 프로젝트, 프로바이더, 등록된 커미터를 다룹니다. 세션 패널에는
+<strong>메시지</strong>, <strong>이벤트</strong>, <strong>세션</strong> 탭이
+있습니다. 메시지와 파트를 읽고, 열린 메시지 안에서 검색하고, 메시지 텍스트를
+복사하고, 이미지 미디어를 열고, 메타데이터를 검사하거나, 세션 이벤트와
+메타데이터를 검토합니다. <strong>이 세션 내에서 검색</strong>은 전문 검색을 열린
+세션으로 한정합니다.</td>
+</tr>
+<tr>
+<td>커밋</td>
+<td>아카이브의 링크 맵에서 만들어진 커밋 ↔ 메시지 ↔ 세션 다이어그램과
+git-graph 거터가 있는 커밋 선택기. 커밋을 필터링하고, 부분 집합을 선택하고,
+등록된 커미터로 필터링하고, 세션 색상을 harness와 모델 사이에서 전환하고,
+확대·맞춤·이동하고, 노드를 클릭해 세부 카드를 고정합니다.</td>
+</tr>
+<tr>
+<td>어시스턴트</td>
+<td>열린 아카이브에 대해 질문하기 위한 내장 브라우저 로컬 ReAgent 채팅. 모델
+키와 대화는 브라우저에 남고, 대화는 저장소별로 따로 보관됩니다. 읽기 전용
+WebMCP 도구(<code>atrain_ls</code>, <code>atrain_search</code>,
+<code>atrain_show</code>, <code>atrain_stats</code>, <code>atrain_diff</code>,
+<code>atrain_annotations</code>)를 사용하며, 아카이브를 변경하는 CLI 기능은
+노출하지 않습니다. 에이전트와 모델 설정은 어시스턴트 탭에서 사용할 수 있습니다.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">검색</h2>
+<p>아카이브 헤더의 확대경 버튼에서 검색 대화상자를 열거나 <code>3</code>을
+누릅니다. 쿼리는 인덱싱된 파트 텍스트와 도구 이름에 대한 SQLite FTS5를 사용하고,
+BM25로 순위가 매겨지고 스니펫과 함께 표시됩니다.</p>
+<ul>
+<li>세션, 소스, 커미터(등록된 <code>[[authors]]</code>만), 역할, 파트 종류로
+결과를 필터링하고, <strong>이전</strong>과 <strong>다음</strong>으로
+페이지네이션합니다.</li>
+<li>각 결과는 세션 뷰에서 일치하는 메시지로 바로 이동하거나, 커밋 뷰에서 결과에
+연결된 커밋으로 이동할 수 있습니다.</li>
+<li>인용된 문구, FTS 연산자, <code>*</code>는 <code>atrain archive search</code>와
+동작합니다. CLI 구문은 <a href="searching.html">검색</a>을 참조하세요.</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">키보드 단축키</h2>
+<table>
+<thead>
+<tr>
+<th>키</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>통계 열기</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>세션 열기</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>검색 열기</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> 또는 화살표</td>
+<td>포커스된 세션 목록이나 메시지 목록 이동</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>세션 목록에서 선택된 세션 열기</td>
+</tr>
+</tbody>
+</table>
+<p>입력창에 입력하는 동안 단축키는 무시됩니다. 커밋과 타임라인 캔버스는 드래그
+이동을 지원하고 확대/맞춤 버튼도 있습니다.</p>
+<h2 id="web-viewer--limits">제한 및 관련 가이드</h2>
+<ul>
+<li><strong>읽기 전용.</strong> 웹 뷰어는 스테이징, 봉인, 커밋, 주석, 복구를
+하거나 그 외 어떤 식으로도 아카이브를 변경하지 않으며, CLI의 주석 테이블을
+만들지도 않습니다. 아카이브 쓰기는 CLI를, 인터랙티브한 로컬 컨트롤 서피스는 TUI를
+사용하세요.</li>
+<li><strong>아카이브는 브라우저에 남습니다.</strong> 샤드와 폐기 가능한 쿼리
+데이터베이스는 이 origin의 OPFS에 있습니다. 캐시를 삭제하면 그 로컬 사본만
+제거되고, GitHub 아카이브는 건드리지 않습니다.</li>
+<li><strong>프라이빗 저장소는 지원되지 않습니다.</strong> 정적 브라우저 코드는
+GitHub raw, 미디어, LFS 엔드포인트에 인증할 수 없습니다. 여기서 아카이브를
+살펴보려면 공개 저장소에 게시하세요.</li>
+</ul>
+<p>로컬 인터랙티브 브라우저는<a href="terminal-ui.html">터미널 UI</a>를, 아카이브
+생성과 게시를 위한 CLI 가이드는 <a href="scanning-real-sessions.html">실제 세션
+스캔</a>부터 참조하세요.</p>
+<p>다음: <a href="cli-reference.html">CLI 레퍼런스</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">터미널 UI</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">CLI 레퍼런스</span></a>
+      </nav>

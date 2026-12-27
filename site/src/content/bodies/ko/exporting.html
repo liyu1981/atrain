@@ -1,0 +1,93 @@
+<nav class="breadcrumbs" aria-label="브레드크럼">
+        <a href="../index.html">홈</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">문서</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">내보내기</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>내보내기</h1>
+          <p class="page-lede">세션을 Markdown, JSON, 정규 JSONL로 내보냅니다.</p>
+        </header>
+<p><code>atrain archive export</code>는 세션 하나 또는 필터링된 세션 집합을
+Markdown, JSON, 정규 JSONL로 씁니다. 내보내기는 읽기 전용입니다. 아카이브를
+수정하지 않습니다.</p>
+<h2 id="exporting--one-session">세션 하나</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown timeline (default)</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed record array</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># canonical record stream</span>
+</code></pre></div>
+
+<p>Markdown은 읽기 좋은 타임라인으로, 세션 헤더, 메시지 제목, 접을 수 있는 블록의
+사고, 인용 블록의 도구 호출/결과가 있습니다. 공유하거나 이슈에 붙여넣기 좋은
+형식입니다.</p>
+<h2 id="exporting--write-to-a-file">파일에 쓰기</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>상위 디렉터리는 존재해야 합니다. <code>--out</code>이 없으면 내보내기가 stdout으로
+나아가므로 평범한 셸 도구와 결합할 수 있습니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">필터링된 집합</h2>
+<p>세션 인수를 생략하면 필터링된 집합을 내보냅니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>플래그</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>소스 종류로 제한</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>모델 ID로 제한</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>세션 수 상한(기본값 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout 대신 파일에 쓰기</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">정규 내보내기</h2>
+<p><code>--canonical</code>은 <code>--format</code>과 무관하게 정확한 정규 JSONL 레코드
+스트림을 강제합니다:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>정규 줄은 안정적이고 키가 정렬된 JSON입니다. 이것들을 다시 가져오면 세션 해시로
+검증된 동일한 논리 레코드가 만들어집니다. 장기적 이식성, 도구 체인, 다른 아카이브에
+먹이르기 위해 쓸 형식은 이것입니다.</p>
+<blockquote>
+<p><code>--format jsonl</code>도 정규 스트림을 출력합니다. 명시하고 싶거나 다른
+플래그가 다른 형식을 고를 수 있을 때 <code>--canonical</code>이 유용합니다.</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">내보내기 대 백업</h2>
+<p>내보내기는 공유와 교환용입니다. 백업 위해서는 저장소(샤드와 LFS 객체 포함)를
+복사하거나 원격에 푸시하세요. 내보내기는 미디어 팩을 보존하지 않습니다. ID로
+미디어를 참조합니다.</p>
+<p>다음: <a href="git-automation.html">Git 자동화</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="문서 더 보기">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">이전</span><span class="doc-pager-title">태그, 노트, 차이</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">다음</span><span class="doc-pager-title">Git 자동화</span></a>
+      </nav>
