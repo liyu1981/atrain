@@ -1,0 +1,79 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Tags, noter og diffs</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Tags, noter og diffs</h1>
+          <p class="page-lede">Annotér sessioner uden at omskrive shards, og sammenlign to
+sessioner strukturelt.</p>
+        </header>
+<p>Shards er uforanderlige, så atrain beholder menneskelig metadata i en separat
+append-only fil. Tags og noter bor i <code>atrain/annotations.jsonl</code> (almindelig
+Git, aldrig LFS) og materialiseres ind i query-databasen. Ingen shard nogensinde
+omskrives for at tilføje en note.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">Tilføj et tag</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">Tilføj en note</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> og <code>--note</code> er gensidigt eksklusive i en enkelt invocation; kør
+commanden to gange for at tilføje begge. Session-argumentet accepterer et fuldt ID
+eller et unikt præfiks.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">List annotationer</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>Filtre komponeres: for eksempel, <code>atrain archive annotations --kind tag --value
+review-later</code> viser hver session tagget til gennemgang.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">Hvorfor en separat fil?</h2>
+<ul>
+<li><strong>Append-only</strong> — at tilføje et tag kan ikke beskadige eller ugyldiggøre
+  en shard-hash.</li>
+<li><strong>Mergebar</strong> — almindelige JSONL-linjer flettes langt renere end omskrevne
+  binære shards.</li>
+<li><strong>Genopbygning-sikker</strong> — annotationer overlever
+  <code>atrain cache rebuild</code> fordi de afspilles ind i den nye database fra
+  <code>atrain/annotations.jsonl</code>.</li>
+<li><strong>Billig</strong> — ingen dekompresion, rekomprimering eller LFS-upload for en
+  one-ords-note.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">Sammenlign sessioner</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Outputet matcher ture og tool-sekvenser:</p>
+<ul>
+<li><code>same</code> — matchet tur med identisk indhold;</li>
+<li><code>changed</code> — matchet tur med en tekst-lighedsscore;</li>
+<li><code>only-A</code> / <code>only-B</code> — ture der eksisterer i én session men ikke den
+anden.</li>
+</ul>
+<p>Dette er en strukturel sammenligning, ikke en linje-diff. Den er designet til
+spørgsmål som “ændrede retrien tool calls?” eller “hvor startede disse to kørsler med
+at divergere?”.</p>
+<h2 id="tags-notes-and-diffs--export-annotations">Eksportér annotationer</h2>
+<p>Annotationer er en del af query-databasen og inkluderes hvor relevant i
+<code>--json</code>-output. For en holdbar kopi er <code>atrain/annotations.jsonl</code> allerede
+en tekstfil i arkiv-repositoryet; tag en backup af den sammen med resten af
+repositoryet.</p>
+<p>Næste: <a href="exporting.html">Eksport</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Inspektere en session</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Eksport</span></a>
+      </nav>

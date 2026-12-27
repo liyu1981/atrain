@@ -1,0 +1,77 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Inspektere en økt</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Inspektere en økt</h1>
+          <p class="page-lede">Render session-tidslinjer som tekst, JSON, eller kanonisk JSONL.</p>
+        </header>
+<p><code>atrain archive show</code> renderer én økt-tidslinje. Skriv inn et fullt økt-ID eller
+et unikt prefiks; et tvetydig prefiks blir nektet med en tellings, og et savnet ID
+er en integritetsfeil.</p>
+<h2 id="inspecting-a-session--text-timeline">Tekst tidslinje</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Den første linjen er økt-hovedet: ID, tittel, starttid, modell-leverandør/modell.
+Meldinger telles etter <code>seq</code>; deler er innrykkket under deres melding og mærkes etter type
+(<code>text</code>, <code>thinking</code>, <code>tool_call</code>, <code>tool_result</code>, ...).</p>
+<p>Verktøysdeler inkluderer verktøynavnet og kall-ID-en, og mislykkede resultater markeres
+<code>[ERROR]</code>. Lang tekst trunceres til 100 tegn i denne visningen; bruk <code>--format json</code>
+eller <code>--format jsonl</code> for full innhold.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON og JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span="w"> json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span="w"> jsonl
+</code></pre></div>
+
+<p><code>jsonl</code> er den kanoniske line-formatet som brukes inne i shards. Den er stabil, sortert,
+og gjenimportérer via kanonisk eksport/import-arbeidsflyt.</p>
+<h2 id="inspecting-a-session--global-json-mode">Global JSON-modus</h2>
+<p><code>--json</code> eier stdout og returnerer poster i den standard envelope:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span="w"> "show"</span><span class="w">  </span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span="w"> "..."</span><span class="w">  </span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span="w"> []</span><span class="w">  </span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span="w"> []</span><span class="w">  </span><span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">Hvor dataen kommer fra</h2>
+<p><code>show</code> løser økt-gjennom <code>atrain/atrain.sessions.jsonl</code>, finner sin shard i
+<code>atrain/atrain.index.jsonl</code>, og streamer postene direkte fra sharden. Det kreves ikke
+spørringsdatabasen, så den fortsatt fungerer etter <code>.atrain/query.db</code>-sletting. Sharden
+er kilen til sannhet.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">Sammenlign to økter</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Diffen er strukturel: den justerer turner og verktøysekvenser, merker justerte turner som
+<code>same</code> eller <code>changed</code> (med en tekst-similaritetsscore), og rapporterer ujusterte turner som
+<code>only-A</code> eller <code>only-B</code>. Den er nyttig for å sammenligne to runs av samme oppfordring eller for
+å sjekke om et retry endret verktøykall.</p>
+<p>Neste: <a href="tags-notes-and-diffs.html">Tagger, notater, og diffs</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Søk</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Tagger, notater, og diffs</span></a>
+      </nav>

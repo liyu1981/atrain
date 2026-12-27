@@ -1,0 +1,100 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Integritet och ockultering</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">Referens</p>
+          <h1>Integritet och ockultering</h1>
+          <p class="page-lede">Vad som ockulteras, vad som aldrig läses, och vad arkivet inte
+skyddar mot.</p>
+        </header>
+<p>Agentsessioner är ovanligt känsliga: de kan innehålla källkod, interna värdnamn,
+kunddata, inloggningsuppgifter och halvfärdiga tankar. atrain är designad för att
+minska oavsiktlig exponering, men den är ingen garanti. Behandla ett arkiv som
+känslig data.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">Vad atrain gör</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">Ockultering före lagring</h3>
+<p>Ockultering körs under <code>atrain stage</code>, innan posterna når staging. Den
+täcker meddelandetest, thinking, tool-argument och tool-resultat. Matchningar ersätts
+med stabila typade markörer härledda från skannerens regel-ID:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>Inbyggda mönster inkluderar:</p>
+<ul>
+<li>OpenAI/Anthropic-nycklar (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub-tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab-tokens (<code>glpat-</code>)</li>
+<li>AWS-åtkomstnycklar (<code>AKIA...</code>)</li>
+<li>Bearer-tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code>-tilldelningar</li>
+<li>Privata nyckelblock</li>
+</ul>
+<p>Den nuvarande skanneren använder Kingfishers inbyggda regelkatalog. Manifestet bär
+<code>[privacy].extra_patterns</code> för framtida anpassade regler, men CLI stage-pipelinen
+tillämpar dem inte än; behandla den inbyggda katalogen som den nuvarande täckningen.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">Credential-lager läses aldrig</h3>
+<p>Källadaptere läser endast session/meddelande/part-data. För opencode rörs endast
+vitlistade tabeller; <code>account</code>, <code>credential</code> och andra auth-tabeller
+läses aldrig.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">Lokal state förblir lokal</h3>
+<p><code>.atrain/</code> är gitignorerad och committas aldrig. Den innehåller staging,
+query-databasen, cachar, lås, loggar och ett instances-ID per checkout. Den är inte en
+del av arkividentiteten.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">Binär media är separat</h3>
+<p>Bilder och bilagor lagras som content-addresserade blobs i separata packs, aldrig
+inline eller base64 i poster. Dubblett-blobs lagras en gång.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">Kostnad är inte en float</h3>
+<p>Kostnad lagras som en decimalsträng. Float-castningar används endast för
+visningssammanfattningar, så summor inte tyst driver.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">Vad atrain inte gör</h2>
+<ul>
+<li><strong>Den är ingen garanti för en secret-skanner.</strong> Ockultering är
+  mönsterbaserad. Nya token-format, ovanliga encodingar, hemligheter delade över
+  meddelanden eller hemligheter i binär media fångas kanske inte.</li>
+<li><strong>Den krypterar inte arkivet.</strong> Shards är komprimerade, inte
+  krypterade. Alla med repositoryåtkomst kan läsa dem.</li>
+<li><strong>Den tvättar inte media.</strong> Bild- och bilagebytes lagras som de är
+  (after contenthashning och packning).</li>
+<li><strong>Den förhindrar inte dig från att committa <code>.atrain/</code>.</strong> Den
+  genererade <code>.gitignore</code> täcker den; ta inte bort de raderna.</li>
+<li><strong>Den skriver inte om historiken.</strong> Om en hemlighet committas, rotera den
+  och behandla arkivet som exponerat; att skriva om oföränderlig shard-historik är
+  utanför omfattningen.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">Rekommendationer</h2>
+<ol>
+<li>Håll <code>redact = true</code>.</li>
+<li>Granska ett urval av siglade sessioner innan du pushar till en delad remote.</li>
+<li>Använd ett <strong>privat</strong> repository för personliga arkiv.</li>
+<li>Granska ockulteringsoutput för din organisations token-format; de inbyggda
+   reglerna är inte uttömmande.</li>
+<li>Lagra inte arkivet i ett offentligt repository om du inte har granskat innehållet
+   och accepterar exponeringen.</li>
+<li>Rotera alla inloggningsuppgifter som kan ha fångats upp, även om ockultering verkar
+   ha fångat dem.</li>
+<li>Ta en backup av <code>.atrain/staging/</code> om den innehåller sessioner ännu inte
+   siglade. Query-databasen är återbyggbar; lokal staging kan innehålla ockulterad
+   källdata om en stage-körning misslyckades innan ockulteringen slutfördes.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">Inaktivering av ockultering</h2>
+<p>Den nuvarande CLI stage-pipelinen ockulterar alltid; det finns inget stött
+<code>atrain</code>-flagga som stänger av den. Core opencode-mapparen exponerar
+<code>with_redaction(false)</code> som en audit-utväg för biblioteksanropare. Om du
+använder den, gör det i ett isolerat repository, granska outputen och aktivera
+ockultering igen efteråt.</p>
+<p>Nästa: <a href="recovery-and-troubleshooting.html">Återhämtning och
+felsökning</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">JSON-output och exit-koder</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Återhämtning och felsökning</span></a>
+      </nav>

@@ -1,0 +1,102 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Privatliv og tilsløring</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>Privatliv og tilsløring</h1>
+          <p class="page-lede">Hvad der tilsløres, hvad der aldrig læses, og hvad
+arkivet ikke beskytter.</p>
+        </header>
+<p>Agent-sessioner er usædvanligt følsomme: de kan indeholde kildekode, interne
+værtsnavne, kundedata, legitimationsoplysninger og halvfærdige tanker. atrain er
+designet til at reducere utilsigtet eksponering, men det er ikke en garanti. Behandle
+et arkiv som følsomme data.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">Hvad atrain gør</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">Tilsløring før lagring</h3>
+<p>Tilsløring køres under <code>atrain stage</code>, før records når staging. Den
+dækker beskedtekst, tanker, tool-argumenter og tool-resultater. Matches erstattes med
+stabile typed-markører afledt af skannerens regel-ID:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>Indbyggede mønstre inkluderer:</p>
+<ul>
+<li>OpenAI/Anthropic-nøgler (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub-tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab-tokens (<code>glpat-</code>)</li>
+<li>AWS-adgangsnøgler (<code>AKIA...</code>)</li>
+<li>Bearer-tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> tildelinger</li>
+<li>Privat nøgle-blokke</li>
+</ul>
+<p>Den nuværende skanner bruger Kingfishers indbyggede regel-katalog. Manifestet
+bærer <code>[privacy].extra_patterns</code> for fremtidige brugerdefinerede regler, men
+CLI stage-pipelinen anvender dem endnu ikke; behandl det indbyggede katalog som den
+nuværende dækning.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">Legitimationsopbevaringer læses aldrig</h3>
+<p>Kilde-adaptere læser kun session/besked/del-data. For opencode røres kun
+allowlistede tabeller; <code>account</code>, <code>credential</code> og andre auth-tabeller
+læses aldrig.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">Lokal state forbliver lokal</h3>
+<p><code>.atrain/</code> er gitignored og committes aldrig. Den indeholder staging,
+query-databasen, caches, låse, logs, og en instance-ID pr. checkout. Den er ikke en
+del af arkiv-identiteten.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">Binært media er separat</h3>
+<p>Billeder og vedhæftninger gemmes som content-adapterede blobs i separate packs,
+aldrig inline eller base64 i records. Duplicate blobs gemmes én gang.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">Omkostning er ikke en float</h3>
+<p>Omkostning gemmes som en decimal-streng. Float-casts bruges kun til
+display-rollups, så summer ikke silent driver.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">Hvad atrain ikke gør</h2>
+<ul>
+<li><strong>Det er ikke en hemmeligheds-skanner garanti.</strong> Tilsløring er
+  mønster-baseret. Nye token-formater, usædvanlige encodings, hemmeligheder delt på
+  tværs af beskeder, eller hemmeligheder i binært media kan ikke blive fanget.</li>
+<li><strong>Den krypterer ikke arkivet.</strong> Shards er komprimeret, ikke krypteret.
+  Alle med repository-adgang kan læse dem.</li>
+<li><strong>Den scrubber ikke media.</strong> Billede- og vedhæftningsbytes gemmes som
+  de er (after content-hashing og packing).</li>
+<li><strong>Den forhindrer ikke dig i at commite <code>.atrain/</code>.</strong> Den
+  genererede <code>.gitignore</code> dækker det; fjern ikke de linjer.</li>
+<li><strong>Den omskriver ikke historik.</strong> Hvis en hemmelighed committes, roter
+  den og behandl arkivet som eksponeret; at omskrive uforanderlig shard-historik er
+  uden for scope.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">Anbefalinger</h2>
+<ol>
+<li>Hold <code>redact = true</code>.</li>
+<li>Gennemgå et udsnit af sejlede sessioner før push til en delt remote.</li>
+<li>Brug et <strong>private</strong> repository til personlige arkiver.</li>
+<li>Gennemgå tilsløring-output for din organisations token-formater; de indbyggede
+   regler er ikke udtømmende.</li>
+<li>Gem ikke arkivet i et offentligt repository medmindre du har gennemgået
+   indholdet og accepterer eksponeringen.</li>
+<li>Roter enhver legitimationsoplysning der måske er blevet fanget, selvom tilsløring
+   ser ud til at have fanget den.</li>
+<li>Tag backup af <code>.atrain/staging/</code> hvis den indeholder sessioner endnu
+   ikke sejlet. Query-databasen kan genopbygges; lokal staging kan indeholde
+   ikke-tilsløren kilde-data hvis en stage-kørsel fejlede før tilsløring blev
+   fuldført.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">Deaktivering af tilsløring</h2>
+<p>Den nuværende CLI stage-pipeline tilslører altid; der er ingen understøttet
+<code>atrain</code>-flag der slår det fra. Core-opencode-mapperen udsætter
+<code>with_redaction(false)</code> som en audit-undvigelsesventil for library-kaldere.
+Hvis du bruger det, gør det i et isoleret repository, gennemgå outputtet, og
+genaktiver tilsløring bagefter.</p>
+<p>Næste: <a href="recovery-and-troubleshooting.html">Genopretning og
+fejlfinding</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">JSON-output og exit-koder</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Genopretning og fejlfinding</span></a>
+      </nav>

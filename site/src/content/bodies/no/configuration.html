@@ -1,0 +1,196 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Konfigurasjon</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Konfigurasjon</h1>
+          <p class="page-lede">Hver sektion av atrain.toml, fra arkiv-layout til kilder og privatliv.</p>
+        </header>
+<p>Arkivet konfigureres med en enkelt committed fil, <code>atrain.toml</code>. <code>atrain init</code>
+oppretter den fra en working template. Loaderen krekker ukjente fields, så en typo
+produserer en klar config error istedenfor å bli stille ignoreret.</p>
+<blockquote>
+<p>Lokal state paths (<code>[query].query_db</code>, <code>staging_dir</code>, <code>cache_dir</code>) må være under
+<code>.atrain/</code>. Absolute paths og paths utenfor <code>.atrain/</code> nektes.</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">Minimal manifest</h2>
+<p>Kun <code>manifest_version</code> er påkrevd; alle andre seksjoner har default.</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>Et nytt <code>atrain init</code> skriver den fulde template med alle default-verdier spesifisert.</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> og <code>[author]</code></h2>
+<p>Metadata for mennesker og publishing. Fyll disse ut før du deler arkivet.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span="w"> "atrain"</span>
+<span class="n">description</span><span="w"> "Agentic Trajectory Information"</span>
+<span class="n">repository</span><span="w"> "https://github.com/liyu1981/atrain"</span>
+<span class="n">license</span><span="w"> "MIT"</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span="w"> "Your Name"</span>
+<span class="n">email</span><span="w"> "you@example.com"</span>
+<span class="n">github</span><span="w"> "your-handle"</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>Hvor shards, media, og kataloger lever, og hvordan records er kodet.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span="w"> "atrain/shards"</span>
+<span class="n">media_dir</span><span="w"> "atrain/media"</span>
+<span class="n">index_file</span><span="w"> "atrain/atrain.index.jsonl"</span>
+<span class="n">sessions_file</span><span="w"> "atrain/atrain.sessions.jsonl"</span>
+<span class="n">annotations_file</span><span="w"> "atrain/annotations.jsonl"</span>
+<span class="n">record_codec</span><span="w"> "jsonl"    </span><span class="c1"># "jsonl" | "cbor"</span>
+<span class="n">compression</span><span="w"> "zstd"</span>
+<span class="n">zstd_level</span><span="w"> "9"</span>
+<span class="n">zstd_long</span><span="w"> "27"</span>
+<span class="c1"># dictionary = "dict/atrain-v1.zdict"</span>
+</code></pre></div>
+
+<p><code>jsonl</code> er v1 codec. <code>cbor</code> er modert men ikke implementert for v1. Dictionary er valgfri;
+v1 bruker ikke en.</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>Når og hvordan stagert data blir shards.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span="w"> "268435456"</span><span class="w">  </span><span class="c1"># 256 MiB accumulation trigger</span>
+<span class="n">shard_target_compressed_bytes</span><span="w"> "67108864"</span><span class="w">     </span><span class="c1"># 64 MiB soft LFS target</span>
+<span class="n">shard_hard_max_bytes</span><span="w"> "268435456"</span><span class="w">             </span><span class="c1"># 256 MiB hard cap</span>
+<span class="n">commit_absolute_max_bytes</span><span="w"> "536870912"</span><span class="w">        </span><span class="c1"># 512 MiB; refuse above this</span>
+<span class="n">seal_policy</span><span="w"> "size"</span><span class="w">                         </span><span class="c1"># "size" | "manual"</span>
+<span class="n">max_record_bytes</span><span="w"> "8388608"</span><span class="w">                   </span><span class="c1"># split larger text into part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span="w"> "4194304"</span>
+</code></pre></div>
+
+<p>Sessions deles aldri på tvers av shards. En økt større enn triggeren får sin egen shard
+og rapporteres som for stor. Hard cap og absolute refusal er sikkerhetskjær for Git hosting.</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>Binære blobs lagres i separate zstd packs, inline ikke.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span="w"> "separate"</span><span class="w">   </span><span class="c1"># "separate" | "none"</span>
+<span class="n">pack_target_bytes</span><span="w"> "67108864"</span>
+<span class="n">pack_hard_max_bytes</span><span="w"> "268435456"</span>
+</code></pre></div>
+
+<p><code>none</code> hopper bilagring av bilder. Dubletter lagres én gang per innholds-hash.</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>Local-only, disposable paths.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span="w"> ".atrain/query.db"</span>
+<span class="n">staging_dir</span><span="w"> ".atrain/staging"</span>
+<span class="n">cache_dir</span><span="w"> ".atrain/cache"</span>
+<span class="n">fts</span><span="w"> "local"</span>
+</code></pre></div>
+
+<p>Disse stiene relative til repositorieroten og må være under <code>.atrain/</code>. Spørringsdatabasen er
+ gjenoppbyggbar; sletter den, taper ingen arkivdata.</p>
+<h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>Hvor økter kommer fra.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.pi/agent/sessions"</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.pig/agent/sessions"</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">db</span><span="w"> "~/.local/share/opencode/opencode.db"</span>
+<span class="c1"># extra_roots = ["/home/dev/single-php"]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span="w"> "auto"</span><span class="w">   </span><span class="c1"># "auto" | "backup-api" | "copy"</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.codex/sessions"</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.gemini/antigravity-cli/brain"</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.claude/projects"</span>
+
+<span class="k">[sources.deepseek]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.dsh/sessions"</span>   <span class="c1"># default honours $DSH_HOME</span>
+</code></pre></div>
+
+<p><code>~</code> blir ekspandert. Hvis <code>root</code> utelates, brukes standard-plasseringen for den kilden.
+<code>extra_roots</code> lister legacy-steder hvis sessioner adopteres uavhengig av session cwd:
+kataloger for file-baserte adapters, eller session working-directory roots for opencode's
+delte database. Se <a href="scanning-real-sessions.html">Skanne virkelige økter</a> for adapter-detaljer.</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span="w"> "true"</span>
+<span class="n">extra_patterns</span><span="w"> []</span>
+<span class="n">store_home_paths</span><span="w"> "true"</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy flag for typed secret redaction. CLI stage pipeline alltid redactes,
+uavhengig av denne verdien; hold den <code>true</code> for å registrere hensikten.</li>
+<li><code>extra_patterns</code> — reservert for tilleggsregexer. Den nåværende Kingfisher-baserte
+  scanner applyer dem ennå ikke.</li>
+<li><code>store_home_paths</code> — når <code>false</code>, tilbyr core home-path rewriting; CLI stage pipeline
+  for tiden bevarer paths.</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span="w"> "true"</span>
+<span class="n">auto_push</span><span="w"> "false"</span>
+<span class="n">commit_prefix</span><span="w"> "atrain: "</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — forvent Git LFS for shards og medie-pakker.</li>
+<li><code>auto_push</code> — reservert for fremtidig automatisk push-opfer; atrain pushers i dag aldri.
+  Publisering er vanlig <code>git push</code>.</li>
+<li><code>commit_prefix</code> — den dokumenterte commit message prefixet (advisory; <code>atrain commit</code>
+  bruker meldingen du gir med <code>-m</code> eller i editoren).</li>
+</ul>
+<h2 id="configuration--environment-and-flags">Environment og flags</h2>
+<table>
+<thead>
+<tr>
+<th>Variabel / flagg</th>
+<th>Effekt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Operer på annen archive istedenfor nåværende Git worktree</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Stable JSON envelope på stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Undertryk ikke-error human output</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>Deaktiver TUI/CLI styling</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>Clone uten å laste ned LFS shard-innhold</td>
+</tr>
+</tbody>
+</table>
+<p>Neste: <a href="terminal-ui.html">Terminal-UI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Git-automatisering</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Terminal UI</span></a>
+      </nav>

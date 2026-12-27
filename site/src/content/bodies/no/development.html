@@ -1,0 +1,100 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Udvikling</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">Project</h1>
+          <h1>Udvikling</h1>
+          <p class="page-lede">Byg, test, lint, forhåndsvis websiden, og bidrag.</p>
+        </header>
+<p>atrain er et Rust workspace. Arkiv- og query-logikken ligger i <code>atrain-core</code>; <code>atrain</code>
+binæren (CLI + TUI) ligger i <code>atrain-cli</code>.</p>
+<h2 id="development--layout">Layout</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # arkiv, staging, query, adapters, ingest, redaction, git
+crates/atrain-cli/    # `atrain` binary: cliap commands and the ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymized/synthetic test inputs
+doc/                  # design og execution plans
+website/              # statisk dokumentations site (HTML/CSS/JS)
+scripts/              # release helper
+.atrain/              # local-only state (gitignored)
+</code></pre></div>
+
+<h2 id="development--build-and-test">Byg og test</h2>
+<div class="highlight"><pre><span></span><code>cargo build
+cargo test --all
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+</code></pre></div>
+
+<p>CI kjører format, clippy, og test checks på Linux, macOS, og Windows, med LFS smudge disabled så code builds forblir små.</p>
+<h2 id="development--try-a-local-archive">Prøv et lokal archive</h2>
+<div class="highlight"><pre><span></span><code>cargo build --release --bin atrain
+./target/release/atrain init --repo /tmp/atrain-dev
+./target/release/atrain stage-synthetics --repo /tmp/atrain-dev --sessions 3
+./target/release/atrain seal --repo /tmp/atrain-dev
+./target/release/atrain cache rebuild --repo /tmp/atrain-dev
+./target/release/atrain archive ls --repo /tmp/atrain-dev
+</code></pre></div>
+
+<p>Bruk <code>--json</code> for å påstå command output i tests og scripts.</p>
+<h2 id="development--documentation-site">Documentations site</h2>
+<p>Sitet er ren statisk HTML, CSS, og JavaScript i <code>website/</code>. Det er ingen build step og ingen framework:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          landing page
+├── docs.html           all documentation i one page
+├── 404.html            not-found page
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>Preview lokaly:</p>
+<div class="highlight"><pre><span></span><code>python3 -m http.server -d website 8000
+# open http://localhost:8000/
+</code></pre></div>
+
+<p>GitHub Actions workflow <code>.github/workflows/pages.yml</code> uploader <code>website/</code> direkte til GitHub Pages på hver push til <code>master</code>/<code>main</code>. Enable <strong>Settings → Pages → Build and deployment → Source: GitHub Actions</strong> once in the repository settings.</p>
+<h3 id="development--writing-docs">Skriv docs</h3>
+<ul>
+<li>Add an <code>&lt;article class="doc-article" id="..."&gt;</code> to <code>website/docs.html</code> and a matching link in the sidebar.</li>
+<li>Keep commands copy-pasteable and consistent with <code>atrain --help</code>.</li>
+<li>Test code examples in a scratch archive before committing them.</li>
+<li>Search, the table of contents, theme switching, and code copy buttons are handled by <code>website/assets/app.js</code>; no generated index is needed.</li>
+</ul>
+<h2 id="development--design-documents">Design dokumenter</h2>
+<p>Repositoryet keeper sine design og execution plans i <code>doc/</code>:</p>
+<ul>
+<li><code>doc/plan.md</code> — arkitektur, data model, storage decisions.</li>
+<li><code>doc/execution-plan.md</code> — phases, tasks, gates.</li>
+<li><code>doc/decisions.md</code> — locked v1 decisions and deferred items.</li>
+<li><code>doc/research-notes.md</code> — observed source formats and measurements.</li>
+</ul>
+<p>Læs dem før du changer archive format, hashing, eller storage behavior.</p>
+<h2 id="development--contributing">Bidrag</h2>
+<ul>
+<li>Hold sealed shard filer uforanderlige. <code>atrain compact</code> er den eksplicitte maintenance undtagelse: den skriver replacement shards og oppdater kataloger i en normal commit.</li>
+<li>Add tests for behavior changes, especially around hashing, sealing, redaction, and query rebuilds.</li>
+<li>Run the full check set before opening a pull request:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>Do not commit anything under <code>.atrain/</code>.</li>
+<li>Do not create commits on someone else's behalf without being asked.</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Gjenoppretting og feilsøking</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">FAQ</span></a>
+      </nav>

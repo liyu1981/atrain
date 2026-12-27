@@ -1,0 +1,145 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Søgning</span>
+      </nav>
+
+<article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Søgning</h1>
+          <p class="page-lede">Fuldtekstsøgning med FTS5, filtre, uddrag og
+paginering.</p>
+        </header>
+<p><code>atrain archive search</code> kører SQLite <strong>FTS5</strong>-fuldtekstsøgning over
+indekseret part-tekst og tool-navne, rangeret efter BM25 og returneret med
+snippet-kontekst. System-prompts er inkluderet: spørgsmåls-laget projekterer
+<code>sections</code>-feltet, som Pi gemmer dem i, som en søgbar tekst-part.
+Query-databasen oprettes automatisk hvis den mangler.</p>
+<h2 id="searching--basic-search">Grundlæggende søgning</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>Hvert træf printer tidsstempel, kildeart, session-ID og et uddrag med matchet
+indrammet.</p>
+<h2 id="searching--fts5-query-syntax">FTS5-spørgsmåls-syntax</h2>
+<p>Spørgsmålet sendes til SQLite FTS5, så det fulde udtrykssprog er tilgængeligt:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
+</code></pre></div>
+
+<p>Sæt citationstegn om alt der indeholder FTS-operatorer eller tegnsætning:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<p>Brug <code>"*"</code> til at matche alt (nyttigt med filtre):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>Almindelig fejl:</strong> et bindestregsled uden citationstegn som <code>SYNTH-UNIQUE</code>
+fortolkes som et udtryk og fejler med <code>no such column: UNIQUE</code>. Sæt det i
+citationstegn: <code>'"SYNTH-UNIQUE"'</code>.</p>
+</blockquote>
+<h2 id="searching--filtering-hits">Filtrering af træff</h2>
+<p>Disse filtre gælder for <code>atrain archive search</code>. <a
+href="terminal-ui.html">TUI</a>- og <a href="web-viewer.html">Webviewer</a>-guiderne
+dækker deres egne søgevisninger, inklusive det registrerede committer-filter.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Betydning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Begræns til <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>Begræns til én session</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>Begræns til besked-roller såsom <code>user</code> eller <code>assistant</code></td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>Begræns til part-typer såsom <code>text</code>, <code>thinking</code>,
+  <code>tool_call</code>, <code>tool_result</code></td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>Maksimum træff (standard 20)</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>Spring træff over til paginering</td>
+</tr>
+</tbody>
+</table>
+<p>Eksempler:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Tool calls med navn bash</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
+
+<span class="c1"># Hvad brugeren spurgte om, på tværs af alle kilder</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+
+<span class="c1"># Søg i én lang session</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
+
+<span class="c1"># Bladr gennem alt</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+
+<h2 id="searching--json-output">JSON-output</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;search&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;hits&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0f4c...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793610843000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;snippet&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...the parser returned a [parse error] while reading...&quot;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching--tips-for-large-archives">Tips til store arkiver</h2>
+<ul>
+<li>Filtrer først (<code>--source</code>, <code>--session</code>, <code>--kind</code>), paginer
+derefter.</li>
+<li>Brug <code>--limit</code> selv når du forventer få træff; spørgsmålet rangerer stadig
+og laver uddrag.</li>
+<li><code>atrain cache rebuild</code> genskaber FTS-indekset fra shards hvis databasen er
+forældet eller beskadiget. Søgeresultaterne er identiske efter en genopbygning.</li>
+</ul>
+<p>Næste: <a href="inspecting-a-session.html">Inspektere en session</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Browse og filtrer</span></a>
+          <a class="doc-pager-link next" href="inspecting-a-session.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Inspektere en session</span></a>
+      </nav>

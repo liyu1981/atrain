@@ -1,0 +1,84 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Uppsetning</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">Kom i gang</p>
+          <h1>Uppsetning</h1>
+          <p class="page-lede">Prøv atrain med npx, installer en release-binær, eller byg fra kildekode.</p>
+        </header>
+<p>atrain er en enkelt binærfil som inneholder både CLI-en og terminal-UI-en. Den raskeste måten å prøve den på er med <code>npx</code>; bruk en release-installator for en varig command på <code>PATH</code>-en din, eller bygg fra kildekode hvis du vil jobbe med prosjektet.</p>
+<h2 id="installation--try-without-installing">Prøv uten å installere</h2>
+<p>Med Node.js 18 eller senere kan du kjøre npm-wrappern direkte. Ved første bruk laster den ned release-binæfen som passer for plattformen din og kjører den uten å installere <code>atrain</code> globalt:</p>
+<div class="highlight"><pre><span></span><code>npx @liyu1981/atrain --version
+npx @liyu1981/atrain --help
+</code></pre></div>
+<p>Videra en hvilken som helst CLI-command etter pakenavet på samme måte, for eksempel <code>npx @liyu1981/atrain status</code>. Bruk dette alternativet til å prøve atrain før du velger en varig installasjon.</p>
+<h2 id="installation--one-line-install">Én-linjes installasjon</h2>
+<p>For å beholde en selvstendig <code>atrain</code>-command på <code>PATH</code>-en din, installer den siste release-binæfen:</p>
+<p>Linux/macOS:</p>
+<div class="highlight"><pre><span></span><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash
+</code></pre></div>
+<p>Windows (PowerShell):</p>
+<div class="highlight"><pre><span></span><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex
+</code></pre></div>
+
+<p>Begge skriptene laster ned checksum-merkede release-tarballen for plattformen din til <code>~/.local/bin</code> (eller <code>%LOCALAPPDATA%\atrain\bin</code> på Windows). Overstyr versjonen med <code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code>, eller installasjonsmappa med <code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>.</p>
+<h2 id="installation--prerequisites">Forutsetninger</h2>
+<ul>
+<li><strong>Rust stable</strong> (edition 2024, altså Rust <strong>1.85+</strong>). Installer med <a href="https://rustup.rs/">rustup</a> hvis du ikke har det.</li>
+<li><strong>Git</strong> — selve arkivet er et Git-repositorium.</li>
+<li><strong>Git LFS</strong> — nødvendig når du pusher seglede shards til en remote. Lokal arkivopprettelse og browsing fungerer uten det.</li>
+<li>Et Unix-lignende shell for eksemplene på dette nettstedet. Windows støttes av koden og CI-en; juster stier ved behov.</li>
+</ul>
+<p>Sjekk verktøykjeden din:</p>
+<div class="highlight"><pre><span></span><code>rustc --version
+cargo --version
+git --version
+git lfs version   # valgfritt, men anbefalt
+</code></pre></div>
+
+<h2 id="installation--build-from-source">Bygge fra kildekode</h2>
+<div class="highlight"><pre><span></span><code>git clone https://github.com/liyu1981/atrain.git
+cd atrain
+
+cargo build --release --bin atrain
+./target/release/atrain --version
+</code></pre></div>
+
+<p>Installer den på <code>PATH</code>-en din:</p>
+<div class="highlight"><pre><span></span><code>cargo install --path crates/atrain-cli
+atrain --version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</td> bygger en optimalisert binærfil og kopierer den til <code>~/.cargo/bin</code>. Hvis du bare vil prøve verktøyet, fungerer <code>./target/release/atrain</td>-stien like godt.</p>
+<h2 id="installation--release-packaging">Release-pakking</h2>
+<p>Repositoriet følger med en liten helper som bygger release-binæfen og skriver en SHA-256-checksum ved siden av:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+# target/release/atrain
+# target/release/atrain-&lt;version&gt;-sha256.txt
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">Klon et arkivrepositorium</h2>
+<p>Hvis repositoriet du klone allerede inneholder seglede shards sporet av Git LFS, laster en vanlig klon ned shard-innholdet. For en code-only checkout der du ikke trenger arkivdataene, hopp over LFS smudge:</p>
+<div class="highlight"><pre><span></span><code>GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>Dette holder checkoten liten; LFS peker-filene blir stående. Ikke committ en peker-only shard tilbake til arkivet.</p>
+<h2 id="installation--verify-the-install">Verifiser installasjonen</h2>
+<div class="highlight"><pre><span></span><code>atrain --help
+atrain tui --print-keys
+</code></pre></div>
+
+<p><code>--help</td> lister hver command. <code>tui --print-keys</td> skriver ut terminal-tastaturbindingen uten å trenge en interaktiv terminal.</p>
+<p>Næsti: <a href="quick-start.html">Hurtigstart</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Hrattbyrjun</span></a>
+      </nav>

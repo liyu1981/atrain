@@ -1,0 +1,83 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Inspektera en session</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Inspektera en session</h1>
+          <p class="page-lede">Rendera sessionstidslinjer som text, JSON eller kanonisk JSONL.</p>
+        </header>
+<p><code>atrain archive show</code> renderar en sessionstidslinje. Skicka ett fullständigt
+session-ID eller ett valfritt unikt prefix; ett tvetydigt prefix avvisas med en
+listräkning, och ett saknat ID är ett integritetsfel.</p>
+<h2 id="inspecting-a-session--text-timeline">Texttidslinje</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Den första raden är sessionhuvudet: ID, titel, starttid,
+modellleverantör/modell. Meddelanden numreras efter <code>seq</code>; delar är indragna
+under sitt meddelande och märkta efter typ (<code>text</code>, <code>thinking</code>,
+<code>tool_call</code>, <code>tool_result</code>, ...).</p>
+<p>Tool-delar innehåller tool-namn och anrops-ID, och misslyckade resultat markeras
+<code>[ERROR]</code>. Lång text trunkeras till 100 tecken i den här vyn; använd
+<code>--format json</code> eller <code>--format jsonl</code> för det fullständiga
+innehållet.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON och JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printad array av kanoniska poster</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># en kanonisk post per rad</span>
+</code></pre></div>
+
+<p><code>jsonl</code> är det kanoniska radformatet som används inuti shards. Det är
+stabilt, sorterat och kan återimporteras via kanoniska export/import-arbetsflöden.</p>
+<h2 id="inspecting-a-session--global-json-mode">Globalt JSON-läge</h2>
+<p><code>--json</code> äger stdout och returnerar posterna inuti standard-envelopen:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">Var datan kommer från</h2>
+<p><code>show</code> löser upp sessionen via <code>atrain/atrain.sessions.jsonl</code>,
+hittar dess shard i <code>atrain/atrain.index.jsonl</code> och strömmar posterna direkt
+från shardet. Den kräver inte query-databasen, så den fungerar fortfarande efter
+radering av <code>.atrain/query.db</code>. Shardet förblir sanningens källa.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">Jämför två sessioner</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Diffen är strukturell: den alignar varv och tool-sekvenser, markerar alignade varv
+som <code>same</code> eller <code>changed</code> (med en text-similitetspoäng), och
+rapporterar oalignade varv som <code>only-A</code> eller <code>only-B</code>. Den är
+användbar för att jämföra två körningar av samma prompt eller för att kontrollera om
+ett försök ändrade tool-beteendet.</p>
+<p>Nästa: <a href="tags-notes-and-diffs.html">Taggar, anteckningar och diffar</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Sökning</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Taggar, anteckningar och diffar</span></a>
+      </nav>

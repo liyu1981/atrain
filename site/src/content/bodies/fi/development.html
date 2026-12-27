@@ -1,0 +1,99 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Development</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">Projekti</p>
+          <h1>Kehitys</h1>
+          <p class="page-lede">Rakenna, testaa, linttaa, esikatsele sivustoa ja osallistu.</p>
+        </header>
+<p>atrain on Rust-työtila. Arkisto- ja kyselylogiikka sijaitsee <code>atrain-core</code>:ssa; <code>atrain</code>-binääri (CLI + TUI) sijaitsee <code>atrain-cli</code>:ssa.</p>
+<h2 id="development--layout">Layout</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # arkisto, staging, query, adapterit, sisääntulo, peittäminen, git
+crates/atrain-cli/    # `atrain`-binääri: clap-komennot ja ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymisoidut/synteettiset testisyötteet
+doc/                  # suunnittelu- ja toteutussuunnitelmat
+website/              # staattinen dokumentaatiotietoisuus (HTML/CSS/JS)
+scripts/              # julkaisuapuri
+.atrain/              # paikallinen tila (gitignoret)
+</code></pre></div>
+
+<h2 id="development--build-and-test">Rakenna ja testaa</h2>
+<div class="highlight"><pre><span></span><code>cargo build
+cargo test --all
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+</code></pre></div>
+
+<p>CI ajetaan format, clippy, ja test -tarkistukset Linux, macOS, ja Windowsilla, LFS smudge poissa käytöstä jotta koodin rakennukset pysyvät pieninä.</p>
+<h2 id="development--try-a-local-archive">Kokeile paikallista arkistoa</h2>
+<div class="highlight"><pre><span></span><code>cargo build --release --bin atrain
+./target/release/atrain init --repo /tmp/atrain-dev
+./target/release/atrain stage-synthetics --repo /tmp/atrain-dev --sessions 3
+./target/release/atrain seal --repo /tmp/atrain-dev
+./target/release/atrain cache rebuild --repo /tmp/atrain-dev
+./target/release/atrain archive ls --repo /tmp/atrain-dev
+</code></pre></div>
+
+<p>Käytä <code>--json</code> väittääksesi commandin outputia testeissä ja skripteissä.</p>
+<h2 id="development--documentation-site">Dokumentaatiosivusto</h2>
+<p>Sivusto on puhdasta staattista HTML, CSS, ja JavaScript <code>website/</code>-kansiossa. Eikä rakennusvaihetta eikä kehystä:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          etusivu
+├── docs.html           kaikki dokumentaatio yhdellä sivulla
+├── 404.html            ei-löytynyt-sivu
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>Esikatsele paikallisesti:</p>
+<div class="highlight"><pre><span></span><code>python3 -m http.server -d website 8000
+# avaa http://localhost:8000/
+</code></pre></div>
+
+<p>GitHub Actions -työnkulku <code>.github/workflows/pages.yml</td>lataa <code>website/</code> suoraan GitHub Pagesiin jokaisella pushilla <code>master</code>/<code>main</code> -haaraan. Ota käyttöön <strong>Settings → Pages → Build and deployment → Source: GitHub Actions</td>kerran repositorion asetuksissa.</p>
+<h3 id="development--writing-docs">Dokumentaation kirjoittaminen</h3>
+<ul>
+<li>Lisää <code>&lt;article class="doc-article" id="..."&gt;</code> tiedostoon <code>website/docs.html</td> ja vastaava linkki sivupalkkiin.</li>
+<li>Pidä komennot kopioitavina ja yhdenmukaisina <code>atrain --help</td> kanssa.</li>
+<li>Testaa koodiesimerkkejä scratch-arkistossa ennen committaamista.</li>
+<li>Haku, sisällysluettelo, teeman vaihto ja koodin kopiointipainikkeet käsitellään <code>website/assets/app.js</td>tiedostossa; luotua indeksiä ei tarvita.</li>
+</ul>
+<h2 id="development--design-documents">Suunnitteluasiakirjat</h2>
+<p>Repositorio pitää suunnittelu- ja toteutussuunnitelmat <code>doc/</code>-kansiossa:</p>
+<ul>
+<li><code>doc/plan.md</td> — arkkitehtuuri, datamalli, tallennuspäätökset.</li>
+<li><code>doc/execution-plan.md</td> — vaiheet, tehtävät, portit.</li>
+<li><code>doc/decisions.md</td> — lukitut v1-päätökset ja siirretyt kohdat.</li>
+<li><code>doc/research-notes.md</td> — havaitut lähdeformaatit ja mittaukset.</li>
+</ul>
+<p>Lue ne ennen kuin muutat arkistomuotoa, hajautusta tai tallennuskäyttäytymistä.</p>
+<h2 id="development--contributing">Osallistuminen</h2>
+<ul>
+<li>Pidä sealed shard -tiedostot muuttumattomina. <code>atrain compact</code> on eksplisiittinen huoltopoikkeus: se kirjoittaa korvaavat shardit ja päivittää katalogit normaalissa commitissa.</li>
+<li>Lisää testejä käyttäytymismuutoksille, erityisesti hajautuksen, sinetöinnin, peittämisen ja kyselyn uudelleenrakentamisen ympärillä.</li>
+<li>Aja täydellinen tarkistussetti ennen pull-requestin avaamista:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>Älä commitoi mitään <code>.atrain/</code> -kansion alle.</li>
+<li>Älä luo commiteja toisen puolesta pyytämättä.</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Palautus ja ongelmanratkaisu</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">UKK</span></a>
+      </nav>

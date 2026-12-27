@@ -1,0 +1,441 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">CLI-reference</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">Referens</p>
+          <h1>CLI-reference</h1>
+          <p class="page-lede">Varje command och flagga, med standardvärden och användning.</p>
+        </header>
+<p><code>atrain</code> innehåller både CLI:t och TUI:n.</p>
+<div class="highlight"><pre><span></span><code>atrain [GLOBAL OPTIONS] &lt;COMMAND&gt;
+</code></pre></div>
+
+<h2 id="cli-reference--global-options">Globala alternativ</h2>
+<table>
+<thead>
+<tr>
+<th>Alternativ</th>
+<th>Betydelse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Repository-rot (standard: nuvarande Git-arbetsträds-rot)</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Skriver ut den stabila JSON-envelopen på stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Undertryck icke-fel mänsklig output</td>
+</tr>
+<tr>
+<td><code>-h</code>, <code>--help</code></td>
+<td>Skriv ut hjälp</td>
+</tr>
+<tr>
+<td><code>-V</code>, <code>--version</code></td>
+<td>Skriv ut version</td>
+</tr>
+</tbody>
+</table>
+<p>Varje command accepterar <code>--repo</code>, <code>--json</code> och <code>--quiet</code>.
+Exit-koder är dokumenterade i <a
+href="json-output-and-exit-codes.html">JSON-output och exit-koder</a>.</p>
+<h2 id="cli-reference--commands">Commanden</h2>
+<h3 id="cli-reference--init"><code>init</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>--git-lfs<span class="o">]</span>
+</code></pre></div>
+
+<p>Skapar <code>atrain.toml</code>, <code>.gitignore</code>-poster,
+<code>.gitattributes</code>, katalogfilerna och <code>.atrain/</code> lokal state.
+<code>--git-lfs</code> kör <code>git lfs install</code> och följer shard/media-mönstren
+när <code>git-lfs</code> är tillgängligt.</p> <p class="atrain-muted">Genväg för
+<code>atrain setup init</code>.</p>
+<h3 id="cli-reference--stage"><code>stage</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
+</code></pre></div>
+
+<p>Skanner konfigurerade källor in i <code>.atrain/staging</code> (intag-pipelinen),
+inkrementellt via cursors. <code>--author-hash</code> agerar som registrerad committer.
+Se <a href="scanning-real-sessions.html">Skanna riktiga sessioner</a>.</p>
+<h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
+</code></pre></div>
+
+<p>Stagear <code>N</code> deterministiska syntetiska sessioner (standard 3) för demotion
+och tester. Detta är inte den riktiga intag-vägen.</p>
+<h3 id="cli-reference--seal"><code>seal</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-links<span class="o">]</span>
+</code></pre></div>
+
+<p>Siglar stageade sessioner till oföränderliga shards och lägger till katalograder.
+<code>--max-sessions</code> begränsar antalet sessioner som siglas i en körning.
+<code>--dry-run</code> skriver ut planen och skriver ingenting. Efter sigling
+regenereras commit-nämnande-mappningen automatiskt
+(<code>atrain cache link-commits</code>); <code>--no-links</code> hoppar över det
+steget. På en terminal ritas en live-progresslinje (per shard) på stderr; den
+undertrycks när output pipas eller <code>--json</code>/<code>--quiet</code> används.</p>
+<h3 id="cli-reference--compact"><code>compact</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>Slår samman varje indexerat shard till ett stort shard: session-record-körningar
+kopieras ordagrant (sessionhashar ändras inte), ordnade efter
+<code>(started_at, id)</code>, skrivna med en enda inkrementell zstd-encodare, båda
+katalogerna skrivs om, de gamla shard-filerna raderas och query-DB:n återbyggs.
+<code>--dry-run</code> skriver ut planen (nytt shard-id, storlekar, kvot) utan att
+skriva. Med ett eller noll shards är det en no-op som ändå tar bort föräldralösa
+shard-filer. <code>atrain doctor</code> rapporterar shard-layouten och föreslår
+<code>compact</code> när arkivet har många små shards. Den nästa
+<code>atrain commit</code> registrerar raderingarna; gamla LFS-objekt förblir i
+historiken tills de rensas eller skrivs om (se <a
+href="git-automation.html">Git-automatisering</a>). Samma operation finns också som
+<code>atrain cache compact</code>.</p>
+<h3 id="cli-reference--status"><code>status</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>Rapporterar staging bytes/poster/sessioner, shard- och katalogantal, query-db-
+radantal, siglingstriggaren och varningar. JSON-datan är
+<code>status::snapshot</code>-objektet.</p>
+<h3 id="cli-reference--doctor"><code>doctor</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
+</code></pre></div>
+
+<p>Kontrollerar lokal state, manifest/katalog-drift och shard-integritet. Den kör
+också en shard-layout-utredning (antal, storlekar, kompressionskvot, föräldralösa
+filer) och varnar när <code>atrain compact</code> är värt att köra. Den varnar också
+om shard-författarhashar utan ett registrerat <code>[[authors]]</code>-inlägg — en
+oregistrerad committer, vilket aldrig borde hända på ett friskt repo; registrera
+deras källor med <code>atrain setup register</code>. <code>--fix</code> tillämpar
+säkra reparationer (skapar saknad lokal state); den komprimerar aldrig
+automatiskt.</p><h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+</code></pre></div>
+
+<p>Den LFS-medvetna arkivcommitten: stagear väntande
+shards/kataloger/<code>.gitattributes</code>, kör preflight:n och committar. Se <a
+href="git-automation.html">Git-automatisering</a>.</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>Preflight-kontroller och hook-hantering; den LFS-medvetna committen finns på den
+översta nivån som <code>atrain commit</code>. Se <a
+href="git-automation.html">Git-automatisering</a>.</p>
+<h3 id="cli-reference--skill"><code>skill</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>skill
+</code></pre></div>
+
+<p>Skriver ut den inbäddade agent-skillen — samma <code>SKILL.md</code> som publiceras
+på webbplatsen — till stdout, så en agent kan självinstallera den (till exempel in i
+<code>~/.pig/skills/atrain/</code>). <code>--json</code> packar in den i envelopen som
+<code>data.content</code>.</p>
+<h2 id="cli-reference--setup">setup — repo-konfiguration</h2>
+<h3 id="cli-reference--setup-init"><code>setup init</code></h3>
+<p>Skapar <code>atrain.toml</code>, katalogerna och <code>.atrain/</code> lokal state;
+det översta nivån <code>init</code> är en genväg. Se <code>init</code>-posten ovan.</p>
+<h3 id="cli-reference--setup-register"><code>setup register</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--email<span class="w"> </span>EMAIL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pi-root<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pig-root<span class="w"> </span>PATH<span class="o">]</span>
+</code></pre></div>
+<p>Registrerar den nuvarande git-användaren (eller <code>--name</code>/<code>--email</code>)
+som en författare med sina sessionkällor i <code>atrain/atrain.toml</code>;
+idempotent.</p>
+<h3 id="cli-reference--setup-update-sources"><code>setup update-sources</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>update-sources<span class="w"> </span><span class="o">[</span>--clean-not-found<span class="o">]</span>
+</code></pre></div>
+<p>Skanner de välkända adaptermapparna för den nuvarande användaren (pi, pig, codex,
+antigravity, claude, deepseek, opencode) och lägger till de saknade i
+<code>atrain/atrain.toml</code>. Registrerade källor vars mapp har försvunnit
+rapporteras; utan <code>--clean-not-found</code> frågar commandet per källa, med
+flaggan kastar den dem utan att fråga.</p>
+<h2 id="cli-reference--cache">cache — lokal <code>.atrain</code>-state</h2>
+<h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
+</code></pre></div>
+
+<p>Återställer stage-cursors så att källor stageas om fullt ut (till exempel för att
+arkivera om media efter en parser-fix). <code>--path</code> återställer bara cursors
+vars källsökväg innehåller delsträngen.</p>
+<h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Raderar och återbygger <code>.atrain/query.db</code> från alla shards. På en
+terminal rapporterar en självuppdaterande stderr-rad förlopp per shard; det
+undertrycks när output pipas eller <code>--json</code>/<code>--quiet</code> används.
+Återbyggnaden förnyar också länk-tabellerna (<code>link_commits</code>,
+<code>link_messages</code>, <code>link_mentions</code>) från
+<code>atrain/links/*.jsonl</code>, så TUI:n och CLI:t frågar mappningarna från SQLite
+istället för att tolka om dem.</p>
+<h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
+<p>Slår samman varje indexerat shard till ett; det översta nivån <code>compact</code>
+är en genväg. Se <code>compact</code>-posten ovan.</p>
+<h3 id="cli-reference--cache-link-commits"><code>cache link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+</code></pre></div>
+
+<p>Regenererar commit ↔ konversations nämnande-mappningen: skanner siglad shard-text
+efter commit-hash-nämnanden, verifierar dem mot <code>git rev-list</code>, och skriver
+<code>atrain/links/messages.jsonl</code> (framåt) och
+<code>atrain/links/commits.jsonl</code> (bakåt). <code>--out</code> åsidosätter
+utmatningskatalogen (relativt repo-roten). Fel när repositoriet inte har några siglade
+shards. Körs automatiskt efter <code>seal</code> om inte <code>--no-links</code>
+angetts.</p>
+<h2 id="cli-reference--archive">archive — siglad data</h2>
+<h3 id="cli-reference--ls"><code>archive ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Alternativ</th>
+<th>Standard</th>
+<th>Betydelse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>50</td>
+<td>Max antal rader</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Hoppa över rader för paginering</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Källtyp</td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>—</td>
+<td>Exakt projekt-ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>Exakt modell-ID</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Började vid/efter</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Började vid/före</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>—</td>
+<td>Skiftlägesokänslig titel-delsträng</td>
+</tr>
+<tr>
+<td><code>--sort &lt;order&gt;</code></td>
+<td><code>started_desc</code></td>
+<td><code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--search"><code>archive search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Alternativ</th>
+<th>Standard</th>
+<th>Betydelse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>20</td>
+<td>Max antal träffar</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Hoppa över träffar</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Källtyp</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>—</td>
+<td>En session</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>—</td>
+<td>Meddelanderoll</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Part-typ</td>
+</tr>
+</tbody>
+</table>
+<p>Frågan är en FTS5-matchuttryck. Använd <code>"*"</code> för att matcha allt och
+citera termer som innehåller skiljetecken.</p>
+<h3 id="cli-reference--show"><code>archive show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+</code></pre></div>
+
+<p>Renderar en sessionstidslinje. Standarden är <code>text</code>; <code>json</code>
+skriver ut en vacker post-array; <code>jsonl</code> skriver ut den kanoniska
+record-strömmen. <code>--json</code> returnerar posterna inuti standard-envelopen
+istället.</p>
+<h3 id="cli-reference--stats"><code>archive stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>Skriver ut shard/session/post/lagringsantal och, när query-databasen finns,
+sammanfattningar per dag/källa/projekt/modell och tool-användning.</p>
+<h3 id="cli-reference--export"><code>archive export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Alternativ</th>
+<th>Standard</th>
+<th>Betydelse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--format &lt;fmt&gt;</code></td>
+<td><code>md</code></td>
+<td><code>md</code>, <code>json</code>, <code>jsonl</code></td>
+</tr>
+<tr>
+<td><code>--canonical</code></td>
+<td>off</td>
+<td>Tvinga den kanoniska JSONL-strömmen</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout</td>
+<td>Skriv till en fil</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Filter för en uppsättningsexport</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>Filter för en uppsättningsexport</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>100</td>
+<td>Tappa en uppsättningsexport</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--annotate"><code>archive annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+</code></pre></div>
+
+<p>Appendar till <code>atrain/annotations.jsonl</code>. <code>--tag</code> och
+<code>--note</code> är ömsesidigt uteslutande i ett anrop.</p>
+<h3 id="cli-reference--annotations"><code>archive annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+</code></pre></div>
+
+<p>Listar annotationer. Filter komponeras.</p>
+<h3 id="cli-reference--diff"><code>archive diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Strukturell jämförelse av varv/tool-sekvenser.</p>
+<h3 id="cli-reference--verify"><code>archive verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Omhashar varje indexerat shard mot katalogerna och kontrollerar headers/footers.
+Ett integritetsfel avslutas med kod 3. På en terminal är förloppet en enda
+självuppdaterande stderr-rad (<code>verify: 3/12 (25%) — &lt;shard&gt;</code>); när det
+pipas skrivs i stället per-shard <code>[ok]</code>-loggrader.</p>
+<h3 id="cli-reference--repair"><code>archive repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p>Kasserar skadade eller saknade shards och deras katalograder, och återbygger sedan
+query-databasen. Bra shards och media-packs lämnas orörda. Den rapporterar exakt vad
+som togs bort.</p>
+<h3 id="cli-reference--tui"><code>tui</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui<span class="w"> </span><span class="o">[</span>--repo<span class="w"> </span>&lt;path&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-color<span class="o">]</span><span class="w"> </span><span class="o">[</span>--print-keys<span class="o">]</span>
+</code></pre></div>
+
+<p>Startar terminal-UI:t. <code>--print-keys</code> skriver ut tangentmappningen och
+avslutar utan att behöva en TTY. Se <a href="terminal-ui.html">Terminal-UI</a>.</p>
+<h2 id="cli-reference--exit-codes">Exit-koder</h2>
+<table>
+<thead>
+<tr>
+<th>Kod</th>
+<th>Betydelse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Framgång</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Runtime / IO / tolkningsfel</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Användning eller config-fel</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Integritetsfel</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Git / LFS-förcondition</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Sigling avbruten</td>
+</tr>
+</tbody>
+</table>
+<p>Nästa: <a href="json-output-and-exit-codes.html">JSON-output och exit-koder</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="web-viewer.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Webbvisare</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">JSON-output och exit-koder</span></a>
+      </nav>

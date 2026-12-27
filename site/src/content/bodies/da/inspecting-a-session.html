@@ -1,0 +1,83 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Inspektere en session</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Inspektere en session</h1>
+          <p class="page-lede">Render session-tidslinjer som tekst, JSON eller kanonisk
+JSONL.</p>
+        </header>
+<p><code>atrain archive show</code> render én session-tidslinje. Send et fuldt session-ID
+eller et unikt præfiks; et tvetydigt præfiks afvises med et listetal, og et manglende
+ID er en integritetsfejl.</p>
+<h2 id="inspecting-a-session--text-timeline">Tekst-tidslinje</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Den første linje er session-hovedet: ID, titel, starttid, model-udbyder/model.
+Beskeder er nummereret efter <code>seq</code>; parts er indrykket under deres besked og
+mærket efter art (<code>text</code>, <code>thinking</code>, <code>tool_call</code>,
+<code>tool_result</code>, ...).</p>
+<p>Tool-parts inkluderer tool-navn og call-ID, og mislykkede resultater er markeret
+<code>[ERROR]</code>. Lang tekst afkortes til 100 tegn i denne visning; brug
+<code>--format json</code> eller <code>--format jsonl</code> for det fulde indhold.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON og JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printet array af kanoniske records</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># én kanonisk record pr. linje</span>
+</code></pre></div>
+
+<p><code>jsonl</code> er det kanoniske linjeformat der bruges inde i shards. Det er
+stabilt, sorteret og kan genimporteres via kanoniske export/import-arbejdsfljder.</p>
+<h2 id="inspecting-a-session--global-json-mode">Global JSON-tilstand</h2>
+<p><code>--json</code> ejer stdout og returnerer records inde i den standard-envelope:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">Hvor dataene kommer fra</h2>
+<p><code>show</code> løser sessionen gennem <code>atrain/atrain.sessions.jsonl</code>, finder
+dens shard i <code>atrain/atrain.index.jsonl</code> og streamer records direkte fra sharden.
+Den kræver ikke query-databasen, så den virker stadig efter sletning af
+<code>.atrain/query.db</code>. Sharden forbliver kilden til sandhed.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">Sammenlign to sessioner</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Diffen er strukturel: den matcher ture og tool-sekvenser, markerer matchede ture som
+<code>same</code> eller <code>changed</code> (med en tekst-lighedsscore), og rapporterer
+umatchede ture som <code>only-A</code> eller <code>only-B</code>. Den er nyttig til at
+sammenligne to kørsler af den samme prompt eller til at tjekke om en retry ændrede
+tool-adfærd.</p>
+<p>Næste: <a href="tags-notes-and-diffs.html">Tags, noter og diffs</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Søgning</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Tags, noter og diffs</span></a>
+      </nav>

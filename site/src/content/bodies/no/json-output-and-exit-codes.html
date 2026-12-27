@@ -1,0 +1,101 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON output og exit-koder</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>JSON output og exit-koder</h1>
+          <p class="page-lede">Den stabile JSON-envelope, stdout/stderr kontrakt, og exit codes.</p>
+        </header>
+<p>Hver command udsteder en ensartet JSON envelope på stdout ved brug af <code>--json</code>-flagget, og et exit code på stderr.</p>
+<h2 id="json-output-and-exit-codes--the-envelope">Enveloppen</h2>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;started_at&quot;</span><span="w"> "1793109852000"</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span="w"> "synthetic"</span>
+<span class="w">        </span><span class="nt">&quot;model_id&quot;</span><span="w"> "synthetic-model"</span>
+<span class="w">        </span><span class="nt">&quot;title&quot;</span><span="w"> "Synthetic session 1"</span>
+<span class="w">        </span><span class="nt">&quot;message_count&quot;</span><span="w"> 2</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">Exit codes</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th><th>Betygning</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td><td>Succes</td></tr>
+<tr>
+<td><code>1</code></td><td>Generel fejl</td></tr>
+<tr>
+<td><code>2</code></td><td>Forkert brug (usage error)</td></tr>
+<tr>
+<td><code>137</code></td><td>Dødt av process (kill -9)</td></tr>
+</tbody>
+</table>
+<h2 id="json-output-and-exit-codes--example">Eksempel</h2>
+<div class="highlight"><pre><span></span><code>atrain archive ls --source pi --json
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;started_at&quot;</span><span="w"> "1793109852000"</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span="w"> "pi"</span>
+<span class="w">        </span><span class="nt">&quot;model_id&quot;</span><span="w"> "synthetic-model"</span>
+<span class="w">        </span><span class="nt">&quot;title&quot;</span><span="w"> "Synthetic session 1"</span>
+<span class="w">        </span><span class="nt">&quot;message_count&quot;</span><span="w"> 2</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--other-commands">Andre commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th><th>Exit code</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain stage</code></td><td>0 if new sessions staged, 1 if nothing new</td></tr>
+<tr>
+<td><code>atrain seal</code></td><td>0 if shards written, 1 if nothing pending</td></tr>
+<tr>
+<td><code>atrain commit</code></td><td>0 if committed, 1 if nothing pending</td></tr>
+<tr>
+<td><code>atrain tui</code></td><td>0 if exited normally</td></tr>
+</tbody>
+</table>
+<p>Neste: <a href="privacy-and-redaction.html">Personvern og maskering</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">CLI-referanse</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Web Viewer</span></a>
+      </nav>

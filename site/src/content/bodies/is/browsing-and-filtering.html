@@ -1,0 +1,141 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Fletta og sía</span>
+      </nav>
+
+<article class="doc-article prose" id="browsing-and-filtering">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Fletta og sía</h1>
+          <p class="page-lede">List økter med SQL‑filtre, sorter, paginering, og inspisør arkivstatistikk.</p>
+        </header>
+<p><code>atrain archive ls</code> listar sealade økter frå spørring‑database. Filtre komponerast i SQL‑fråginga, så paginering og store arkiv forblir Billiga; ingen lastas i minne berre för att sortera eller paginera.</p>
+<h2 id="browsing-and-filtering--grunnlegjande‑liste">Grunnlegjande lista</h2>
+<div class="highlight"><pre><span></span><code>atrain archive ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Session 1
+5671a392-1dd4-5fc2-b731-d9bb25c1e929   2026-10-27T14:03:12.000Z synthetic  synthetic-model        2 Session 0
+</code></pre></div>
+
+<p>Standaard‑sorteringa er <code>started_desc</code> (nyast fyrst). Standard‑grense er 50.</p>
+<h2 id="browsing-and-filtering–suðbøtler">Suðbøtler</h2>
+<table>
+<thead>
+<tr>
+<th>Flaggi</th>
+<th>Miðling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--læði &lt;ni‏type&gt;</code></td>
+<td><code>pi</code>, <code>pig</code>, <code>opencode</code>, <code>synthetic</code></td>
+</tr>
+<tr>
+<td><code>--projéct &lt;tident&gt;</code></td>
+<td>Eksakt projéct‑ID</td>
+</tr>
+<tr>
+<td><code>--móðel &lt;tident&gt;</code></td>
+<td>Tarkka malli‑ID</td>
+</tr>
+<tr>
+<td><code>--heiti &lt;texti&gt;</code></td>
+<td>Case‑insensitive grep i heitini</td>
+</tr>
+<tr>
+<td><code>--eftir &lt;epoch‑ms&gt;</code></td>
+<td>Byrjast ein eitt tidspont eftir</td>
+</tr>
+<tr>
+<td><code>--meðlini &lt;epoch‑ms&gt;</code></td>
+<td>Byrjast ein eitt tidspont innan</td>
+</tr>
+</tbody>
+</table>
+<p>Eksempela:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Allar frå pi‑lædia</span>
+atrain archive ls --læði pi
+
+<span class="c1"># Ein máll, fyrst fyrst</span>
+atrain archive ls --móðel claude-sonnet-4 --rað 20
+
+<span class="c1"># Ein tidsvæl (epoch‑millisekunder)</span>
+atrain archive ls --eftir 1761984000000 --meðlini 1762070400000
+
+<span class="c1"># Heiti‑søk</span>
+atrain archive ls --heiti "parser" --rað heiti_asc
+</code></pre></div>
+
+<p>Tíðspunt er <strong>epoch‑millisekunder</strong>. Mokka från tími:</p>
+<div class="highlight"><pre><span></span><code>date -d "2026-11-01T00:00:00Z" +%s%3N
+# macOS:
+# date -j -f "Y-m-dTH:i:sZ" "2026-11-01T00:00:00Z" +%s000
+</code></pre></div>
+
+<h2 id="browsing-and-filtering–sortering‑og‑paginering">Sortering og paginering</h2>
+<div class="highlight"><pre><span></span><code>atrain archive ls --sorter started_desc   # standard
+atrain archive ls --sorter started_asc    # eldst fyrst
+atrain archive ls --sorter heiti_asc      # heiti A‑K
+</code></pre></div>
+
+<p>Alias‑orð <code>newest</code> e <code>title</code> acseptast. Paginering <code>--ráð</code> e <code>--sido</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain archive ls --ráð 20 --sido 0
+atrain archive ls --ráð 20 --sido 20
+</code></pre></div>
+
+<h2 id="browsing-and-filtering–kone‑læslegur‑utgift">Kone‑læsleg utdag</h2>
+<p>Hver command stödja <code>--json</code>, som produserar ein stabbare envelope på stdout:</p>
+<div class="highlight"><pre><span></span><code>atrain archive ls --læði pi --json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span="w": true</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span="w": "ls"</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span="w": []</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Se <a href="json-output-and-exit-codes.html">JSON‑utdata og exit‑koder</a> đầyig kontrakti.</p>
+<h2 id="browsing-and-filtering–arkisto‑statistikk">Arkisto‑statistikk</h2>
+<div class="highlight"><pre><span></span><code>atrain archive stats
+</code></pre></div>
+
+<p>Menneskju‟output er finummist JSON. När spør‑database er til stada, då den inni kattaug etter dag, læði, projéct, malli, og verktøy‑bruk, samt token‑ og pris‑heltal. Uten spör‑database rapporterar den fortsette shard/økt/post‑antal og lagring:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;shards&quot;</span><span="w": 1</span>
+<span class="w">  </span><span class="nt">&quot;sessions&quot;</span><span="w": 2</span>
+<span class="w">  </span><span class="nt">&quot;records&quot;</span><span="w": 14</span>
+<span class="w">  </span><span class="nt">&quot;uncompressed_bytes&quot;</span><span="w": 3852</span>
+<span class="w">  </span><span class="nt">&quot;compressed_bytes&quot;</span><span="w": 1068</span>
+<span class="w">  </span><span class="nt">&quot;compression_ratio&quot;</span><span="w": 0.277</span>
+<span class="w">  </span><span class="nt">&quot;media_bytes&quot;</span><span="w": 0</span>
+<span class="w">  </span><span class="nt">&quot;projected_lfs_bytes&quot;</span><span="w": 0</span>
+<span class="w">  </span><span class="nt">&quot;rollups&quot;</span><span="w": {<span class="w"> </span><span class="s2">"..."</span><span="w": "..."</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> schätta, hva den nåværende staging‑datai would leikje kompressi‑situasjonen.</p>
+<h2 id="browsing-and-filtering–helse‑og‑status">Helse og status</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+</code></pre></div>
+
+<p>Rapportera reposittori­n, staging‑bytes/økter/postane, shard‑e katalog‑målar, spør‑database‑rad‑antal, seal‑trigger, e varútíðing. Bruk e etter <code>atrain stage</code> e eller innan seal‑og commit‑gjøring.</p>
+<div class="highlight"><pre><span></span><code>atrain doctor        # teki kontroll pa lokal state, manifest/katalog‑avvikelig, shard‑integriitti
+atrain doctor --fix   # finn ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki ikki
+atrain archive verify # re‑hashaa jokkert indekserte shard katalogeja vsst
+</code></pre></div>
+
+<p>Jif skannings ikki produserte nohta, sjekk at den definerte røten finnes e inni .jsonl‑økt‑filer, e ògkkk uu gij giør kjor det sèttkki atrain doctor.</p>
+<p>Næsti: <a href="searching.html">Sök</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="scanning-real-sessions.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">Skanna raunverulegar setningar</span></a>
+          <a class="doc-pager-link next" href="searching.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Leit</span></a>
+      </nav>

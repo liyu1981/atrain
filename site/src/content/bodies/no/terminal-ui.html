@@ -1,0 +1,127 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Terminal UI</span>
+      </nav>
+
+<article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">TUI</p>
+          <h1>Terminal UI</h1>
+          <p class="page-lede">Browse økter, søk, scan, seigl, lagre, og kjør vedlikehold fra TUI-en.</p>
+        </header>
+<p><code>atrain tui</code> er en ratatui browser og kontrolflade over de samme core services som
+CLI-en. Den leser query-laget for browsing og gater hver arkivskrive-operation bak
+en eksplicit <code>y/N</code> confirmasjon. <strong>TUI-en pushser aldri til Git.</strong> Confirmede operasjoner kjøres på en bakgrunnsworker, så grensesnittet forblir responsivt mens en live progress line (<code>scan: 12/134 (9%) — file.jsonl</code>) vises i statuslinjen.</p>
+<div class="highlight"><pre><span></span><code>atrain tui
+atrain tui --repo /path/to/archive
+atrain tui --no-color       # also honours NO_COLOR
+atrain tui --print-keys    # print the keymap and exit; no TTY needed
+</code></pre></div>
+
+<h2 id="terminal-ui--views">Views</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>View</th>
+<th>Hva den gjør</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>Dashboard</td>
+<td>Staging og query størrelser, tellinger, segl trigger, helse advarsler, doctor rapporten, og hver operasjon (scan, seal, save, verify, rebuild, prune)</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>Sessions</td>
+<td>SQL-komponerte filtre, fuzzy filter, sort/kilde/committer cycling, paginering</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>3</code></td>
+<td>Commits</td>
+<td>Commit ↔ melding-graf fra link-maps; Enter åpner commitens meldinger</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</code></td>
+<td>Search</td>
+<td>FTS5 query med utdrag, syv filterfelt (kilde, prosjekt, agent, provider, rolle, type, committer); hopp til matching melding</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</code></td>
+<td>Stats &amp; budget</td>
+<td>Rollups etter kilde/modell/verktøy/committer, komprimasjon, projected LFS vekst</td>
+</tr>
+</tbody>
+</table>
+<p><code>Enter</code> fra session-listen åpner session-draweren (en detaljpanel som glider inn fra høyre). <code>q</code> avslutter fra hvilken som helst visning; <code>Esc</code> går tilbake et nivå (og avslutter fra dashboardet). <code>Ctrl-C</code> avslutter fra enhver posisjon. <code>Ctrl-Y</code> fanger den nåværende skærmen som ren tekst og kopierer den til utklippelaget via en <strong>OSC 52</strong> escape sequence: terminal-emulatoren dekoder base64 payloaden og gjør kopien selv, så ingen lokal clipboard helper er nødvendig og det virker over SSH og i headless sessions (en toast confirmerer; noen terminaler eller multiplexere må tillate clipboardtilgang, f.eks. tmux's <code>set-clipboard</code>). <code>r</code> oppdaterer den nåværende visningen. <code>?</code> basculerer den in-app help overlayen.</p>
+<p>En tab bar under titleen viser hver visning med sitt tall-tigger (<code>1 Dashboard │ 2 Sessions │ 3 Commits │ 4 Search │ 5 Stats &amp; budget</code>). <code>Tab</code> / <code>Shift-Tab</code> cycler gjennom den. Mausen fungerer også: klikk en tab for å skifte visning, klikk en session-række for å åpne den, klikk en operation for å få y/N confirmasjon, klikk ordene <code>help</code>, <code>refresh</code> og <code>quit</code> i den nederste hint-linje, og rulhjulet beveger den valgte posten.</p>
+<h2 id="terminal-ui--keymap">Keymap</h2>
+<p>Den fulde keymap, også utskrevet av <code>atrain tui --print-keys</code>:</p>
+<div class="highlight"><pre><span></span><code>?            basculer denne help overlayet
+q / Esc      avslutt fra enhver visning (q) eller gå tilbake (Esc)
+Ctrl-C       avslutt fra enhver posisjon
+Ctrl-Y       kopier den nåværende skærmen til utklippelaget
+1 / d        dashboard (statistikk, operasjoner, doctor)
+2 / s        session liste
+3 / c        commits (commit ↔ melding erwning maps)
+4 / f        search
+5 / t        stats
+1-5          hopp til en visning (tab-bar order)
+Tab / Shift-Tab cycler gjennom tab-bar-en
+Tab / ← →  (search)  focus en filter felt og cycler dens værdi (kilde, prosjekt, agent, provider, rolle, type, committer)
+/  (drawer)  filter meldinger inne i den åpne session; n/p walk the matches
+mouse        klikk taber, cards og labels · wheel moves the selection
+r            oppdater den nåværende visningen
+(sessions)   / filter · j/k move · n/p pages
+(sessions)   o cycle sort · c cycle source · a cycle committer · Enter open
+(drawer)     Enter open · j/k move · space expand · c canonical · n/p pages · Esc close
+(search)     / edit query · Enter run · j/k select · Enter jump
+(commits)    j/k move · Enter opens the commit's messages in the drawer
+(dashboard)  j/k select an operation · Enter ask y/N (never pushes)
+y / n        answer a confirmation prompt
+any key      close the operation result dialog
+</code></pre></div>
+
+<h2 id="terminal-ui--sessions-view">Sessions visning</h2>
+<ul>
+<li><code>/</code> åpner en client-side fuzzy filter over de indlæste rækker.</li>
+<li><code>j</code>/<code>k</code> eller pile move; <code>n</code>/<code>p</code> page.</li>
+<li><code>o</code> cycles sort order (<code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code>).</li>
+<li><code>c</code> cycles source (<code>all</code>, <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...).</li>
+<li><code>a</code> cycles the committer — strengt de registrerte <code>[[authors]]</code> av <code>atrain.toml</code>; staged sessions carry no attribution and drop out while a committer filter is active.</li>
+<li><code>Enter</code> åpner session-draweren.</li>
+</ul>
+<h2 id="terminal-ui--session-detail">Session drawer</h2>
+<p><code>Enter</code> på en session åpner en drawer fra højre kant af skærmen; den underliggende view forbliver synlig på venstre side og skifting af visninger (eller <code>Esc</code>) lukker den igen. Tidslinjen er virtualized: one page of messages at a time, with parts loaded lazily per message. <code>space</code> expands or collapses the selected message — expanded text is <strong>word-wrapped</strong> to the drawer width instead of truncated — <code>c</code> opens the canonical record inspector, <code>n</code>/<code>p</code> page through messages, and <code>j</code>/<code>k</code> (or the mouse wheel) scroll so the selection stays in view. <code>/</code> filters messages inside the open session: the header shows the match count and <code>n</code>/<code>p</code> walk the matches (paging across message pages as needed); <code>Esc</code> while typing cancels the input without closing the drawer. The header's <code>close</code> and the <code>message (&lt;[p] 1/19 [n]&gt;</code> pager are clickable, and clicking another session card on the left switches the drawer to that session.</p>
+<h2 id="terminal-ui--commits-view">Commits visning</h2>
+<p>Renders the commit ↔ message graph from the archive's links maps: one lane per branch, curved child→parent ribbons, commit rows in map order. <code>j</code>/<code>k</code> move the selection; <code>Enter</code> opens the commit's mentioning messages in the session drawer. The layout is loop-free and works in any commit order, so merge-heavy maps render without spinning.</p>
+<h2 id="terminal-ui--search-view">Search visning</h2>
+<p>Type en query og press <code>Enter</code>. Results show snippets; <code>j</code>/<code>k</code> select and <code>Enter</code> opens the session drawer at the exact message row. FTS5 syntax applies, including quoted phrases and <code>"*"</code> for everything.</p>
+<p>Below the query, a filter row cycles seven fields — source, project, agent, provider, role, kind and committer (the registered <code>[[authors]]</code>). <code>Tab</code>/<code>Shift-Tab</code> move the focus brackets, <code>←</code>/<code>→</code> cycle the focused field's value through the distinct values plus <code>all</code>, and the search re-runs on every step. The committer field follows the same registered-only rule as everywhere else.</p>
+<h2 id="terminal-ui--operations">Operationer på dashboardet</h2>
+<p>Dashboardet lister hver operation i en card (de gamle Scan/Seal/Save og Maintenance views merged til en), med de staged/sealede byte tellinger, segl triggeren, helse kortet, doctor rapporten og medie/LFS state rundt det:</p>
+<ul>
+<li><strong>Scan</strong> — oppdage og stage ændrede source sessions.</li>
+<li><strong>Seal</strong> — pack staged sessions into shards.</li>
+<li><strong>Save</strong> — seal and commit locally.</li>
+<li><strong>Doctor</strong> — run the checks (with safe repairs).</li>
+<li><strong>Verify</strong> — check every indexed shard against its catalog hash.</li>
+<li><strong>Rebuild</strong> — re-materialize the query DB from the shards.</li>
+<li><strong>Prune</strong> — drop the disposable local cache.</li>
+</ul>
+<p><code>j</code>/<code>k</code> select an operation, <code>Enter</code> asks <code>y/N</code>; the mouse clicks it straight away. Every operation is confirm-gated, runs on a worker thread with per-file or per-shard progress shown in a centered <strong>working</strong> dialog, and the view stays responsive — press <code>q</code> to quit at any point. Save commits locally; it does not push. Run a plain <code>git push</code> from a shell (or cron) to publish.</p>
+<p>Konfirmationsprompten selbst er en dialog (status-linien viser kun den idle status), og når en operation er færdig, åbner dens resultat en centered <strong>result dialog</strong> i stedet for at parkere i status-linien; enhver key eller et klik lukker den. Doctor rapporten oven over operationerne opdateres hver gang dashboardet (eller <code>r</code>) gør.</p>
+<h2 id="terminal-ui--colors-and-terminals">Farver og terminaler</h2>
+<p><code>NO_COLOR=1</code> eller <code>--no-color</code> undertrykker styling. TUI-en genopstår raw mode og efterlader den alternate screen på exit, også ved fejl, så din terminal ikke efterlades i en brudt tilstand.</p>
+<p>Neste: <a href="web-viewer.html">Web Viewer</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Konfigurasjon</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Web Viewer</span></a>
+      </nav>

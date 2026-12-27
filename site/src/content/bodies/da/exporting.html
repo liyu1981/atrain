@@ -1,0 +1,95 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Eksport</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Eksport</h1>
+          <p class="page-lede">Eksportér sessioner som Markdown, JSON eller kanonisk
+JSONL.</p>
+        </header>
+<p><code>atrain archive export</code> skriver en session, eller et filtreret sæt af
+sessioner, som Markdown, JSON eller kanonisk JSONL. Eksporter er
+skrivebeskyttede: de ændrer aldrig arkivet.</p>
+<h2 id="exporting--one-session">Én session</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown-tidslinje (standard)</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printet record-array</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># kanonisk record-strøm</span>
+</code></pre></div>
+
+<p>Markdown er en læsbar tidslinje med en session-hoved, besked-overskrifter, tanker i
+sammenklappelige blokke, og tool calls/resultater som citationblokke. Det er et godt
+format til deling eller indsættelse i et issue.</p>
+<h2 id="exporting--write-to-a-file">Skriv til en fil</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>Forældremappen skal findes. Uden <code>--out</code> går eksporten til stdout, så den
+komponeres med normale shell-værktøjer:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">Filtreret sæt</h2>
+<p>Udelad session-argumentet for at eksportere et filtreret sæt:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Betydning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Begræns til en kildeart</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>Begræns til et model-ID</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>Maksimum for antallet af sessioner (standard 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>Skriv til en fil i stedet for stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">Kanoniske eksporter</h2>
+<p><code>--canonical</code> tvinger den præcise kanoniske JSONL record-strøm, uanset
+<code>--format</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>Kanoniske linjer er stabil, sorterede-nøgler JSON. Genimport af dem producerer
+identiske logiske records, verificeret af session-hash. Dette er formatet at bruge til
+langsigtet portabilitet, værktøjer, eller at tilføre et andet arkiv.</p>
+<blockquote>
+<p><code>--format jsonl</code> udsender også den kanoniske strøm. <code>--canonical</code> er
+nyttig når du vil være eksplicit, eller når et andet flag ellers ville vælge et andet
+format.</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">Eksport vs. backup</h2>
+<p>Eksport er til deling og interchange. Til backup, kopier repositoryet (inklusive
+shards og LFS-objekter) eller push det til en remote. Eksporter bevarer ikke
+media-packs; de refererer media efter ID.</p>
+<p>Næste: <a href="git-automation.html">Git-automatisering</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Tags, noter og diffs</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Git-automatisering</span></a>
+      </nav>

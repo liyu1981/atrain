@@ -1,0 +1,39 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Usein kysyttyä</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Projekti</p>
+          <h1>UKK</h1>
+          <p class="page-lede">Yleisimmät kysymykset lähteistä, tallennuksesta, yksityisyydestä, Gitistä ja arkiston koosta.</p>
+        </header>
+<p>Täältä löydät vastauksia atrainin yleisimpiin kysymyksiin. Jos et löydä vastausta,
+voit avata GitHub-issue.</p>
+<h2 id="faq--what-is-atrain">Mikä on atrain?</h2>
+<p>Open source CLI‑työkalu AI‑koodin agenttien historian tallentamiseen ja hakuun.</p>
+<h2 id="faq--does-atrain-replace-pi-pig-opencode">Korvaa atrain pi tai pig opencode?</h2>
+<p>Ei, atrain on erillinen arkisto‑työkalu. Se voi tuoda sessionit pi‑ ja pig‑opencode‑lähteistä, mutta se ei korvaa niitä.</p>
+<h2 id="faq--where-is-my-data-stored">Missä tiedot tallennetaan?</h2>
+<p>Tiedot tallennetaan Git‑repositoriossa, jota hallitset. Shardit tallennetaan Git LFS:n kautta, ja katalogit säilyvät tavallisina Git‑tiedostoina. Päätät, minne repositorio asetetaan, ja voit siirtää sitä halutessasi.</p>
+<h2 id="faq--does-atrain-use-credential-stores">Käytä atrain credential‑tallenteita?</h2>
+<p>Ei, ei yksikään adapter lue credential‑tallenteita (esim. <code>~/.codex/auth.json</code>); kaikki teksti kulkee maskauksen läpi kuten muutkin lähteet.</p>
+<h2 id="faq--can-i-browse-the-archive-in-a-webbrowser">Voinko selata arxiviaossa selaimessa?</h2>
+<p>Kyllä, suojattu Webviewer voi selata publikaareja GitHub‑arkistoja. Käynnistä Webviewer‑opas päästäksesi alkuun.</p>
+<h2 id="faq--can-i-use-atrain-with-multiple-sources">Voinko käyttää atrain useiden lähteiden kanssa?</h2>
+<p>Kyllä, määrittele vain useita lähteitä <code>atrain.toml</code>‑tiedostoon. Jokaisella lähteellä on oma <code>enabled</code> ja <code>root</code> -asetus, ja atrain stage löytää sessionit kaikilta aktiveilta.</p>
+<h2 id="faq--how-do-i-prune-lfs-objects">Miten prun LFS‑objekteja?</h2>
+<p>Efter <code>git push</code>, suorita <code>git lfs prune</code> palauttaaksesi paikalliset LFS‑objektit, joista uudemmat commits eivät enää viittaa.</p>
+<h2 id="faq--can-i-run-multiple-writers">Voinko ajaa useita writers?</h2>
+<p>En suosittele. Arkisto on suunniteltu yhdelle writerille. Kahden writerin samanaikainen suorittaminen samalla remote‑kohteella voi johtua konflikteista ja tietojen menetykseen.</p>
+<p>Next: <a href="terminal-ui.html">Terminal UI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Kehitys</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Pääte-UI</span></a>
+      </nav>

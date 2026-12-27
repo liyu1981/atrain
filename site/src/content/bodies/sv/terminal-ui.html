@@ -1,0 +1,193 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Terminal-UI</span>
+      </nav>
+
+<article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">TUI</p>
+          <h1>Terminal-UI</h1>
+          <p class="page-lede">Bläddra i sessioner, sök, skanna, sigla, spara och kör underhåll från TUI:n.</p>
+        </header>
+<p><code>atrain tui</code> är en ratatui-bläddrare och kontroll-yta över samma kärntjänster
+som CLI:t. Den läser query-lagret för bläddring och spärrar varje arkivskrivning bakom
+en explicit <code>y/N</code>-bekräftelse. <strong>TUI:n pushar aldrig till Git.</strong>
+Bekräftade operationer körs på en bakgrundsarbetare, så gränssnittet förblir responsivt
+medan en live-progresslinje (<code>scan: 12/134 (9%) — file.jsonl</code>) visas i
+statusraden.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
+atrain<span class="w"> </span>tui<span class="w"> </span>--repo<span class="w"> </span>/path/to/archive
+atrain<span class="w"> </span>tui<span class="w"> </span>--no-color<span class="w">       </span><span class="c1"># följer även NO_COLOR</span>
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class="w">     </span><span class="c1"># skriv ut tangentmappningen och avsluta; ingen TTY behövs</span>
+</code></pre></div>
+
+<h2 id="terminal-ui--views">Vyer</h2>
+<table>
+<thead>
+<tr>
+<th>Tangent</th>
+<th>Vy</th>
+<th>Vad den gör</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>Dashboard</td>
+<td>Staging- och query-storlekar, antal, siglingstrigger, varningar om hälsa,
+doctor-rapporten och varje operation (scan, seal, save, verify, rebuild, prune)</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>Sessioner</td>
+<td>SQL-komponerade filter, fuzzigt filter, sort/källa/committer-cycling,
+paginering</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>3</code></td>
+<td>Commits</td>
+<td>Commit ↔ meddelande-graf från länk-mappningarna; Enter öppnar
+commitens meddelanden</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</code></td>
+<td>Sök</td>
+<td>FTS5-fråga med utdrag, sju filterfält (source, project, agent, provider, role,
+kind, committer); hoppa till det matchande meddelandet</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</code></td>
+<td>Statistik &amp; budget</td>
+<td>Sammanfattningar per source/modell/tool/committer, kompression, förutsedd
+LFS-tillväxt</td>
+</tr>
+</tbody>
+</table>
+<p><code>Enter</code> från sessionlistan öppnar sessionlådan (en detaljpanel som glider in
+från höger). <code>q</code> avslutar från vilken vy som helst; <code>Esc</code> går tillbaka en
+nivå (och avslutar från dashboarden). <code>Ctrl-C</code> avslutar från var som helst.
+<code>Ctrl-Y</code> fångar den nuvarande skärmen som vanlig text och kopierar den till
+urklippet via en <strong>OSC 52</strong>-escape-sekvens: terminalemulatorn avkodar
+base64-payloaden och gör kopieringen själv, så ingen lokal urklipp-hjälp behövs och det
+fungerar över SSH och i headless-sessioner (en toast bekräftar; vissa terminaler eller
+multiplexers måste tillåta urklippåtkomst, t.ex. tmux's <code>set-clipboard</code>).
+<code>r</code> förnyar den nuvarande vyn. <code>?</code> växlar hjälpöverlägget i appen.</p>
+<p>En flikrad under titeln visar varje vy med sitt nummerutlösare
+(<code>1 Dashboard │ 2 Sessions │ 3 Commits │ 4 Search │ 5 Stats &amp; budget</code>).
+<code>Tab</code> / <code>Shift-Tab</code> cyklar igenom den. Musen fungerar också: klicka
+på en flik för att byta vy, klicka på en sessionrad för att öppna den, klicka på en
+operation för att få y/N-bekräftelsen, klicka på orden <code>help</code>,
+<code>refresh</code> och <code>quit</code> i den nedre hint-raden, och scrollhjulet flyttar
+det nuvarande urvalet.</p>
+<h2 id="terminal-ui--keymap">Tangentmappning</h2>
+<p>Den fullständiga tangentmappningen, också utskriven av
+<code>atrain tui --print-keys</code>:</p>
+<div class="highlight"><pre><span></span><code>?            toggle this help overlay
+q / Esc      quit from any view (q) or go back (Esc)
+Ctrl-C       quit from anywhere
+Ctrl-Y       copy the current screen to the clipboard
+1 / d        dashboard (stats, operations, doctor)
+2 / s        session list
+3 / c        commits (commit ↔ message mention maps)
+4 / f        search
+5 / t        stats
+1-5          jump to a view (tab-bar order)
+Tab / Shift-Tab cycle through the tab bar
+Tab / ← →  (search)  focus a filter field and cycle its value (source, project, agent, provider, role, kind, committer)
+/  (drawer)  filter messages inside the open session; n/p walk the matches
+mouse        click tabs, cards and labels · wheel moves the selection
+r            refresh current view
+(sessions)   / filter · j/k or ↑/↓ move · n/p pages
+(sessions)   o cycle sort · c cycle source · a cycle committer · Enter open
+(drawer)     Enter open · j/k move · space expand · c canonical · n/p pages · Esc close
+(search)     / edit query · Enter run · j/k select · Enter jump
+(commits)    j/k move · Enter opens the commit's messages in the drawer
+(dashboard)  j/k select an operation · Enter ask y/N (never pushes)
+y / n        answer a confirmation prompt
+any key      close the operation result dialog
+</code></pre></div><h2 id="terminal-ui--sessions-view">Sessionsvyn</h2>
+<ul>
+<li><code>/</code> öppnar ett klientside-fuzzigt filter över de inlästa raderna.</li>
+<li><code>j</code>/<code>k</code> eller pilar flyttar; <code>n</code>/<code>p</code>
+  bläddrar sida.</li>
+<li><code>o</code> cyklar sorteringsordning (<code>started_desc</code>,
+  <code>started_asc</code>, <code>title_asc</code>).</li>
+<li><code>c</code> cyklar källa (<code>all</code>, <code>pi</code>, <code>pig</code>,
+  <code>opencode</code>, ...).</li>
+<li><code>a</code> cyklar committern — strikt de registrerade
+  <code>[[authors]]</code> i <code>atrain.toml</code>; stageade sessioner bär ingen
+  attribution och faller bort medan ett committer-filter är aktivt.</li>
+<li><code>Enter</code> öppnar sessionlådan.</li>
+</ul>
+<h2 id="terminal-ui--session-detail">Sessionlådan</h2>
+<p><code>Enter</code> på en session öppnar en låda från skärmens högra kant; vyn under
+förblir synlig till vänster och att byta vy (eller <code>Esc</code>) stänger den igen.
+Tidslinjen är virtualiserad: en sida av meddelanden i taget, med delar som läses in
+lat per meddelande. <code>space</code> expanderar eller kollapsar det valda
+meddelandet — expanderad text <strong>ordbryts</strong> till lådans bredd istället för
+att trunkeras — <code>c</code> öppnar den kanoniska record-inspektorn,
+<code>n</code>/<code>p</code> bläddrar sida bland meddelanden, och <code>j</code>/<code>k</code>
+(eller scrollhjulet) rullar så att urvalet förblir i synfält. <code>/</code>
+filtrerar meddelanden inne i den öppna sessionen: headern visar matchningsantalet och
+<code>n</code>/<code>p</code> går igenom matchningarna (bläddrar över meddelandesidor vid
+behov); <code>Esc</code> under skrivning avbryter inmatningen utan att stänga lådan.
+Headerns <code>close</code> och <code>message (&lt;[p] 1/19 [n]&gt;</code>-pager är
+klickbara, och att klicka på ett annat sessionkort till vänster växlar lådan till den
+sessionen.</p>
+<h2 id="terminal-ui--commits-view">Commitsvyn</h2>
+<p>Renderar commit ↔ meddelande-grafen från arkivets länk-mappningar: en fil per gren,
+böjda barn→förälder-band, commit-rader i mappningsordning. <code>j</code>/<code>k</code>
+flyttar urvalet; <code>Enter</code> öppnar commitens nämnande meddelanden i sessionlådan.
+Layouten är slingfri och fungerar i vilken commit-ordning som helst, så merge-tunga
+mappningar renderas utan snurr.</p>
+<h2 id="terminal-ui--search-view">Sökvyn</h2>
+<p>Skriv en fråga och tryck <code>Enter</code>. Resultaten visar utdrag;
+<code>j</code>/<code>k</code> väljer och <code>Enter</code> öppnar sessionlådan vid den
+exakta meddelanderaden. FTS5-syntax gäller, inklusive citerade fraser och
+<code>"*"</code> för allt.</p>
+<p>Under frågan cyklar en filterrad sju fält — source, project, agent, provider, role,
+kind och committer (de registrerade <code>[[authors]]</code>).
+<code>Tab</code>/<code>Shift-Tab</code> flyttar fokusfält, <code>←</code>/<code>→</code>
+cyklar det fokuserade fältets värde genom de distinkta värdena plus <code>all</code>,
+och sökningen körs om vid varje steg. Committer-fältet följer samma
+registrerad-only-regel som överallt annat.</p>
+<h2 id="terminal-ui--operations">Operationer på dashboarden</h2>
+<p>Dashboarden listar varje operation i ett kort (de gamla Scan/Seal/Save- och
+Maintenance-vyerna slagna samman i den), med de stageade/siglade byte-antal,
+siglingstriggaren, hälsokortet, doctor-rapporten och media/LFS-status runt
+omkring:</p>
+<ul>
+<li><strong>Scan</strong> — upptäck och stagea ändrade källsessioner.</li>
+<li><strong>Seal</strong> — packa stageade sessioner till shards.</li>
+<li><strong>Save</strong> — sigla och committa lokalt.</li>
+<li><strong>Doctor</strong> — kör kontrollerna (med säkra reparationer).</li>
+<li><strong>Verify</strong> — kontrollera varje indexerat shard mot dess
+  kataloghash.</li>
+<li><strong>Rebuild</strong> — återskapa query-DB från shards.</li>
+<li><strong>Prune</strong> — kassera den engångs lokala cachen.</li>
+</ul>
+<p><code>j</code>/<code>k</code> väljer en operation, <code>Enter</code> frågar
+<code>y/N</code>; musen klickar den direkt. Varje operation är bekräftelsespärrad, körs
+på en arbetstråd med per-fil- eller per-shard förlopp visas i en centrerad
+<strong>working</strong>-dialog, och vyn förblir responsiv — tryck <code>q</code> för att
+avsluta när som helst. Save committar lokalt; det pushar inte. Kör en vanlig
+<code>git push</code> från ett shell (eller cron) för att publicera.</p>
+<p>Själva confirmationen är också en dialog (statusraden visar bara statusen för
+viloläge), och när en operation är klar öppnas dess resultat i en centrerad
+<strong>resultdialog</strong> istället för att parkeras i statusraden; valfri tangent
+eller ett klick stänger den. Doctor-rapporten ovanför operationerna förnyas varje gång
+dashboarden (eller <code>r</code>) gör det.</p>
+<h2 id="terminal-ui--colors-and-terminals">Färger och terminaler</h2>
+<p><code>NO_COLOR=1</code> eller <code>--no-color</code> undertrycker stilinställningar.
+TUI:n återställer raw mode och lämnar alternate screen vid avslut, även vid fel, så din
+terminal inte lämnas i ett trasigt tillstånd.</p>
+<p>Nästa: <a href="web-viewer.html">Webbvisare</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Konfiguration</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Webbvisare</span></a>
+      </nav>

@@ -1,0 +1,53 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Personvern og maskering</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Personvern og maskering</h1>
+          <p class="page-lede">Hva som tilsløres, hva som aldri leses, og hva arkivet ikke beskytter.</p>
+        </header>
+<p>Maskering kjører <strong>før staging</strong>. Meldingstekst, tenkning, verktøyargumenter, og verktøyresultater skannes for typede hemmelighetsmønstre og erstattes med stabile markører.</p>
+<h2 id="privacy-and-redaction--what-gets-redacted">Hva som maskeres</h2>
+<ul>
+<li>OpenAI/Anthropic-nøkler (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub-tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab-tokens (<code>glpat-</code>)</li>
+<li>AWS access-nøkler (<code>AKIA...</code>)</li>
+<li>Bearer tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code> tilordninger</li>
+<li>Private nøkkel-blokker</li>
+</ul>
+<p>Treff blir til stabile typed markører som <code>«redacted:openai-api-key»</code>.</p>
+<h2 id="privacy-and-redaction--manifest-policy">Manifest-policy</h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span="w"> "true"</span>
+<span class="n">extra_patterns</span><span="w"> []</span>
+<span class="n">store_home_paths</span><span="w"> "true"</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy flag for typed secret redaction. CLI stage pipeline alltid redactes, uavhengig av denne verdien; hold den <code>true</code> for å registrere hensikten.</li>
+<li><code>extra_patterns</code> — reservert for tilleggsregexer. Den nåværende Kingfisher-baserte scanner applyer dem ennå ikke.</li>
+<li><code>store_home_paths</code> — når <code>false</code>, tilbyr core home-path rewriting; CLI stage pipeline for tiden bevarer paths.</li>
+</ul>
+<h2 id="privacy-and-redaction--what-is-not-protected">Hva som ikke beskyttes</h2>
+<ul>
+<li>Session metadata (prosjekt, working directory, agent, model) lagres uforanderlig i shards</li>
+<li>Offentliggjort data kan gjøres tilgjengelig for LLM-analysen gjennom webviewer-assistenten</li>
+<li>Archive-logikk sikrer at shard-hashar ikke endres, men innholdsbasert søking kan eksponere data</li>
+</ul>
+<h2 id="privacy-and-redaction--examples">Eksempler</h2>
+<p>En nøkkel som <code>sk-ant-1234567890abcdef</code> blir til <code>«redacted:openai-api-key»</code>. Et GitHub token <code>ghp_a1b2c3d4e5f6g7h8</code> blir til <code>«redacted:github-token»</code>.</p>
+<p>Neste: <a href="recovery-and-troubleshooting.html">Gjenoppretting og feilsøking</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Konfigurasjon</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Gjenoppretting og feilsøking</span></a>
+      </nav>

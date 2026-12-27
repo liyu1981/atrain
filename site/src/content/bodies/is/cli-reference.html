@@ -1,0 +1,130 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">CLI-tilvísun</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>CLI-tilvísun</h1>
+          <p class="page-lede">Hver command og flag, med standardverdi og bruk.</p>
+        </header>
+<p>Her finner du hver eneste command og flag sammen med standardverdier og bruk.</p>
+<h2 id="cli-reference--stage">Stage</h2>
+<div class="highlight"><pre><span></span><code>atrain stage
+</code></pre></div>
+<h2 id="cli-reference--seal">Seal</h2>
+<div class="highlight"><pre><span></span><code>atrain seal
+</code></pre></div>
+<h2 id="cli-reference--commit">Commit</h2>
+<div class="highlight"><pre><span></span><code>atrain commit -m "melding"
+</code></pre></div>
+<h2 id="cli-reference--show">Show</h2>
+<div class="highlight"><pre><span></span><code>atrain show [prefiks]
+</code></pre></div>
+<h2 id="cli-reference--search">Search</h2>
+<div class="highlight"><pre><span></span><code>atrain archive search "søkeord"
+</code></pre></div>
+<h2 id="cli-reference--export">Export</h2>
+<div class="highlight"><pre><span></span><code>atrain export [session]
+</code></pre></div>
+<h2 id="cli-reference--status">Status</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+</code></pre></div>
+<h2 id="cli-reference--doctor">Doctor</h2>
+<div class="highlight"><pre><span></span><code>atrain doctor
+</code></pre></div>
+<h2 id="cli-reference--archive-stats">Arkiv-statistikk</h2>
+<div class="highlight"><pre><span></span><code>atrain archive stats
+</code></pre></div>
+<h2 id="cli-reference--tui">Terminal UI</h2>
+<div class="highlight"><pre><span></span><code>atrain tui
+</code></pre></div>
+<h2 id="cli-reference--version">Versjon</h2>
+<div class="highlight"><pre><span></span><code>atrain --version
+</code></pre></div>
+<h2 id="cli-reference--help">Hjelp</h2>
+<div class="highlight"><pre><span></span><code>atrain --help
+</code></pre></div>
+<h2 id="cli-reference--commands-and-flags">Commands og flagg</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Flagg</th>
+<th>Beskrivelse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain stage</td>
+<td>--kilde, --prosjekt, --modell, --tittel, --etter, --før</td>
+<td>Stage økt-filer fra konfigurerte kilder</td>
+</tr>
+<tr>
+<td><code>atrain seal</td>
+<td>--tørr-kjør</td>
+<td>Planlegg shard-skrivning uten å committe</td>
+</tr>
+<tr>
+<td><code>atrain commit</td>
+<td>-m, --melding</td>
+<td>Commit-melding; åpner editor hvis utelatt</td>
+</tr>
+<tr>
+<td><code>atrain show</td>
+<td>prefiks</td>
+<td>Vis økt (prefiks er nok hvis det er unikt)</td>
+</tr>
+<tr>
+<td><code>atrain archive search</td>
+<td>--kilde, --økt, --rolle, --type, --grense, --overskride</td>
+<td>Fuldtekstsøk med FTS5</td>
+</tr>
+<tr>
+<td><code>atrain export</td>
+<td>--format, --ut, --maks-økter, --kanonisk</td>
+<td>Export økter som Markdown, JSON, eller JSONL</td>
+</tr>
+<tr>
+<td><code>atrain status</td>
+<td>--json, --stille</td>
+<td>Rapporter repositortilstand</td>
+</tr>
+<tr>
+<td><code>atrain doctor</td>
+<td>--fix</td>
+<td>Kjør preflight-checks og sikre reparasjoner</td>
+</tr>
+<tr>
+<td><code>atrain archive stats</td>
+<td>--json</td>
+<td>Rapporter arkivstatistikk i JSON</td>
+</tr>
+<tr>
+<td><code>atrain tui</td>
+<td>--ingen-farge, --skriv-tastaturkart, --repo</td>
+<td>Start TUI</td>
+</tr>
+<tr>
+<td><code>atrain --version</td>
+<td></td>
+<td>Skriv ut versjon og avslutt</td>
+</tr>
+<tr>
+<td><code>atrain --help</td>
+<td></td>
+<td>Skriv ut hjelp og avslutt</td>
+</tr>
+</tbody>
+</table>
+<p>Næsti: <a href="json-output-and-exit-codes.html">JSON-output og exit-koder</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">Útflutningur</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">JSON-úttak og útgangskóðar</span></a>
+      </nav>

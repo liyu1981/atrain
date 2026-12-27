@@ -1,0 +1,267 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Skanna riktiga sessioner</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Skanna riktiga sessioner</h1>
+          <p class="page-lede">Konfigurera stödda källor, stagea sessionhistoriker inkrementellt, ockultera hemligheter och sigla sessioner till ditt arkiv.</p>
+        </header>
+<p>Riktiga historiker kommer in i arkivet via <code>atrain stage</code>. Det upptäcker
+konfigurerade källdata, tolkar dem till kanoniska poster, ockulterar hemligheter och
+skriver sessionfragment till lokal staging. <code>atrain seal</code> och
+<code>atrain commit</code> är separata, explicita steg.</p>
+<blockquote>
+<p><strong>Stöds av <code>atrain stage</code>:</strong> pi, PiG, opencode, Codex CLI,
+Antigravity, Claude Code och DeepSeek Harness. opencode-sessioner läses från dess
+SQLite-databas. <strong>Experimentellt:</strong> Cursor (Grok Build) och GitHub Copilot
+finns bakom en explicit <code>experimental = true</code>-flagga i manifestet.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">Konfigurera källan</h2>
+<p><code>atrain init</code> skriver en komplett <code>atrain.toml</code>. Källsektionen ser ut
+så här:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy-session-cwd-rötter adopteras oavsett repo-rot</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> expanderas. Om <code>root</code> utelämnas använder atrain standardplatsen för
+den källan. För att arkivera från en icke-standardkatalog, peka <code>root</code> på den.
+Sätt <code>enabled = false</code> för att hoppa över en källa.</p>
+<p>För att adoptera en legacy-projekthistorik som ligger utanför den nuvarande
+repo-mappen, lägg dess plats i <code>extra_roots</code>. För filbaserade källor är det en
+session-store-katalog; för opencode är det en session-arbetskatalog-rot inuti den
+delade databasen. Att ändra opencodes <code>extra_roots</code> ommapar annars oförändrade
+databaser vid nästa stage-körning.</p>
+<p>Kontrollera vad atrain ser:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--default-source-locations">Standardkällplatser</h2>
+<p><code>~</code> löses till din hemkatalog: <code>$HOME</code> först, sedan <code>USERPROFILE</code>
+(Windows-standardvärdet när <code>HOME</code> inte är inställd). Varje källa har en
+bekant standard-rot, som används varje gång manifestet utelämnar <code>root</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Källa</th>
+<th>Standard-rot</th>
+<th>Windows-exempel (<code>USERPROFILE=C:\Users\alice</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>, annars <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>, annars <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>(experimentell)</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>(experimentell)</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p>Två Windows-förbehåll: om <code>HOME</code> är inställd på ett icke-standardvärde (Git
+Bash och vissa shells gör det), löses <code>~</code> mot <code>HOME</code>, inte
+<code>USERPROFILE</code> — peka <code>root</code> på en explicit sökväg när du är osäker.
+Vissa verktyg lagrar data under <code>%APPDATA%</code> eller <code>%LOCALAPPDATA%</code>
+istället för hemkatalogen; om en källa inte hittas, kontrollera verktygets egen
+dokumentation och sätt <code>root</code> därefter. cursor- och copilot-standardvärdena är
+overifierade — deras disklayouter ligger fortfarande bakom den experimentella
+observationsspärren.</p><h2 id="scanning-real-sessions--other-agent-sources">Andra agentsystem</h2>
+<p>Dessa ytterligare agent-lager upptäcks under sina standard-rötter (åsidosätt med
+<code>root</code>):</p>
+<ul>
+<li><strong>opencode</strong> — opencode SQLite-databas på
+<code>~/.local/share/opencode/opencode.db</code> (legacy- och v2-sessionstabeller,
+endast vitlistade; en databas-snapshot inkluderar WAL-ändringar).</li>
+<li><strong>codex</strong> — OpenAI Codex CLI-rulloder:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (<code>session_meta</code>,
+<code>response_item</code>-meddelanden och tool-anrop, <code>token_count</code>-användning).</li>
+<li><strong>antigravity</strong> — Google Antigravity CLI-samtal:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+(<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code>-steg; titel och
+arbetsytau kommer från <code>cache/conversation_metadata.json</code>).</li>
+<li><strong>claude-code</strong> — Claude Code-sessioner:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code> (användar-/
+assistrader med text/thinking/tool_use/tool_result-block; <code>summary</code>-rader
+sätter titeln på sessionen). Implementerad från det dokumenterade formatet;
+verifiera mot en riktig installation innan du förlitar dig på den.</li>
+<li><strong>deepseek-harness</strong> — DeepSeek Harness-sessioner:
+<code>$DSH_HOME</code> (annars <code>~/.dsh</code>) under
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code>; den
+senaste kanoniska generationen per sessionkatalog gäller. Användar-/assistentmeddelanden,
+tool-resultat och titlar mappas; okända händelsetyper hopas över med en varning.</li>
+</ul>
+<p>Ingen av adaptererna läser credential-lager (till exempel
+<code>~/.codex/auth.json</code>); all text passerar ockultering precis som varje annan
+källa.</p>
+
+<h2 id="scanning-real-sessions--scan-and-save">Stagea, sigla och committa</h2>
+<p>Intag är en sekvens av explicita steg:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragment (inkrementell)</span>
+atrain seal                          <span class="c1"># skriv shards + katalograder</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS-medveten commit</span>
+git push                            <span class="c1"># vanlig git; LFS-uppladdningar via pre-push-hooken</span>
+</code></pre></div>
+
+<p>Vad en <code>atrain stage</code>-körning gör:</p>
+<ol>
+<li>Upptäck session-filer under de konfigurerade käll-rötterna.</li>
+<li>Jämför varje fil med dess cursor och hoppa över oförändrade filer.</li>
+<li>Tolka ändrade filer till kanoniska poster.</li>
+<li>Ockultera hemligheter från meddelandetest, thinking, tool-argument och tool-resultat.</li>
+<li>Skriv sessionfragment till <code>.atrain/staging/</code>.</li>
+</ol>
+<p>Sigling skriver de stageade fragmenten till oföränderliga shards och lägger till
+katalograder; <code>atrain commit</code> committar sedan shards, kataloger och
+<code>.gitattributes</code>. En stage-körning utan något nytt är en no-op, och detsamma
+gäller en sigling och en commit utan något väntande: inga LFS-objekt, inga nya commits.</p>
+<h2 id="scanning-real-sessions--incremental-behavior">Inkrementellt beteende</h2>
+<p>Varje källfil får en cursor med <code>(size, mtime_ns, inode, prefix_hash,
+last_offset)</code>. Vid nästa stage-körning:</p>
+<table>
+<thead>
+<tr>
+<th>Ändring</th>
+<th>Åtgärd</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ingen cursor, prefixhash ändrad, filen krympte eller inode ändrad</td>
+<td>Full om tolkning</td>
+</tr>
+<tr>
+<td>Samma prefix, storlek och mtime</td>
+<td>Hoppa över</td>
+</tr>
+<tr>
+<td>Samma prefix, större fil</td>
+<td>Lägg till från den senaste kompletta raden</td>
+</tr>
+</tbody>
+</table>
+<p>En fil vars sista rad är ofullständig läses om vid nästa stage-körning när
+skrivaren är klar med den. Fragment ersätts i sin helhet för den berörda sessionen, så
+omskanning är idempotent.</p>
+<p>Cursors ligger under <code>.atrain/</code> och flyttas först efter att ett fragment
+skrivits framgångsrikt. Om en skanning kraschar mitt i körningen upprepas högst den
+fil som var på väg.</p>
+<h2 id="scanning-real-sessions--redaction">Ockultering</h2>
+<p>Ockultering är på som standard. Den täcker vanliga credential-former, inklusive:</p>
+<ul>
+<li>OpenAI/Anthropic-nycklar (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub-tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab-tokens (<code>glpat-</code>)</li>
+<li>AWS-åtkomstnycklar (<code>AKIA...</code>)</li>
+<li>Bearer-tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code>-tilldelningar</li>
+<li>Privata nyckelblock</li>
+</ul>
+<p>Matchningar blir stabila typade markörer som <code>«redacted:openai-api-key»</code>. Manifestet registrerar policyn:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>Den nuvarande skanneren använder Kingfishers inbyggda regelkatalog;
+<code>extra_patterns</code> är reserverat för framtida anpassade regler. CLI:ets stage-
+pipeline ockulterar alltid. Se <a href="privacy-and-redaction.html">Integritet och
+ockultering</a> för den fullständiga bilden.</p>
+<h2 id="scanning-real-sessions--what-gets-stored">Vad som lagras</h2>
+<p>En session-post bevarar:</p>
+<ul>
+<li>källtyp och källidentifierare</li>
+<li>projekt, arbetskatalog, agent, modellleverantör och modell-ID</li>
+<li>start-/sluttidsstämplar</li>
+<li>token-användning och kostnad (kostnad som en decimalsträng)</li>
+<li>meddelanden med roller, sekvens, föräldraroller och tidsstämplar</li>
+<li>delar: text, thinking, tool-anrop (namn, argument, anrops-ID), tool-resultat
+  (inklusive felflaggor) och media-referenser</li>
+<li>förälder-/rot-session-ID:n för sub-agent-topologi</li>
+</ul>
+<p>Binär media inlinas aldrig i poster. Den lagras en gång per contenthash i
+zstd-komprimerade pack under <code>atrain/media/</code>, med
+<code>atrain/media/media.index.jsonl</code> som mappar hashar till pack, offset och längd.</p>
+<h2 id="scanning-real-sessions--verify-the-result">Verifiera resultatet</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs siglad vs query-databasens hälsa</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">          </span><span class="c1"># omhasha varje indexerat shard mot katalogerna</span>
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># förnya den engångs query-databasen</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>Om en skanning inte producerade något, kontrollera att den konfigurerade roten finns
+och innehåller <code>.jsonl</code>-session-filer, och kör sedan <code>atrain doctor</code>.</p>
+<p>Nästa: <a href="browsing-and-filtering.html">Bläddra och filtrera</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="../../docs/atrain-spec.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Atrain Spec (engelska)</span></a>
+          <a class="doc-pager-link next" href="browsing-and-filtering.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Bläddra och filtrera</span></a>
+      </nav>

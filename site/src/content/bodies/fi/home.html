@@ -1,0 +1,427 @@
+<section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> Open source · MIT · varhainen kehitys</p>
+          <h1>Koodi on halpaa,<br><span class="text-gradient">näytä keskustelusi ... Atrainin kanssa</span></h1>
+          <p class="sr-only">atrain on open source-komentoväline, joka arkivoi ja hakee AI-koodin agenttien keskusteluhistorian. Se tallentaa keskustelut Claude Code, Codex CLI, Antigravity, DeepSeek Harness, pi ja PiG ei muuttuvia, pakatut shardit Git LFS:n kanssa, ja antaa selata niitä ja tehdä täyshaku CLI:n, terminalkäyttöliittymän tai webviewerin avulla.</p>
+          <p class="hero-lede">
+            Kirjoittajat aiemmin uskalsivat luottaa siihen, että koodi puhuu — mutta agenteilla puhumme enemmän kuin koodaamme. Koodi kirjataan yhä, mutta keskustelut, jotka tuottivat sen, jäävät odottamaan; ja haluamme usein lukea keskustelut enemmän kuin generaattua koodia. atrain on <span class="text-gradient hl">avoin vastaus</span> yksinkertaiselle ongelmalle: <span class="text-gradient hl">"näytä keskustelusi agenteille, jotka tekivät tämän koodin."</span> Se tekee paikallisista agent-historioista <span class="text-gradient hl">kestävä, hakuva arkisto</span> — kanonisia tallenteita, muuttumattomia zstd-shardeja, Git + Git LFS -tallennus avoimen <span class="text-gradient hl">specin</span> — ja sen työkalut ja viewer mahdollistavat keskustelujen selaamisen ja haku heti tai antaa LLM:n analysoida niitä.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="docs/quick-start.html">
+              Oma kierros
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+            </a>
+            <a class="btn btn-ghost" href="../app/" target="_blank" rel="noopener">
+              Avaa webviewer
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7Z"></path>
+              </svg>
+              Katso GitHubistä
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="Korostukset">
+            <li>Rust</li>
+            <li>Git</li>
+            <li>SQLite FTS5</li>
+            <li>MIT</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <span class="terminal-title">atrain — ~/archive</span>
+            </div>
+            <pre><code><span class="t-prompt">$</span> atrain init
+<span class="t-muted">initialized atrain archive at ~/archive</span>
+
+<span class="t-prompt">$</span> atrain stage && atrain seal && atrain commit -m "atrain: seal"
+<span class="t-muted">skannattu 128 sessiota · sealattu 1 shard · committattu</span>
+
+<span class="t-prompt">$</span> atrain archive search "timeout"
+<span class="t-time">2026-11-02T09:14Z</span>  <span class="t-tag">[pi]</span>   <span class="t-hit">timeout</span> while connecting…
+
+<span class="t-time">2026-11-01T18:03Z</span>  <span class="t-tag">[pig]</span>  yritä uudelleen after timeout
+
+<span class="t-prompt">$</span> <span class="t-cursor"></span></code></pre>
+          </div>
+          <div class="floating-card floating-card-a">
+            <span class="fc-label">Arkisto</span>
+            <strong>1 shard</strong>
+            <span class="fc-sub">3,2 MiB compressed</span>
+          </div>
+          <div class="floating-card floating-card-b">
+            <span class="fc-label">Haku</strong>
+            <strong>FTS5</strong>
+            <span class="fc-sub">BM25-rangattu</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="Desiinitioideitteet">
+      <div class="container stats-grid">
+        <div class="stat"><strong>Hash-tarkistus</strong><span>Sealattu shard pysyy paikoillaan; compact on eksplicit</span></div>
+        <div class="stat"><strong>Local-first</strong><span>Query-tietokanta ei koskaan poistu paikallisissta</span></div>
+        <div class="stat"><strong>Git-native</strong><span>Katalogit, LFS-shardit</span></div>
+        <div class="stat"><strong>Scriptbar</strong><span>Stabiili JSON ja exit-koodit</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Pika-aloitus</p>
+          <h2>Käytä tai asenna atrain yhdellä commandilla.</h2>
+          <p>
+            Käytä sitä välittömästi <code>npx</code> avulla tai <code>pnpm dlx</code>,
+            tai käytä Linux- ja Windows-asennusohjeita. Jokainen lataa tarkistussumma varmistetun release-binäärisi alustallesi ja asettaa <code>atrain</code> PATH-osiisi.
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="Asennusmenetelmä">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npm</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="Kopi npx-command">Kopioi</button>
+            </div>
+            <p class="install-meta">Käytä atrain suoraan — ei globaalin asennuksen tarvetta. Vaatii Node.js 18 tai uudemman. Lisäät mikä tahansa atrain-subcommand, esimerkiksi <code>npx @liyu1981/atrain stage</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="Kopi pnpm dlx-command">Kopioi</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code> on pnpm:n vastine <code>npx</code> — käy atrain ilman asennusta. Vaatii pnpm 7+ tai Node.js 18 tai uudemman.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="Kopi Linux-asennuscommand">Kopioi</button>
+            </div>
+            <p class="install-meta">Linux x86_64 tai arm64. Lataa uusin release-binäärisi <code>~/.local/bin</code> -kansioon.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">>}</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="Kopi Windows-asennuscommand">Kopioi</button>
+            </div>
+            <p class="install-meta">Windows x86_64 PowerShell 5.1+ asennetaan <code>%LOCALAPPDATA%\atrain\bin</code> ja lisätään käyttäjän PATH.</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          Suunnittelet <code>atrain</code> PATH-osiisi? Asenna se globaalisti <code>npm install -g @liyu1981/atrain</code> tai <code>pnpm add -g @liyu1981/atrain</code>, tai lue <a href="docs/installation.html">asennusopas</a>.
+        </p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Miksi atrain</p>
+          <h2>Buildettu historian, jotka elävät kauemmin kuin chat-ikkuna ja asuvat yhdessä koodisi kanssa.</h2>
+          <p>Agenttisessiot ovat arvokkaita insinööritietolähteitä. Atrain antaa niille kotona olevan Git repositoriossa, avomaisen muodon ja nopean pääsyn takaisin.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8v9a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 17V8"></path>
+                <path d="m3.3 7.1 8.7 4.9 8.7-4.9M12 22V12"></path>
+                <path d="M12 2v3M7 4.5 12 7l5-2.5"></path>
+              </svg>
+            </span>
+            <h3>Muuttumaton per konstruktion</h3>
+            <p>Sealattu shardit kuljettavat loogisia ja tiedoston hashar eivät koskaan muokkaa paikallaan. Eksplicitsti <code>atrain compact</code> -komento voi vaihtaa shard-järjestyksen samalla kun session-records ja hashar säilyvät.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+                <path d="M8 11h6M11 8v6"></path>
+              </svg>
+            </span>
+            <h3>Stage, sejdi, commit</h3>
+            <p><code>atrain stage</code> kerää uusi session-historia, <code>atrain seal</code> pakkaa sen muuttumattomiin shardeihin, ja <code>atrain commit</code> rekisteröi arkiston Git LFS-tietoisella käsittelyllä.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                <path d="M12 14v3"></path>
+              </svg>
+            </span>
+            <h3>Oletusarvona yksityisyys</h3>
+            <p>Salaukset poistetaan ennen stagingia, credential-taulukoita ei koskaan lue, ja paikallinen tila alle <code>.atrain/</code> pidetään pois Gitistä.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="5" r="2.5"></circle>
+                <circle cx="6" cy="19" r="2.5"></circle>
+                <circle cx="18" cy="12" r="2.5"></circle>
+                <path d="M6 7.5v9M8.5 5H13a3 3 0 0 1 3 3v1.5M8.5 19H13a3 3 0 0 0 3-3v-1.5"></path>
+              </svg>
+            </span>
+            <h3>Asuvat samassa Git repossa</h3>
+            <p>Pidä agent-historia vieressä sitä koodia, jonka se auttoi luomaan. Shardit käyttävät Git LFS:ää; katalogit ja annotatiot pysyvät tavallisina Git-tiedostoina, ja tavalliset Git-remote kantavat arkistoa.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4.5 6v6c0 4.4 3.1 7.7 7.5 9 4.4-1.3 7.5-4.6 7.5-9V6L12 3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <h3>Avoin arkisto-spec</h3>
+            <p>Trajectory-muoto on suunniteltu interoperabiliteettia varten agent-työkalujen välillä. Sen avoin spec salli implementatioiden vaihtaa arkistoja; Atrain on sen implementatio.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3M13 15h4"></path>
+              </svg>
+            </span>
+            <h3>CLI, TUI ja Webviewer</h3>
+            <p>Käytä CLI:a automaattiseen arkistotyöhön, TUI:n selaamiseen terminaalissa tai Webviewerin suojattuun selaamiseen publikaareille arkistoille. Jokainen tekee sessioneista helpommin selattavia, hakuisia ja kehitettäviä.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="demos">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Demot</p>
+          <h2>TUI ja Webviewer</h2>
+          <p class="sr-only">Atrain sisältää terminalkäyttöliittymän (TUI) ja suojatun webviewerin, jolla voidaan selata arkitoituja AI-koodin sessioita, hakea sessio-historiaa, käydä läpi Git-commits ja inspoida käyttöstatistiikkaa.</p>
+          <p>Työskentele TUI:n kanssa, tutki Webviewerin kanssa.</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Terminal-UI</h3>
+              </div>
+              <p>Viisi interaktiivista näkemaa terminaalissa — selain ei tarvita.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="TUI-näytönkaappaukset">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_dashboard.png" alt="atrain TUI:n dashboard shard-, index- ja doctor-paneeleilla" loading="lazy">
+                    <figcaption>Dashboard</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_sessions.png" alt="atrain TUI:n session-luettelo" loading="lazy">
+                    <figcaption>Sessioner</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_search.png" alt="atrain TUI:n täyshakuun tulokset" loading="lazy">
+                    <figcaption>Haku</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_commits.png" alt="atrain TUI:n commit-historia" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_stats.png" alt="atrain TUI:n käyttöstatistiikka" loading="lazy">
+                    <figcaption>Statistiikka</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Edellinen TUI-näytönkaappaus">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Seuraava TUI-näytönkaappaus">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Webviewer</h3>
+                <a class="demo-live" href="https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&amp;ref=HEAD" target="_blank" rel="noopener">
+                  Kokeile live
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+              <p>Suojattu selain publikaareille arkistoille, staattinen palvelin GitHub Pages -palvelimelta.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="Webviewer-näytönkaappaukset">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_timeline.png" alt="Webviewerin aikajana sessioiden yli" loading="lazy">
+                    <figcaption>Aikajana</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_sessions.png" alt="Webviewerin sessio-luettelo" loading="lazy">
+                    <figcaption>Sessioner</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_assistant.png" alt="Webviewerin apuassistentin keskustelunäyttö" loading="lazy">
+                    <figcaption>Assistentti</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_commits.png" alt="Webviewerin commit-historia" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_stats.png" alt="Webviewerin käyttöstatistiikka" loading="lazy">
+                    <figcaption>Statistiikka</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Edellinen Webviewer-näytönkaappaus">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Seuraava Webviewer-näytönkaappaus">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Pilkku</p>
+          <h2>Stage sessioner, sejdi arkisto,pidä kiinni kodistasi.</h2>
+          <p>Kolme eksplisiittä commandoa ottavat paikallisen session-historian sisään Git. Selaa sitten arkistoa CLI:n, TUI:n tai Webviewerin avulla.</p>
+        </div>
+
+        <ol class="pipeline">
+          <li class="pipeline-step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>Stage</h3>
+              <p><code>atrain stage</code> lukee konfiguroituja session-lähteitä incrementaalisesti, normalisoi niiden records, ja soveltaa yksityisyyden suojaus ennen kuin ne tallennetaan local staging.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>Seal</h3>
+              <p><code>atrain seal</code> pakkaa staged sessionit muuttumattomiin, kompressioituun shardeihin ja päivittää arkisto-katalogit.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>Commit</h3>
+              <p><code>atrain commit</code> rekisteröi arkisto-tiedostot Git ja hallitsee shard-lähetykset Git LFS:n kautta. Käytä <code>git push</code> synkronoidaksesi remote-kanssasi.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">04</span>
+            <div>
+              <h3>Browse</h3>
+              <p>Selaa ja hae arkistoa CLI-komentoilla tai TUI:ssa. Suojattu Webviewer voi selaa publikaareja GitHub-arkistoja.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Dokumentaatio</p>
+          <h2>Etsi seuraava askel.</h2>
+          <p class="sr-only">Atrain-dokumentation: pika-aloitusopas uuden arkiston luomiseen, workflow-opas todellisten sessioiden skannaukseen ja arkivointiin, ja täyden CLI-command-reference.</p>
+          <p>Saa toimiva arkisto, liitä session-lähteesi tai napauta command ja sen mahdollisuudet.</p>
+        </div>
+
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/quick-start.html">
+            <span class="doc-card-kicker">Uusi atrain</span>
+            <h3>Pika-aloitus</h3>
+            <p>Ota scratch-arkisto, stage demosessiot, seil ne, ja selaa result CLI:n.</p>
+            <span class="doc-card-link">Käynnistä kierros
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <span class="doc-card-kicker">Arkivoi realsioita</span>
+            <h3>Työskentele sessioiden kanssa</h3>
+            <p>Konfiguroi session-lähteet, stage histoja incrementaalisesti, sulje salaisuudet, ja seil sessiot arkistoosi.</p>
+            <span class="doc-card-link">Lue workflow-opas
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/cli-reference.html">
+            <span class="doc-card-kicker">Tarvitsetko command?</h3>
+            <h3>CLI-reference</h3>
+            <p>Slå commands, liput, esimerkit, JSON-output ja exit-koodit auki.</p>
+            <span class="doc-card-link">Selaa referenssiä
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <p class="eyebrow">Valmis kun olet</p>
+          <h2>Anna agent-historiellesi asianmukainen koti.</h2>
+          <p class="sr-only">Asenna atrain ja arkivoi AI-agent chat-historiasi — Claude Code, Codex, pi ja PiG — Git repositorioon, jota voit hakea CLI:stä, terminaalista tai selaimesta.</p>
+          <p>Ota scratch-arkisto väliaikaiseen kansioon ja näe koko putkijärjestelmä alle minuutissa.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="docs/quick-start.html">Pika-aloitus</a>
+          <a class="btn btn-ghost" href="docs/cli-reference.html">CLI-reference</a>
+        </div>
+      </div>
+    </section>

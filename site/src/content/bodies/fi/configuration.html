@@ -1,0 +1,182 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Konfiguraatio</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Konfiguraatio</h1>
+          <p class="page-lede">Jokainen atrain.tomn‑osion osa, arkisto‑layout, koudet ja yksityisyys.</p>
+        </header>
+<p>Arkisto konfiguroidaan yhdellä commitatulla tiedosto-, atrain‑init luo sen working‑mallin. Lataaja hylkää tuntemattomat fieldt, joten typo tuottaa selkeä config‑error sijasta, että se jäisi hiljaa ignoroituna.</p>
+<blockquote>
+<p>Paikalliset state‑polut (<code>[query].query_db</code>, <code>staging_dir</code>, <code>cache_dir</code>) on pysyttävä <code>.atrain/</code>‑alaisina. Absolute‑polut ja .atrain/‑ulkopuolelle menevät polut hylätään.</p>
+</blockquote>
+<h2 id="configuration–minimal‑manifest">Minimal‑manifestti</h2>
+<p>Vain <code>manifest_version</code> on ehdottoman tarpeellinen; jokainen muu osio on oletusarvo.</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>Tuore <code>atrain init</code> kirjoittaa täydellisen mallin kaikki oletus‑arvoilla.</p>
+<h2 id="configuration–project‑ja‑author">[project] ja [author]</h2>
+<p>Ihmisten ja julkaisun metadata. Täytä nämä ennen kuin jaat arxivan.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span="w"> "atrain"</span>
+<span class="n">description</span><span="w"> "Agentic Trajectory Information"</span>
+<span class="n">repository</span><span="w"> "https://github.com/liyu1981/atrain"</span>
+<span class="n">license</span><span="w"> "MIT"</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span="w"> "Your Name"</span>
+<span class="n">email</span><span="w"> "you@example.com"</span>
+<span class="n">github</span><span="w"> "your-handle"</span>
+</code></pre></div>
+
+<h2 id="configuration–archive">[archive]</h2>
+<p>Missä shardit, media, ja katalogit elävät, ja miten rekordit on kodettu.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span="w"> "atrain/shards"</span>
+<span class="n">media_dir</span><span="w"> "atrain/media"</span>
+<span class="n">index_file</span><span="w"> "atrain/atrain.index.jsonl"</span>
+<span class="n">sessions_file</span><span="w"> "atrain/atrain.sessions.jsonl"</span>
+<span class="n">annotations_file</span><span="w"> "atrain/annotations.jsonl"</span>
+<span class="n">record_codec</span><span="w"> "jsonl"    </span><span class="c1"># "jsonl" | "cbor"</span>
+<span class="n">compression</span><span="w"> "zstd"</span>
+<span class="n">zstd_level</span><span="w"> "9"</span>
+<span class="n">zstd_long</span><span="w"> "27"</span>
+<span class="c1"># dictionary = "dict/atrain-v1.zdict"</span>
+</code></pre></div>
+
+<p><code>jsonl</code> on v1‑koodaus. <code>cbor</code> on malli mutta ei ole implementoitu v1‑ssa. Dictionary on valinnainen; v1 ei käytä sitä.</p>
+<h2 id="configuration–seal">[seal]</h2>
+<p>Milloin ja miten stagattu data muuttuu shardeiksi.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span="w"> "268435456"</span><span class="w">  </span><span class="c1"># 256 MiB accumulation trigger</span>
+<span class="n">shard_target_compressed_bytes</span><span="w"> "67108864"</span><span class="w">     </span><span class="c1"># 64 MiB pehmeä LFS‑tavoite</span>
+<span class="n">shard_hard_max_bytes</span><span="w"> "268435456"</span><span class="w">             </span><span class="c1"># 256 MiB kova rajoite</span>
+<span class="n">commit_absolute_max_bytes</span><span="w"> "536870912"</span><span class="w">        </span><span class="c1"># 512 MiB; kieltäydy ylittämä tästä</span>
+<span class="n">seal_policy</span><span="w"> "size"</span><span class="w">                         </span><span class="c1"># "size" | "manual"</span>
+<span class="n">max_record_bytes</span><span="w"> "8388608"</span><span class="w">                   </span><span class="c1"># split larger text into part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span="w"> "4194304"</span>
+</code></pre></div>
+
+<p>Sessioita ei jaeta shardien yli. Isompi sessio kuin trigger saa oman shardin ja raportoidaan ylimääräisenä. Kova rajoite ja ehdoton kieltäytyminen ovat turvasuorat Git‑hosting‑käytäntöä varten.</p>
+<h2 id="configuration–media">[media]</h2>
+<p>Binaarinen media tallennetaan erillisinä zstd‑paketteina, inline‑ei.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span="w"> "separate"</span><span class="w">   </span><span class="c1"># "separate" | "none"</span>
+<span class="n">pack_target_bytes</span><span="w"> "67108864"</span>
+<span class="n">pack_hard_max_bytes</span><span="w"> "268435456"</span>
+</code></pre></div>
+
+<p><code>none</code> skippaa kuvien tallennus. Toistuvat blobs tallennetaan yhdellä per innhold‑hash.</p>
+<h2 id="configuration–query">[query]</h2>
+<p>Paikallinen‑vain, kertakäytettävä polut.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span="w"> ".atrain/query.db"</span>
+<span class="n">staging_dir</span><span="w"> ".atrain/staging"</span>
+<span class="n">cache_dir</span><span="w"> ".atrain/cache"</span>
+<span class="n">fts</span><span="w"> "local"</span>
+</code></pre></div>
+
+<p>Nämä polut ovat relative repos‑juureen ja on pysyttävä <code>.atrain/</code>‑alaisina. Spör‑tietokanta on uudelleen‑ettävä; poistaminen ei kadota arxivan dataa.</p>
+<h2 id="configuration–sources">[sources]</h2>
+<p>Missä session‑tiedostot tulevat.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.pi/agent/sessions"</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">root</span><span="w"> "~/.pig/agent/sessions"</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span="w"> "true"</span>
+<span class="n">db</span><span="w"> "~/.local/share/opencode/opencode.db"</span>
+<span class="c1"># extra_roots = ["/home/dev/single-php"]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span="w"> "auto"</span><span class="w">   </span><span class="c1"># "auto" | "backup-api" | "copy"</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span="w"> "true"</span>
+<span class="n">root="w"> "~/.codex/sessions"</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled="w"> "true"</span>
+<span class="n">root="w"> "~/.gemini/antigravity-cli/brain"</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled="w"> "true"</span>
+<span class="n">root="w"> "~/.claude/projects"</span>
+
+<span class="k">[sources.deepseek]</span>
+<span class="n">enabled="w"> "true"</span>
+<span class="n">root="w"> "~/.dsh/sessions"</span>   <span class="c1"># default honours $DSH_HOME</span>
+</code></pre></div>
+
+<p><code>~</code> laajennetaan. Jos <code>root</code> jätetään määrittelemättä, käytetään kunkin lähteen oletus‑asetusta. <code>extra_roots</code> listaa perintö‑paikat, joiden sessionit adoptoidaan riippumatta session‑cwd:stä: tiedostöpohjaiset adapterien katalogit, tai session‑working‑directory‑roots opencode‑jaetusta tietokannasta. Katso <a href="scanning-real-sessions.html">Todellisten sessioiden skannaus</a>‑oppaan adapter‑yksityiskohdat.</p>
+<h2 id="configuration–privacy">[privacy]</h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span="w"> "true"</span>
+<span class="n">extra_patterns="w": []</span>
+<span class="n">store_home_paths="w": "true"</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy‑lippu tyypilliselle salauksenpoistolle. CLI‑stage‑pipeline aina peittää, riippumaton tätä arvoa; pidetään <code>true</code> tallentaakseen tarkoituksen.</li>
+<li><code>extra_patterns</code> — varattu lisä‑säännöille. Nykyinen Kingfisher‑perusteinen skanner ei sovella niitä vielä.</li>
+<li><code>store_home_paths</code> — kun <code>false</code>, core tarjoaa home‑polun muokkausta; CLI‑stage‑pipeline tällä hetkellä säilyttää polut.</li>
+</ul>
+<h2 id="configuration–git">[git]</h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span="w"> "true"</span>
+<span class="n">auto_push="w": "false"</span>
+<span class="n">commit_prefix="w": "atrain: "</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — oletetaan Git LFS shard‑ ja media‑pakkauksille.</li>
+<li><code>auto_push</code> — varattu tulevaisuuden automaattinen push‑käyttäytyminen; atrain push ei tänään. Julkaisu on tavallinen <code>git push</code>.</li>
+<li><code>commit_prefix</code> — dokumentoitu commit‑viestin etuliite (neuvo‑omainen; <code>atrain commit</code> käyttämäsi antamasi viestin <code>-m</code>‑lipun tai editorin avulla).</li>
+</ul>
+<h2 id="configuration–environment‑ja‑liput">Environment‑ ja liput</h2>
+<table>
+<thead>
+<tr>
+<th>Variable / lippu</th>
+<th>Efekti</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;polku&gt;</code></td>
+<td>Toimi toisella arxivalla sen sijaan että nykyisessä Git‑työpuussa</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Stabiili JSON‑envelope stdout‑ssa</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Poista ei‑error‑ihminen‑output</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>Poista TUI/CLI‑styling</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>Clone ilman LFS‑shard‑sisällön latausta</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="terminal-ui.html">Terminal‑UI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Git-automaatio</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Pääte-UI</span></a>
+      </nav>

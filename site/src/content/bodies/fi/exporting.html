@@ -1,0 +1,82 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Eksportti</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Vienti</h1>
+          <p class="page-lede">Export sessioneina Markdown‑, JSON‑, eof kanoniline JSONL‑nä.</p>
+        </header>
+<p><code>atrain archive export</code> kirjoittaa yhtä sessiota tai suodatettua sessio‑joukkoa Markdown‑, JSON‑, tai kanoniline JSONL‑nä. Exporteista on read‑only: ne eivät muokkaa arxivaa.</p>
+<h2 id="exporting–yhden‑sessiota">Yhden sessio‑kohdan</h2>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3                  # Markdown‑timslinja (oletus)
+atrain export 814267d3 --format json    # pretty‑printed record‑array
+atrain export 814267d3 --format jsonl   # kanoninen record‑stream
+</code></pre></div>
+
+<p>Markdown on luettava timslinja session‑otsikolla, kuvio‑otsikoilla, thinking‑collapsible‑blokkeilla, ja verktöökall/‑tulokset lainaus‑blokkeina. Se on hyvä formaatti shared tai pastetta ongelmaan.</p>
+<h2 id="exporting–kirjoita‑tiedostoon">Kirjo tiedostoon</h2>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3 --out exports/session.md
+atrain export 814267d3 --format jsonl --out exports/session.jsonl
+</code></pre></div>
+
+<p>Kansion on olemassa. Ilman <code>--out</code>, eksport menee stdout‑, joten se koostuu tavallisista shell‑työkaluista:</p>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3 | less
+atrain export 814267d3 --format jsonl | jq -c 'select(.type == "part")'
+</code></pre></div>
+
+<h2 id="exporting–suodatettu‑joukko">Suodatettu joukko</h2>
+<p>Jätä istunto‑argumentti pois suodatettavan joukon eksportiin:</p>
+<div class="highlight"><pre><span></span><code>atrain export --lähde pi --format jsonl --raja‑istuntoja 100 --out exports/pi.jsonl
+atrain export --malli claude-sonnet-4 --format md --out exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Lippu</th>
+<th>Merkitys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--lähde &lt;tietty</td>
+<td>Rajoita tietynlaiseen</td>
+</tr>
+<tr>
+<td><code>--malli &lt;tunnus&gt;</td>
+<td>Rajoita malli‑ID</td>
+</tr>
+<tr>
+<td><code>--raja‑istuntoja &lt;n&gt;</td>
+<td>Katkaisi istuntojen määrän (oletus 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;polku&gt;</td>
+<td>Kirjo tiedosto sijaan stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting–kanoniline‑eksportti">Kanoniline eksportti</h2>
+<p><code>--kanoniline</code> pakottaa täsmälleen kanonisen JSONL‑record‑streamin, riippumatta <code>--format</code>‑lipusta:</p>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3 --kanoniline --out exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>Kanoniset rivit ovat vakaat, lajitellut avain‑JSON. Niiden uudelleen‑tuonti tuottaa identtisiä loogisia tietueita, varmistettu session‑hash‑arvolla. Tämä on formaatti pitkällä aikavälillä siirrettävyyden, työkalujen, tai syöttämään toiseen arxivan käyttöön.</p>
+<blockquote>
+<p><code>--format jsonl</code> myöskin emitteröi kanonisemman streamin. <code>--kanoniline</code> on hyödyllistä, kun haluat olla eksplisiittinen tai kun muu lippu valitsisi erillisen formaatin.</p>
+</blockquote>
+<h2 id="exporting–eksportti‑vs‑varmuuskopiointi">Eksportti vs. varmuuskopiointi</h2>
+<p>Eksportti on jakelua ja vaihtoa varten. Varmuuskopiointia varten kopioi repositorio (shardit ja LFS‑objektit mukaan) tai push se remote‑kohteeseen. Eksportit eivät säilytä media‑pakkauksia; ne viittaavat media‑tunnisteella.</p>
+<p>Next: <a href="git-automation.html">Git‑automatisus</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Tagit, muistiinpanot ja diffit</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Git-automaatio</span></a>
+      </nav>

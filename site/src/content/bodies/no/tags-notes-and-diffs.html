@@ -1,0 +1,68 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Tagger, notater, og diffar</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Tagger, notater, og diffar</h1>
+          <p class="page-lede">Annotér økter uten å omskrive shards, og sammenlign to økter strukturelt.</p>
+        </header>
+<p>Shards er uforanderlige, så atrain bevarer menneskelig metadata i en separat append-only fil.
+Tagger og notater lever i <code>atrain/annotations.jsonl</code> (plain Git, ingen LFS) og materialiseres
+i spørringsdatabasen. Ingen shard blir ever rewritten for å legge til en note.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">Legg til et tagg</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;økt&gt;<span class="w"> </span>--tagg<span class="w"> </span>interessant
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;økt&gt;<span class="w"> </span>--tagg<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">Legg til en note</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;økt&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;gjennlest 2026-11-01; retry falt fixet timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tagg</code> og <code>--note</code> utelukkes i én enkel oppkalling; kjør commanden to ganger for å legge til begge.
+Økt-argumentet aksepperer et fullt ID eller et unikt prefiks.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">List annotations</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interessant
+</code></pre></div>
+
+<p>Filtre komponerer: for eksempel <code>atrain archive annotations --kind tag --value review-later</code>
+viser hver økt som er mærket for review.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">Hvorfor en separat fil?</h2>
+<ul>
+<li><strong>Append-only</strong> — å legge til et tagg kan ikke korrupte eller invalidate en shard hash.</li>
+<li><strong>Mergeable</strong> — plain JSONL-linjer merges langt renere enn rewritten binary shards.</li>
+<li><strong>Rebuild-safe</strong> — notater overlever <code>atrain cache rebuild</code> fordi de replays inn i den nye databasen fra <code>atrain/annotations.jsonl</code>.</li>
+<li><strong>Cheap</strong> — ingen decompressjon, recompressjon, eller LFS-opplasting for en énords-notat.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">Sammenlign økter</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Outputtet justerer turner og verktøysekvenser:</p>
+<ul>
+<li><code>same</code> — aligned turn med identisk innhold;</li>
+<li><code>changed</code> — aligned turn med en tekst-similaritetsscore;</li>
+<li><code>only-A</code> / <code>only-B</code> — turner som finnes i én økt men ikke den andre.</li>
+</ul>
+<p>Dette er en strukturel sammenligning, ikke et line diff. Den er designet for spørsmål som
+"endret retry verktøykall?" eller "hvor divergerte disse to kjøringene?".</p>
+<h2 id="tags-notes-and-diffs--export-annotations">Exporter notater</h2>
+<p>Notater er en del av spørringsdatabasen og inkluderes relevante i
+<code>--json</code> output. For en varig kopi, <code>atrain/annotations.jsonl</code> er allerede en plain-text fil
+i arkiv-repositoriet; backup den med resten av repositoriet.</p>
+<p>Neste: <a href="exporting.html">Eksport</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Inspektere en økt</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Eksport</span></a>
+      </nav>

@@ -1,0 +1,99 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain docs"
+  },
+  "skip": "Spring til indhold",
+  "brand": { "home": "atrain forside" },
+  "nav": {
+    "primary": "Primær",
+    "docs": "Docs",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Webviewer",
+    "skill": "Agentfærdighed",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Søg i dokumentationen",
+    "label": "Søg i docs",
+    "placeholder": "Søg i docs…",
+    "close": "Luk søgning",
+    "results": "Søgeresultater",
+    "hintNavigate": "navigér",
+    "hintOpen": "åbn",
+    "hintClose": "luk",
+    "emptyDocs": "Skriv for at søge i alle guides, referencesider og commands.",
+    "emptyHome": "Skriv for at søge i dokumentationen, eller åbn docs for fuldtekstsøgning.",
+    "emptyQuery": "Skriv for at søge i docs, eller spring til en sektion i sidebar.",
+    "noMatches": "Ingen resultater for “__QUERY__”. Prøv et bredere udtryk."
+  },
+  "theme": { "toggle": "Skift farvetema" },
+  "menu": {
+    "open": "Åbn dokumentationsnavigation",
+    "close": "Luk dokumentationsnavigation"
+  },
+  "sidebar": {
+    "label": "Dokumentationsnavigation",
+    "toc": "På denne side",
+    "headings": {
+      "gettingStarted": "I gang",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Webviewer",
+      "reference": "Reference",
+      "project": "Projekt"
+    },
+    "labels": {
+      "installation": "Installation",
+      "quick-start": "Hurtig start",
+      "core-concepts": "Kernebegreber",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Scanne rigtige sessioner",
+      "browsing-and-filtering": "Browse og filtrer",
+      "searching": "Søgning",
+      "inspecting-a-session": "Inspektere en session",
+      "tags-notes-and-diffs": "Tags, noter og diffs",
+      "exporting": "Eksport",
+      "git-automation": "Git-automatisering",
+      "configuration": "Konfiguration",
+      "terminal-ui": "Terminal-UI",
+      "web-viewer": "Webviewer",
+      "cli-reference": "CLI-reference",
+      "json-output-and-exit-codes": "JSON-output og exit-koder",
+      "privacy-and-redaction": "Privatliv og tilsløring",
+      "recovery-and-troubleshooting": "Genopretning og fejlfinding",
+      "development": "Udvikling",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "Et holdbart arkiv, der kan søges i, over lokale agentsessioners historik.",
+    "documentation": "Dokumentation",
+    "reference": "Reference",
+    "project": "Projekt",
+    "license": "© 2026 atrain contributors · MIT",
+    "links": {
+      "installation": "Installation",
+      "quickStart": "Hurtig start",
+      "scanning": "Scanne sessioner",
+      "terminalUi": "Terminal-UI",
+      "webViewer": "Webviewer",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Privatliv",
+      "recovery": "Genopretning",
+      "github": "GitHub",
+      "issues": "Issues",
+      "license": "Licens",
+      "development": "Udvikling"
+    }
+  },
+  "switcher": { "label": "Sprog" },
+  "notFound": {
+    "heading": "Den side tog et forkert sving.",
+    "body": "Siden, du leder efter, findes ikke, eller også flyttede den, mens du læste.",
+    "home": "Tilbage til forsiden",
+    "quickStart": "Hurtig start"
+  }
+}

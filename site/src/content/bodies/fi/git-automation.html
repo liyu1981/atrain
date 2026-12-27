@@ -1,0 +1,160 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Git‑automatizus</span>
+      </nav>
+
+<article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Git-automaatio</h1>
+          <p class="page-lede">Commit, preflight‑check, hooks, cron, e Git LFS.</p>
+        </header>
+<p>Arkisto on suunniteltu yhdelle writerille — yhdelle koneelle, yhdelle cron‑ajalle, tai yhdelle ihmiselle — joka pushaa Git‑remote‑kohteeseen. Git on synkronointimekanismi; ei ole sync‑palvelinta eikä reaaliaikaista moni‑writer‑merge.</p>
+<h2 id="git-automation–the-commands">Komennot</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Mitä tekee</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain commit</code></td>
+<td>LFS‑aware archive‑commit: asent git‑lfs repo‑konfiguraatio (idempotent), suorita pre‑flight, staged pending shards/catalogs, generated <code>atrain/links</code> maps, ja <code>.gitattributes</code>, ja committer. <code>-m</code>‑lipun kanssa viesti käytetään; ilman sitä avataan editori. Ei mitään odotettavaa ⇒ ei committia.</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>Pre‑flight: lukitus, Git‑tila, LFS‑seuranta, shard‑korkeudet, <code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook‑install</code></td>
+<td>Asenna atrain‑managed <code>pre‑commit</code> ja <code>pre‑push</code> hooks</td>
+</tr>
+<tr>
+<td><code>atrain git hook‑uninstall</code></td>
+<td>Poista ainoastaan atrain‑managed hooks, älä koske user‑hooks‑iin</td>
+</tr>
+</tbody>
+</table>
+<p>Ingressi pysyy eksplisiittinä — <code>atrain stage</code> ja <code>atrain seal</code> ovat erilliset komennot selkeillä rajoilla, eikä pull/push ole wrap‑attu git‑komentoja.</p>
+<h2 id="git-automation–tyypillinen‑kierros">Tyypillinen kierros</h2>
+<div class="highlight"><pre><span></span><code>atrain stage
+atrain seal
+atrain commit -m "atrain: seal"
+git push
+</code></pre></div>
+
+<p><code>git push</code> on normaali git‑komento; git‑lfs pre‑push‑hook (asennettu <code>atrain init --git-lfs</code> tai <code>atrain commit</code>) lataa LFS‑objektit automaattisesti. Pulla toiselta koneelta käytetään normaali <code>git pull --rebase</code>.</p>
+<h2 id="git-automation–kron‑esimerkki">Kron‑esimerkki</h2>
+<p>Aja writeria joka kuusi tunti:</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { atrain stage --quiet &amp;&amp; atrain seal --quiet &amp;&amp; atrain commit -m "atrain: scheduled seal" --quiet &amp;&amp; atrain git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>Pidä lokero arkiston ulkopuolella, tai lisää se <code>.gitignore</code>. Repositorin CI sisältää <code>cron-archive-loop</code>‑työn, joka harjoittaa tätä kierrosta scratch‑repositorium‑ ja <code>file://</code>‑remote‑kohteessa, ilman verkko‑käyttöä.</p>
+<h2 id="git-automation–preflight‑checkit">Pre‑flight‑checkit</h2>
+<p>Ennen arxivan mutointia, atrain tarkistaa:</p>
+<ul>
+<li>yhden‑writer‑lukitus on käytössä;</li>
+<li>Git on käytettävissä ja työtila on kelvollisessa tilassa;</li>
+<li>shard‑korkeudet ovat määritettyjen rajoissa;</li>
+<li>Git LFS seurannut shard‑ ja media‑mallit;</li>
+<li><code>.gitignore</code> excludes paikallisen tilan.</li>
+</ul>
+<p>Suorita se ekspliittisesti:</p>
+<div class="highlight"><pre><span></span><code>atrain git check
+</code></pre></div>
+
+<p>Epäonnistuneen checkin poistuu ei‑nolla exit‑koodi ja tulkii syyn. Korjaa raporttu ongelma, ja aja uudelleen. <code>atrain commit</code> suorittaa samat tarkistukset ennen committia.</p>
+<h2 id="git-automation–hooks">Hooks</h2>
+<div class="highlight"><pre><span></span><code>atrain git hook‑install
+</code></pre></div>
+
+<p>Asentaa:</p>
+<ul>
+<li><strong>pre‑commit</strong> — estää committin, jos atrain pre‑flight epäonnistuu, tai jos shard‑blob (<code>.jsonl.zst</code>) committoon Git LFS:n ulkopuolelta (yleis‑comm‑miinus);</li>
+<li><strong>pre‑push</strong> — varoittaa arkistosta ennen push‑ia.</li>
+</ul>
+<p>Hooks on merkattu kommentilla, jotta <code>atrain git hook‑uninstall</code> voi poistaa ainoastaan atrain‑managed hooks. Käyttäjän hook‑e eivät kosketa.</p>
+<h2 id="git-automation–git-lfs">Git LFS</h2>
+<p>Sealatut shardit ja media‑pakkaukset tallennetaan Git LFS:n kautta. <code>atrain init --git-lfs</code> suorittaa <code>git lfs install</code> ja seuraa:</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
+</code></pre></div>
+
+<p>Katalogit ja notat pysyvät tavallisessa Git‑ssa. Suositeltu hosting‑layout on LFS samassa repositoriossa kuin koodi ja katalogit.</p>
+<p>Vapaa GitHub LFS‑kvot on pieni (tallennus ja kuukausittainen kaistanleveys). Seurant LFS‑kasvua:</p>
+<div class="highlight"><pre><span></span><code>atrain archive stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> arvioi, mikä sealing nykyinen staging‑dataisi lisäisi. Jos archive lähestyy kvotaa, prun local‑caches, käytä maksullista LFS‑pakettia, tai siirrä archive remote‑kohteella suuremmalla LFS‑rajoilla.</p>
+<blockquote>
+<p>Älä rewrite tai force‑push archive‑historian. Shardit on uforanderlevsa, ja muut clones voivat jo olla ne hakanneet.</p>
+</blockquote>
+<h2 id="git-automation–what‑is‑committed">Mitä committertaan</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Sporattu</th>
+<th>Committed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>Kyllä</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>Kyllä</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>Kyllä</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Git</td>
+<td>Kyllä</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Git</td>
+<td>Kyllä</td>
+</tr>
+<tr>
+<td><code>atrain/shards/**/*.jsonl.zst</code></td>
+<td>Git LFS</td>
+<td>Kyllä</td>
+</tr>
+<tr>
+<td><code>atrain/media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>Kyllä</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>Ei (gitignoret)</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>Kyllä</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="configuration.html">Konfiguraatio</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Vienti</span></a>
+          <a class="doc-pager-link next" href="configuration.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Konfiguraatio</span></a>
+      </nav>

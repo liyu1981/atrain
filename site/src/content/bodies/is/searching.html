@@ -1,0 +1,117 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Leit</span>
+      </nav>
+
+<article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Leit</h1>
+          <p class="page-lede">FULL‑tekstihaun BTS5, filter, utdrag, og paginering.</p>
+        </header>
+<p><code>atrain archive search</code> kører SQLite‑BTS5‑täys­tekstihaun indeksoituun part‑teksti­in og verktøynimien yli, sijoitettuna BM25‑järjestykseen ja palautettuna utdrag‑kera. System‑prompts ovat mukana: kysely‑taso projisoi <code>sections</code>‑kentän, jonka Pi tallentaa niiden sisällön osana osaa.</p>
+<h2 id="searching–perus‑haku">Perus‑haku</h2>
+<div class="highlight"><pre><span></span><code>atrain archive search "parse error"
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>Chacun des résultats affiche le horodatage, la source, l'ID de la session et un extrait avec le match en surbrillance.</p>
+<h2 id="searching–BTS5‑kysely‑syntaksi">BTS5‑kysely‑syntaksi</h2>
+<p>La requête est transmise à SQLite‑BTS5, donc le plein langage de requête est disponible :</p>
+<div class="highlight"><pre><span></span><code>atrain archive search "parser AND error"
+atrain archive search "parser OR tokenizer"
+atrain archive search "exact phrase"
+atrain archive search "tool:*"
+</code></pre></div>
+
+<p>Citez tout ce qui contient des opérateurs BTS5 ou des ponctuations :</p>
+<div class="highlight"><pre><span></span><code>atrain archive search "sk-or-v1"
+atrain archive search "2026-11-01"
+</code></pre></div>
+
+<p>Utilisez <code>"*"</code> pour correspondre à tout (utile avec des filtres) :</p>
+<div class="highlight"><pre><span></span><code>atrain archive search "*" --l-source opencode --limite 50
+</code></pre></div>
+
+<blockquote>
+<p><strong>Erreur courante :</strong> un terme simple concaténé, comme <code>SYNTH-UNIQUE</code>, est analysé comme une expression et échoue avec <code>no such column: UNIQUE</code>. Citez‑le : <code>'"SYNTH-UNIQUE"'</code>.</p>
+</blockquote>
+<h2 id="searching–suivi‑par‑les‑résultats">Suivi par les résultats</h2>
+<p>Ces filtres s'appliquent à <code>atrain archive search</code>. <a href="terminal-ui.html">TUI</a>‑ et <a href="web-viewer.html">Web‑Viewer</a>‑guides couvrent leurs propres vues de recherche, y compris le filtre du committer enregistré.</p>
+<table>
+<thead>
+<tr>
+<th>Drapeau</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--l-source &lt;type&gt;</td>
+<td>Restreindre à <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...</td>
+</tr>
+<tr>
+<td><code>--session &lt;identifiant&gt;</td>
+<td>Restreindre à une session</td>
+</tr>
+<tr>
+<td><code>--role &lt;rôle&gt;</td>
+<td>Restreindre aux rôles de message, comme <code>user</code> ou <code>assistant</code></td>
+</tr>
+<tr>
+<td><code>--kind &lt;type&gt;</td>
+<td>Restreindre aux sortes de parties, comme <code>text</code>, <code>pensée</code>, <code>tool_call</code>, <code>tool_result</code></td>
+</tr>
+<tr>
+<td><code>--limite &lt;n&gt;</td>
+<td>Maximum de résultats (par défaut 20)</td>
+</tr>
+<tr>
+<td><code>--décalage &lt;n&gt;</td>
+<td>Sauter des résultats pour la pagination</td>
+</tr>
+</tbody>
+</table>
+<p>Exemples :</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Appels verktøykall med navn bash</span>
+atrain archive search bash --kind tool_call
+
+<span class="c1"># Ce que l'utilisateur a demandé, à travers tous les sources</span>
+atrain archive search "deploy" --role user --limite 50
+
+<span class="c1"># Recherche dans une longue session</span>
+atrain archive search "timeout" --session 814267d3
+
+<span class="c1"># Parcourir tout</span>
+atrain archive search "*" --limite 100 --décalage 100
+</code></pre></div>
+
+<h2 id="searching–JSON‑output">JSON‑output</h2>
+<div class="highlight"><pre><span></span><code>atrain archive search "parse error" --json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span="w": true</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span="w": "search"</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span="w": []</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching–conseils‑pour‑grands‑archives">Conseils pour les grands archives</h2>
+<ul>
+<li>Filtrez d'abord (<code>--l-source</code>, <code>--session</code>, <code>--kind</code>), puis paginez.</li>
+<li>Utilisez <code>--limite</code> même lorsque vous vous attendez à peu de résultats ; la recherche range et donne des extraits.</li>
+<li><code>atrain cache rebuild</code> recrée l'indice BTS5 à partir des shards si la base de données est obsolète ou corrompue. Les résultats de recherche sont identiques après un rebuild.</li>
+</ul>
+<p>Næsti: <a href="inspecting-a-session.html">Inspeciona un session</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer documentation">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">Fletta og sía</span></a>
+          <a class="doc-pager-link next" href="inspecting-a-session.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Skoða setningu</span></a>
+      </nav>

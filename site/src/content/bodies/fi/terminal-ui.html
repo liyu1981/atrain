@@ -1,0 +1,126 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Terminal UI</span>
+      </nav>
+
+<article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">TUI</p>
+          <h1>Pääte-UI</h1>
+          <p class="page-lede">Selaa sessioneita, etsi, skannaa, seilaa, tallenna ja aja huoltoja TUI:n kautta.</p>
+        </header>
+<p><code>atrain tui</code> on ratatui-selain ja hallintapinta, joka käyttää samoja core-palveluita kuin CLI. Se lukee query-kerrosta selaamista varten ja asettaa jokaisen arkistonkirjoitusoperaation eksplisiittisen <code>y/N</code>-vahvistuksen taakse. <strong>TUI ei koskaan pushaa Gitin kautta.</strong> Vahvistetut operaatiot suoritetaan taustatyöntekijällä, joten käyttöliittymä pysyy responsiivisena mientras elää progress line (<code>scan: 12/134 (9%) — file.jsonl</code>) näytetään statusrivillä.</p>
+<div class="highlight"><pre><span></span><code>atrain tui
+atrain tui --repo /path/to/archive
+atrain tui --no-color       # also honours NO_COLOR
+atrain tui --print-keys    # print the keymap and exit; no TTY needed
+</code></pre></div>
+
+<h2 id="terminal-ui--views">Views</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>View</th>
+<th>Mitä se tekee</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>Dashboard</td>
+<td>Staging ja query -kokot, lukumäärät, seal trigger, terveysvaroitukset, doctor-raportti ja jokainen operaatio (scan, seal, save, verify, rebuild, prune)</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>Sessions</td>
+<td>SQL-koostetut suodattimet, fuzzy-filter, sort/lähde/committer-pyöritys, paginointi</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>3</code></td>
+<td>Commits</td>
+<td>Commit ↔ viestigrafi links-kartoista; Enter avaa commitin viestit</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</td>
+<td>Search</td>
+<td>FTS5-haku oteilla, seitsemän suodatinkenttää (lähde, projekti, agent, provider, rooli, tyyppi, committer); hyppää vastaavaan viestiin</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</td>
+<td>Stats &amp; budget</td>
+<td>Kokoelmat lähteen/mallin/työkalun/committerin mukaan, pakkaus, arvioitu LFS-kasvu</td>
+</tr>
+</tbody>
+</table>
+<p><code>Enter</code> session-listasta avaa session-drawerin (yksityiskohtapaneeli, joka liukuu sisään oikealta). <code>q</code> sulkee minkä tahansa näkymän; <code>Esc</code> palaa yhden tason taakse (ja sulkee dashboardin). <code>Ctrl-C</code> sulkee mistä tahansa. <code>Ctrl-Y</code> tallentaa nykyisen näytön tekstinä ja kopioi sen leikepöydälle <strong>OSC 52</strong>-pakoja-merkkijonolla: terminaaliemulaattori purkaa base64-payloadin ja tekee kopioinnin itse, joten paikallista leikepöydän apuohjelmaa ei tarvita ja se toimii SSH:n yli ja headless-istunnoissa (toast vahvistaa; joillakin terminaaleilla tai multiplexereilla on sallittava leikepöydän pääsy, esimerkiksi tmuxin <code>set-clipboard</code>). <code>r</code> päivittää nykyisen näkymän. <code>?</code> vaihtaa sovelluksen sisäisen ohje-overlayn.</p>
+<p>Tab-palkki otsikon alapuolella näyttää jokaisen näkymän sen numerokäynnistimen kanssa (<code>1 Dashboard │ 2 Sessions │ 3 Commits │ 4 Search │ 5 Stats &amp; budget</code>). <code>Tab</code> / <code>Shift-Tab</code> pyörittää sitä. Hiiri toimii myös: klikkaa tabia vaihtaaksesi näkymää, klikkaa session-riviä avataksesi sen, klikkaa operaatiota saadaksesi y/N-vahvistuksen, klikkaa sanoja <code>help</code>, <code>refresh</code> ja <code>quit</code> alareunan vihjelinjassa, ja vierityspyörä liikuttaa nykyistä valintaa.</p>
+<h2 id="terminal-ui--keymap">Keymap</h2>
+<p>Täydellinen näppäinkartta, joka tulostetaan myös <code>atrain tui --print-keys</code>-komennolla:</p>
+<div class="highlight"><pre><span></span><code>?            vaihda tätä ohje-overlayta
+q / Esc      sulje mistä tahansa näkymästä (q) tai palaa taakse (Esc)
+Ctrl-C       sulje mistä tahansa
+Ctrl-Y       kopioi nykyinen näytön leikepöydälle
+1 / d        dashboard (tilastot, operaatiot, doctor)
+2 / s        session-lista
+3 / c        commits (commit ↔ viestin mainintakartat)
+4 / f        haku
+5 / t        tilastot
+1-5          hyppää näkymään (tab-palkin järjestyksessä)
+Tab / Shift-Tab pyöritä tab-palkkia
+Tab / ← →  (search)  keskitä suodatinkenttään ja pyöritä sen arvoa (lähde, projekti, agent, provider, rooli, tyyppi, committer)
+/  (drawer)  suodata viestejä avoimessa sessionissa; n/p kävele osumia läpi
+mouse        klikkaa tabia, kortteja ja labelteja · vierityspyörä liikuttaa valintaa
+r            päivitä nykyinen näkymä
+(sessions)   / suodata · j/k tai ylös/alas liikkuu · n/p sivuilee
+(sessions)   o pyöritä järjestystä · c pyöritä lähdettä · a pyöritä committeriä · Enter avaa
+(drawer)     Enter avaa · j/k liikkuu · space laajenna · c kanoni · n/p sivuilee · Esc sulje
+(search)     / muokkaa kyselyä · Enter ajaa · j/k valitse · Enter hyppää
+(commits)    j/k liikkuu · Enter avaa commitin viestit draweriin
+(dashboard)  j/k valitse operaatio · Enter kysy y/N (ei koskaan pushaa)
+y / n        vastaa vahvistuskehotteeseen
+any key      sulje operaation tulosdialogi
+</code></pre></div>
+
+<h2 id="terminal-ui--sessions-view">Sessions-näkymä</h2>
+<ul>
+<li><code>/</code> avaa client-side fuzzy-filterin ladatuille riveille.</li>
+<li><code>j</code>/<code>k</code> tai nuoli liikkuu; <code>n</code>/<code>p</td>
+<li>sivuilee.</li>
+<li><code>o</td>pyörittää järjestystä (<code>started_desc</code>, <code>started_asc</td>, <code>title_asc</code>).</li>
+<li><code>c</td>pyörittää lähdettä (<code>all</td>, <code>pi</td>, <code>pig</td>, <code>opencode</td>, ...).</li>
+<li><code>a</td>pyöritä committeria — tiukasti rekisteröidyt <code>[[authors]]</td> <code>atrain.toml</td>; staged session carry no attribution ja drop out while a committer filter is active.</li>
+<li><code>Enter</td>avaa session-drawerin.</li>
+</ul>
+<h2 id="terminal-ui--session-detail">Session drawer</h2>
+<p><code>Enter</td>sessionilla avaa drawerin oikealta reunalta; näkymä alla pysyy näkyvänä vasemmalla ja vaihtamalla näkymiä (tai <code>Esc</code>) sulkee se uudelleen. Aikajana on virtualisoitu: yksi sivu viestejä kerrallaan, osat ladataan lazily per viesti. <code>space</code> laajentaa tai kutistaa valitun viestin — laajennettu teksti on <strong>word-wrapped</strong> drawerin leveyteen sen sijaan että se truncataan — <code>c</td>avaa kanonin record inspectorin, <code>n</td>/<code>p</td>sivuiltaa viestejä, ja <code>j</td>/<code>k</td> (tai hiiren vierityspyörä) scrollella valinta pysyy näkyvissä. <code>/</td>suodattaa viestejä avoimessa sessionissa: otsikko näyttää osumien määrän ja <code>n</td>/<code>p</td>kävelee osumia (sivuiltaa viestisivujen yli tarvittaessa); <code>Esc</td>kirjoittaessa peruuttaa syötön sulkematta draweria. Otsikon <code>close</td> ja <code>message (&lt;[p] 1/19 [n]&gt;</td>pager ovat klikattavissa, ja klikkaamalla toista session-korttia vasemmalla vaihtaa drawerin siihen sessioniin.</p>
+<h2 id="terminal-ui--commits-view">Commits-näkymä</h2>
+<p>Renders commit ↔ viestigrafi arkiston links-kartoista: yksi linja per haara, kaarevat child→parent-ribbonit, commit-rivit map-järjestyksessä. <code>j</td>/<code>k</td>liikuttavat valintaa; <code>Enter</td>avaa commitin mainitsevat viestit session-draweriin. Layout on loop-free ja toimii missä tahansa commit-järjestyksessä, joten merge-raskaiden mapit renderöidään pyörimättä.</p>
+<h2 id="terminal-ui--search-view">Haku-näkymä</h2>
+<p>Kirjoita kysely ja paina <code>Enter</td>. Tulokset näyttävät snippettejä; <code>j</td>/<code>k</td>valitse ja <code>Enter</td>avaa session-drawerin tarkan viestirivin kohdalle. FTS5-syntaksi pätee, mukaan lukien lainatut fraasit ja <code>"*"</td>kaikelle.</p>
+<p>Kyselyn alapuolella suodatinrivi pyörittää seitsemää kenttää — lähde, projekti, agent, provider, rooli, tyyppi ja committer (rekisteröity <code>[[authors]]</td>). <code>Tab</td>/<code>Shift-Tab</td>siirtää fokuksen suluilla, <code>←</td>/<code>→</td>pyörittää keskitetyn kentän arvon läpi erottavista arvoista plus <code>all</td>, ja haku suoritetaan uudelleen joka askeleella. Committer-kenttä noudattaa samaa rekisteröitynyttä-ehtoista sääntöä kuin kaikkialla muuallakin.</p>
+<h2 id="terminal-ui--operations">Dashboard-operaatiot</h2>
+<p>Dashboard-listat jokaisen operation yhdessä kortissa (vanhat Scan/Seal/Save ja Maintenance-näkymät yhdistettynä siihen), joissa on staged/sealatu byte-laskelmat, seal-trigger, terveyskortti, doctor-raportti ja media/LFS-tila sen ympärillä:</p>
+<ul>
+<li><strong>Scan</strong> — löydä ja stage muutetut lähde-sessionit.</li>
+<li><strong>Seal</strong> — pakkaa staged sessionit shardeiksi.</li>
+<li><strong>Save</strong> — sealaa ja commitoi paikallisesti.</li>
+<li><strong>Doctor</strong> — suorita tarkistukset (turvallisilla korjauksilla).</li>
+<li><strong>Verify</strong> — tarkista jokainen indeksoitu shard sen katalog-hash-vastaan.</li>
+<li><strong>Rebuild</strong> — uudelleen-materiaalisoi query-DB shardeista.</li>
+<li><strong>Prune</strong> — pudota kertakäyttöinen paikallinen välimuisti.</li>
+</ul>
+<p><code>j</td>/<code>k</td>valitse operaatio, <code>Enter</td>kysyy <code>y/N</td>; hiiri klikkaa sen välittömästi. Jokainen operaatio on vahvistus-rajoitettu, suoritetaan worker-säikeellä per-tiedosto-tai per-shard-edistysnäytöllä keskitetyssä <strong>työskentelevä</strong> -dialogissa, ja näkymä pysyy responsiivisena — paina <code>q</td>sulkeaksesi milloin tahansa. Tallenna commitoi paikallisesti; se ei pushaa. Suorita tavallinen <code>git push</td>shellistä (tai cron) julkaistaksesi.</p>
+<p>Vahvistuskehote itse on dialogi (statusrivi näyttää vain idle-tilan), ja kun operaatio on valmis, sen tulos avautuu keskitetyssä <strong>tulosdialogissa</strong> sen sijaan että se parkkeerattaisiin statusriville; mikä tahansa näppäin tai klikkaus sulkee sen. Doctor-raportti operaatioiden yläpuolella päivittyy aina kun dashboard (tai <code>r</code>) päivittyy.</p>
+<h2 id="terminal-ui--colors-and-terminals">Värit ja terminaalit</h2>
+<p><code>NO_COLOR=1</td> tai <code>--no-color</td>poistaa tyylit. TUI palauttaa raw-moden ja jättää vaihtoehtoisen näytön exitin aikana, myös virheiden sattuessa, joten pääte ei jää rikki-tilaan.</p>
+<p>Next: <a href="web-viewer.html">Web Viewer</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Konfiguraatio</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Selaimen katselu</span></a>
+      </nav>

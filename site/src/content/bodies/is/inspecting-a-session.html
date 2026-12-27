@@ -1,0 +1,63 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Skoða setningu</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Skoða setningu</h1>
+          <p class="page-lede">Render session‑tidslinjer som tekst, JSON, eller kanonisk JSONL.</p>
+        </header>
+<p><code>atrain archive show</code> renderer én økt‑tidslinje. Skriv inn et fullt økt‑ID eller et unikt prefiks; et tvetydig prefiks blir nektet med en tellings, og et savnet ID er en integritetsfeil.</p>
+<h2 id="inspecting-a-session–teksti‑tidslima">Teksti‑tidslima</h2>
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Den første linjen er økt‑hovedet: ID, tittel, starttid, modell‑leverandør/modell. Meldinger telles etter <code>seq</code>; deler er innrykkket under deres melding og mærket etter type (<code>text</code>, <code>tenkning</code>, <code>tool_call</code>, <code>tool_result</code>, ...).</p>
+<p>Verktøysdeler inneholder verktøynavnet og kall‑ID‑en, og mislykkede resultater markeres <code>[ERROR]</code>. Lang tekst trunceres til 100 tegn i denne visningen; bruk <code>--format json</code> eller <code>--format jsonl</code> for full innhold.</p>
+<h2 id="inspecting-a-session–json‑og‑jsonl">JSON og JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3 --format json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3 --format jsonl
+</code></pre></div>
+
+<p><code>jsonl</code> er den kanoniske line‑formen som brukes inne i shards. Den er stabil, sortert og gjen‑importerbar via kanonisk eksport/import‑arbeidsflyt.</p>
+<h2 id="inspecting-a-session–global‑json‑modus">Global‑JSON‑modus</h2>
+<p><code>--json</code> eier stdout og returnerer poster i den standard envelopnin:</p>
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3 --json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span="w": true</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span="w": "show"</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span="w": []</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session–hvor‑data‑kommer‑fra">Hvor data kommer fra</h2>
+<p><code>show</code> løser økt‑gjennom <code>atrain/atrain.sessions.jsonl</code>, finner sin shard i <code>atrain/atrain.index.jsonl</code>, og streamer postene direkte fra shard‑en. Det kreves ikke spør‑tietokanta, så den fortsatt fungerer etter <code>.atrain/query.db</code>‑sletting. Sharden er kilen til sannhet.</p>
+<h2 id="inspecting-a-session–compare-two-sessions">Sammenlign to økter</h2>
+<div class="highlight"><pre><span></span><code>atrain archive diff <session-a> <session-b>
+</code></pre></div>
+
+<p>Diffen er strukturel: den justerer turner og verktøy‑sekvenser, merker justerte turner som <code>same</code> eller <code>changed</code> (med en tekst‑sammlighetsscore), og rapporterer ujusterte turner som <code>only-A</code> eller <code>only-B</code>. Den er nyttig for spørsmål som "endret retry verktøy‑kall?" eller "hvor divergerte disse to kjøringene?".</p>
+<p>Næsti: <a href="tags-notes-and-diffs.html">Tagger, notater, og diffi</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">Leit</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Merki, athugasemdir og diffs</span></a>
+      </nav>

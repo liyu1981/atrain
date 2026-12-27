@@ -1,0 +1,99 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain docs"
+  },
+  "skip": "Hoppa til efnis",
+  "brand": { "home": "atrain heimsíða" },
+  "nav": {
+    "primary": "Aðalnaviga",
+    "docs": "Skjöl",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Vefskoðari",
+    "skill": "Hæfni frumkvöðuls",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Leita í skjölunum",
+    "label": "Leita í docs",
+    "placeholder": "Leita í docs…",
+    "close": "Loka leit",
+    "results": "Leitarniðurstöður",
+    "hintNavigate": "fletta",
+    "hintOpen": "opna",
+    "hintClose": "loka",
+    "emptyDocs": "Skrifaðu til að leita í öllum leiðbeiningum, tilvísunarsíðum og skipunum.",
+    "emptyHome": "Skrifaðu til að leita í skjölunum, eða opnaðu docs til að leita í gegnum allan textann.",
+    "emptyQuery": "Skrifaðu til að leita í docs, eða hoppaðu í hlut í hliðardálknum.",
+    "noMatches": "Engar niðurstöður fyrir “__QUERY__”. Reyndu víðara orð."
+  },
+  "theme": { "toggle": "Skipta um litaþema" },
+  "menu": {
+    "open": "Opna yfirlit yfir skjöl",
+    "close": "Loka yfirliti yfir skjöl"
+  },
+  "sidebar": {
+    "label": "Yfirlit yfir skjöl",
+    "toc": "Á þessari síðu",
+    "headings": {
+      "gettingStarted": "Byrjun",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Vefskoðari",
+      "reference": "Tilvísanir",
+      "project": "Verkefni"
+    },
+    "labels": {
+      "installation": "Uppsetning",
+      "quick-start": "Hrattbyrjun",
+      "core-concepts": "Aðalhugtök",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Skanna raunverulegar setningar",
+      "browsing-and-filtering": "Fletta og sía",
+      "searching": "Leit",
+      "inspecting-a-session": "Skoða setningu",
+      "tags-notes-and-diffs": "Merki, athugasemdir og diffs",
+      "exporting": "Útflutningur",
+      "git-automation": "Git-sjálfvirkni",
+      "configuration": "Stillingar",
+      "terminal-ui": "Terminal-UI",
+      "web-viewer": "Vefskoðari",
+      "cli-reference": "CLI-tilvísun",
+      "json-output-and-exit-codes": "JSON-úttak og útgangskóðar",
+      "privacy-and-redaction": "Persónuvernd og felað",
+      "recovery-and-troubleshooting": "Endurheimt og vandkomuleit",
+      "development": "Þróun",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "Örugg vistun sem unnt er að leita í, fyrir sögu staðbundinna setninga frumkvöðla.",
+    "documentation": "Skjöl",
+    "reference": "Tilvísanir",
+    "project": "Verkefni",
+    "license": "© 2026 atrain-biðrendur · MIT",
+    "links": {
+      "installation": "Uppsetning",
+      "quickStart": "Hrattbyrjun",
+      "scanning": "Skanna setningar",
+      "terminalUi": "Terminal-UI",
+      "webViewer": "Vefskoðari",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Persónuvernd",
+      "recovery": "Endurheimt",
+      "github": "GitHub",
+      "issues": "Issues",
+      "license": "Notkunarleyfi",
+      "development": "Þróun"
+    }
+  },
+  "switcher": { "label": "Tungumál" },
+  "notFound": {
+    "heading": "Síðan tók vitlausan sveig.",
+    "body": "Síðan sem þú leitar að er ekki til, eða hún færist burt á meðan þú las.",
+    "home": "Aftur heim",
+    "quickStart": "Hrattbyrjun"
+  }
+}

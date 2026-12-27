@@ -1,0 +1,113 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Korjaus ja vianmääritys</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Palautus ja ongelmanratkaisu</h1>
+          <p class="page-lede">Diagnosoi lokal tila, query‑tietokanta, shard, ja Git/LFS‑ongelmat.</p>
+        </header>
+<p>Kun asiat menevät pieleen, atrain tarjoaa useita työkaluja paikallisen arxivan diagnosoimiseen ja korjaamiseen.</p>
+<h2 id="recovery-and-troubleshooting–quick-diagnosis">Nopea diagnoosi</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+atrain doctor
+atrain archive verify
+</code></pre></div>
+
+<p><code>atrain status</code> raportoi repositorin tiedoston, staging‑bytes/økter/postit, shard‑ ja katalog‑määrät, spör‑tietokannan rivimäärät, seal‑trigger, ja varoitukset. Käytä sitä jälkeen <code>atrain stage</code> tai ennen seilaamista ja committoa.</p>
+<h2 id="recovery-and-troubleshooting–yleiset‑ongelmat">Yleiset ongelmat</h2>
+<table>
+<thead>
+<tr>
+<th>Ongelma</th>
+<th>Ratkaisu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shard‑tarkistus epäonnistuu</td>
+<td>Käytä <code>atrain archive verify</code> tarkistamaan jokainen indeksoitu shard katalogeja vasten.</td>
+</tr>
+<tr>
+<td>Shard‑poistot</td>
+<td>Käytä <code>atrain compact</code> shard‑ien yhdistämiseen ja katalog‑päivityksiin.</td>
+</tr>
+<tr>
+<td>Query‑tietokanta puuttuu tai vioittunut</td>
+<td>Poista <code>.atrain/query.db</code> ja käynnistä <code>atrain cache rebuild</code> uudelleen rakennettavaksi shard‑ien kautta.</td>
+</tr>
+<tr>
+<td>LFS‑lataus epäonnistuu</td>
+<td>Tarkista <code>git lfs logg</code> yksityiskohtia varten, ja että <code>ATRAIN_VERSION</code> on oikein asetettu.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting–shard‑huolto">Shard‑huolto</h2>
+<p>Ajan myötä <code>atrain seal</code> pitää yllä pieniä shardeja. Kun <code>atrain doctor</code> raportoi heikentyneen layoutin (paljot shardit, pieni media), käynnistä <code>atrain compact</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain compact
+</code></pre></div>
+
+<p>Se yhdistää jokaisen indeksoitu shardin yhdeksi isommaksi shardiksi, päivittää katalogit, poistaa vanhat shard‑tiedostot, ja uudelleen‑rakentaa query‑tietokannan. Session‑sisältö kopioidaan kirjaimellisesti, jotta session‑hashit eivät muutu, ja operaatio on keskeytys‑turva (keskeytetty suoritus jättää jäljelle vain orpo shard‑tiedostot, jotka seuraava suoritus poistaa).</p>
+<p>Seuraava <code>atrain commit</code> kirjaa poistot shard‑dir ‑paths‑specin kautta, joten uusi commit sisältää yhden lisätyn shardin ja N poistetut ones. Kaksi LFS‑ilmoitusta:</p>
+<ul>
+<li><strong>Local store</strong>: push‑in jälkeen, käy <code>git lfs prune</code> otaksesi local‑LFS‑objektit, joista äskemp Commits eivät enää viittaa.</li>
+<li><strong>Remote history</strong>: GitHub säilyttää vanhat shard‑objektit historiassa; compact ei pienennä niitä. Vain history‑rewrite (<code>git filter-repo</code> vanhojen shard‑paths‑p) olisi, mikä rewrite‑history ja rikkoo pinned refs — yllä oleva blokkio edelleen pätee, joten käsittele sitä ekspliittisenä, manuaalisena päätöksenä, ei rutiiniseksi huoltona.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting–incrementaali‑incrementaali‑käyttäytyminen">Inkrementellinen käyttäytyminen</h2>
+<p>Kukin tiedosto saa cursorin <code>(size, mtime_ns, inode, prefix_hash, last_offset)</code>. Seuraavalla stage‑ajolla:</p>
+<table>
+<thead>
+<tr>
+<th>Muutos</th>
+<th>Toiminto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ei cursor, pref‑hash muuttunut, tiedosto pienempi tai inode muuttunut</td>
+<td>Full reparse</td>
+</tr>
+<tr>
+<td>Same pref‑kos, koko ja mtime</td>
+<td>Ohita</td>
+</tr>
+<tr>
+<td>Same pref‑kos, suurempi tiedosto</td>
+<td>Append viimeisimmän täydellisen rivin jälkeen</td>
+</tr>
+</tbody>
+</table>
+<p>Tiedosto, jonka viimeinen rivi on puolistu, luetaan uudelleen seuraavalla stage‑ajolla, kun writeri on sen tehnyt. Fragmentit korvataan kokonaisena vaikuttaneen sessionin, joten re‑skannaus on idempotentti.</p>
+<p>Cursorit sijaitsevat <code>.atrain/</code> ja ne päivitetään vain, kun fragment on kirjoitettu onnistuneesti. Jos skannaus menee rikki kesken suorituksen, enintään käsittelyssä oleva tiedosto toistetaan.</p>
+<h2 id="recovery-and-troubleshooting–mitä‑tallennetaan">Mitä tallennetaan</h2>
+<p>Session‑tallenne säilyttää:</p>
+<ul>
+<li>lähde‑tyyppi ja lähde‑identiteetti</li>
+<li>projekti, työtila, agent, mallin tarjoaja, ja mallin ID</li>
+<li>start/lopet‑tiedostot</li>
+<li>token‑käyttö ja hinta (hinta desimaalilukuna)</li>
+<li>viestit rooleilla, sekvenssi, vanhemmat linkit, ja tiedostot</li>
+<li>deler: teksti, ajatus, verktöökall (nimi, argumentit, kuts‑ID), verktöökulutukset (myös virhe‑lippu), ja mediaviitteet</li>
+<li>isä/juuri‑session‑ID:t sub‑agent‑topologiassa</li>
+</ul>
+<p>Binaarinen media ei inline‑sisällä tallenteissa. Se tallennetaan kerran per innhold‑hash zstd‑paketteina <code>atrain/media/</code>‑kansiossa, <code>atrain/media/media.index.jsonl</code> ‑mappaa hasheja pakettiin, offsetiin, ja pituuteen.</p>
+<h2 id="recovery-and-troubleshooting–tarkista tulos">Tarkista tulos</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+atrain archive verify
+atrain cache rebuild
+atrain archive ls --limit 10
+</code></pre></div>
+
+<p>Jos skannaus ei tuottanut mitään, tarkista, että määritetty juuri exists ja sisältää <code>.jsonl</code>-session‑tiedostot, ja suorita sitten <code>atrain doctor</code>.</p>
+<p>Next: <a href="development.html">Development</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Yksityisyys ja naamiointi</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Kehitys</span></a>
+      </nav>

@@ -1,0 +1,78 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Taggar, anteckningar och diffar</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Taggar, anteckningar och diffar</h1>
+          <p class="page-lede">Annotera sessioner utan att skriva om shards, och jämför två sessioner strukturellt.</p>
+        </header>
+<p>Shards är oföränderliga, så atrain behåller mänsklig metadata i en separat
+append-only-fil. Taggar och anteckningar finns i <code>atrain/annotations.jsonl</code>
+(vanlig Git, aldrig LFS) och materialiseras in i query-databasen. Inget shard skrivs
+någonsin om för att lägga till en anteckning.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">Lägg till en tagg</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">Lägg till en anteckning</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> och <code>--note</code> är ömsesidigt uteslutande i ett enda anrop; kör
+commandet två gånger för att lägga till båda. Session-argumentet accepterar ett
+fullständigt ID eller ett unikt prefix.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">Lista annotationer</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>Filter komponeras: till exempel visar
+<code>atrain archive annotations --kind tag --value review-later</code> varje session
+taggad för granskning.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">Varför en separat fil?</h2>
+<ul>
+<li><strong>Append-only</strong> — att lägga till en tagg kan inte skada eller
+  ogiltigförklara en shardhash.</li>
+<li><strong>Sammanslagbar</strong> — vanliga JSONL-rader slås ihop mycket renare än
+  omskrivna binära shards.</li>
+<li><strong>Återbyggnadssäker</strong> — annotationer överlever
+  <code>atrain cache rebuild</code> eftersom de spelas upp igen i den nya databasen från
+  <code>atrain/annotations.jsonl</code>.</li>
+<li><strong>Billig</strong> — ingen avkomprimering, omkomprimering eller LFS-uppladdning
+  för en enordsanteckning.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">Jämför sessioner</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Outputen alignar varv och tool-sekvenser:</p>
+<ul>
+<li><code>same</code> — alignat varv med identiskt innehåll;</li>
+<li><code>changed</code> — alignat varv med en text-similitetspoäng;</li>
+<li><code>only-A</code> / <code>only-B</code> — varv som finns i en session men inte den
+  andra.</li>
+</ul>
+<p>Det här är en strukturell jämförelse, inte en radiff. Den är designad för frågor som
+"ändrade försöket tool-anropen?" eller "var började dessa två körningar skilja sig?".</p>
+<h2 id="tags-notes-and-diffs--export-annotations">Exportera annotationer</h2>
+<p>Annotationer är en del av query-databasen och inkluderas där det är relevant i
+<code>--json</code>-output. För en bestående kopia är <code>atrain/annotations.jsonl</code>
+redan en vanlig textfil i arkiv-repositoryt; ta en backup av den tillsammans med resten
+av repositoryt.</p>
+<p>Nästa: <a href="exporting.html">Export</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Inspektera en session</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Export</span></a>
+      </nav>

@@ -1,0 +1,149 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Hurtig start</span>
+      </nav>
+
+<article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">I gang</p>
+          <h1>Hurtig start</h1>
+          <p class="page-lede">Opret et scratch-arkiv, stage demosessioner, sejl, og brows
+fra CLI'en.</p>
+        </header>
+<p>Denne gennemgang opretter et engangsarkiv, fylder det med deterministiske demodata
+og browser resultatet. Den læser ingen af dine virkelige agentsessioner.</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. Opret et arkiv-repository</h2>
+<p>Arkivet bor i et Git-repository. atrain kan bruge et eksisterende repository eller et
+nyt; <code>init</code> opretter den committede manifest, katalogerne, <code>.gitignore</code> og
+<code>.gitattributes</code>, samt lokal-only state under <code>.atrain/</code>.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>/tmp/atrain-demo
+<span class="nb">cd</span><span class="w"> </span>/tmp/atrain-demo
+git<span class="w"> </span>init
+
+atrain<span class="w"> </span>init
+</code></pre></div>
+
+<p>Du burde se output som:</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitattributes
+  created .gitignore entries
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p>Åbn <code>atrain.toml</code> og udfyld <code>[author]</code> (og <code>[project].repository</code> hvis du
+planlægger at publicere). Den genererede fil er en fungerende skabelon; hver sektion
+har en standardværdi.</p>
+<blockquote>
+<p><strong>Tip:</strong> <code>atrain init --git-lfs</code> kører også <code>git lfs install</code> og
+sporer shard- og media-pack-mønstrene når <code>git-lfs</code> er tilgængelig.</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. Stage nogle demosessioner</h2>
+<p><code>stage-synthetics</code> skriver deterministiske syntetiske sessioner ind i lokal
+staging. Det er et udviklings- og demo-værktøj, ikke måden virkelige historiker kommer
+ind i arkivet på.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>Staging bor i <code>.atrain/staging/</code> og committes aldrig.</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. Sejl staging ind i shards</h2>
+<p>Sejling pakker de stagede sessioner ind i uforanderlige, zstd-komprimerede shards
+under <code>atrain/shards/YYYY/MM/</code> og tilføjer linjer til katalogerne.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -&gt; 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>Brug <code>--dry-run</code> for at se planen uden at skrive noget:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span>--dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. Byg query-databasen</h2>
+<p>Query-databasen er en engangs SQLite-projektion af shards. Den oprettes
+automatisk første gang en browse-command har brug for den, men du kan genopbygge den
+eksplicit:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p><code>.atrain/query.db</code> er lokal og kan genopbygges. Det er sikkert at slette.</p>
+<h2 id="quick-start--5-browse-the-archive">5. Brows i arkivet</h2>
+<p>List sessioner:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>Vis én sessions tidslinje (fuldt ID eller et unikt præfiks):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Søg i den:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>FTS5-syntax:</strong> bindestregstermer uden citationer fortolkes som udtryk. Sæt
+citationstegn om sætninger der indeholder <code>-</code>, <code>:</code> eller andre FTS-operatorer:
+<code>atrain archive search '"parse error"'</code>.</p>
+</blockquote>
+<p>Tjek arkivets helbred:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<h2 id="quick-start--6-archive-real-sessions">6. Arkivér rigtige sessioner</h2>
+<p>Når demoen virker, peger du atrain mod din virkelige kilde og kør
+single-writer-loopen. Som standard stageer den pi-sessionroden konfigureret i
+<code>atrain.toml</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># stage fragmenter (inkrementel)</span>
+atrain<span class="w"> </span>seal<span class="w">          </span><span class="c1"># skriv shards + kataloglinjer</span>
+atrain<span class="w"> </span>commit<span class="w"> </span>-m MSG<span class="w"> </span><span class="c1"># LFS-bevidst commit</span>
+git<span class="w"> </span>push<span class="w">          </span><span class="c1"># almindelig git; LFS-uploads via pre-push-hooken</span>
+</code></pre></div>
+
+<p>Ingen nye sessioner betyder ingen commit. Se <a
+href="scanning-real-sessions.html">Scanne rigtige sessioner</a> og <a
+href="git-automation.html">Git-automatisering</a> for konfiguration og cron-eksempler.</p>
+<p>For en interaktiv lokal browser, fortsæt til <a href="terminal-ui.html">Terminal-UI</a>;
+for at browse et publiceret arkiv i browseren, åbn <a href="web-viewer.html">Webviewer</a>-guiden.</p>
+<h2 id="quick-start--clean-up">Ryd op</h2>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>Intet uden for den mappe blev rørt.</p>
+<p>Næste: <a href="core-concepts.html">Kernebegreber</a> forklarer hvad staging, shards,
+kataloger og query-databasen faktisk er.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="installation.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Installation</span></a>
+          <a class="doc-pager-link next" href="core-concepts.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Kernebegreber</span></a>
+      </nav>

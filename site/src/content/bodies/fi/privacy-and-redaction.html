@@ -1,0 +1,53 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Yksityisyys ja maskaus</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Yksityisyys ja naamiointi</h1>
+          <p class="page-lede">Mitä peitetään, mitä ei lue, ja mitä arkisto ei suojaa.</p>
+        </header>
+<p>Maskaus suoritetaan <strong>ennen stagingia</strong>. Viestin teksti, ajatus, verktöökallut ja verktöökulutukset skannataan tyypillisistä salavuodoista ja korvataan vakailla merkinnöillä.</p>
+<h2 id="privacy-and-redaction–mitä‑peitetään">Mitä peitetään</h2>
+<ul>
+<li>OpenAI/Anthropic‑avaimet (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub‑tokenit (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab‑tokenit (<code>glpat-</code>)</li>
+<li>AWS‑pääsyn avaimet (<code>AKIA...</code>)</li>
+<li>Bearer‑tokenit</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code>‑määritykset</li>
+<li>Yksityinen avain -blokit</li>
+</ul>
+<p>Osumat tulevat vakaiksi tyypillisillä merkeillä <code>«redacted:openai-api-key»</code>.</p>
+<h2 id="privacy-and-redaction–manifest‑käytäntö">Manifest‑käytäntö</h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span="w"> "true"</span>
+<span class="n">extra_patterns="w": []</span>
+<span class="n">store_home_paths="w": "true"</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy‑lippu tyypilliselle salauksenpoistolle. CLI‑stage‑pipeline aina peittää, riippumaton tätä arvoa; pidetään <code>true</code> tallentaakseen tarkoituksen.</li>
+<li><code>extra_patterns</code> — varattu lisä‑säännöille. Nykyinen Kingfisher‑perusteinen skanner ei sovella niitä vielä.</li>
+<li><code>store_home_paths</code> — kun <code>false</code>, core tarjoaa home‑polun muokkausta; CLI‑stage‑pipeline tällä hetkellä säilyttää polut.</li>
+</ul>
+<h2 id="privacy-and-redaction–mitä‑ei‑suojata">Mitä ei suojata</h2>
+<ul>
+<li>Session‑metadata (projekti, työtila, agent, malli) tallennetaan muuttumattomasti shardeihin</li>
+<li>Julkaistu data voidaan tehdä käytettävissä LLM‑analyysin kautta web‑viewer‑assistant‑ominaisuuden avulla</li>
+<li>Archive‑logiikka varmistaa, että shard‑hashar eivät muutu, mutta sisällön‑perustainen haku voi altistaa tiedot</li>
+</ul>
+<h2 id="privacy-and-redaction–esimerkkejä">Esimerkkejä</h2>
+<p>Näppäin <code>sk-ant-1234567890abcdef</code> muuttuu <code>«redacted:openai-api-key»</code>. GitHub‑token <code>ghp_a1b2c3d4e5f6g7h8</code> muuttuu <code>«redacted:github-token»</code>.</p>
+<p>Neste: <a href="recovery-and-troubleshooting.html">Korjaus ja vianmääritys</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Konfiguraatio</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Palautus ja ongelmanratkaisu</span></a>
+      </nav>

@@ -10,7 +10,8 @@ page bodies (all 21 pages). Wave 3 (`pt`, `es`) is landed: chrome catalogs
 (parity-clean), complete page bodies (all 21 pages), meta overrides, and TOC
 fragments. Wave 4 (`fr`, `de`, `ru`) is landed: chrome catalogs (parity-
 clean), complete page bodies (all 21 pages each), meta overrides, and TOC
-fragments; wave 5 (`sv`, `da`, `no`, `fi`, `is`) still uses the English fallback.
+fragments; wave 5 (`sv`, `da`, `no`, `fi`, `is`) is landed: chrome catalogs,
+complete page bodies (all 21 pages each), meta overrides, and TOC fragments; all 15 locales have parity-checked catalogs (77 keys each) and build-green.
 The web viewer work in Part B is implemented for waves 1–5
 (`en` + `zh` + `zh-Hant` + `ja` + `ko` + `pt` + `es` + `fr` + `de` + `ru` +
 `sv` + `da` + `no` + `fi` + `is`): react-i18next foundation, chrome/views/

@@ -1,0 +1,208 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Konfiguration</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Konfiguration</h1>
+          <p class="page-lede">Hver sektion i atrain.toml, fra arkiv-layout til kilder og
+privatliv.</p>
+        </header>
+<p>Arkivet konfigureres af en enkelt committet fil, <code>atrain.toml</code>.
+<code>atrain init</code> opretter den fra en fungerende template. Loaderen afviser
+ukendte felter, så en slåfejl producerer en klar config-fejl i stedet for at blive
+stilnet ignoreret.</p>
+<blockquote>
+<p>Lokale state-stier (<code>[query].query_db</code>, <code>staging_dir</code>,
+<code>cache_dir</code>) skal forblive under <code>.atrain/</code>. Absolutte stier og
+stier uden for <code>.atrain/</code> afvises.</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">Minimalt manifest</h2>
+<p>Kun <code>manifest_version</code> er strengt taget påkrævet; hver anden sektion har
+standardværdier.</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>En frisk <code>atrain init</code> skriver den fulde template med alle standardværdier
+udførligt angivet.</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> og <code>[author]</code></h2>
+<p>Metadata for mennesker og publicering. Udfyld disse før deling af arkivet.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain&quot;</span>
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Agentic Trajectory Information&quot;</span>
+<span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/liyu1981/atrain&quot;</span>
+<span class="n">license</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MIT&quot;</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Your Name&quot;</span>
+<span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;you@example.com&quot;</span>
+<span class="n">github</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;your-handle&quot;</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>Hvor shards, media og kataloger bor, og hvordan records enkodes.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/shards&quot;</span>
+<span class="n">media_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/media&quot;</span>
+<span class="n">index_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.index.jsonl&quot;</span>
+<span class="n">sessions_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.sessions.jsonl&quot;</span>
+<span class="n">annotations_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/annotations.jsonl&quot;</span>
+<span class="n">record_codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span><span class="w">    </span><span class="c1"># &quot;jsonl&quot; | &quot;cbor&quot;</span>
+<span class="n">compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span>
+<span class="n">zstd_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<span class="n">zstd_long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span>
+<span class="c1"># dictionary = &quot;dict/atrain-v1.zdict&quot;</span>
+</code></pre></div>
+
+<p><code>jsonl</code> er v1-codecen. <code>cbor</code> er modelleret men ikke implementeret
+for v1. Ordbogen er valgfri; v1 bruger ingen.</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>Hvornår og hvordan staged data bliver til shards.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">  </span><span class="c1"># 256 MiB akkumulerings-trigger</span>
+<span class="n">shard_target_compressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span><span class="w">     </span><span class="c1"># 64 MiB blødt LFS-mål</span>
+<span class="n">shard_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">             </span><span class="c1"># 256 MiB hård grænse</span>
+<span class="n">commit_absolute_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">536870912</span><span class="w">        </span><span class="c1"># 512 MiB; afvis over dette</span>
+<span class="n">seal_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;size&quot;</span><span class="w">                         </span><span class="c1"># &quot;size&quot; | &quot;manual&quot;</span>
+<span class="n">max_record_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8388608</span><span class="w">                   </span><span class="c1"># del større tekst op i part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4194304</span>
+</code></pre></div>
+
+<p>Sessioner bliver aldrig delt på tværs af shards. En session større end triggeren
+får sin egen shard og rapporteres som for stor. Den hårde grænse og den absolutte
+afvisning er sikkerhedsskinner for Git hosting.</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>Binære blobs gemmes i separate zstd-packs, aldrig inline.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;separate&quot;</span><span class="w">   </span><span class="c1"># &quot;separate&quot; | &quot;none&quot;</span>
+<span class="n">pack_target_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span>
+<span class="n">pack_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span>
+</code></pre></div>
+
+<p><code>none</code> springer billedlagring over. Duplicate blobs gemmes én gang efter
+content-hash.</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>Kun-lokale, engangs-stier.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/query.db&quot;</span>
+<span class="n">staging_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/staging&quot;</span>
+<span class="n">cache_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/cache&quot;</span>
+<span class="n">fts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;local&quot;</span>
+</code></pre></div>
+
+<p>Disse stier er relative til repository-roden og skal forblive under
+<code>.atrain/</code>. Query-databasen kan genopbygges; sletning af den mister ingen
+arkivdata.</p>
+<h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>Hvor sessioner kommer fra.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session-cwd-rødder adopteres uanset repo-roden</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+
+<span class="k">[sources.deepseek]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.dsh/sessions&quot;</span>   <span class="c1"># standard honorerer $DSH_HOME</span>
+</code></pre></div>
+
+<p><code>~</code> udvides. Hvis <code>root</code> udelades, bruges standardplaceringen for den
+pågældende kilde. <code>extra_roots</code> lister legacy-placeringer hvis sessioner
+adopteres uanset session-cwd: mappe-stier til fil-baserede adaptere, eller
+session-arbejdsmappe-rødder til opencode's delte database. Se
+<a href="scanning-real-sessions.html">Scanning af rigtige sessioner</a> for
+adapter-detaljer.</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy-flag for typet hemmelighed-tilsløring. Den nuværende CLI
+  stage-pipeline tilslører altid, uanset denne værdi; hold den <code>true</code> for at
+  registrere hensigten.</li>
+<li><code>extra_patterns</code> — reserveret til yderligere regex'er. Den nuværende
+  Kingfisher-baserede skanner anvender dem endnu ikke.</li>
+<li><code>store_home_paths</code> — når <code>false</code>, tilbyder kernen home-path
+  omskrivning; CLI stage-pipelinen bevarer i øjeblikket stier.</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">auto_push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="n">commit_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain: &quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — forvent Git LFS for shards og media-packs.</li>
+<li><code>auto_push</code> — reserveret til fremtidig automatisk push-adfærd; atrain
+  pusher aldrig i dag. Publicering er en almindelig <code>git push</code>.</li>
+<li><code>commit_prefix</code> — den dokumenterede commit-besked præfiks (rådgivende;
+  <code>atrain commit</code> bruger beskeden du giver med <code>-m</code> eller i
+  editoren).</li>
+</ul>
+<h2 id="configuration--environment-and-flags">Miljø og flags</h2>
+<table>
+<thead>
+<tr>
+<th>Variabel / flag</th>
+<th>Effekt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Operér på et andet arkiv i stedet for den nuværende Git worktree</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Stabil JSON-envelope på stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Undertryk ikke-fejl human-output</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>Deaktiver TUI/CLI-styling</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>Klon uden at downloade LFS shard-indhold</td>
+</tr>
+</tbody>
+</table>
+<p>Næste: <a href="terminal-ui.html">Terminal-UI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Git-automatisering</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Terminal-UI</span></a>
+      </nav>

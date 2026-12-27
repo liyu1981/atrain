@@ -1,0 +1,113 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Aðalhugtök</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">Kom i gang</p>
+          <h1>Aðalhugtök</h1>
+          <p class="page-lede">Kanoniske poster, staging, shards, kataloger, spørringsprojeksjon, og single-writer sync.</p>
+        </header>
+<p>atrain skiller fire ting som er lette å forveksle: <strong>kildhistorikk</strong>, <strong>staging</strong>, det <strong>committede arkivet</strong>, og <strong>spørringsprojeksjonen</strong>. Hvert lag har en annen levetid og en annen sikkerhetsfortelling.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  skann + parse + masker
+        ▼
+.atrain/staging/        lokal, ventende økter, committes aldri
+        │  segl
+        ▼
+atrain/shards + catalogs     seglede og hash-verifiserte; committet med Git (+ LFS)
+        │  projiser
+        ▼
+.atrain/query.db       lokal SQLite + FTS5, engangs, gjenoppbyggbar
+</code></pre></div>
+<p>Lokal staging kan inneholde økter som ikke er seglede ennå, så den er ikke gjenoppbyggbar fra det committede arkivet. Behold den til de øktene er seglede eller bevisst kastet. Den eksplicitte <code>atrain compact</code>-vedlikeholdscommanden erstatter det nåværende shard-layoutet med nye shard-filer mens den bevarer økt-poster og hashar.</p>
+
+<h2 id="core-concepts--canonical-records">Kanoniske poster</h2>
+<p>Hver kilde normaliseres inn i samme post-modell:</p>
+<table>
+<thead>
+<tr>
+<th>Post</th><th>Betydning</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</td><td>Én agentsamtale: kilde, prosjekt, cwd, modell, tidsstempler, tokens, kostnad</td></tr>
+<tr>
+<td><code>message</td><td>En tur i en økt: rolle, sekvens, forelder, tidsstempel</td></tr>
+<tr>
+<td><code>part</td><td>Innhold festet til en melding: tekst, tenkning, verktøykall, verktøyresultat, mediereferanse</td></tr>
+<tr>
+<td><code>session_event</td><td>Kilde-nivå hendelser som ikke er meldinger (modellbytte, feil, osv.)</td></tr>
+<tr>
+<td><code>part_chunk</td><td>En byte-nøyaktig chunk av en for stor del, satt sammen igjen ved lesning</td></tr>
+</tbody>
+</table>
+<p>ID-er er deterministiske. Den samme kildeøkten produserer samme økt-ID, noe som gjør re-skann idempotente og gjør <code>atrain archive show &lt;prefix&gt;</code> stabil.</p>
+<p>Poster serialiseres som kanonisk JSONL med sorterte nøkler. Kostnad lagres som en desimalstreng, aldri som en float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>Staging er det mutable workspace-et under <code>.atrain/staging/</code>. En skanning parser en kildefil og skriver (eller erstatter) en økt-fragment der. Staging er:</p>
+<ul>
+<li><strong>inkrementelt</strong> — en per-fil-cursor registrerer størrelse, mtime, inode, et prefiks-hash, og offsetet for den siste komplette linjen; uendrede filer hoppe over;</li>
+<li><strong>lokal</strong> — ingenting under <code>.atrain/</code> committes noensinne;</li>
+<li><strong>kilde-avledet</strong> — økter kan stages igjen fra kildefilene sine, men å nullstille cursorer behandler disse filene på nytt og kan stage økter som allerede ligger i arkivet igjen.</li>
+</ul>
+<p>En ufullstendig siste linje flytter aldri cursoren, så en halvskrevet økt-fil plukkes opp på en senere skanning.</p>
+<h2 id="core-concepts--shards-and-catalogs">Shards og kataloger</h2>
+<p><code>atrain seal</code> pakker hele stagede økter inn i uforanderlige shards:</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>Hver shard er en zstd-komprimert kanonisk post-strøm:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Økter deles aldri på tvers av shards. En økt større enn segle-triggeren får sin egen shard og rapporteres som for stor. Shards spores av <strong>Git LFS</strong>; de små tekstkatalogene er vanlig Git og linje-sammanslåelig:</p>
+<table>
+<thead>
+<tr>
+<th>Fil</th><th>Formål</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</td><td>Én linje per shard: sti, fil-hash, logisk hash, størrelser, tellinger</td></tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</td><td>Økt-ID → shard-mapping</td></tr>
+<tr>
+<td><code>atrain/annotations.jsonl</td><td>Tagger og notater, appendet uten å omskrive shards</td></tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</td><td>Innholds-hash → mediapakke, offset, lengde</td></tr>
+</tbody>
+</table>
+<p>Den <strong>logiske hashen</strong> identifiserer post-innholdet; den <strong>fysiske hashen</strong> identifiserer de komprimerte bytes. Å komprimere en shard på nytt på et annet nivå endrer filhashen men ikke den logiske hashen.</p>
+<h2 id="core-concepts--query-database">Spørringsdatabase</h2>
+<p><code>.atrain/query.db</td> er en SQLite-database materialisert fra shardene. Den holder <code>sessions</td>, <code>messages</td>, <code>parts</td>, <code>session_events</td>, og en FTS5-tabel over part-tekst og verktøynavn.</p>
+<p>Den er en <strong>projeksjon</strong>, ikke en kilde til sannhet:</p>
+<div class="highlight"><pre><span></span><code>rm -f .atrain/query.db*
+atrain cache rebuild
+</code></pre></div>
+
+<p>Å gjenoppbygge fra de samme shardene produserer de samme logiske resultatene. <code>ls</td>, <code>search</td>, <code>show</td>, og <code>stats</td> bruker spørringsdatabasen når de kan; <code>show</td> kan falle tilbake til sharden.</p>
+<h2 id="core-concepts--redaction">Maskering</h2>
+<p>Maskering kjører <strong>før staging</strong>. Meldingstekst, tenkning, verktøyargumenter, og verktøyresultater skannes for typede hemmelighetsmønstre og erstattes med stabile markører som <code>«redacted:openai-api-key»</code>. Credential/konto-tabeller leses aldri fra kilde-databaser.</p>
+<h2 id="core-concepts--single-writer">Single writer</h2>
+<p>Arkivet er designet for <strong>én writer</strong>. Cron eller én maskin kjører:</p>
+<div class="highlight"><pre><span></span><code>atrain stage
+atrain seal
+atrain commit
+ git push
+</code></pre></div>
+
+<p><code>stage</td> oppdager og stage kildeøkter, <code>seal</td> skriver shards, <code>commit</td> committer LFS-bevisst, og vanlig <code>git push</td> publiserer. En kjørelse uten nye økter produserer ingen commit og ingen LFS-opplasting. Ikke kjør to writers mot samme remote samtidige.</p>
+<p>Næsti: <a href="scanning-real-sessions.html">Skanne virkelige økter</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">Hrattbyrjun</span></a>
+          <a class="doc-pager-link next" href="atrain-spec.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Atrain Spec (ensku)</span></a>
+      </nav>

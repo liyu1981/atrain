@@ -1,0 +1,115 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Udvikling</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">Projekt</p>
+          <h1>Udvikling</h1>
+          <p class="page-lede">Byg, test, lint, forhåndsvis webstedet, og
+bidrag.</p>
+        </header>
+<p>atrain er en Rust workspace. Arkiv- og query-logikken bor i
+<code>atrain-core</code>; <code>atrain</code>-binæren (CLI + TUI) bor i
+<code>atrain-cli</code>.</p>
+<h2 id="development--layout">Layout</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
+crates/atrain-cli/    # `atrain` binary: clap commands and the ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymized/synthetic test inputs
+doc/                  # design and execution plans
+website/              # static documentation site (HTML/CSS/JS)
+scripts/              # release helper
+.atrain/              # local-only state (gitignored)
+</code></pre></div>
+
+<h2 id="development--build-and-test">Byg og test</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build
+cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--all
+cargo<span class="w"> </span>fmt<span class="w"> </span>--all<span class="w"> </span>--<span class="w"> </span>--check
+cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
+</code></pre></div>
+
+<p>CI kører format-, clippy- og test-tjek på Linux, macOS og Windows, med LFS
+smudge deaktiveret så code-byg forbliver små.</p>
+<h2 id="development--try-a-local-archive">Prøv et lokalt arkiv</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+</code></pre></div>
+
+<p>Brug <code>--json</code> til at asserte på command-output i tests og
+scripter.</p>
+<h2 id="development--documentation-site">Dokumentationssite</h2>
+<p>Webstedet er almindelig statisk HTML, CSS og JavaScript i <code>website/</code>.
+Der er intet byggetrin og intet framework:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          landing page
+├── docs.html           all documentation in one page
+├── 404.html            not-found page
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>Forhåndsvis lokalt:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span>-d<span class="w"> </span>website<span class="w"> </span><span class="m">8000</span>
+<span class="c1"># åbn http://localhost:8000/</span>
+</code></pre></div>
+
+<p>GitHub Actions-workflowen <code>.github/workflows/pages.yml</code> uploader
+<code>website/</code> direkte til GitHub Pages ved hver push til
+<code>master</code>/<code>main</code>. Aktiver <strong>Settings → Pages → Build and
+deployment → Source: GitHub Actions</strong> én gang i
+repository-indstillingerne.</p>
+<h3 id="development--writing-docs">Skrive docs</h3>
+<ul>
+<li>Tilføj en <code>&lt;article class="doc-article" id="..."&gt;</code> til
+  <code>website/docs.html</code> og et matchende link i sidebar.</li>
+<li>Hold commands copy-pastebare og konsistente med <code>atrain --help</code>.</li>
+<li>Test code-eksempler i et scratch-arkiv før du committer dem.</li>
+<li>Søgning, indholdsfortegnelsen, theme-skift og code-kopi-knapper håndteres af
+  <code>website/assets/app.js</code>; ingen genereret index er nødvendig.</li>
+</ul>
+<h2 id="development--design-documents">Design-dokumenter</h2>
+<p>Repositoryet beholder sine design- og execution-planer i <code>doc/</code>:</p>
+<ul>
+<li><code>doc/plan.md</code> — arkitektur, datamodel, lagerbeslutninger.</li>
+<li><code>doc/execution-plan.md</code> — faser, opgaver, gates.</li>
+<li><code>doc/decisions.md</code> — låste v1-beslutninger og udskudte emner.</li>
+<li><code>doc/research-notes.md</code> — observerede kilde-formater og
+  målinger.</li>
+</ul>
+<p>Læs disse før ændring af arkiv-format, hashing eller lager-adfærd.</p>
+<h2 id="development--contributing">Bidrag</h2>
+<ul>
+<li>Hold sejlede shard-filer uforanderlige. <code>atrain compact</code> er den
+  eksplicitte vedligeholdelses-undtagelse: den skriver erstatnings-shards og
+  opdaterer katalogerne i en normal commit.</li>
+<li>Tilføj tests for adfærdsændringer, især omkring hashing, segling, tilsløring og
+  query-genopbygninger.</li>
+<li>Kør det fulde check-sæt før du åbner en pull request:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>Committ intet under <code>.atrain/</code>.</li>
+<li>Opret ikke commits på anden persons vegne uden at blive spurgt.</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Genopretning og fejlfinding</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">FAQ</span></a>
+      </nav>

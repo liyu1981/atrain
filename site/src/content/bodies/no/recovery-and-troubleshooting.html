@@ -1,0 +1,115 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Gjenoppretting og feilsøking</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Gjenoppretting og feilsøking</h1>
+          <p class="page-lede">Diagnosér lokal state, query-database, shard, og Git/LFS-problemer.</p>
+        </header>
+<p>Når ting går galt, tilbyr atrain flere verktøy for å diagnose og reparere lokale arkivtilstand.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Hurtig diagnose</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+atrain doctor
+atrain archive verify
+</code></pre></div>
+
+<p><code>atrain status</code> rapporterer repositoristien, staging bytes/økter/poster, shard og katalogtall,
+spørrings-db radtall, segle-triggeren, og advarsler. Bruk den etter <code>atrain stage</code>
+eller før segling og committing.</p>
+<h2 id="recovery-and-troubleshooting--common-problems">Vanlige problemer</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Løsning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shard-verifisering feiler</td>
+<td>Kjør <code>atrain archive verify</code> for å re-hash hver indexed shard mot katalogene.</td>
+</tr>
+<tr>
+<td>Slettede shards</td>
+<td>Kjør <code>atrain compact</code> for å merge shards og oppdatere kataloger.</td>
+</tr>
+<tr>
+<td>Query database mangler eller er korrupt</td>
+<td>Slett <code>.atrain/query.db</code> og kjør <code>atrain cache rebuild</code> for å gjenoppbygge fra shards.</td>
+</tr>
+<tr>
+<td>LFS upload mislyktes</td>
+<td>Sjekk <code>git lfs logg</code> for detaljer, og at <code>ATRAIN_VERSION</code> er riktig satt.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--shard-maintenance">Shard vedlikehold</h2>
+<p>Over tid holder <code>atrain seal</code> ved å legge til små shards. Når <code>atrain doctor</code> rapporterer et degraderet layout (mange shards, liten median), kjør <code>atrain compact</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain compact
+</code></pre></div>
+
+<p>Den merge hver indexed shard inn i én stor shard, oppdater kataloger, sletter gamle shard-filer, og gjenoppbygger query DB. Session innhold kopieres bokstavløst, så session hashes endres ikke, og operasjonen er interrupt-sikker (en underbodd kjøring bare lar etter efterfølgende run fjerne orphan shard-filer).</p>
+<p>Neste <code>atrain commit</code> gjenopptar slettingene gjennom shard-dir pathspec, så den nye commit-innholder én added shard og N fjernte ones. To LFS-notat:</p>
+<ul>
+<li><strong>Local store</strong>: etter pushing, kjør <code>git lfs prune</code> for å gjenåpne local LFS objects somrecent commits ikke lenger refererer til.</li>
+<li><strong>Remote history</strong>: GitHub beholder de gamle shard objektene i history; compact forminker dem ikke. Kun en history rewrite (<code>git filter-repo</code> over de gamle shard paths) ville, som rewrite history og knækker pinned refs — blokken ovenfor gjelder fortsatt, så behandle dette som en eksplisitt, manuell beslutning, ikke rutinert vedlikehold.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--incremental-incremental-behavior">Inkrementell atferd</h2>
+<p>Hver kildefil får en cursor med <code>(size, mtime_ns, inode, prefix_hash, last_offset)</code>. På neste stage-kjørelse:</p>
+<table>
+<thead>
+<tr>
+<th>Endring</th>
+<th>Handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ingen cursor, prefiks-hash endret, filen krympet, eller inode endret</td>
+<td>Full reparse</td>
+</tr>
+<tr>
+<td>Samme prefiks, størrelse, og mtime</td>
+<td>Hopp over</td>
+</tr>
+<tr>
+<td>Same prefiks, større fil</td>
+<td>Append fra den siste komplette linjen</td>
+</tr>
+</tbody>
+</table>
+<p>En fil hvis siste linje er ufullstendig leses på nytt på neste stage-kjørelse når writeren er ferdig med den. Fragmenter erstattes i sin helhet for den berørte økt, så re-skanning er idempotent.</p>
+<p>Cursorer ligger under <code>.atrain/</code> og flyttes først etter at en fragment er skrevet vellykket. Hvis en skanning krasjer midt i kjøringen, repeteres høyst den pågående filen.</p>
+<h2 id="recovery-and-troubleshooting--what-gets-stored">Hva som lagres</h2>
+<p>En økt-post bevarer:</p>
+<ul>
+<li>kilde type og kilde-identitet</li>
+<li>prosjekt, arbeidsmappe, agent, modell-leverandør, og modell-ID</li>
+<li>start/slutt-tidsstempler</li>
+<li>token-bruk og kostnad (kostnad som en desimalstreng)</li>
+<li>meldinger med roller, sekvens, forelder-lenker, og tidsstempler</li>
+<li>deler: tekst, tenkning, verktøykall (navn, argumenter, kall-ID), verktøyresultater (inkludert feil-flagg), og mediereferanser</li>
+<li>forelder/rot-økt-ID-er for sub-agent topologi</li>
+</ul>
+<p>Binære media inlines aldri i poster. Den lagres én gang per innholds-hash i zstd-komprimerte pakker under <code>atrain/media/</code>, med <code>atrain/media/media.index.jsonl</code> som mapper hashar til pakke, offset, og lengde.</p>
+<h2 id="recovery-and-troubleshooting--verify-the-result">Verifisere resultatet</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+atrain archive verify
+atrain cache rebuild
+atrain archive ls --limit 10
+</code></pre></div>
+
+<p>Hvis en skanning ikke produserte noe, sjekk at den konfigurerte roten finnes og inneholder <code>.jsonl</code>-økt-filer, og kjør deretter <code>atrain doctor</code>.</p>
+<p>Neste: <a href="development.html">Udvikling</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Personvern og maskering</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Udvikling</span></a>
+      </nav>

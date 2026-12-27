@@ -1,0 +1,425 @@
+<section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> Open source · MIT · fyrri framkomning</p>
+          <h1>Kóð er givið,<br><span class="text-gradient">vist samanföllum þínum ... með Atrain</span></h1>
+          <p class="sr-only">atrain er open source-kerfið sem styrkjar og leitar í hið AI-kerfi sömuldum. Hann birtir umsögnir frá Claude Code, Codex CLI, Antigravity, DeepSeek Harness, pi og PiG í óbreyttum, zstd-pakkaðum shardum sem eru lagðar í Git með Git LFS, og leykir þér að skoða þau og gera fulhugaþanns leitar með CLI, eða forritunarmannavegrun, eða vefþýskuna.</p>
+          <p class="hero-lede">
+            Forritarar voru einstaka því að gera kóðan til þeirra tala — með affyrir getum við sagt meira en við codejum. Forritarar eiga meira saman en við kóða. Kóðin verður allavegna, en samtölurnar, sem hann baðst að því, búa til eftir. atrain er <span class="text-gradient hl">opna svari</span> að einhvern algengu spurningnum: <span class="text-gradient hl">"vist samanföllum þínum með þeim forritum, sem þessu kóða voru upphaf."</span> Hann ger samtölubókana fyrir löngan tíma — <span class="text-gradient hl">standfast, leitar vörur</span> — óbreyttan zstd-shard, Git + Git LFS-lagerð undir opnu <span class="text-gradient hl">spec</span> — ogIts vörnarmörk og viewere leyja þér að skoða þessar samtöl, eða leyja LLM þýða þær.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="docs/quick-start.html">
+              Fyrsta vistina
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+            </a>
+            <a class="btn btn-ghost" href="../app/" target="_blank" rel="noopener">
+              Opna vefþýsku
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7Z"></path>
+              </svg>
+              Se á GitHub
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="Hættisögur">
+            <li>Rust</li>
+            <li>Git</li>
+            <li>SQLite FTS5</li>
+            <li>MIT</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <span class="terminal-title">atrain — ~/archive</span>
+            </div>
+            <pre><code><span class="t-prompt">$</span> atrain init
+<span class="t-muted">initialized atrain archive at ~/archive</span>
+
+<span class="t-prompt">$</span> atrain stage && atrain seal && atrain commit -m "atrain: seal"
+<span class="t-muted">skann 128 samtöl · sealað 1 shard · committed</span>
+
+<span class="t-prompt">$</span> atrain archive search "timeout"
+<span class="t-time">2026-11-02T09:14Z</span>  <span class="t-tag">[pi]</span>   <span class="t-hit">[timeout]</span> while connecting…
+
+<span class="t-time">2026-11-01T18:03Z</span>  <span class="t-tag">[pig]</span>  aftur leitar eftir því
+
+<span class="t-prompt">$</span> <span class="t-cursor"></span></code></pre>
+          </div>
+          <div class="floating-card floating-card-a">
+            <span class="fc-label">Arkiv</span>
+            <strong>1 shard</strong>
+            <span class="fc-sub">3,2 MiB packed</span>
+          </div>
+          <div class="floating-card floating-card-b">
+            <span class="fc-label">Leita</strong>
+            <strong>FTS5</strong>
+            <span class="fc-sub">BM25-valið</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="Stærðfræðileg hættisögur">
+      <div class="container stats-grid">
+        <div class="stat"><strong>Hash-vörðun</strong><span>Sealade shardir eru faste; compact er eksplísitt</span></div>
+        <div class="stat"><strong>Local-first</span><span>Query-database aldrei lykil í localhost</span></div>
+        <div class="stat"><strong>Git-native</strong><span>Almennt katalog, LFS-shardir</span></div>
+        <div class="stat"><strong>Scriptbar</strong><span>Stabið JSON og exit-koder</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Fyrsta upplysing</p>
+          <h2>Nota eða set up atrain með eina command.</h2>
+          <p>
+            Notið hann á meðan <code>npx</code> eða <code>pnpm dlx</code>,
+            eða nota Linux- e Windows-forritunarstøðvar. Hérni lastar hver ein release-binæra tilretta sinni kerfi og setur <code>atrain</code> á PATH sið.
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="Forritunaráðstöfun">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npm</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="Kópi npx-command">Kópi</button>
+            </div>
+            <p class="install-meta">Notið atrain á upphafi — ikki kræker globalt set upp. Krafa Node.js 18 eða yfir. Bættu við einhvern atrain subcommand, t.d. <code>npx @liyu1981/atrain stage</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="Kópi pnpm dlx-command">Kópi</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code> er pnpm:s svar á <code>npx</code> — Notið atrain án uppsetningar. Krafa pnpm 7+ eða Node.js 18 eða yver.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="Kópi Linux-forritunarstøðu">Kópi</button>
+            </div>
+            <p class="install-meta">Linux x86_64 eða arm64. Setur nýja release-binærini í <code>~/.local/bin</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">>}</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="Kópi Windows-forritunarstøðu">Kópi</button>
+            </div>
+            <p class="install-meta">Windows x86_64 PowerShell 5.1+ setur í <code>%LOCALAPPDATA%\atrain\bin</code> og bættar til notanda PATH.</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          Suunnittelet <code>atrain</code> PATH-osiin? Setja hann upp globalt <code>npm install -g @liyu1981/atrain</code> eða <code>pnpm add -g @liyu1981/atrain</code>, eða læs <a href="docs/installation.html">forritunarstøðu</a>.
+        </p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Hvað er atrain</p>
+          <p>Agentsessioner eru góð niggsniði. Atrain gifter þær einara heim i sama Git repo, með opnu formi og hraða umsókn tilbaka.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8v9a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 17V8"></path>
+                <path d="m3.3 7.1 8.7 4.9 8.7-4.9M12 22V12"></path>
+                <path d="M12 2v3M7 4.5 12 7l5-2.5"></path>
+              </svg>
+            </span>
+            <h3>Óbreyttur per konstruktion</h3>
+            <p>Sealed shardir bæra logískar og skránhöfðir og aldrei ekki á staðin. Den eksplicitte <code>atrain compact</code> command kann byrja shard-forstændina þegar session-records og hashar bæru fram.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+                <path d="M8 11h6M11 8v6"></path>
+              </svg>
+            </span>
+            <h3>Stage, seal, commit</h3>
+            <p><code>atrain stage</code> samlar nýja sessionarfræði, <code>atrain seal</code> pakker hann í óbreytt, compressed shardir, og <code>atrain commit</code> skráar arkinu með Git LFS-tíðni.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                <path d="M12 14v3"></path>
+              </svg>
+            </span>
+            <h3>Eisini greiðandi</h3>
+            <p>Heimildir blæðu fyrir staging, credentials lesa ikki, og lokastálistuðir undir <code>.atrain/</code> eru ekki i Git.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="5" r="2.5"></circle>
+                <circle cx="6" cy="19" r="2.5"></circle>
+                <circle cx="18" cy="12" r="2.5"></circle>
+                <path d="M6 7.5v9M8.5 5H13a3 3 0 0 1 3 3v1.5M8.5 19H13a3 3 0 0 0 3-3v-1.5"></path>
+              </svg>
+            </span>
+            <h3>Búa til í sama Git repo</h3>
+            <p>Behold samtölubókana beside þeirra kóða, sem þeir hjálpa að búa til. Shardir nota Git LFS: katalogir og merkjur eru vanliga Git skráir, og vanliga Git-remote eiga inn arkivet.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4.5 6v6c0 4.4 3.1 7.7 7.5 9 4.4-1.3 7.5-4.6 7.5-9V6L12 3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <h3>Opnu spec</h3>
+            <p>Trajéctúr-formið er tengt til samþættunar á milli forritsakerfa. Opnu spéfið læt þér fara saman við merkjur; Atrain er þeim forrit.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3M13 15h4"></path>
+              </svg>
+            </span>
+            <h3>CLI, TUI e Vefþýsku</h3>
+            <p>Notið CLI til að aukra forritunarvinnu, TUI til að sela í forritum tengslum, eða Vefþýsku til að sela í offpublika arkiv. Hvert gera sessionir meira leigjandi, leigandi og viðurkenni.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="demos">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Dæmi</p>
+          <h2>TUI e Vefþýsku</h2>
+          <p class="sr-only">Atrain inniheldur TUI (terminalúrvalsritgerð) eða einkunnan vefþýsku til að sela í bókaðum AI-kerfi sömuldum, leigja sessionarfræði, gegna út Git-commits eða sýna notendastatistik.</p>
+          <p>Vinnu TUI með, erkandi Vefþýsku.</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Terminal-UI</h3>
+              </div>
+              <p>Fimm taktu synir í forritunarmanni — hvergi brauzer er nauðsynlegur.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="TUI-nýtingar">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_dashboard.png" alt="atrain TUI: dashboard með shard-, index- og doctor-paneler" loading="lazy">
+                    <figcaption>Dashboard</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_sessions.png" alt="atrain TUI: sessionalisti" loading="lazy">
+                    <figcaption>Sessioner</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_search.png" alt="atrain TUI: fuldhegileikar niðurstöður" loading="lazy">
+                    <figcaption>Leik</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_commits.png" alt="atrain TUI: commitahandrit" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_stats.png" alt="atrain TUI: notendaviðurkenni" loading="lazy">
+                    <figcaption>Viðurkenni</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Fyrri TUI-nýting">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Næsti TUI-nýting">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Webviewer</h3>
+                <a class="demo-live" href="https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&amp;ref=HEAD" target="_blank" rel="noopener">
+                  Prófa live
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+              <p>Einkunnna vefþýsku publikaarejum arxivum, staðurlegur persónustofn frá GitHub Pages.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="Webviewer-nýtingar">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_timeline.png" alt="Webviewer: tidslinja yfir samtöl" loading="lazy">
+                    <figcaption>Tidslinja</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_sessions.png" alt="Webviewer: sessionalisti" loading="lazy">
+                    <figcaption>Sessioner</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_assistant.png" alt="Webviewer: assistentupptak" loading="lazy">
+                    <figcaption>Assistent</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_commits.png" alt="Webviewer: commitahandrit" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_stats.png" alt="Webviewer: notendaviðurkenni" loading="lazy">
+                    <figcaption>Viðurkenni</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Fyrri Webviewer-nýting">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Næsti Webviewer-nýting">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Pilkku</p>
+          <h2>Stage sessioner, sejdi arxivan, utti frá þig.</h2>
+          <p>Þrjár eruklara commandoe taka þig eitt eitt eitt handahófi inni í Git. Sela sitt eftir með CLI, TUI eða Vefþýsku.</p>
+        </div>
+
+        <ol class="pipeline">
+          <li class="pipeline-step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>Stage</h3>
+              <p><code>atrain stage</code> lesur konfigúrate sessionarfræði incrementielt, normaliser þær, og setur umsókn í samanburður undan undan.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>Seal</h3>
+              <p><code>atrain seal</code> pakkar staged sessionir í óbreidd, compressed shardir og uppfærir archívkatalógum.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>Commit</h3>
+              <p><code>atrain commit</code> skráir arkivskráir í Git og stýrir shard-leiðtignum með Git LFS. Nota <code>git push</code> til að synka við remote.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">04</span>
+            <div>
+              <h3>Browse</h3>
+              <p>Sela og leit í arxivu með CLI-elli eða TUI. Einkunnna vefþýsku kann sela publika GitHub-arxiva.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Þýskun</p>
+          <p>Atrain-dokument: pika-uppsögn til að setja upp fyrsta arxivan, workflow-oppskrift til skanni og arxiva réal sömuldum, eða fullu CLI-command-reference.</p>
+          <p>Bætir upp þig eða tengsir sessionarfræðilega kóða, eða slá command og upplysningir hans.</p>
+        </div>
+
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/quick-start.html">
+            <span class="doc-card-kicker">Fyrsta vistina</span>
+            <h3>Fyrsta upplysing</h3>
+            <p>Bætir upp scratch-arkiv, stagei demosýningir, seilir hann, og sela result CLI.</p>
+            <span class="doc-card-link">Fyrsta vistina
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <span class="doc-card-kicker">Arkiv realsamtöl</span>
+            <h3>Vinnu með samtöl</h3>
+            <p>Setji sessionarfræðilega uppsporda, stagei incrementalt, sulu heimilisfang, og seilir hann í arxiv.</p>
+            <span class="doc-card-link">Læs workflow-uppsiklig
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/cli-reference.html">
+            <span class="doc-card-kicker">Tarv du command?</h3>
+            <h3>CLI-referens</h3>
+            <p>Sérstakt hverja command og flagga, með fyrri gildi og notkun.</p>
+            <span class="doc-card-link">Sela referens
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <p class="eyebrow">Færð þegar þú ert</p>
+          <h2>Giv samtölubókum þitt ætlaðan heima.</h2>
+          <p class="sr-only">Setja atrain og arkiví AI-agent chat-samtöl – fra Claude Code, Codex, pi og PiG – í Git repo, þú getur leidd í CLI, forritunarmannavegrun eða vefþýsku.</p>
+          <p>Bætir upp scratch-arkiv í eina tillöku mappa og sía helu pipelínu á undan minutt.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="docs/quick-start.html">Fyrsta vistina</a>
+          <a class="btn btn-ghost" href="docs/cli-reference.html">CLI-referens</a>
+        </div>
+      </div>
+    </section>

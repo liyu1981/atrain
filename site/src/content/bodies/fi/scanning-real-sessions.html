@@ -1,0 +1,218 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Todellisten sessioiden skannaus</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Todellisten istuntojen skannaus</h1>
+          <p class="page-lede">Määritä tuetut lähteet, stage histoja incrementaalisesti, peitä salaisuudet ja seilaa sessionit arkistoosi.</p>
+        </header>
+<p>Virkät historiesiirtyvät arxivoon through `atrain stage`. Se löytää määritetyt lähde‑tiedot, muuttaa ne kanoniksi, peittää salaisuudet ja kirjoittaa session‑fragmentit paikalliseen staging‑alueeseen. `atrain seal` ja `atrain commit` ovat erillisiä, selkeitä vaiheita.</p>
+<blockquote>
+<p><strong>Käytettävissä <code>atrain stage</code>:</strong> pi, PiG, opencode, Codex CLI, Antigravity, Claude Code, ja DeepSeek Harness. opencode‑sessionit luetaan sen SQLite‑tietokannasta. <strong>Eksperimentaalinen:</strong> Cursor (Grok Build) ja GitHub Copilot ovat käytettävissä nimenomaisella <code>experimental = true</code> ‑lipun avulla manifestissa.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--määritä lähde">Määritä lähde</h2>
+<p><code>atrain init</code> kirjoittaa täydellisen <code>atrain.toml</code>. Lähde‑osio näyttää tältä:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span="w"> "~/.claude/projects"</span>
+</code></pre></div>
+
+<p><code>~</code> laajennetaan. Jos <code>root</code> jätetään määrittelemättä, atrain käyttää kunkin lähteen oletusarvon. Jos haluat arkivoida ei‑standardi‑kansiossa, osoita <code>root</code> sinne. Aseta <code>enabled = false</code> jättääksesi lähteen väliin.</p>
+<p>Legacy‑projektihistorian adoptointi nykyisen repositorion ulkopuolelle lisää sen sijainti <code>extra_roots</code>‑luetteloon. Tiedostöpohjaiset lähteet ovat session‑tallennuskansio; opencode on jaettu tietokannan session‑työskentely‑juuri. Opencode‑<code>extra_roots</code> ‑muutoksen yhteydessä muuten muuttamaton tietokanta käsitellään uudelleen seuraavalla stage‑ajolla.</p>
+<p>Tarkista, mitä atrain näkee:</p>
+<div class="highlight"><pre><span></span><code>atrain status
+atrain doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--oletusarvoiset lähde‑asemat">Oletusarvoiset lähde‑asemat</h2>
+<p><code>~</code> laajennetaan koti‑hakemistoon: <code>$HOME</code> ensin, sitten <code>USERPROFILE</code> (Windows‑oletus, kun <code>HOME</code> on asetettu). Jokaisella lähteellä on hyvin tunnettu oletus‑juuri, jota käytetään, kun manifestissa ei ole <code>root</code>‑asetusta:</p>
+<table>
+<thead>
+<tr>
+<th>Lähde</th>
+<th>Oletus juuri</th>
+<th>Windows‑esimerkki (<code>USERPROFILE=C:\Users\alice</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>, else <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>, else <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>(eksperimentell)</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>(eksperimentell)</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p> kaksi Windows‑huomiota: jos <code>HOME</code> on asetettu ei‑standardi‑arvo (Git Bash ja jotkut shell‑ohjelmat asentavat sen), <code>~</code> laajennetaan <code>HOME</code> eikä <code>USERPROFILE</code> — piste <code>root</code> eksplisiittinen polku, kun epävarmuutta. Ja jotkin työkalut tallentavat datan alle <code>%APPDATA%</code> tai <code>%LOCALAPPDATA%</code> sen sijaan homma‑hakemistossa; jos lähdettä ei löydä, tarkista kyseisen työkalun dokumentaatio ja aseta <code>root</code> sen mukaan. cursor‑ ja copilot‑oletusarvot ovat tarkistamattomia — niiden levyrakenne on edelleen experimentaali‑havaintotilin.</p>
+<h2 id="scanning-real-sessions--muut agenttikorit">Muut agent‑lähteet</h2>
+<p>Näistä lisää agent‑tallennus‑löytöjä oletus‑juuriensa alla (yläjärjestelmä <code>root</code>):</p>
+<ul>
+<li><strong>opencode</strong> — opencode SQLite‑tietokanta <code>~/.local/share/opencode/opencode.db</code> (legacy‑ ja v2‑session‑taulukoilla, sallitulla listalla; tietokanta‑snapshot sisältää WAL‑muutokset).</li>
+<li><strong>codex</strong> — OpenAI Codex CLI‑rolloutit:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (<code>session_meta</code>, <code>response_item</code>‑viestit ja verktöykallut, <code>token_count</code>‑käyttö).</li>
+<li><strong>antigravity</strong> — Google Antigravity CLI‑keskustelut:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code> (<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code> ‑vaiheet; tittle ja workspace tulevat <code>cache/conversation_metadata.json</code>).</li>
+<li><strong>claude-code</strong> — Claude Code‑sessiot:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code> (user/assistant‑rivit teksti/ajatus/tool_use/tool_result ‑blokit; <code>summary</code>‑linja antaa sessionin nimen). Käytetty dokumentoidusta formaatista; varmista tosiasialinen instanssi ennen kuin luot siihen.</li>
+<li><strong>deepseek-harness</strong> — DeepSeek Harness‑sessiot:
+<code>$DSH_HOME</code> (muuten <code>~/.dsh</code>) alle
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code>; uusin kanoninen generointi per session‑kansio voittaa. User/assistant‑viestit, verktöökallut, ja nimet mappaat; tuntemattomat tapahtuman tyypit jätetään huomioimatta varoitus‑tekstillä.</li>
+</ul>
+<p>Eivätkään mikään adapterit lue credential‑laitteistoa (esim. <code>~/.codex/auth.json</code>); kaikki teksti kulkee maskauksen läpi kuten muutkin lähteet.</p>
+<h2 id="scanning-real-sessions--stage-seal-and-commit">Stage, seal, ja commit</h2>
+<p>Sisääntulo on erillinen askelkerronta:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragmenter (incrementaalisesti)</span>
+atrain seal                          <span class="c1"># kirjoita shardit + katalogilinjat</span>
+atrain commit -m "atrain: seal"      <span class="c1"># LFS‑aware commit</span>
+git push                            <span class="c1"># normaali git; LFS‑opploadus pre‑push‑hookin kautta</span>
+</code></pre></div>
+
+<p>Mitä <code>atrain stage</code> ‑ajotto tekee:</p>
+<ol>
+<li>Oppi session‑tiedostot määritettyjen lähde‑juurien alle.</li>
+<li>Vertaa jokaisen tiedoston cursoria ja ohita muuttumattomat tiedostot.</li>
+<li>Parse muutetut tiedostot kanoniksi.</li>
+<li>Peitä salaisuudet session‑tekstistä, ajatuksista, verktöökallusten ja verktöökulutuksista.</li>
+<li>Kirjoita session‑fragmentit <code>.atrain/staging/</code>.</li>
+</ol>
+<p>Seal‑kirjoitus muuntaa stagat fragmentit muuttumattomiin shardeihin ja appends katalogilinjailut; <code>atrain commit</code> committer shardit, katalogit, ja <code>.gitattributes</code>. Stage‑ajotto ilman uutta ei ole nop‑op, ja yhtä lailla seal‑ja commit‑ilman mitään odottavaa: ei LFS‑objekteja, ei uusia commiteja.</p>
+<h2 id="scanning-real-sessions--incrementaaliset käyttäytyminen">Inkrementellinen käyttäytyminen</h2>
+<p>Kukin tiedosto saa cursorin <code>(size, mtime_ns, inode, prefix_hash, last_offset)</code>. Seuraavalla stage‑ajolla:</p>
+<table>
+<thead>
+<tr>
+<th>Muutos</th>
+<th>Toiminto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ei cursor, pref‑hash muuttunut, tiedosto pienempi tai inode muuttunut</td>
+<td>Full reparse</td>
+</tr>
+<tr>
+<td>Same prefix, koko ja mtime</td>
+<td>Ohita</td>
+</tr>
+<tr>
+<td>Same prefix, suurempi tiedosto</td>
+<td>Append viimeisimmän täydellisen rivin jälkeen</td>
+</tr>
+</tbody>
+</table>
+<p>Tiedosto, jonka viimeinen rivi on puolistu, luetaan uudelleen seuraavalla stage‑ajolla, kun writeri on sen tehnyt. Fragmentit korvataan kokonaiseksi vaikuttaneen sessionin, joten re‑skannaus on idempotent.</p>
+<p>Cursorit sijaitsevat <code>.atrain/</code> ja ne päivitetään vain, kun fragment on kirjoitettu onnistuneesti. Jos skannaus menee rikki kesken suorituksen, enintään käsittelyssä oleva tiedosto toistetaan.</p>
+<h2 id="scanning-real-sessions--peite">Peite</h2>
+<p>Peite on oletuksena päällä. Se kattaa yleisiä credential‑muotoja, mukaan lukien:</p>
+<ul>
+<li>OpenAI/Anthropic‑avaimet (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub‑tokenit (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab‑tokenit (<code>glpat-</code>)</li>
+<li>AWS‑pääsyn avaimet (<code>AKIA...</code>)</li>
+<li>Bearer‑tokenit</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code>‑määritykset</li>
+<li>Yksityinen avain -blokit</li>
+</ul>
+<p>Osumat tulevat vakaituiksi merkinnöiksi, kuten <code>«redacted:openai-api-key»</code>.</p>
+<p>Manifesti tallentaa käytännön:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>Nykyinen skanneri käyttää Kingfisher‑sisäistä règle‑katalogia; <code>extra_patterns</code> on varattu tulevia mukautettuja sääntöjä varten. CLI‑stage‑pipeline peittää aina. Katso <a href="privacy-and-redaction.html">Personprivacy and redaction</a> täydellinen kuva.</p>
+<h2 id="scanning-real-sessions--mitä tallennetaan">Mitä tallennetaan</h2>
+<p>Session‑tallenne säilyttää:</p>
+<ul>
+<li>lähde‑tyyppi ja lähde‑identiteetti</li>
+<li>projekti, työtila, agent, mallin tarjoaja, ja mallin ID</li>
+<li>start/lopet‑tiedostot</li>
+<li>token‑käyttö ja hinta (hinta desimaalilukuna)</li>
+<li>viestit rooleilla, sekvenssi, vanhemmat linkit, ja tiedostot</li>
+<li>palat: teksti, ajatus, verktöökall (nimi, argumentit, kuts‑ID), verktöökulutukset (myös virhe‑lippu), ja mediaviitteet</li>
+<li>isä/juuri‑session‑ID:t sub‑agent‑topologiassa</li>
+</ul>
+<p>Binaarinen media ei inline‑sisällä tallenteissa. Se tallennetaan kerran per innhold‑hash zstd‑paketteina <code>atrain/media/</code>‑kansiossa, <code>atrain/media/media.index.jsonl</code> ‑mappaa hasheja pakettiin, offsetiin, ja pituuteen.</p>
+<h2 id="scanning-real-sessions--tarkista tulos">Tarkista tulos</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+atrain archive verify
+atrain cache rebuild
+atrain archive ls --limit 10
+</code></pre></div>
+
+<p>Jos skannaus ei tuottanut mitään, tarkista, että määritetty juuri exists ja sisältää <code>.jsonl</code>-session‑tiedostot, ja suorita sitten <code>atrain doctor</code>.</p>
+<p>Neste: <a href="browsing-and-filtering.html">Browse ja filtrer</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Selailu ja suodatus</span></a>
+          <a class="doc-pager-link next" href="searching.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Haku</span></a>
+      </nav>

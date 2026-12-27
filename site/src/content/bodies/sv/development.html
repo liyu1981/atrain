@@ -1,0 +1,111 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Utveckling</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">Projekt</p>
+          <h1>Utveckling</h1>
+          <p class="page-lede">Bygg, testa, linta, förhandsvisa sajten och bidra.</p>
+        </header>
+<p>atrain är en Rust-workspace. Arkiv- och query-logiken finns i
+<code>atrain-core</code>; <code>atrain</code>-binären (CLI + TUI) finns i
+<code>atrain-cli</code>.</p>
+<h2 id="development--layout">Layout</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
+crates/atrain-cli/    # `atrain` binary: clap commands and the ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymized/synthetic test inputs
+doc/                  # design and execution plans
+website/              # static documentation site (HTML/CSS/JS)
+scripts/              # release helper
+.atrain/              # local-only state (gitignored)
+</code></pre></div>
+
+<h2 id="development--build-and-test">Bygga och testa</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build
+cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--all
+cargo<span class="w"> </span>fmt<span class="w"> </span>--all<span class="w"> </span>--<span class="w"> </span>--check
+cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
+</code></pre></div>
+
+<p>CI kör format-, clippy- och test-kontrollerna på Linux, macOS och Windows, med LFS
+smudge inaktiverad så att kodbyggen förblir små.</p>
+<h2 id="development--try-a-local-archive">Prova ett lokalt arkiv</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+</code></pre></div>
+
+<p>Använd <code>--json</code> för att asserta på command-output i tester och skript.</p>
+<h2 id="development--documentation-site">Dokumentationssajt</h2>
+<p>Sajten är vanlig statisk HTML, CSS och JavaScript i <code>website/</code>. Det finns
+inget byggesteg och inget ramverk:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          landing page
+├── docs.html           all documentation in one page
+├── 404.html            not-found page
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>Förhandsvisning lokalt:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span>-d<span class="w"> </span>website<span class="w"> </span><span class="m">8000</span>
+<span class="c1"># öppna http://localhost:8000/</span>
+</code></pre></div>
+
+<p>GitHub Actions-arbetsflödet <code>.github/workflows/pages.yml</code> laddar upp
+<code>website/</code> direkt till GitHub Pages vid varje push till
+<code>master</code>/<code>main</code>. Aktivera <strong>Settings → Pages → Build and deployment →
+Source: GitHub Actions</strong> en gång i repositoryinställningarna.</p>
+<h3 id="development--writing-docs">Skriva dokumentation</h3>
+<ul>
+<li>Lägg till en <code>&lt;article class="doc-article" id="..."&gt;</code> i
+  <code>website/docs.html</code> och en matchande länk i sidfältet.</li>
+<li>Håll command kopieringsbara och konsekventa med <code>atrain --help</code>.</li>
+<li>Testa kodexempel i ett scratch-arkiv innan du committar dem.</li>
+<li>Sökning, innehållsförteckningen, temaväxling och kod-kopieringsknappar hanteras av
+  <code>website/assets/app.js</code>; ingen genererad index behövs.</li>
+</ul>
+<h2 id="development--design-documents">Designdokument</h2>
+<p>Repositoryt behåller sina design- och utförandeplaner i <code>doc/</code>:</p>
+<ul>
+<li><code>doc/plan.md</code> — arkitektur, datamodell, lagringsbeslut.</li>
+<li><code>doc/execution-plan.md</code> — faser, uppgifter, gatear.</li>
+<li><code>doc/decisions.md</code> — låsta v1-beslut och uppskjutna poster.</li>
+<li><code>doc/research-notes.md</code> — observerade källformat och mätningar.</li>
+</ul>
+<p>Läs dessa innan du ändrar arkivformat, hashning eller lagringsbeteende.</p>
+<h2 id="development--contributing">Bidra</h2>
+<ul>
+<li>Håll siglade shard-filer oföränderliga. <code>atrain compact</code> är undantaget
+  för explicit underhåll: det skriver ersättnings-shards och uppdaterar katalogerna i
+  en vanlig commit.</li>
+<li>Lägg till tester för beteendeändringar, särskilt kring hashning, sigling,
+  ockultering och query-återbyggnader.</li>
+<li>Kör hela kontrolluppsättningen innan du öppnar en pull request:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>Committa ingenting under <code>.atrain/</code>.</li>
+<li>Skapa inte commits åt någon annan utan att bli ombedd.</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Återhämtning och felsökning</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">FAQ</span></a>
+      </nav>

@@ -1,0 +1,117 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Haku</span>
+      </nav>
+
+<article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Haku</h1>
+          <p class="page-lede">FULL‑tekstihaun BTS5, filterit, otteet ja paginaattori.</p>
+        </header>
+<p><code>atrain archive search</code> ajaa SQLite‑BTS5 täys­tekstihaun indeksoituun part‑teksti­en ja verkkok‑nimien yli, sijoitettuna BM25‑järjestykseen ja palautettuna otteiden kera. System‑promptit ovat mukana: kysely‑taso projisoi <code>sections</code>‑kentän, jonka Pi tallentaa sisällöksi osana osaa.</p>
+<h2 id="searching–perus‑haku">Perus‑haku</h2>
+<div class="highlight"><pre><span></span><code>atrain archive search "parse error"
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>Jokainen osuma tulostaa aikaleiman, lähteen, istunnon ID:n ja otteen, jossa ottuma on korostettuna.</p>
+<h2 id="searching–BTS5‑kysely‑syntaksi">BTS5‑kysely‑syntaksi</h2>
+<p>Kysely viedään SQLite‑BTS5:lle, joten täysi kieli‑käytäntö on käytettävissä:</p>
+<div class="highlight"><pre><span></span><code>atrain archive search "parser AND error"
+atrain archive search "parser OR tokenizer"
+atrain archive search "exact phrase"
+atrain archive search "tool:*"
+</code></pre></div>
+
+<p>Lainaa mitä tahansa, joka sisältää BTS5‑operaattoreita tai välimerkkejä:</p>
+<div class="highlight"><pre><span></span><code>atrain archive search "sk-or-v1"
+atrain archive search "2026-11-01"
+</code></pre></div>
+
+<p>Käytä <code>"*"</code> kaiken vastaamiseen (kätevä filtreissä):</p>
+<div class="highlight"><pre><span></span><code>atrain archive search "*" --lähde opencode --raja 50
+</code></pre></div>
+
+<blockquote>
+<p><strong>Yleinen virhe:</strong> pelkkä yhdistetty termi, kuten <code>SYNTH-UNIQUE</code>, parsoutuu ilmaisuksi ja epäonnistuu <code>no such column: UNIQUE</code>:n kanssa. Lainaa se: <code>'"SYNTH-UNIQUE"'</code>.</p>
+</blockquote>
+<h2 id="searching–suodatus‑osumien‑kautta">Suodatus osumien kautta</h2>
+<p>Nämä suodattimet soveltuvat <code>atrain archive search</code>:n. <a href="terminal-ui.html">TUI</a>- ja <a href="web-viewer.html">Web‑Viewer</a>-oppaat kattavat omat haku‑näkymänsä, mukaan lukien rekisteröityneen committer‑suodattimen.</p>
+<table>
+<thead>
+<tr>
+<th>Lippu</th>
+<th>Merkitys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--lähde &lt;tietty</code></td>
+<td>Rajoita <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...</td>
+</tr>
+<tr>
+<td><code>--istunto &lt;tunnus&gt;</code></td>
+<td>Rajoita yhteen istuntoon</td>
+</tr>
+<tr>
+<td><code>--rooli &lt;rooli&gt;</code></td>
+<td>Rajoita viestien rooleihin, kuten <code>user</code> tai <code>assistant</code></td>
+</tr>
+<tr>
+<td><code>--tyyppi &lt;tyyppi&gt;</code></td>
+<td>Rajoita part‑kohdille, kuten <code>text</code>, <code>ajatus</code>, <code>tool_call</code>, <code>tool_result</code></td>
+</tr>
+<tr>
+<td><code>--raja &lt;n&gt;</td>
+<td>Maksimi osuma (oletus 20)</td>
+</tr>
+<tr>
+<td><code>--siirto &lt;n&gt;</td>
+<td>Ohita osumia paginaattimista</td>
+</tr>
+</tbody>
+</table>
+<p>Esimerkkejä:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Verkkokallut, joiden nimi on bash</span>
+atrain archive search bash --tyyppi tool_call
+
+<span class="c1"># Mitä käyttäjä kysyi, kaikkialla</span>
+atrain archive search "deploy" --rooli user --raja 50
+
+<span class="c1"># Hae pitkä istunto</span>
+atrain archive search "timeout" --istunto 814267d3
+
+<span class="c1"># Blaa läpi kaiken</span>
+atrain archive search "*" --raja 100 --siirto 100
+</code></pre></div>
+
+<h2 id="searching–JSON‑output">JSON‑output</h2>
+<div class="highlight"><pre><span></span><code>atrain archive search "parse error" --json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span="w": true</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span="w": "search"</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span="w": []</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching–vinkkejä‑suurille‑arkistoille">Vinkkejä suurille arkistoille</h2>
+<ul>
+<li>Suodata ensin (<code>--lähde</code>, <code>--istunto</code>, <code>--tyyppi</code>), sitten paginoi.</li>
+<li>Käytä <code>--raja</code> jopa odottaessa vähän osumia; haku ranking‑ja otteet silti.</li>
+<li><code>atrain cache rebuild</code> luo BTS5‑indeksin shard‑ien kautta, jos tietokanta on vanhentunut tai vioittunut. Haku‑tulokset ovat identtisiä uudelleenkäynnistyksen jälkeen.</li>
+</ul>
+<p>Next: <a href="inspecting-a-session.html">Inspektoi istunto</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Selailu ja suodatus</span></a>
+          <a class="doc-pager-link next" href="inspecting-a-session.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Istunnon tarkastelu</span></a>
+      </nav>

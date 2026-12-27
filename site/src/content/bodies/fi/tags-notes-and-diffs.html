@@ -1,0 +1,61 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Tagger, notat, ja diffi</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Tagit, muistiinpanot ja diffit</h1>
+          <p class="page-lede">Annotoi sessioner utan å omskrive shardar, og samanlikn to sessioner strukturelt.</p>
+        </header>
+<p>Shardar er uforanderlege, så atrain bevarar menneskelig metadata i ei separat append‑only‑fil. Taggar og notatar lever i <code>atrain/annotations.jsonl</code> (plain Git, ingen LFS) og materialiseres spør‑tietokanta. Ingen shard blir aldrei rewritten for å legge til ein notat.</p>
+<h2 id="tags-notes-and-diffs–legge‑til‑e‑tagg">Legg til e‑tagg</h2>
+<div class="highlight"><pre><span></span><code>atrain archive annotate <session> --tagg interessant
+atrain archive annotate <session> --tagg review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs–legge‑til‑e‑note">Legg til e‑note</h2>
+<div class="highlight"><pre><span></span><code>atrain archive annotate <session> --note "gjenlest 2026‑11‑01; retry falt fixet timeout"
+</code></pre></div>
+
+<p><code>--tagg</code> e <code>--note</code> er mutual exclusive i ein ein­kalling; kør commanda to gonger for å legge til begge.</p>
+<h2 id="tags-notes-and-diffs–list‑annotations">List notatar</h2>
+<div class="highlight"><pre><span></span><code>atrain archive annotations
+atrain archive annotations --session 814267d3
+atrain archive annotations --kind tagg
+atrain archive annotations --kind note
+atrain archive annotations --verdi interested
+</code></pre></div>
+
+<p>Filtre komponere:akka,akka,akka,akka,akka,akka,akka.akka,akka.akka,akka,akka,akka,akka,akka,akka,akka,akka,akka,akka.akka,akka,akka,akka,akka,akka,akka,akka.akka,akka,akka,akka,akka.akka,akka,akka,akka.akka,akka,akka,akka,akka.akka,akka,akka,akka,akka.akka,akka,akka,akka.akka,akka,akka,akka,akka.akka,akka,akka,akka.akka,akka,akka,akka,akka.akka,akka,akka,akka,akka,akka,akka,akka,akka.akka,akka,akka,akka.akka,akka,akka,akka,akka,akka,akka,akka.akka.akk, exempelvis <code>atrain archive annotations --kind tagg --value review-later</code> viser alle sessionar som er merkt for review.</p>
+<h2 id="tags-notes-and-diffs–korleis e‑ein‑separat‑fil?">Korleis e‑ein‑separat‑fil?</h2>
+<ul>
+<li><strong>Append‑only</strong> — ein tagg kann ikkje korrupta e een shard‑hash.</li>
+<li><strong>Mergeable</strong> — plain JSON‑line‑linjer merge mykje renare enn rewritten binary shards.</li>
+<li><strong>Rebuild‑safe</strong> — notatar overlever <code>atrain cache rebuild</code> fordi dei replays inn i den nye databasen frå <code>atrain/annotations.jsonl</code>.</li>
+<li><strong>Cheap</strong> — ingen decompresson, recompresson, eller LFS‑opploading for ein ein‑ords‑note.</li>
+</ul>
+<h2 id="tags-notes-and-diffs–samanlikn‑økter">Samanlikn økter</h2>
+<div class="highlight"><pre><span></span><code>atrain archive diff <session-a> <session-b>
+</code></pre></div>
+
+<p>Outputtet justerer turner e verktøy‑sekvensar:</p>
+<ul>
+<li><code>same</code> — samanlikn e identisk innhald;</li>
+<li><code>changed</code> — samanlikn e eit tekst‑samleik‑score;</li>
+<li><code>only-A</code> / <code>only-B</code> — turnar e finn ein men ikki fire.</li>
+</ul>
+<p>Dette e ei strukturel samanlikn, ikki line‑diff. Den er designert spørsmål som "endret retry verktøy‑kall?" e "hvor divergerte these two köringar?".</p>
+<h2 id="tags-notes-and-diffs–export‑notat">Exporter notat</h2>
+<p>Notatar er del av spør‑database og er inkludert relevant i <code>--json</code>‑output. For ein varig kopi, <code>atrain/annotations.jsonl</code> er allerede ein plain‑text‑fil i arkiv‑repositoriet; backup‑det med resten av repositoriet.</p>
+<p>Next: <a href="exporting.html">Eksport</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Istunnon tarkastelu</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Vienti</span></a>
+      </nav>

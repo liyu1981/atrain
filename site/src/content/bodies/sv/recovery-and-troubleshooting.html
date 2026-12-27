@@ -1,0 +1,170 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Återhämtning och felsökning</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">Referens</p>
+          <h1>Återhämtning och felsökning</h1>
+          <p class="page-lede">Diagnostisera lokal state, query-databas, shard och Git/LFS-
+problem.</p>
+        </header>
+<p>Vanlig sigling lägger till nya shards; explicit kompaktering kan ersätta den
+nuvarande shard-layouten. De flesta operationer är säkra att försöka igen.
+Misslyckanden beror oftast på lokal state, den återbyggbara query-databasen, ett
+skadat shard eller Git/LFS-förkonditioner.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Snabbdiagnos</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Svarar på</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Är staging/sigling frisk? Är query-DB inaktuell?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>Finns lokal state och är den konsekvent med manifestet/katalogerna?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>Matchar shard-bytearna katalogerna?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>Är LFS, shard-tak, lås och <code>.gitignore</code> okej?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">Vanliga problem</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>Du är i en katalog som inte är ett initialiserat arkiv. Kör
+<code>atrain init</code> i repositoryt, eller skicka <code>--repo /path/to/archive</code>.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>Standard repo-roten är den nuvarande Git-arbetsträdsvroten. Antingen kör från
+insidan av repositoriet eller skicka <code>--repo</code>.
+<code>atrain init --repo &lt;path&gt;</code> kan initialisera en katalog som inte ännu är ett
+Git-repository, men Git-operationer behöver fortfarande ett.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">Tvetydigt eller okänt session-prefix</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>Skicka ett längre prefix. För ett okänt ID, kontrollera
+<code>atrain archive ls</code> och sessionkatalogen.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">Sökning misslyckas med <code>no such column: ...</code></h3>
+<p>FTS5 tolkade en del av din fråga som ett uttryck. Citera skiljetecken:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">Query-databasen är skadad eller inaktuell</h3>
+<p>Query-databasen är härledd. Radera och återbygg:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Ingen arkivdata går förlorad. Om återbyggnaden misslyckas, kör
+<code>atrain archive verify</code> för att kontrollera shards.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">Shard misslyckas med verifiering</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Om ett shard är trunkerat, skadat eller saknas:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> kastar det dåliga shardet och dess katalograder, och återbygger sedan
+query-databasen. Den rapporterar exakt vad som togs bort. Bra shards och media-packs
+lämnas orörda. <strong>Data i det borttagna shardet går förlorad om du inte har en
+backup</strong> (till exempel en annan klon eller en Git LFS-kopia).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">Preflight misslyckas</h3>
+<p><code>atrain git check</code> rapporterar det specifika felet. Vanliga åtgärder:</p>
+<ul>
+<li><strong>LFS spårar inte shards</strong> — kör <code>atrain init --git-lfs</code>, eller lägg
+  till mönstren i <code>.gitattributes</code>.</li>
+<li><strong>Shard över det hårda taket</strong> — inspektera <code>atrain archive stats</code>;
+  siglningslogiken borde förhindra detta, men en manuellt tillagd fil kan trigga det.
+  Ta bort det objekt som orsakar det.</li>
+<li><strong>Lås upptaget</strong> — en annan atrain-process skriver. Vänta tills den är
+  klar; inaktuella lås finns under <code>.atrain/locks/</code>.</li>
+<li><strong><code>.gitignore</code> saknar <code>/.atrain/</code></strong> — lägg till den igen (eller
+  kör <code>atrain init</code>, som lägger till posterna).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> är inte installerat</h3>
+<p>Lokal init, staging, sigling och bläddring fungerar utan LFS. Att pusha shards gör
+det inte. Installera Git LFS och kör:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">Klonen har LFS-pekare-filer istället för shards</h3>
+<p>Om klonen gjordes med <code>GIT_LFS_SKIP_SMUDGE=1</code> är shards pekare. Hämta dem:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">En skanning hittar ingenting</h3>
+<ul>
+<li>Bekräfta att källroten finns och innehåller <code>.jsonl</code>-session-filer.</li>
+<li>Kontrollera <code>[sources.pi].enabled</code> och <code>root</code> i
+  <code>atrain.toml</code>.</li>
+<li>Kör <code>atrain doctor</code> och <code>atrain status</code>.</li>
+<li>Kom ihåg att oförändrade filer hopas över medvetet; en fullständigt skannad källa
+  är en no-op.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Sigling avbruten (exit-kod 5)</h3>
+<p>Ett säkerhetsräcke utlöstes: ett shard skulle överskrida det hårda taket eller
+committen skulle överskrida det absoluta maximum. Inspektera
+<code>atrain seal --dry-run</code> och <code>atrain archive stats</code>, och minska sedan
+batchen (<code>atrain seal --max-sessions N</code>) eller justera <code>[seal]</code>-
+gränser medvetet.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">Återbygga lokal state</h2>
+<p>Query-databasen och cacharna kan återbyggas. Behåll <code>.atrain/staging/</code> om
+den innehåller sessioner som inte ännu siglats in i arkivet; att radera den förlorar
+de posterna. Om lokal state har gått förlorad, återskapa de lokala filerna och återbygg
+query-databasen:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Detta rör inte committade shards eller kataloger. Annotationer finns i
+<code>atrain/annotations.jsonl</code> så de överlever.</p>
+<h2 id="recovery-and-troubleshooting--backups">Backups</h2>
+<ul>
+<li><strong>Committat arkiv</strong> — klona/pusha repositoriet, inklusive LFS-objekt.</li>
+<li><strong>Kataloger och annotationer</strong> — vanliga Git-filer.</li>
+<li><strong>Lokal staging/query-DB</strong> — query-DB:n är återbyggbar; staging kan
+  innehålla osiglade sessioner och kan inte återskapas från arkivet. Behandla båda som
+  känsliga; de kan innehålla ockulterad källdata från en misslyckad stage-körning.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">Få hjälp</h2>
+<p>Ta med följande i en buggrapport:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>Ockultera alla sökvägar eller sessioninnehåll du inte vill dela.</p>
+<p>Nästa: <a href="development.html">Utveckling</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Integritet och ockultering</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Utveckling</span></a>
+      </nav>

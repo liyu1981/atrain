@@ -1,0 +1,270 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Scanne rigtige sessioner</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Scanne rigtige sessioner</h1>
+          <p class="page-lede">Konfigurér understøttede kilder, stage historikker
+inkrementelt, tilslør hemmeligheder, og sejl sessioner ind i dit arkiv.</p>
+        </header>
+<p>Virkelige historiker kommer ind i arkivet gennem <code>atrain stage</code>. Det
+opdager konfigureret kilde-data, fortolker det til kanoniske records, tilslører
+hemmeligheder og skriver sessionfragmenter til lokal staging. <code>atrain seal</code> og
+<code>atrain commit</code> er separate, eksplicitte trin.</p>
+<blockquote>
+<p><strong>Understøttet af <code>atrain stage</code>:</strong> pi, PiG, opencode, Codex CLI,
+Antigravity, Claude Code og DeepSeek Harness. opencode-sessioner læses fra dets
+SQLite-database. <strong>Eksperimentel:</strong> Cursor (Grok Build) og GitHub Copilot er
+tilgængelige bag et eksplicit <code>experimental = true</code>-manifestflag.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">Konfigurér kilden</h2>
+<p><code>atrain init</code> skriver en komplet <code>atrain.toml</code>. Kildesektionen ser således
+ud:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session-cwd-rødder adopteres uanset repo-root</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> udvides. Hvis <code>root</code> udelades, bruger atrain standardplaceringen for den
+kilde. For at arkivere fra en ikke-standard-mappe peger du <code>root</code> på den. Sæt
+<code>enabled = false</code> for at springe en kilde over.</p>
+<p>For at adoptere en legacy-projekthistorik der bor uden for den nuværende repo-mappe,
+tilføjer du dens placering til <code>extra_roots</code>. For fil-baserede kilder er det en
+session-store-mappe; for opencode er det en session-arbejdsmappe-root inde i den delte
+database. Ændring af opencodes <code>extra_roots</code> re-mapper en ellers uændret database
+ved næste stage-kørsel.</p>
+<p>Tjek hvad atrain ser:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--default-source-locations">Standard kildeplaceringer</h2>
+<p><code>~</code> løses op til din home-mappe: <code>$HOME</code> først, derefter
+<code>USERPROFILE</code> (Windows-standarden når <code>HOME</code> ikke er sat). Hver kilde har en
+velkendt standard-root, der bruges hver gang manifestet udelader <code>root</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Kilde</th>
+<th>Standard-root</th>
+<th>Windows-eksempel (<code>USERPROFILE=C:\Users\alice</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>, ellers <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>, ellers <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>(eksperimentel)</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>(eksperimentel)</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p>To Windows-forbehold: hvis <code>HOME</code> er sat til en ikke-standardværdi (Git Bash og
+visse shells sætter det), løses <code>~</code> op mod <code>HOME</code>, ikke <code>USERPROFILE</code> — peg
+<code>root</code> på en eksplicit sti når du er i tvivl. Og nogle værktøjer gemmer data under
+<code>%APPDATA%</code> eller <code>%LOCALAPPDATA%</code> i stedet for home-mappen; hvis en kilde ikke
+findes, så tjek værktøjets egen dokumentation og sæt <code>root</code> tilsvarende. cursor- og
+copilot-standarderne er ikke bekræftet — deres on-disk-layouts er stadig bag den
+eksperimentelle observationsgate.</p>
+<h2 id="scanning-real-sessions--other-agent-sources">Andre agentkilder</h2>
+<p>Disse yderligere agent-lagre opdages under deres standard-rødder (tilsidesæt med
+<code>root</code>):</p>
+<ul>
+<li><strong>opencode</strong> — opencode SQLite-database på
+<code>~/.local/share/opencode/opencode.db</code> (legacy- og v2-session-tabeller, kun
+dem på allowlisten; et database-snapshot inkluderer WAL-ændringer).</li>
+<li><strong>codex</strong> — OpenAI Codex CLI rollouts:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (<code>session_meta</code>,
+<code>response_item</code>-beskeder og tool calls, <code>token_count</code>-forbrug).</li>
+<li><strong>antigravity</strong> — Google Antigravity CLI-samtaler:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+(<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code>-trin; titel og
+workspace kommer fra <code>cache/conversation_metadata.json</code>).</li>
+<li><strong>claude-code</strong> — Claude Code-sessioner:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code> (user/assistant-linjer
+med text/thinking/tool_use/tool_result-blokke; <code>summary</code>-linjer sætter titlen på
+sessionen). Implementeret ud fra det dokumenterede format; verificér mod en rigtig
+installation før du stoler på det.</li>
+<li><strong>deepseek-harness</strong> — DeepSeek Harness-sessioner:
+<code>$DSH_HOME</code> (ellers <code>~/.dsh</code>) under
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code>; den nyeste
+kanoniske generation pr. session-mappe vinder. Bruger/assistant-beskeder,
+tool-resultater og titler mapes; ukendte event-typer springes over med en advarsel.</li>
+</ul>
+<p>Ingen af adapterne læser credential-lagre (for eksempel
+<code>~/.codex/auth.json</code>); al tekst går gennem tilsløring ligesom alle andre
+kilder.</p>
+
+<h2 id="scanning-real-sessions--scan-and-save">Stage, sejl og committ</h2>
+<p>Intag er en sekvens af eksplicitte trin:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragmenter (inkrementel)</span>
+atrain seal                          <span class="c1"># skriv shards + kataloglinjer</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS-bevidst commit</span>
+git push                            <span class="c1"># almindelig git; LFS-uploads via pre-push-hooken</span>
+</code></pre></div>
+
+<p>Hvad en <code>atrain stage</code>-kørsel gør:</p>
+<ol>
+<li>Opdag session-filer under de konfigurerede kilde-rødder.</li>
+<li>Sammenlign hver fil med dens cursor og spring uændrede filer over.</li>
+<li>Fortolk ændrede filer til kanoniske records.</li>
+<li>Tilslør hemmeligheder fra beskedtekst, tanke, tool-argumenter og tool-resultater.</li>
+<li>Skriv sessionfragmenter til <code>.atrain/staging/</code>.</li>
+</ol>
+<p>Sejling skriver de stagede fragmenter ind i uforanderlige shards og tilføjer
+kataloglinjer; <code>atrain commit</code> committer derefter shards, kataloger og
+<code>.gitattributes</code>. En stage-kørsel uden noget nyt er en no-op, og det er en sejl
+og en commit uden noget på standby heller: ingen LFS-objekter, ingen nye commits.</p>
+<h2 id="scanning-real-sessions--incremental-behavior">Inkrementel adfærd</h2>
+<p>Hver kilde-fil får en cursor med <code>(size, mtime_ns, inode, prefix_hash,
+last_offset)</code>. Ved næste stage-kørsel:</p>
+<table>
+<thead>
+<tr>
+<th>Ændring</th>
+<th>Handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ingen cursor, prefix-hash ændret, filen er blevet mindre, eller inode ændret</td>
+<td>Komplet omparsing</td>
+</tr>
+<tr>
+<td>Samme prefix, størrelse og mtime</td>
+<td>Spring over</td>
+</tr>
+<tr>
+<td>Samme prefix, større fil</td>
+<td>Tilføj fra den sidste komplette linje</td>
+</tr>
+</tbody>
+</table>
+<p>En fil hvis sidste linje er ufuldstændig, læses igen ved næste stage-kørsel når
+writeren er færdig med den. Fragmenter erstattes samlet for den berørte session, så
+re-scanning er idempotent.</p>
+<p>Cursors bor under <code>.atrain/</code> og bliver kun skubbet fremad efter at en fragment
+er skrevet succesfuldt. Hvis en skanning crasher midt i en kørsel, gentages højst den
+fil der var undervejs.</p>
+<h2 id="scanning-real-sessions--redaction">Tilsløring</h2>
+<p>Tilsløring er tændt som standard. Den dækker almindelige credential-former,
+herunder:</p>
+<ul>
+<li>OpenAI/Anthropic-nøgler (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub-tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab-tokens (<code>glpat-</code>)</li>
+<li>AWS-adgangsnøgler (<code>AKIA...</code>)</li>
+<li>Bearer-tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code>-tildelinger</li>
+<li>Private nøgle-blokke</li>
+</ul>
+<p>Træff bliver til stabile typede markører såsom <code>«redacted:openai-api-key»</code>.
+Manifestet registrerer politikken:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>Den nuværende scanner bruger Kingfishers indbyggede rule-katalog;
+<code>extra_patterns</code> er reserveret til fremtidige brugerdefinerede regler. CLI
+stage-pipelinen tilslører altid. Se <a href="privacy-and-redaction.html">Privatliv og
+tilsløring</a> for det fulde billede.</p>
+<h2 id="scanning-real-sessions--what-gets-stored">Hvad der gemmes</h2>
+<p>En session-record bevarer:</p>
+<ul>
+<li>kildeart og kilde-identitet</li>
+<li>projekt, arbejdsmappe, agent, model-udbyder og model-ID</li>
+<li>start/slut-tidsstempler</li>
+<li>token-forbrug og omkostning (omkostning som en decimalstreng)</li>
+<li>beskeder med roller, sekvens, forælder-links og tidsstempler</li>
+<li>parts: tekst, tanke, tool calls (navn, argumenter, call-ID), tool-resultater
+  (inklusive fejl-flag), og media-referencer</li>
+<li>forælder/root-session-ID'er for sub-agent-topologi</li>
+</ul>
+<p>Binær media inlineres aldrig i records. Det gemmes én gang pr. indholds-hash i
+zstd-komprimerede packs under <code>atrain/media/</code>, med
+<code>atrain/media/media.index.jsonl</code> der mapper hashes til pack, offset og længde.</p>
+<h2 id="scanning-real-sessions--verify-the-result">Verificér resultatet</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sejlet vs query-db-sundhed</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash hver indekserede shard mod katalogerne</span>
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># opfrisk den engangs query-database</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>Hvis en skanning producerede intet, så tjek at den konfigurerede root findes og
+indeholder <code>.jsonl</code>-session-filer, kør derefter <code>atrain doctor</code>.</p>
+<p>Næste: <a href="browsing-and-filtering.html">Browse og filtrer</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="../../docs/atrain-spec.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Atrain Spec (engelsk)</span></a>
+          <a class="doc-pager-link next" href="browsing-and-filtering.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Browse og filtrer</span></a>
+      </nav>

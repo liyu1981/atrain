@@ -1,0 +1,154 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON-output og exit-koder</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>JSON-output og exit-koder</h1>
+          <p class="page-lede">Den stabile JSON-envelope, stdout/stderr-kontrakten, og
+exit-koder.</p>
+        </header>
+<p>Hver command understøtter <code>--json</code> til scripter. Kontrakten er bevidst
+lille og stabil.</p>
+<h2 id="json-output-and-exit-codes--the-envelope">Enveloppen</h2>
+<p>Ved succes:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Ved fejl:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verify&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;integrity: shard ... does not match catalog&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Felt</th>
+<th>Betydning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>Om commanden lykkedes</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>Stabil command-sti (for eksempel <code>cache rebuild</code>,
+  <code>archive ls</code>, <code>git check</code>)</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>Command-specifik payload; <code>null</code> ved fejl</td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>Ikke-fatale beskeder</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>Fatale fejl-strenge; tom ved succes</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> ejer <strong>stdout</strong>: progress og human-output går til
+stderr, og JSON-envelope'en er det eneste på stdout. Dette gør det sikkert at pippe
+ind i <code>jq</code>.</p>
+<h2 id="json-output-and-exit-codes--examples">Eksempler</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.staging&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;.data.sessions[].session_id&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.hits | length&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.records | length&#39;</span>
+</code></pre></div>
+
+<p>Tjek succes i et script:</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;.ok&#39;</span><span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive is healthy&quot;</span>
+<span class="k">else</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive needs attention&quot;</span>
+<span class="k">fi</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">Exit-koder</h2>
+<table>
+<thead>
+<tr>
+<th>Kode</th>
+<th>Betydning</th>
+<th>Typisk årsag</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Succes</td>
+<td>Commanden gennemførte</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Runtime / IO / parse</td>
+<td>Manglende fil, malformed JSON, tidsparsning</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Brug eller config</td>
+<td>Dårligt flag, manglende <code>atrain.toml</code>, ugiltigt manifest</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Integritet</td>
+<td>Korrupt shard, katalog-mismatch, ukendt session</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Git / LFS-prækondition</td>
+<td>Preflight-fejl, LFS ikke sporet, lås holdt</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>Sejlning afbrudt</td>
+<td>Sejl-sikkerhedsskinne udløst</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> ændrer ikke exit-koden. En fejlet command afslutter stadig med
+non-zero selv om den printer en gyldig envelope.</p>
+<h2 id="json-output-and-exit-codes--human-output">Human-output</h2>
+<p>Uden <code>--json</code> printer commands læsbar tekst eller pretty JSON
+afhængigt af commanden. <code>--quiet</code> undertrykker ikke-fejl output; fejl går
+stadig til stderr. Progress-beskeder skrives til stderr, så omdirigering af stdout
+aldrig mistede dem.</p>
+<h2 id="json-output-and-exit-codes--stability">Stabilitet</h2>
+<ul>
+<li>Command-navne og envelope-nøgler er stabile.</li>
+<li><code>data</code>-former er dokumenteret pr. command hvor de er offentlige
+  (<code>status</code>, <code>ls</code>, <code>search</code>, <code>show</code>,
+  <code>stats</code>, <code>export</code>, <code>git</code>).</li>
+<li>Nye felter kan blive tilføjet; forbrugere bør ignorere ukendte
+  nøgler.</li>
+<li>Exit-koder er en del af kontrakten; scripter kan stole på dem.</li>
+</ul>
+<p>Næste: <a href="privacy-and-redaction.html">Privatliv og
+tilsløring</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">CLI-reference</span></a>
+          <a class="doc-pager-link next" href="privacy-and-redaction.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Privatliv og tilsløring</span></a>
+      </nav>

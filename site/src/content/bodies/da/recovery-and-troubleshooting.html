@@ -1,0 +1,173 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Genopretning og fejlfinding</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>Genopretning og fejlfinding</h1>
+          <p class="page-lede">Diagnosér lokal state, query-database, shard, og
+Git/LFS-problemer.</p>
+        </header>
+<p>Normal segling tilføjer nye shards; eksplicit kompaktering kan erstatte det
+nuværende shard-layout. De fleste operationer er sikre at genforsøge. Fejler
+involterer typisk lokal state, den genopbyggbare query-database, en beskadiget
+shard, eller Git/LFS-prækonditioner.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Hurtig diagnose</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Svarer på</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Er staging/sejling rask? Er query-DB gambet?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>Er lokal state til stede og konsistent med manifest/katalogerne?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>Matcher shard-bytes katalogerne?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>Er LFS, shard-tage, lås og <code>.gitignore</code> okay?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">Almindelige problemer</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>Du er i en mappe der ikke er et initialiseret arkiv. Kør
+<code>atrain init</code> i repository-roden, eller giv <code>--repo
+/path/to/archive</code>.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>Standard repo-roden er roden af den nuværende Git worktree. Enten kør fra inde i
+repositoryet, eller giv <code>--repo</code>. <code>atrain init --repo &lt;path&gt;</code> kan
+initialisere en mappe der endnu ikke er et Git repository, men Git-operationer har
+stadig brug for én.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">Tvetydigt eller ukendt session-præfiks</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>Giv et længere præfiks. For et ukendt ID, tjek <code>atrain archive ls</code> og
+session-kataloget.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">Søgning fejler med <code>no such column: ...</code></h3>
+<p>FTS5 parsede en del af din forespørgsel som et udtryk. Citér tegnsætning:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">Query-database er korrupt eller gambet</h3>
+<p>Query-databasen er afledt. Slet og genopbyg:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Ingen arkivdata går tabt. Hvis genopbygningen fejler, kør
+<code>atrain archive verify</code> for at tjekke shards.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">Shard fejler verifikation</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Hvis en shard er afkortet, korrupt, eller mangler:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> smider den dårlige shard og dens katalog-linjer ud, og
+genopbygger derefter query-databasen. Den rapporterer præcis hvad der blev fjernet.
+Gode shards og media-packs røres ikke. <strong>Data i den fjernede shard er tabt
+medmindre du har en backup</strong> (for eksempel, en anden klon eller en Git LFS-kopi).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">Preflight fejler</h3>
+<p><code>atrain git check</code> rapporterer den specifikke fejl. Typiske fixes:</p>
+<ul>
+<li><strong>LFS sporer ikke shards</strong> — kør <code>atrain init --git-lfs</code>, eller
+  tilføj mønstrene til <code>.gitattributes</code>.</li>
+<li><strong>Shard over den hårde grænse</strong> — inspicér <code>atrain archive stats</code>;
+  sejl-logikken burde forhindre dette, men en manuelt tilføjet fil kan udløse det.
+  Fjern det krænkende objekt.</li>
+<li><strong>Lås holdt</strong> — en anden atrain-proc er ved at skrive. Vent til den er
+  færdig; gambde låse er under <code>.atrain/locks/</code>.</li>
+<li><strong><code>.gitignore</code> mangler <code>/.atrain/</code></strong> — tilføj den
+  igen (eller kør <code>atrain init</code>, som tilføjer posterne).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> er ikke installeret</h3>
+<p>Lokal init, staging, segling og browsing virker uden LFS. Push af shards gør
+ikke. Installér Git LFS og kør:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">Klon har LFS pointer-filer i stedet for shards</h3>
+<p>Hvis klonen blev lavet med <code>GIT_LFS_SKIP_SMUDGE=1</code>, er shards pegefiler.
+Hent dem:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">En scan finder intet</h3>
+<ul>
+<li>Bekræft at kilde-roden findes og indeholder <code>.jsonl</code> session-filer.</li>
+<li>Tjek <code>[sources.pi].enabled</code> og <code>root</code> i <code>atrain.toml</code>.</li>
+<li>Kør <code>atrain doctor</code> og <code>atrain status</code>.</li>
+<li>HUSK at uændrede filer springes over med vilje; en fuldt scanned kilde er en
+  no-op.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Sejlning afbrudt (exit-kode 5)</h3>
+<p>En sikkerhedsskinne udløste: en shard ville overskride den hårde grænse eller
+committen ville overskride det absolutte maksimum. Inspicér
+<code>atrain seal --dry-run</code> og <code>atrain archive stats</code>, og reducer derefter
+batchen (<code>atrain seal --max-sessions N</code>) eller justér <code>[seal]</code>-grænser
+med vilje.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">Genopbygning af lokal state</h2>
+<p>Query-databasen og caches kan genopbygges. Bevar <code>.atrain/staging/</code> hvis
+den indeholder sessioner endnu ikke sejlet ind i arkivet; sletning af den mister
+disse records. Hvis lokal state er gået tabt, genopret de lokale filer og genopbyg
+query-databasen:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Dette rører ikke committede shards eller kataloger. Annotationer er i
+<code>atrain/annotations.jsonl</code>, så de overlever.</p>
+<h2 id="recovery-and-troubleshooting--backups">Backups</h2>
+<ul>
+<li><strong>Committed arkiv</strong> — klon/push repositoryet, inklusive
+  LFS-objekter.</li>
+<li><strong>Kataloger og annotationer</strong> — almindelige Git-filer.</li>
+<li><strong>Lokal staging/query-DB</strong> — query-DB kan genopbygges; staging kan
+  indeholde unsejlede sessioner og kan ikke rekonstrueres fra arkivet. Behandl
+  begge som følsomme; de kan indeholde ikke-tilsløren data fra en fejlet
+  stage-kørsel.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">Hjælp</h2>
+<p>Inkludér følgende i en bug-rapport:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>Tilslør eventuelle stier eller session-indhold du ikke vil dele.</p>
+<p>Næste: <a href="development.html">Udvikling</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Privatliv og tilsløring</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Udvikling</span></a>
+      </nav>

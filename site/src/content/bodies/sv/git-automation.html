@@ -1,0 +1,210 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Git-automatisering</span>
+      </nav>
+
+<article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Git-automatisering</h1>
+          <p class="page-lede">Commit, preflight-kontroller, hooks, cron och Git LFS.</p>
+        </header>
+<p>Arkivet är designat för <strong>en enda skrivare</strong> — en maskin, ett cron-jobb
+eller en person — som pushar till en Git-remote. Git är synkroniseringsmekanismen; det
+finns ingen synkserver och ingen realtidssammanfogning för flera skrivare.</p>
+<h2 id="git-automation--the-commands">Commandena</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Vad det gör</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain commit</code></td>
+<td>Den LFS-medvetna arkivcommitten: installerar git-lfs repo-konfigurationen
+(idempotent), kör preflight, stagear väntande shards/kataloger, de genererade
+<code>atrain/links</code>-mappningarna och <code>.gitattributes</code>, och committar. Med
+<code>-m</code> används meddelandet; utan det öppnar git redigeraren. Inget väntande ⇒
+ingen commit.</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>Preflight: lås, Git-status, LFS-spårning, shard-tak, <code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-install</code></td>
+<td>Installera atrain-administrerade <code>pre-commit</code>- och
+<code>pre-push</code>-hooks</td>
+</tr>
+<tr>
+<td><code>atrain git hook-uninstall</code></td>
+<td>Ta bara bort atrain-administrerade hooks, aldrig användar-hooks</td>
+</tr>
+</tbody>
+</table>
+<p>Intag förblir explicit — <code>atrain stage</code> och <code>atrain seal</code> är
+separata command med tydliga gränser — och pull/push är vanliga git-command som
+atrain medvetet inte kapslar in.</p>
+<h2 id="git-automation--typical-loop">Typisk loop</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># På skrivarmaskinen</span>
+atrain stage
+atrain seal
+atrain commit -m <span class="s2">"atrain: seal"</span>
+git push
+</code></pre></div>
+
+<p><code>git push</code> är vanlig git; git-lfs pre-push-hooken (installerad av
+<code>atrain init --git-lfs</code> eller <code>atrain commit</code>) laddar upp LFS-objekt
+automatiskt. För att pulla från en annan maskin, använd vanlig
+<code>git pull --rebase</code>.</p>
+<h2 id="git-automation--cron-example">Cron-exempel</h2>
+<p>Kör skrivaren var sjätte timme:</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain stage --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>Håll loggen utanför arkiv-repositoryt, eller lägg till den i
+<code>.gitignore</code>. Repositoryts CI innehåller ett <code>cron-archive-loop</code>-jobb
+som testar den här loopen mot ett scratch-repo och en <code>file://</code>-remote, utan
+nätverksåtkomst.</p>
+<h2 id="git-automation--preflight-checks">Preflight-kontroller</h2>
+<p>Innan arkivet muteras kontrollerar atrain:</p>
+<ul>
+<li>att single-writer-låset är tillgängligt;</li>
+<li>att Git är tillgängligt och arbetskopiet är i ett användbart tillstånd;</li>
+<li>att shard-storlekarna är under de konfigurerade taken;</li>
+<li>att Git LFS följer shard- och media-mönstren;</li>
+<li>att <code>.gitignore</code> utesluter lokal state.</li>
+</ul>
+<p>Kör det explicit:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<p>En misslyckad kontroll avslutas med en kod skild från noll och skriver ut orsaken.
+Åtgärda det rapporterade problemet och kör sedan igen. <code>atrain commit</code> kör
+samma kontroller innan den committar.</p>
+<h2 id="git-automation--hooks">Hooks</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+</code></pre></div>
+
+<p>Installerar:</p>
+<ul>
+<li><strong>pre-commit</strong> — blockerar committen om atrain-preflight misslyckas,
+  eller om en shardblob (<code>.jsonl.zst</code>) skulle committas utanför Git LFS (fällan
+  med vanlig <code>git commit</code> efter staging);</li>
+<li><strong>pre-push</strong> — varnar för arkivstatus före en push.</li>
+</ul>
+<p>Hooks märks med en kommentar så att <code>atrain git hook-uninstall</code> bara kan ta
+bort atrain-administrerade hooks. Befintliga användar-hooks lämnas ifred.</p>
+<h2 id="git-automation--git-lfs">Git LFS</h2>
+<p>Siglade shards och media-packs lagras i Git LFS. <code>atrain init --git-lfs</code> kör
+<code>git lfs install</code> och följer: <code>atrain commit</code> (re)installerar också
+repo-lokal LFS-konfiguration (<code>git lfs install --local</code>, idempotent) innan den
+committar, så shards alltid går igenom LFS-filtret även i repos som sattes upp innan
+LFS aktiverades.</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
+</code></pre></div>
+
+<p>Kataloger och annotationer förblir i vanlig Git. Den rekommenderade hosting-layouten
+är LFS i <strong>samma repository</strong> som koden och katalogerna.</p>
+<p>Gratis GitHub LFS-kvoter är små (lagring och månatlig bandbredd). Bevaka tillväxten
+med:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> uppskattar vad sigling av den nuvarande stagingen skulle
+lägga till. Om arkivet närmar sig kvoten, rensa lokala cachar, använd en betald LFS-
+packet, eller flytta arkivet till en remote med större LFS-gränser.</p>
+<blockquote>
+<p>Skriv inte om arkivhistoriken eller force-pusha den. Shards är oföränderliga och
+andra kloner kan redan ha hämtat dem.</p>
+</blockquote>
+<h2 id="git-automation--compacting">Kompaktering av shards</h2>
+<p>Tillsammans med många commits fortsätter <code>atrain seal</code> att lägga till små
+shards. När <code>atrain doctor</code> rapporterar en försämrad layout (många shards, litet
+medianvärde), kör <code>atrain compact</code>: den slår samman varje indexerat shard till
+ett stort shard, skriver om katalogerna, raderar de gamla shard-filerna och bygger om
+query-DB. Sessioninnehållet kopieras ordagrant, så sessionhashar ändras inte, och
+operationen är avbrottssäker (en avbruten körning lämnar bara föräldralösa shard-filer,
+vilket nästa körning tar bort).</p>
+<p>Den nästa <code>atrain commit</code> registrerar raderingarna via shard-mappens pathspec,
+så den nya committen innehåller ett tillagt shard och N borttagna. Två LFS-
+anteckningar:</p>
+<ul>
+<li><strong>Lokalt lager</strong>: efter push återvinner <code>git lfs prune</code> lokala
+  LFS-objekt som senaste commits inte längre refererar till.</li>
+<li><strong>Remote-historik</strong>: GitHub behåller de gamla shard-objekten i historiken;
+  kompaktering krymper dem inte. Endast en omskrivning av historiken
+  (<code>git filter-repo</code> över de gamla shard-sökvägarna) skulle göra det, vilket
+  skriver om historiken och bryter pinned refs — citatet ovan gäller fortfarande, så se
+  det som ett explicit, manuellt beslut, inte rutinmässigt underhåll.</li>
+</ul>
+<h2 id="git-automation--what-is-committed">Vad som committas</h2>
+<table>
+<thead>
+<tr>
+<th>Sökväg</th>
+<th>Följs av</th>
+<th>Committas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>Ja</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>Ja</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>Ja</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Git</td>
+<td>Ja</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Git</td>
+<td>Ja</td>
+</tr>
+<tr>
+<td><code>atrain/shards/**/*.zst</code></td>
+<td>Git LFS</td>
+<td>Ja</td>
+</tr>
+<tr>
+<td><code>atrain/media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>Ja</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>Aldrig (gitignorerad)</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>Ja</td>
+</tr>
+</tbody>
+</table>
+<p>Nästa: <a href="configuration.html">Konfiguration</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Export</span></a>
+          <a class="doc-pager-link next" href="configuration.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Konfiguration</span></a>
+      </nav>

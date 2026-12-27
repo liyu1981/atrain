@@ -1,0 +1,130 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">CLI-reference</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>CLI-viite</h1>
+          <p class="page-lede">Jokainen command ja lippu, oletusarvot ja käyttöohje.</p>
+        </header>
+<p>Täältä löydät jokaisen commandin ja lipun oletusarvoineen ja käyttöohjeineen.</p>
+<h2 id="cli-reference--stage">Stage</h2>
+<div class="highlight"><pre><span></span><code>atrain stage
+</code></pre></div>
+<h2 id="cli-reference--seal">Seal</h2>
+<div class="highlight"><pre><span></span><code>atrain seal
+</code></pre></div>
+<h2 id="cli-reference--commit">Commit</h2>
+<div class="highlight"><pre><span></span><code>atrain commit -m "viesti"
+</code></pre></div>
+<h2 id="cli-reference--show">Show</h2>
+<div class="highlight"><pre><span></span><code>atrain show [etuliite]
+</code></pre></div>
+<h2 id="cli-reference--search">Search</h2>
+<div class="highlight"><pre><span></span><code>atrain archive search "sana"
+</code></pre></div>
+<h2 id="cli-reference--export">Export</h2>
+<div class="highlight"><pre><span></span><code>atrain export [session]
+</code></pre></div>
+<h2 id="cli-reference--status">Status</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+</code></pre></div>
+<h2 id="cli-reference--doctor">Doctor</h2>
+<div class="highlight"><pre><span></span><code>atrain doctor
+</code></pre></div>
+<h2 id="cli-reference--archive-stats">Archive stats</h2>
+<div class="highlight"><pre><span></span><code>atrain archive stats
+</code></pre></div>
+<h2 id="cli-reference--tui">Terminal UI</h2>
+<div class="highlight"><pre><span></span><code>atrain tui
+</code></pre></div>
+<h2 id="cli-reference--version">Versio</h2>
+<div class="highlight"><pre><span></span><code>atrain --version
+</code></pre></div>
+<h2 id="cli-reference--help">Apu</h2>
+<div class="highlight"><pre><span></span><code>atrain --help
+</code></pre></div>
+<h2 id="cli-reference--commands-and-flags">Komennot ja liput</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Liput</th>
+<th>Kuvaus</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain stage</code></td>
+<td>--lähde, --projekti, --malli, --otsikko, --julkaisu-päiväys, --kunnes</td>
+<td>Stage session-tiedostot määritetyistä lähteistä</td>
+</tr>
+<tr>
+<td><code>atrain seal</td>
+<td>--dry-run</td>
+<td>Suunnittele shard-kirjoitus committaamatta</td>
+</tr>
+<tr>
+<td><code>atrain commit</td>
+<td>-m, --message</td>
+<td>Commit-viesti; avaa editorin jos jätetty pois</td>
+</tr>
+<tr>
+<td><code>atrain show</td>
+<td>etuliite</td>
+<td>Näytä sessio (etuliite riittää jos uniikki)</td>
+</tr>
+<tr>
+<td><code>atrain archive search</td>
+<td>--lähde, --istunto, --rooli, --tyyppi, --raja, --siirto</td>
+<td>Täysihaku FTS5:n avulla</td>
+</tr>
+<tr>
+<td><code>atrain export</td>
+<td>--format, --out, --raja-istuntoja, --kanoniline</td>
+<td>Export sessioneita Markdown-, JSON-tai JSONL-muodossa</td>
+</tr>
+<tr>
+<td><code>atrain status</td>
+<td>--json, --quiet</td>
+<td>Raportoi repositorin tila</td>
+</tr>
+<tr>
+<td><code>atrain doctor</td>
+<td>--fix</td>
+<td>Suorita preflight-tarkistukset ja turvalliset korjaukset</td>
+</tr>
+<tr>
+<td><code>atrain archive stats</td>
+<td>--json</td>
+<td>Raportoi arkistotilastot JSON-muodossa</td>
+</tr>
+<tr>
+<td><code>atrain tui</td>
+<td>--no-color, --print-keys, --repo</td>
+<td>Käynnistä terminaalikäyttöliittymä</td>
+</tr>
+<tr>
+<td><code>atrain --version</td>
+<td></td>
+<td>Tulosta versio ja poistu</td>
+</tr>
+<tr>
+<td><code>atrain --help</td>
+<td></td>
+<td>Tulosta apu ja poistu</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="json-output-and-exit-codes.html">JSON-output ja exit-koodit</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Vienti</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">JSON-tuloste ja poistumiskoodit</span></a>
+      </nav>

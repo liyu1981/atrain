@@ -1,0 +1,82 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Útflutningur</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Útflutningur</h1>
+          <p class="page-lede">Exporter sessioner som Markdown, JSON, eller kanonisk JSONL.</p>
+        </header>
+<p><code>atrain archive export</code> skriver ut ei session eller eit sett med sessionar som Markdown, JSON, eða kanonisk JSONL. Exporte er read‑only: ei ein av dei endiar arkivet.</p>
+<h2 id="exporting–ein‑session">Ein session</h2>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3                  # Markdown‑timslinje (standard)
+atrain export 814267d3 --format json    # pretty‑printed record‑array
+atrain export 814267d3 --format jsonl   # kanonisk record‑stream
+</code></pre></div>
+
+<p>Markdown er ei lesbar timslinje session‑hode, meldings‑hodegre, thinking‑sammensatte‑blokk, e verktøy‑kall/‑resultat som citation‑blokk. Det e eit gøy formaatt for sharing e paste i ein issue.</p>
+<h2 id="exporting–skriv‑til‑e‑fil">Skriv til e‑fil</h2>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3 --out exports/session.md
+atrain export 814267d3 --format jsonl --out exports/session.jsonl
+</code></pre></div>
+
+<p>Mappa ver finnest. Sans <code>--out</code>, går eksporten til stdout, så samanleg me med vanlege shell‑verktøy:</p>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3 | less
+atrain export 814267d3 --format jsonl | jq -c 'select(.type == "part")'
+</code></pre></div>
+
+<h2 id="exporting–suodatettu‑sett">Suodatettu sett</h2>
+<p>Ista session‑argument frå å eksportere ei suodattert sett:</p>
+<div class="highlight"><pre><span></span><code>atrain export --læði pi --format jsonl --raja‑istuntoja 100 --out exports/pi.jsonl
+atrain export --móðel claude‑sonnet‑4 --format md --out exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Lipp</th>
+<th>Miðling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--læði &lt;ni‏type&gt;</td>
+<td>Resta til ein n‏type</td>
+</tr>
+<tr>
+<td><code>--móðel &lt;tunnus&gt;</td>
+<td>Resta til ein malli‑ID</td>
+</tr>
+<tr>
+<td><code>--raja‑istuntoja &lt;n&gt;</td>
+<td>Tak antall sessioner (standard 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;sti&gt;</td>
+<td>Skriv til e‑fil i stedet for stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting–kanoniline‑eksport">Kanoniline eksport</h2>
+<p><code>--kanoniline</code> tvingar nøyaktig den kanoniske JSONL‑record‑streamen, uavhengig av <code>--format</code>-lippet:</p>
+<div class="highlight"><pre><span></span><code>atrain export 814267d3 --kanoniline --out exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>Kanoniske linjer eru stabile, laurd‑nøkkel JSON. Å gjen‑importera dei produsera identiske logiske innskrivingar, verifisert av session‑hash‑arv. Dette e formaatt av lange tidars portabilitet, verktøysetting e e. annan archive‑‑oppkjøp.</p>
+<blockquote>
+<p><code>--format jsonl</code> ein også emitter e kanoniske streamen. <code>--kanoniline</code> e nyttig når eg vil vera eksplicit e når e annan lippe ville hava valgt eit anna format.</p>
+</blockquote>
+<h2 id="exporting–eksport‑vs‑varmebackup">Eksport vs. varmebackup</h2>
+<p>Eksport e for sjø̤lder e bytte. Varm backup e for sjø̤lder e bytte. Kopier repositorium (shardar e LFS‑objektar med) e e pusse det til e remote‑kohte.</p>
+<p>Næsti: <a href="git-automation.html">Git‑automatisering</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">Merki, athugasemdir og diffs</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Git-sjálfvirkni</span></a>
+      </nav>

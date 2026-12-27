@@ -1,0 +1,204 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Konfiguration</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Konfiguration</h1>
+          <p class="page-lede">Varje sektion i atrain.toml, från arkivlayout till källor och integritet.</p>
+        </header>
+<p>Arkivet konfigureras av en enda committad fil, <code>atrain.toml</code>.
+<code>atrain init</code> skapar den från en fungerande mall. Loader:n avvisar okända
+fält, så ett stavfel ger ett tydligt config-fel istället för tyst att ignoreras.</p>
+<blockquote>
+<p>Lokala state-sökvägar (<code>[query].query_db</code>, <code>staging_dir</code>,
+<code>cache_dir</code>) måste hållas under <code>.atrain/</code>. Absoluta sökvägar och
+sökvägar utanför <code>.atrain/</code> avvisas.</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">Minimalt manifest</h2>
+<p>Endast <code>manifest_version</code> är strikt obligatoriskt; varje annan sektion har
+standardvärden.</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>En färsk <code>atrain init</code> skriver hela mallen med alla standardvärden
+uttryckliga.</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> och <code>[author]</code></h2>
+<p>Metadata för människor och publicering. Fyll i dessa innan du delar arkivet.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain&quot;</span>
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Agentic Trajectory Information&quot;</span>
+<span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/liyu1981/atrain&quot;</span>
+<span class="n">license</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MIT&quot;</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Your Name&quot;</span>
+<span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;you@example.com&quot;</span>
+<span class="n">github</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;your-handle&quot;</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>Var shards, media och kataloger bor, och hur poster är kodade.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/shards&quot;</span>
+<span class="n">media_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/media&quot;</span>
+<span class="n">index_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.index.jsonl&quot;</span>
+<span class="n">sessions_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.sessions.jsonl&quot;</span>
+<span class="n">annotations_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/annotations.jsonl&quot;</span>
+<span class="n">record_codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span><span class="w">    </span><span class="c1"># &quot;jsonl&quot; | &quot;cbor&quot;</span>
+<span class="n">compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span>
+<span class="n">zstd_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<span class="n">zstd_long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span>
+<span class="c1"># dictionary = &quot;dict/atrain-v1.zdict&quot;</span>
+</code></pre></div>
+
+<p><code>jsonl</code> är v1-codecen. <code>cbor</code> är modellerad men inte implementerad för
+v1. Ordboken är valfri; v1 använder ingen.</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>När och hur stagead data blir shards.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">  </span><span class="c1"># 256 MiB ackumuleringsutlösare</span>
+<span class="n">shard_target_compressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span><span class="w">     </span><span class="c1"># 64 MiB mjukt LFS-mål</span>
+<span class="n">shard_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">             </span><span class="c1"># 256 MiB hårt tak</span>
+<span class="n">commit_absolute_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">536870912</span><span class="w">        </span><span class="c1"># 512 MiB; neka över detta</span>
+<span class="n">seal_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;size&quot;</span><span class="w">                         </span><span class="c1"># &quot;size&quot; | &quot;manual&quot;</span>
+<span class="n">max_record_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8388608</span><span class="w">                   </span><span class="c1"># dela större text i part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4194304</span>
+</code></pre></div>
+
+<p>Sessioner delas aldrig över shards. En session större än utlösaren får sitt eget
+shard och rapporteras som för stor. Det hårda taket och det absoluta nekandet är
+säkerhetsräcken för Git-hosting.</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>Binära blobs lagras i separata zstd-packs, aldrig inline.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;separate&quot;</span><span class="w">   </span><span class="c1"># &quot;separate&quot; | &quot;none&quot;</span>
+<span class="n">pack_target_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span>
+<span class="n">pack_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span>
+</code></pre></div>
+
+<p><code>none</code> hoppar över bildlagring. Dubblett-blobs lagras en gång per
+contenthash.</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>Endast lokala, engångssökvägar.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/query.db&quot;</span>
+<span class="n">staging_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/staging&quot;</span>
+<span class="n">cache_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/cache&quot;</span>
+<span class="n">fts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;local&quot;</span>
+</code></pre></div>
+
+<p>Dessa sökvägar är relativa till repositoryt och måste hållas under
+<code>.atrain/</code>. Query-databasen är återbyggbar; radering av den förlorar ingen
+arkivdata.</p><h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>Var sessioner kommer från.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+
+<span class="k">[sources.deepseek]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.dsh/sessions&quot;</span>   <span class="c1"># default honours $DSH_HOME</span>
+</code></pre></div>
+
+<p><code>~</code> expanderas. Om <code>root</code> utelämnas används standardplatsen för den
+källan. <code>extra_roots</code> listar legacy-platser vars sessioner adopteras oavsett
+session-cwd: lagringskataloger för filbaserade adapterer, eller
+session-arbetskatalog-rötter för opencodes delade databas. Se <a
+href="scanning-real-sessions.html">Skanna riktiga sessioner</a> för adapterdetaljer.</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policyflagga för typad hemlighets-ockultering. Den nuvarande
+  CLI stage-pipelinen ockulterar alltid, oberoende av detta värde; håll den
+  <code>true</code> för att registrera avsikten.</li>
+<li><code>extra_patterns</code> — reserverat för ytterligare regexar. Den nuvarande
+  Kingfisher-baserade skanneren tillämpar dem inte än.</li>
+<li><code>store_home_paths</code> — när <code>false</code>, erbjuder coren
+  home-path-omskrivning; CLI stage-pipelinen behåller för närvarande sökvägarna.</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">auto_push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="n">commit_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain: &quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — förvänta Git LFS för shards och media-packs.</li>
+<li><code>auto_push</code> — reserverat för framtida automatiskt push-beteende; atrain
+  pushar aldrig idag. Publicering är en vanlig <code>git push</code>.</li>
+<li><code>commit_prefix</code> — det dokumenterade commit-meddelandeprefixet
+  (rådgivande; <code>atrain commit</code> använder meddelandet du anger med
+  <code>-m</code> eller i redigeraren).</li>
+</ul>
+<h2 id="configuration--environment-and-flags">Miljö och flaggor</h2>
+<table>
+<thead>
+<tr>
+<th>Variabel / flagga</th>
+<th>Effekt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Arbeta på ett annat arkiv istället för det nuvarande Git-arbetsträdet</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Stabil JSON-envelop på stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Undertryck icke-fel mänsklig output</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>Inaktivera TUI/CLI-stilinställningar</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>Klona utan att ladda ner LFS-shard-innehåll</td>
+</tr>
+</tbody>
+</table>
+<p>Nästa: <a href="terminal-ui.html">Terminal-UI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Git-automatisering</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Terminal-UI</span></a>
+      </nav>

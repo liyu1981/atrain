@@ -1,0 +1,165 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Kernebegreber</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">I gang</p>
+          <h1>Kernebegreber</h1>
+          <p class="page-lede">Kanoniske poster, staging, shards, kataloger,
+query-projektion og single-writer-synk.</p>
+        </header>
+<p>atrain adskiller fire ting, der er lette at forveksle: <strong>kildehistorik</strong>,
+<strong>staging</strong>, det <strong>committede arkiv</strong> og <strong>query-projektionen</strong>. Hvert lag
+har en anden levetid og en anden tilgang til sikkerhed.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, pending sessions, never committed
+        │  seal
+        ▼
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+<p>Lokal staging kan indeholde sessioner der ikke er sejlet, så den kan ikke
+genopbygges fra det committede arkiv. Bevar den indtil disse sessioner er sejlet
+eller bevidst forkastet. Det eksplicitte <code>atrain compact</code>-vedligeholdelses-command
+erstatter den nuværende shard-layout med nye shard-filer samtidig med at sessionposter
+og hashar bevares.</p>
+
+<h2 id="core-concepts--canonical-records">Kanoniske poster</h2>
+<p>Hver kilde normaliseres til samme record-model:</p>
+<table>
+<thead>
+<tr>
+<th>Record</th>
+<th>Betydning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>Én agentsamtale: kilde, projekt, cwd, model, tidsstempler, tokens, omkostning</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>En tur inden i en session: rolle, sekvens, forælder, tidsstempel</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>Indhold knyttet til en besked: tekst, tanke, tool call, tool result, media-reference</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>Kilde-niveau-hændelser der ikke er beskeder (model-skift, fejl osv.)</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>En byte-præcis chunk af en for stor part, samlet igen ved læsning</td>
+</tr>
+</tbody>
+</table>
+<p>ID'er er deterministiske. Den samme kilde-session producerer det samme session-ID,
+hvilket er hvad der gør re-skanninger idempotente og gør
+<code>atrain archive show &lt;præfiks&gt;</code> stabil.</p>
+<p>Records serialiseres som kanonisk JSONL med sorterede nøgler. Omkostning gemmes som
+en decimalstreng, aldrig som en float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>Staging er det mutable workspace under <code>.atrain/staging/</code>. En skanning fortolker
+en kilde-fil og skriver (eller erstatter) en sessionfragment der. Staging er:</p>
+<ul>
+<li><strong>inkrementel</strong> — en cursor pr. fil registrerer størrelse, mtime, inode, en
+  præfiks-hash og offsetet for den sidste komplette linje; uændrede filer springes
+  over;</li>
+<li><strong>lokal</strong> — intet under <code>.atrain/</code> committes nogensinde;</li>
+<li><strong>kilde-afledt</strong> — sessioner kan stagees igen fra deres kilde-filer, men
+  nulstilling af cursors ombehandler disse filer og kan stage sessioner der allerede er
+  i arkivet igen.</li>
+</ul>
+<p>En partieel sidste linje flytter aldrig cursor fremad, så en halvskrevet session-fil
+hentes op ved en senere skanning.</p>
+<h2 id="core-concepts--shards-and-catalogs">Shards og kataloger</h2>
+<p><code>atrain seal</code> pakker hele stagede sessioner ind i uforanderlige shards:</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>Hver shard er en zstd-komprimeret kanonisk record-strøm:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Sessioner bliver aldrig delt på tværs af shards. En session større end sejl-triggeren
+får sin egen shard og bliver rapporteret som for stor. Shards spores af <strong>Git
+LFS</strong>; de små tekst-kataloger er almindelig Git og linje-sammenføjelige:</p>
+<table>
+<thead>
+<tr>
+<th>Fil</th>
+<th>Formål</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Én linje pr. shard: sti, fil-hash, logisk hash, størrelser, optællinger</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Session-ID → shard-mapping</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Tags og noter, tilføjet uden at omskrive shards</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Indholds-hash → media-pack, offset, længde</td>
+</tr>
+</tbody>
+</table>
+<p>Den <strong>logiske hash</strong> identificerer record-indholdet; <strong>fil-hashen</strong> identificerer de
+komprimerede bytes. Genkomprimering af en shard på et andet niveau ændrer fil-hashen
+men ikke den logiske hash.</p>
+<h2 id="core-concepts--query-database">Query-database</h2>
+<p><code>.atrain/query.db</code> er en SQLite-database materialiseret fra shards. Den indeholder
+<code>sessions</code>, <code>messages</code>, <code>parts</code>, <code>session_events</code> og en FTS5-tabel over
+part-tekst og tool-navne.</p>
+<p>Den er en <strong>projektion</strong>, ikke en kilde til sandhed:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Genopbygning fra de samme shards producerer de samme logiske resultater.
+<code>ls</code>, <code>search</code>, <code>show</code> og <code>stats</code> bruger query-databasen når de kan;
+<code>show</code> kan falde tilbage til sharden.</p>
+<h2 id="core-concepts--redaction">Tilsløring</h2>
+<p>Tilsløring køres <strong>før staging</strong>. Beskedtekst, tanke, tool-argumenter og
+tool-resultater scannes for typificerede hemmeligheds-mønstre og erstattes med stabile
+markører såsom <code>«redacted:openai-api-key»</code>. Credential/konto-tabeller læses aldrig
+fra kilde-databaser.</p>
+<h2 id="core-concepts--single-writer">Single writer</h2>
+<p>Arkivet er designet til <strong>én writer</strong>. Cron eller en enkelt maskine kører:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage
+atrain<span class="w"> </span>seal
+atrain<span class="w"> </span>commit
+<span class="w"> </span>git<span class="w"> </span>push
+</code></pre></div>
+
+<p><code>stage</code> opdager og stageer kilde-sessioner, <code>seal</code> skriver shards,
+<code>commit</code> committer LFS-bevidst, og almindelig <code>git push</code> publicerer. En kørsel
+uden nye sessioner producerer ingen commit og ingen LFS-upload. Kør ikke to writers mod
+den samme remote samtidigt.</p>
+<p>Næste: <a href="scanning-real-sessions.html">Scanne rigtige sessioner</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Hurtig start</span></a>
+          <a class="doc-pager-link next" href="../../docs/atrain-spec.html"><span class="doc-pager-label">Næste</span><span class="doc-pager-title">Atrain Spec (engelsk)</span></a>
+      </nav>

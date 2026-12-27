@@ -13,6 +13,11 @@ import es from './es.json';
 import fr from './fr.json';
 import de from './de.json';
 import ru from './ru.json';
+import sv from './sv.json';
+import da from './da.json';
+import no from './no.json';
+import fi from './fi.json';
+import is from './is.json';
 import localeConfig from './locales.json';
 
 export const LOCALES = localeConfig.map(({ code }) => code);
@@ -34,6 +39,11 @@ const catalogs: Partial<Record<Locale, Record<string, unknown>>> = {
   fr: fr as Record<string, unknown>,
   de: de as Record<string, unknown>,
   ru: ru as Record<string, unknown>,
+  sv: sv as Record<string, unknown>,
+  da: da as Record<string, unknown>,
+  no: no as Record<string, unknown>,
+  fi: fi as Record<string, unknown>,
+  is: is as Record<string, unknown>,
 };
 
 export function isLocale(value: string): value is Locale {

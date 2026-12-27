@@ -1,0 +1,113 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Käsitteet</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">Pika-aloitus</p>
+          <h1>Peruskäsitteet</h1>
+          <p class="page-lede">Kanoniset records, staging, shards, catalogs, query projection, ja single-writer sync.</p>
+        </header>
+<p>atrain erottaa neljä helposti sekoitettavaa asiaa: <strong>source history</strong>, <strong>staging</strong>, <strong>committed archive</strong>, ja <strong>query projection</strong>. Jokaisella kerroksella on eri elinkaari ja eri turvallisuustarina.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  skannoi + parse + peitä
+        ▼
+.atrain/staging/        local, pending sessions, never committed
+        │  seilaa
+        ▼
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
+        │  projekti
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+<p>Paikallinen staging voi sisältää sessioneita joita ei ole sinetöity, joten sitä ei voi uudelleenrakentaa commitoidusta arkistosta. Säilytä se kunnes sessionit on sinetöity tai tahallaan hylätty. Eksplisiittinen <code>atrain compact</code> huoltocomento korvaa nykyisen shard-järjestelyn uusilla shard-tiedostoilla säilyttäen session-records ja hashar.</p>
+
+<h2 id="core-concepts--canonical-records">Kanoniset records</h2>
+<p>Jokainen lähde normalisoidaan samaan record-malliin:</p>
+<table>
+<thead>
+<tr>
+<th>Record</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</td><td>One agent conversation: source, project, cwd, model, timestamps, tokens, cost</td></tr>
+<tr>
+<td><code>message</td><td>A turn within a session: role, sequence, parent, timestamp</td></tr>
+<tr>
+<td><code>part</td><td>Content attached to a message: text, thinking, tool call, tool result, media reference</td></tr>
+<tr>
+<td><code>session_event</td><td>Source-level events that are not messages (model switches, errors, etc.)</td></tr>
+<tr>
+<td><code>part_chunk</td><td>A byte-exact chunk of an oversized part, reassembled on read</td></tr>
+</tbody>
+</table>
+<p>ID:t ovat deterministisiä. Sama lähdesessio tuottaa saman session ID:n, mikä tekee re-skannauksista idempotentteja ja tekee <code>atrain archive show &lt;prefix&gt;</code> vakaaksi.</p>
+<p>Records serialized canonical JSONL:lla sorted keys:lla. Cost stored as decimal string, never float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>Staging on mutable workspace alle <code>.atrain/staging/</code>. Skannaus parsii lähdetiedoston ja kirjoittaa (tai korvaa) session-fragmentin sinne. Staging on:</p>
+<ul>
+<li><strong>inkrementaalinen</strong> — per-tiedosto cursor records koko, mtime, inode, prefix hash, ja viimeinen täydellinen rivi offset; muuttumattomat tiedostot skipataan;</li>
+<li><strong>lokal</strong> — mitään alle <code>.atrain/</code> ei koskaan commitoida;</li>
+<li><strong>lähde-perustettu</strong> — sessionit voidaan stageata uudelleen lähdetiedostoista, mutta cursorien nollaaminen käsittelee tiedostot uudelleen ja voi stageata sessioneita jotka ovat jo arkistossa uudelleen.</li>
+</ul>
+<p>Puolikas viimeinen rivi ei koskaan edistä cursoria, joten puoliksi kirjoitettu sessiotiedosto poimitaan myöhemmin skannauksessa.</p>
+<h2 id="core-concepts--shards-and-catalogs">Shards ja katalogit</h2>
+<p><code>atrain seal</code> pakkaa koko staged sessionit muuttumattomiin shardeihin:</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/<shard-id>.jsonl.zst
+</code></pre></div>
+
+<p>Jokainen shard on zstd-pakattu kanoninen record-stream:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Sessioneita ei koskaan splittaa shardien yli. Sessio suurempi kuin seal trigger saa oman shardin ja raportoidaan oversized. Shardit tracked by <strong>Git LFS</strong>; pienet tekstikatalogit ovat plain Git ja line-mergeable:</p>
+<table>
+<thead>
+<tr>
+<th>File</th><th>Purpose</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</td><td>One line per shard: path, file hash, logical hash, sizes, counts</td></tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</td><td>Session ID → shard mapping</td></tr>
+<tr>
+<td><code>atrain/annotations.jsonl</td><td>Tags and notes, appended without rewriting shards</td></tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</td><td>Content hash → media pack, offset, length</td></tr>
+</tbody>
+</table>
+<p><strong>Logical hash</strong> identifies record content; <strong>file hash</strong> identifies compressed bytes. Recompressing shard different level changes file hash but not logical hash.</p>
+<h2 id="core-concepts--query-database">Query database</h2>
+<p><code>.atrain/query.db</td>on SQLite database materialisoitu shardeista. Se pitää <code>sessions</code>, <code>messages</code>, <code>parts</code>, <code>session_events</code>, ja FTS5 taulukko part-tekstille ja työkalun nimille.</p>
+<p>Se on <strong>projeksio</strong>, ei source of truth:</p>
+<div class="highlight"><pre><span></span><code>rm -f .atrain/query.db*
+atrain cache rebuild
+</code></pre></div>
+
+<p>Uudelleenrakentaminen samoista shardeista tuottaa samat logiset tulokset. <code>ls</code>, <code>search</code>, <code>show</code>, ja <code>stats</code> käyttää query-databasen kun voi; <code>show</td>voi palauttaa shardiin.</p>
+<h2 id="core-concepts--redaction">Redaction</h2>
+<p>Redaction runs <strong>before staging</strong>. Message text, thinking, tool arguments, ja tool results skannataan tyypillisistä secret patterns ja korvataan stable markereilla kuten <code>«redacted:openai-api-key»</code>. Credential/account taulukoita ei koskaan lue source tietokannoista.</p>
+<h2 id="core-concepts--single-writer">Single writer</h2>
+<p>Arkisto designed for <strong>one writer</strong>. Cron tai yksi kone ajaa:</p>
+<div class="highlight"><pre><span></span><code>atrain stage
+atrain seal
+atrain commit
+ git push
+</code></pre></div>
+
+<p><code>stage</code> löytää ja stage source sessionet, <code>seal</td>kirjoittaa shardit, <code>commit</td>commits LFS-aware, ja plain <code>git push</td>julkaisee. Ajo ilman uusia sessioneita ei tuota committia eikä LFS-latausta. Älä aja kahta writeriä samaan remoteen samanaikaisesti.</p>
+<p>Next: <a href="scanning-real-sessions.html">Skannaa todellisia sessioneita</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Pika-aloitus</span></a>
+          <a class="doc-pager-link next" href="atrain-spec.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Atrain Spec (englanniksi)</span></a>
+      </nav>

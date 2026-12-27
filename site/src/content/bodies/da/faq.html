@@ -1,0 +1,112 @@
+<nav class="breadcrumbs" aria-label="Brødkrummer">
+        <a href="../index.html">Forside</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">FAQ</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Projekt</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">Almindelige spørgsmål om kilder, lagring, privatliv,
+Git, og arkivstørrelse.</p>
+        </header>
+<h3 id="faq--what-is-atrain">Hvad er atrain?</h3>
+<p>Et holdbart, querybart arkiv af lokale agent-session-historikker. Det
+normaliserer sessioner fra agent-værktøjer til kanoniske records, sejler dem ind i
+uforanderlige komprimerede shards, gemmer dem i Git + Git LFS, og projicerer dem
+ind i en engangs SQLite-database til listning, søgning og browsing.</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">Erstatter atrain pi / PiG / opencode?</h3>
+<p>Nej. Den læser deres session-data; den kører ikke agenter eller afspiller
+sessioner. Agenterne beholder deres egne historikker, og atrain arkiverer en
+normaliseret kopi.</p>
+<h3 id="faq--where-is-my-data-stored">Hvor bliver mine data gemt?</h3>
+<ul>
+<li><strong>Arkiv</strong> — i det Git repository du initialiserer, under
+  <code>atrain/</code>: <code>atrain/shards/</code>, <code>atrain/media/</code>, og
+  JSONL-katalogerne.</li>
+<li><strong>Lokal state</strong> — under <code>.atrain/</code> i det samme repository:
+  staging, query-database, cache, låse, logs. Aldrig committet.</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">Uploader atrain mine sessioner noget sted?</h3>
+<p>Kun når du kører en almindelig <code>git push</code> til den remote du konfigurerede.
+Der er ingen atrain-server og ingen telemetry; atrain pusher aldrig på egen
+hånd.</p>
+<h3 id="faq--can-i-use-atrain-without-git">Kan jeg bruge atrain uden Git?</h3>
+<p>Du kan initialisere med <code>--repo</code>, stage session-kilder eller syntetiske,
+sejle, og browse lokalt. Git kræves til commit-workflowen og til at klone et
+eksisterende arkiv. Arkivformatet selv er almindelige filer, så du kan backuppe det
+uden Git hvis du foretrækker det.</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">Kan to maskiner skrive til det samme arkiv?</h3>
+<p>Nej. Designet er <strong>single writer</strong>. Én maskine eller cron-job pusher;
+andre maskiner kan klone og læse. Samtidige writers kan konfliktere, og shards er
+uforanderlige, så genopretning er besværlig. Hvis du har brug for multi-writer sync,
+er dette ikke værktøjet til det.</p>
+<h3 id="faq--which-sources-are-supported">Hvilke kilder understøttes?</h3>
+<p><code>atrain stage</code> understøtter i øjeblikket <strong>pi</strong>, <strong>PiG</strong>,
+<strong>Codex CLI</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, og
+<strong>DeepSeek Harness</strong>. opencode-læseren findes i core men er endnu ikke
+koblet ind i stage-pipelinen. Se <a
+href="scanning-real-sessions.html">Scanning af rigtige sessioner</a> for kilde-stier
+og detaljer.</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">Hvorfor er der ingen <code>atrain ingest</code>-command?</h3>
+<p>Intag er bevidst delt op i eksplicitte trin: <code>atrain stage</code> stageer
+fragmenter og <code>atrain seal</code> skriver shards, så grænserne forbliver klare, og
+hvert trin kan køres, inspiceres og genforsøges for sig selv. TUI'en udsætter begge
+som handlinger.</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">Garanterer tilsløring at ingen hemmeligheder gemmes?</h3>
+<p>Nej. Tilsløring er mønster-baseret og best-effort. Den fanger almindelige
+token-formater men ikke alt, og den scrubber ikke binært media. Brug et private
+repository og gennemgå før publicering. Se <a
+href="privacy-and-redaction.html">Privatliv og tilsløring</a>.</p>
+<h3 id="faq--can-i-delete-atrain">Kan jeg slette <code>.atrain/</code>?</h3>
+<p>Query-databasen, låse, logs og caches kan genopbygges eller genoprettes. Vær
+forsigtig med <code>.atrain/staging/</code>: den kan indeholde sessioner der endnu ikke
+er sejlet, og sletning af den mister disse på standby-værende records. Rydning af
+stage-cursors får også den næste <code>atrain stage</code> til at behandle kilde-filer
+på ny, inklusive sessioner allerede i arkivet. Slet ikke <code>.atrain/</code> mens
+staging eller segling kører.</p>
+<h3 id="faq--how-big-will-the-archive-get">Hvor stort bliver arkivet?</h3>
+<p>Det afhænger af hvor meget du taler med agenter. Shards er zstd-komprimeret;
+<code>atrain archive stats</code> rapporterer kompressionsforholdet og
+<code>projected_lfs_bytes</code> for den nuværende staging. Hold øje med Git
+LFS-lagrings- og båndbredde-kvoter. Et 256 MiB ukomprimeret shard-mål og 64 MiB
+komprimeret blødt mål holder individuelle objekter manageable.</p>
+<h3 id="faq--why-is-the-query-database-not-committed">Hvorfor bliver query-databasen ikke committet?</h3>
+<p>Det er en afledet projiceret. At commite SQLite ville skabe binære
+merge-konflikter, duplicate data, og en anden kilde til sandhed. Shards er kilden
+til sandhed; query-databasen genopbygges ved behov.</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">Kan jeg browse arkivet i en webbrowser?</h3>
+<p>Ja. Den skrivebeskyttede <a href="../app/">Webviewer</a> kan browse offentlige
+GitHub-arkiver i en browser; den cacher arkiv-data lokalt i browseren og skriver
+ikke til arkivet. CLI og TUI forbliver værktøjerne til lokale
+arkiv-operationer.</p>
+<h3 id="faq--how-do-i-start-over">Hvordan starter jeg forfra?</h3>
+<p>For et scratch-arkiv:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>For et ægte arkiv, undlad <strong>ikke</strong> at slette committede shards let.
+Hvis lokal state er tabt, initialisér det igen og genopbyg query-databasen. Al
+u-sejlet staging-data er tabt, så bevar <code>.atrain/staging/</code> hvis det
+indeholder på standby-værende sessioner:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">Hvad er licensen?</h3>
+<p>MIT. Se <code>LICENSE</code>-filen i repositoryet.</p>
+<h3 id="faq--where-do-i-report-bugs">Hvor rapporterer jeg bugs?</h3>
+<p>Åbn et issue på <a
+href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a>.
+Inkludér output af <code>atrain --version</code>, <code>atrain status --json</code>, og
+<code>atrain doctor --json</code>, med stier og indhold tilsløret efter
+behov.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mere dokumentation">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Udvikling</span></a>
+      </nav>

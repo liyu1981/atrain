@@ -1,0 +1,74 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON-úttak og útgangskóðar</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>JSON-úttak og útgangskóðar</h1>
+          <p class="page-lede">Den stabile JSON-envelope, stdout/stderr kontrakt, og exit koder.</p>
+        </header>
+<p>Hver command gir en standard JSON-envelope på stdout ved bruk av <code>--json</code>-flagget, og en exit-kode på stderr.</p>
+<h2 id="json-output-and-exit-codes--enveloppen">Enveloppen</h2>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span="w": true</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span="w": "ls"</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span="w": []</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-koder">Exit-koder</h2>
+<table>
+<thead>
+<tr>
+<th>Kode</th><th>Betygning</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</td><td>Succes</td></tr>
+<tr>
+<td><code>1</td><td>Generell feil</td></tr>
+<tr>
+<td><code>2</td><td>Brukfeil</td></tr>
+<tr>
+<td><code>137</td><td>Prosess drept (kill -9)</td></tr>
+</tbody>
+</table>
+<h2 id="json-output-and-exit-codes--eksempel">Eksempel</h2>
+<div class="highlight"><pre><span></span><code>atrain archive ls --kilde pi --json
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span="w": true</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span="w": "ls"</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span="w": []</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--andre-kommandoer">Andre kommandoer</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th><th>Exit-kode</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain stage</td><td>0 hvis nye økter, 1 hvis ingenting nytt</td></tr>
+<tr>
+<td><code>atrain seal</td><td>0 hvis sharder skrevet, 1 hvis ingenting ventende</td></tr>
+<tr>
+<td><code>atrain commit</td><td>0 hvis committet, 1 hvis ingenting ventende</td></tr>
+<tr>
+<td><code>atrain tui</td><td>0 hvis avsluttet normalt</td></tr>
+</tbody>
+</table>
+<p>Næsti: <a href="privacy-and-redaction.html">Personvern og maskering</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">CLI-tilvísun</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Vefskoðari</span></a>
+      </nav>

@@ -1,0 +1,47 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">FAQ</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Project</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">Almindelige spørgsmål om kilder, lager, privatliv, Git, og arkivstørrelse.</p>
+        </header>
+<p>Her finder du svar på de vanligste spørgsmål om atrain. Hvis du ikke finder svaret dit,
+kan du åbne en issue på GitHub.</p>
+<h2 id="faq--what-is-atrain">Hvad er atrain?</h2>
+<p>Et open source CLI-værktøj til at arkivere og søge i historikken for AI-code agent-sessioner.</p>
+<h2 id="faq--does-atrain-replace-pi-pig-opencode">Ersætter atrain pi eller pig opencode?</h2>
+<p>Nej, atrain er et separat arkivværktøj. Det kan importere sessioner fra pi og pig opencode ved
+at stage kilden, men det erstatter ikke værktøjerne själv.</p>
+<h2 id="faq--where-is-my-data-stored">Hvor bliver mine data opbevaret?</h2>
+<p>Dine data opbevares i et Git repository, du ejer. Shards gemmes via Git LFS, og kataloger
+forbliver som almindelige Git-filer. Du bestemmer, hvor repositoryet skal placeres, og kan
+flytte det når som helst.</p>
+<h2 id="faq--does-atrain-use-credential-stores">Bruger atrain credential-stores?</h2>
+<p>Nej, ingen af adapterne læser credential stores (f.eks. <code>~/.codex/auth.json</code>); al tekst passerer
+maskering som alle andre kilder.</p>
+<h2 id="faq--can-i-browse-the-archive-in-a-webbrowser">Kan jeg browse arkivet i en webbrowser?</h2>
+<p>Ja, den beskyttede Webviewer kan browse offentlige GitHub-arkiver. Åbn guide til Webviewer for
+at komme i gang.</p>
+<h2 id="faq--can-i-use-atrain-with-multiple-sources">Kan jeg bruge atrain med flere kilder?</h2>
+<p>Ja, konfigurer bare flere kilder i <code>atrain.toml</code>. Hver kilde har sin egen <code>enabled</code> og
+<code>root</code> indstilling, og atrain stage opdager sessioner fra alle aktive kilder.</p>
+<h2 id="faq--how-do-i-prune-lfs-objects">Hvordan pruner jeg LFS objects?</h2>
+<p>Efter <code>git push</code>, kør <code>git lfs prune</code> for at genoprette lokale LFS objects, som nyere commits
+ikke længere refererer til.</p>
+<h2 id="faq--can-i-run-multiple-writers">Kan jeg køre flere writers?</h2>
+<p>Ikke anbefales. Arkivet er designet for en enkelt writer. Kør to writers mod samme remote
+samtidigt kan føre til konflikt og tab af data.</p>
+<p>Neste: <a href="terminal-ui.html">Terminal UI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Udvikling</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">Terminal UI</span></a>
+      </nav>

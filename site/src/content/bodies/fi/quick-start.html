@@ -1,0 +1,129 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Pika-aloitus</span>
+      </nav>
+
+<article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">Pika-aloitus</p>
+          <h1>Pika-aloitus</h1>
+          <p class="page-lede">Luo testiarkisto, stage demosessionit, seilaa, ja selaa CLI:n avulla.</p>
+        </header>
+<p>Tämä opas luo heittopistearkiston, täyttää sen deterministisellä demodatalla, ja selaa tulosta. Se ei lue mitään todellisia agenttien sessioneitasi.</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. Luo arkistorepositorio</h2>
+<p>Arkisto sijaitsee Git-repositoriossa. atrain voi käyttää olemassa olevaa tai uutta repositorioo; <code>init</code> luo commitoidun manifestin, katalogit, <code>.gitignore</code>, ja <code>.gitattributes</code>, plus paikallisen tilan alle <code>.atrain/</code>.</p>
+<div class="highlight"><pre><span></span><code>mkdir /tmp/atrain-demo
+cd /tmp/atrain-demo
+git init
+
+atrain init
+</code></pre></div>
+
+<p>Pitää nähdä output kuten:</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitattributes
+  created .gitignore entries
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p>Avaa <code>atrain.toml</code> ja täytä <code>[author]</code> (ja <code>[project].repository</code> jos suunnittelet julkaisua). Luotu tiedosto on toimiva malli; jokaisella osiolla on oletusarvo.</p>
+<blockquote>
+<p><strong>Vinkki:</strong> <code>atrain init --git-lfs</code> suorittaa myös <code>git lfs install</code> ja seuraa shard- ja media-paketinomioita kun <code>git-lfs</code> on käytettävissä.</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. Stage demosessionit</h2>
+<p><code>stage-synthetics</td>kirjoittaa deterministiset synteettiset sessionit paikalliseen stagingiin. Se on kehitys- ja demoapuri, ei tapa jolla todelliset historiani tulevat arkistoon.</p>
+<div class="highlight"><pre><span></span><code>atrain stage-synthetics --sessions 3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>Staging sijaitsee <code>.atrain/staging/</code> eikä commitoida koskaan.</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. Seilaa staging shardeiksi</h2>
+<p>Sealing pakkaa staged sessionit muuttumattomiin, zstd-pakattuihin shardeihin alle <code>atrain/shards/YYYY/MM/</td> ja lisää rivejä katalogeihin.</p>
+<div class="highlight"><pre><span></span><code>atrain seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -> 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>Käytä <code>--dry-run</td>nähdäksesi suunnitelman kirjoittamatta mitään:</p>
+<div class="highlight"><pre><span></span><code>atrain seal --dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. Rakenna kyselytietokanta</h2>
+<p>Kyselytietokanta on kertakäyttöinen SQLite-projektio shardeista. Se luodaan automaattisesti ensimmäisen kerran kun selauskomento tarvitsee sitä, mutta voit rakentaa sen eksplisiittisesti:</p>
+<div class="highlight"><pre><span></span><code>atrain cache rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p><code>.atrain/query.db</td>on paikallinen ja uudelleenrakennettavissa. Se on turvallista poistaa.</p>
+<h2 id="quick-start--5-browse-the-archive">5. Selaa arkistoa</h2>
+<p>Lista sessionit:</p>
+<div class="highlight"><pre><span></span><code>atrain archive ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>Näytä yhden session aikajana (täysi ID tai mikä tahansa uniikki etuliite):</p>
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Etsi se:</p>
+<div class="highlight"><pre><span></span><code>atrain archive search '"SYNTH-UNIQUE"'
+</code></pre></div>
+
+<blockquote>
+<p><strong>FTS5-syntaksi:</strong> pelkät yhdistetyt termit parsoutuivat lausekkeiksi. Lainaa fraasit jotka sisältävät <code>-</code>, <code>:</code>, tai muita FTS-operattoreita: <code>atrain archive search '"parse error"'</td>.</p>
+</blockquote>
+<p>Tarkista arkiston kunto:</p>
+<div class="highlight"><pre><span></span><code>atrain status
+atrain archive verify
+</code></pre></div>
+
+<h2 id="quick-start--6-archive-real-sessions">6. Arkistoi todellisia sessioneita</h2>
+<p>Kun demo toimii, osoita atrain todelliseen lähteeseesi ja aja yksittäiskirjoitin-silmukka. Oletusarvona se stagea pi-session juuren joka on määritetty <code>atrain.toml</code>:ssa:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         # stage fragmenter (inkrementaalisesti)
+atrain seal                          # kirjoita shardit + katalogirivit
+atrain commit -m MSG                 # LFS-tietoinen commit
+git push                             # normaali git; LFS-lataus pre-push-hookin kautta
+</code></pre></div>
+
+<p>Ei uusia sessioneita tarkoittaa ei committia. Katso <a href="scanning-real-sessions.html">Todellisten sessioiden skannaus</a> ja <a href="git-automation.html">Git-automaatio</a> määritykset ja cron-esimerkkejä.</p>
+<p>Interaktiiviseen paikalliseen selaimeen, jatka <a href="terminal-ui.html">Terminal UI</a>:an; selataksesi julkaistua arkistoa selaimessa, avaa <a href="web-viewer.html">Web Viewer</a>-opas.</p>
+<h2 id="quick-start--clean-up">Siivoa</h2>
+<div class="highlight"><pre><span></span><code>rm -rf /tmp/atrain-demo
+</code></pre></div>
+
+<p>Mitäkään sen ulkopuolella ei koskettu.</p>
+<p>Next: <a href="core-concepts.html">Käsitteet</a> selittää mitä staging, shardit, katalogit ja kyselytietokanta todella ovat.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="installation.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Asennus</span></a>
+          <a class="doc-pager-link next" href="core-concepts.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Peruskäsitteet</span></a>
+      </nav>

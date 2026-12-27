@@ -1,0 +1,130 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">CLI-referanse</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>CLI-referanse</h1>
+          <p class="page-lede">Hver command og flag, med standardværdier og brug.</p>
+        </header>
+<p>Her finder du hver eneste command og flag sammen med deres standardværdier og brug.</p>
+<h2 id="cli-reference--stage">Stage</h2>
+<div class="highlight"><pre><span></span><code>atrain stage
+</code></pre></div>
+<h2 id="cli-reference--seal">Seal</h2>
+<div class="highlight"><pre><span></span><code>atrain seal
+</code></pre></div>
+<h2 id="cli-reference--commit">Commit</h2>
+<div class="highlight"><pre><span></span><code>atrain commit -m <span class="s2">"meddelelse"</span>
+</code></pre></div>
+<h2 id="cli-reference--show">Show</h2>
+<div class="highlight"><pre><span></span><code>atrain show <span class="o">[</span>prefix<span class="o">]</span>
+</code></pre></div>
+<h2 id="cli-reference--search">Search</h2>
+<div class="highlight"><pre><span></span><code>atrain archive search <span class="s2">"søgeord"</span>
+</code></pre></div>
+<h2 id="cli-reference--export">Export</h2>
+<div class="highlight"><pre><span></span><code>atrain export <span class="o">[</span>session<span class="o">]</span>
+</code></pre></div>
+<h2 id="cli-reference--status">Status</h2>
+<div class="highlight"><pre><span></span><code>atrain status
+</code></pre></div>
+<h2 id="cli-reference--doctor">Doctor</h2>
+<div class="highlight"><pre><span></span><code>atrain doctor
+</code></pre></div>
+<h2 id="cli-reference--archive-stats">Archive stats</h2>
+<div class="highlight"><pre><span></span><code>atrain archive stats
+</code></pre></div>
+<h2 id="cli-reference--tui">Terminal UI</h2>
+<div class="highlight"><pre><span></span><code>atrain tui
+</code></pre></div>
+<h2 id="cli-reference--version">Version</h2>
+<div class="highlight"><pre><span></span><code>atrain --version
+</code></pre></div>
+<h2 id="cli-reference--help">Help</h2>
+<div class="highlight"><pre><span></span><code>atrain --help
+</code></pre></div>
+<h2 id="cli-reference--commands-and-flags">Commands and flags</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Flags</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain stage</code></td>
+<td>--source, --project, --model, --title, --since, --until</td>
+<td>Stage session files from configured sources</td>
+</tr>
+<tr>
+<td><code>atrain seal</code></td>
+<td>--dry-run</td>
+<td>Plan shard writing without committing</td>
+</tr>
+<tr>
+<td><code>atrain commit</code></td>
+<td>-m, --message</td>
+<td>Commit message; opens editor if omitted</td>
+</tr>
+<tr>
+<td><code>atrain show</code></td>
+<td>prefix</td>
+<td>Show a session (prefix is enough if unique)</td>
+</tr>
+<tr>
+<td><code>atrain archive search</code></td>
+<td>--source, --session, --role, --kind, --limit, --offset</td>
+<td>Full-text search with FTS5</td>
+</tr>
+<tr>
+<td><code>atrain export</code></td>
+<td>--format, --out, --max-sessions, --canonical</td>
+<td>Export sessions as Markdown, JSON, or JSONL</td>
+</tr>
+<tr>
+<td><code>atrain status</code></td>
+<td>--json, --quiet</td>
+<td>Report repository state</td>
+</tr>
+<tr>
+<td><code>atrain doctor</code></td>
+<td>--fix</td>
+<td>Run preflight checks and apply safe repairs</td>
+</tr>
+<tr>
+<td><code>atrain archive stats</code></td>
+<td>--json</td>
+<td>Report archive statistics in JSON</td>
+</tr>
+<tr>
+<td><code>atrain tui</code></td>
+<td>--no-color, --print-keys, --repo</td>
+<td>Launch terminal UI</td>
+</tr>
+<tr>
+<td><code>atrain --version</code></td>
+<td></td>
+<td>Print version and exit</td>
+</tr>
+<tr>
+<td><code>atrain --help</code></td>
+<td></td>
+<td>Print help and exit</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="json-output-and-exit-codes.html">JSON output and exit codes</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">Forrige</span><span class="doc-pager-title">Export</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Neste</span><span class="doc-pager-title">JSON output og exit-koder</span></a>
+      </nav>

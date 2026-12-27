@@ -1,0 +1,142 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Sökning</span>
+      </nav>
+
+<article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Sökning</h1>
+          <p class="page-lede">Fulltextsökning med FTS5, filter, utdrag och paginering.</p>
+        </header>
+<p><code>atrain archive search</code> kör SQLite <strong>FTS5</strong>-fulltextsökning över
+indexerad part-text och tool-namn, rankat med BM25 och returnerat med snippet-kontext.
+Systemprompter inkluderas: query-lagret projicerar <code>sections</code>-fältet som Pi
+lagrar dem i som en sökbar text-del. Query-databasen skapas automatiskt om den saknas.</p>
+<h2 id="searching--basic-search">Grundläggande sökning</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>Varje träff skriver ut tidsstämpel, källtyp, session-ID och ett utdrag med
+matchningen inramad.</p>
+<h2 id="searching--fts5-query-syntax">FTS5-söksyntax</h2>
+<p>Frågan skickas till SQLite FTS5, så hela uttrycksspråket är tillgängligt:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
+</code></pre></div>
+
+<p>Citera allt som innehåller FTS-operatorer eller skiljetecken:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<p>Använd <code>"*"</code> för att matcha allt (användbart med filter):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>Vanligt fel:</strong> ett enkelt bindesticksuttryck som <code>SYNTH-UNIQUE</code>
+tolkas som ett uttryck och misslyckas med <code>no such column: UNIQUE</code>. Citera
+det: <code>'"SYNTH-UNIQUE"'</code>.</p>
+</blockquote>
+<h2 id="searching--filtering-hits">Filtrera träffar</h2>
+<p>Dessa filter gäller för <code>atrain archive search</code>. <a
+href="terminal-ui.html">TUI</a>- och <a href="web-viewer.html">Webbvisare</a>-guiderna
+täcker sina egna sökvyer, inklusive filtret för registrerade committare.</p>
+<table>
+<thead>
+<tr>
+<th>Flagga</th>
+<th>Betydelse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Begränsa till <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>Begränsa till en session</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>Begränsa till meddelanderoller som <code>user</code> eller <code>assistant</code></td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>Begränsa till part-typer som <code>text</code>, <code>thinking</code>, <code>tool_call</code>, <code>tool_result</code></td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>Max antal träffar (standard 20)</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>Hoppa över träffar för paginering</td>
+</tr>
+</tbody>
+</table>
+<p>Exempel:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Tool-anrop som heter bash</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
+
+<span class="c1"># Vad användaren frågade, över alla källor</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+
+<span class="c1"># Sök i en lång session</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
+
+<span class="c1"># Bläddra igenom allt</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+
+<h2 id="searching--json-output">JSON-output</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;search&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;hits&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0f4c...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793610843000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;snippet&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...the parser returned a [parse error] while reading...&quot;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching--tips-for-large-archives">Tips för stora arkiv</h2>
+<ul>
+<li>Filtrera först (<code>--source</code>, <code>--session</code>, <code>--kind</code>),
+  paginera sedan.</li>
+<li>Använd <code>--limit</code> även när du förväntar dig få träffar; frågan rankar
+  ändå och genererar utdrag.</li>
+<li><code>atrain cache rebuild</code> återskapar FTS-indexet från shards om databasen är
+  inaktuella eller skadad. Sökresultaten är identiska efter en återbyggnad.</li>
+</ul>
+<p>Nästa: <a href="inspecting-a-session.html">Inspektera en session</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Bläddra och filtrera</span></a>
+          <a class="doc-pager-link next" href="inspecting-a-session.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Inspektera en session</span></a>
+      </nav>

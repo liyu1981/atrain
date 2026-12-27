@@ -1,0 +1,104 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Installation</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">Kom igång</p>
+          <h1>Installation</h1>
+          <p class="page-lede">Prova atrain med npx, installera en release-binär, eller bygg från källkod.</p>
+        </header>
+<p>atrain är en enskild binär som innehåller både CLI:t och terminal-UI:t. Det snabbaste
+sättet att prova det är med <code>npx</code>; använd en release-installation för ett bestående
+command på din <code>PATH</code>, eller bygg från källkod om du vill arbeta med projektet.</p>
+<h2 id="installation--try-without-installing">Prova utan att installera</h2>
+<p>Med Node.js 18 eller senare, kör npm-wrappern direkt. Vid första användningen laddar
+den ner den matchande release-binären för din plattform och kör den utan att installera
+<code>atrain</code> globalt:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--version
+npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--help
+</code></pre></div>
+<p>Skicka vilket CLI-command som helst efter paktnamnet på samma sätt, till exempel
+<code>npx @liyu1981/atrain status</code>. Använd det här alternativet för att prova atrain
+innan du väljer en bestående installation.</p>
+<h2 id="installation--one-line">Enradsinstallation</h2>
+<p>För att behålla ett fristående <code>atrain</code>-command på din <code>PATH</code>, installera
+den senaste release-binären:</p>
+<p>Linux/macOS:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
+</code></pre></div>
+<p>Windows (PowerShell):</p>
+<div class="highlight"><pre><span></span><code>irm<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1<span class="w"> </span>|<span class="w"> </span>iex
+</code></pre></div>
+
+<p>Båda skripten laddar ner release-tarbollen med checksumma för din plattform till
+<code>~/.local/bin</code> (eller <code>%LOCALAPPDATA%\atrain\bin</code> på Windows). Åsidosätt
+versionen med <code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code>, eller
+installningskatalogen med <code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>.</p>
+<h2 id="installation--prerequisites">Förutsättningar</h2>
+<ul>
+<li><strong>Rust stable</strong> (edition 2024, så Rust <strong>1.85+</strong>). Installera
+  med <a href="https://rustup.rs/">rustup</a> om du inte har det.</li>
+<li><strong>Git</strong> — själva arkivet är ett Git-repository.</li>
+<li><strong>Git LFS</strong> — krävs när du pushar siglade shards till en remote. Lokal
+  arkivskapande och bläddring fungerar utan det.</li>
+<li>Ett Unix-liknande shell för exemplen på den här sajten. Windows stöds av koden
+  och CI; justera sökvägarna vid behov.</li>
+</ul>
+<p>Kontrollera din toolchain:</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># valfritt, men rekommenderat</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">Bygg från källkod</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p>Installera det på din <code>PATH</code>:</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code> bygger en optimerad binär och
+kopierar den till <code>~/.cargo/bin</code>. Vill du bara prova verktyget fungerar
+sökvägen <code>./target/release/atrain</code> lika bra.</p>
+<h2 id="installation--release-packaging">Release-paketering</h2>
+<p>Repositoryn levererar en liten helper som bygger release-binären och skriver en
+SHA-256-checksumma bredvid den:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">Klona ett arkiv-repository</h2>
+<p>Om repositoryt du klonar redan innehåller siglade shards som följs av Git LFS,
+laddar en vanlig clone ner shardinnehållet. För en code-only-checkout där du inte
+behöver arkivdata, hoppa över LFS smudge:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>Det håller checkouts liten; LFS pointer-filerna förblir på plats. Committa inte en
+shard som endast är en pointer tillbaka till arkivet.</p>
+<h2 id="installation--verify-the-install">Verifiera installationen</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code> listar varje command. <code>tui --print-keys</code> skriver ut
+tangentmappningen för terminalen utan att behöva en interaktiv terminal.</p>
+<p>Nästa: <a href="quick-start.html">Snabbstart</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">Snabbstart</span></a>
+      </nav>

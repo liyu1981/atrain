@@ -1,0 +1,187 @@
+<nav class="breadcrumbs" aria-label="Brödsmulor">
+        <a href="../index.html">Hem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Webbvisare</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">Webbvisare</p>
+          <h1>Webbvisare</h1>
+          <p class="page-lede">Öppna, bläddra i, sök i och analysera ett publicerat arkiv i din webbläsare —
+skrivskyddat och offline-först.</p>
+        </header>
+<p>Den <a href="../../app/">Webbvisare</a> är en klientside-bläddrare för
+<code>atrain/</code>-arkiv som finns på offentliga GitHub-repositorier. Den laddar ner
+arkivkatalogerna och shards till din webbläsares Origin Private File System (OPFS),
+verifierar och avkodar dem lokalt, och projicerar dem in i en engångs SQLite-databas
+med FTS5. Den skriver aldrig till arkivet och behöver ingen server.</p>
+<h2 id="web-viewer--open-an-archive">Öppna ett arkiv</h2>
+<p>På startsidan, ange ett repository som <code>owner/repo</code>,
+<code>owner/repo@branch</code>, eller en GitHub URL som
+<code>https://github.com/owner/repo</code>, och tryck sedan på <strong>Load</strong>. För
+att välja en gren eller tagg explicit, markera <strong>custom branch</strong> och skriv
+dess namn. atrain-repositoriet självt (<code>liyu1981/atrain</code>) är ett bra
+exempel.</p>
+<ul>
+<li><strong>Endast offentliga repositorier.</strong> Visaren har ingen backend och gör
+  inga autentiserade GitHub API-anrop; privata arkiv stöds inte.</li>
+<li><strong>Grenar och taggar är pinned.</strong> Namnet löses upp till sin nuvarande
+  commit SHA via den oautentiserade GitHub API:et, och URL:en och cache-nyckeln
+  använder den SHA:n. Den läsbara källan (till exempel
+  <code>github.com/owner/repo@branch</code>) ihågkas och visas på repo-kortet och
+  arkivheadern. En saknad gren eller tagg visar en felsida.</li>
+<li><strong>Skrivbordswebbläsare krävs.</strong> Mobil- och surfplattewebbläsare spärras
+  bakom ett meddelande om att skrivbord krävs. OPFS kräver också ett säkert sammanhang
+  (<code>https://</code> eller <code>http://localhost</code>); en vanlig HTTP LAN-adress
+  kan inte lagra arkiv.</li>
+<li><strong>Arkiverad data måste vara committad.</strong> Repositoriet behöver en
+  committerad <code>atrain/</code>-mapp med <code>atrain.toml</code>, JSONL-katalogerna
+  och shards. Visaren hämtar kataloger och shards från GitHub raw-värdar och löser Git
+  LFS-pekare automatiskt.</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">Synk och cache</h2>
+<p>När du läser ett repository laddar visaren ner och verifierar dess shards,
+projicerar query-databasen och lagrar båda under webbläsarens OPFS-cache. Senare besök
+öppnar det cachade arkivet utan nätverksåtkomst.</p>
+<ul>
+<li><strong>Cachade repos</strong> på startsidan visar varje lokal arkivkopia.
+  <strong>Open</strong> går in i den, <strong>Update</strong> kontrollerar GitHub efter
+  nya shards, och <strong>Delete</strong> avlägsnar den cachade kopian från OPFS.</li>
+<li><strong>Update</strong> följer den gren som cachen ursprungligen lästes från (eller
+  standardgrenen när ingen gren nämndes). Om inga nya shards finns rapporterar den att
+  cachen redan är aktuell.</li>
+<li>Om samma repository är cachat vid en annan commit, frågar att öppna en annan ref om
+  att <strong>Upgrade existing cache</strong> eller <strong>Create a new cache</strong>.</li>
+<li>Medan offline öppnas cachade arkiv fortfarande; synkkontroller är inaktiverade. En
+  arkivlänk som inte är cachad returnerar till startsidan med repositoriet ifyllt i
+  förväg.</li>
+<li>Arkivheadern upprepar källan och tiden för senaste synk, och erbjuder knappar för
+  arkivsökning, <strong>Check for updates</strong> och <strong>Delete cache</strong>.</li>
+</ul>
+<h2 id="web-viewer--views">Vyer</h2>
+<p>Arkivet öppnas med fem flikar. Vytilstånd som den öppna sessionen, filter och
+paginering förs med i URL:en, så vyer och enskilda sessioner är delbara länkar.</p>
+<table>
+<thead>
+<tr>
+<th>Flik</th>
+<th>Vad den gör</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeline</td>
+<td>En fil per registrerade committer över tid. Välj committers, en aggregering
+(minut, timme, dag, vecka eller månad) och ett tidsfönster; inkludera vid behov
+oregistrerade sessioner. Sessionnoder visar källpiller och nämnda-commit-chips, med
+zoom, anpassning och drag-for-pan-kontroller. Klicka på en session för att öppna den,
+eller på en commit-chip för att hoppa till Commits-vyn.</td>
+</tr>
+<tr>
+<td>Stats</td>
+<td>Översiktskort, totalsummor för tokens, diagram per registrerad committer, källa,
+modell, dag och tool-användning, samt en shard-tabell.</td>
+</tr>
+<tr>
+<td>Sessions</td>
+<td>En filtrerbar, paginerad sessionlista bredvid den valda sessionen. Filter täcker
+källa, projekt, leverantör och registrerad committer. Sessionpanelen har
+<strong>Messages</strong>, <strong>Events</strong> och <strong>Session</strong>-flikar: läs
+meddelanden och delar, sök inne i det öppna meddelandet, kopiera meddelandetest, öppna
+bildmedia, inspektera metadata, eller granska sessionhändelser och metadata.
+<strong>Sök i denna session</strong> avgränsar fulltextsökningen till den öppna
+sessionen.</td>
+</tr>
+<tr>
+<td>Commits</td>
+<td>Ett commit ↔ meddelande ↔ session-diagram byggt från arkivets länk-mappningar,
+tillsammans med en commit-väljare med en git-graph-åsida. Filtrera commits, välj en
+delmängd, filtrera efter registrerad committer, växla sessionfärger mellan harness och
+modell, zoom, anpassa, pan, och klicka på noder för att pinna deras detaljkort.</td>
+</tr>
+<tr>
+<td>Assistant</td>
+<td>En inbäddad webbläsarlokal ReAgent-chatt för att ställa frågor om det öppna
+arkivet. Modellnycklar och konversationer förblir i din webbläsare, och konversationer
+hålls separat per repository. Den använder skrivskyddade WebMCP-verktyg
+(<code>atrain_ls</code>, <code>atrain_search</code>, <code>atrain_show</code>,
+<code>atrain_stats</code>, <code>atrain_diff</code>, <code>atrain_annotations</code>);
+muterande CLI-funktioner exponeras inte. Agent- och modellinställningar finns i
+Assistant-fliken.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">Sök</h2>
+<p>Öppna sökdialogen via förstoringsglas-knappen i arkivheadern, eller tryck
+<code>3</code>. Frågor använder SQLite FTS5 över indexerad part-text och tool-namn,
+rankade med BM25 och visas med utdrag.</p>
+<ul>
+<li>Filtrera träffar efter session, källa, committer (endast registrerade
+  <code>[[authors]]</code>), roll och part-typ; paginera med <strong>Previous</strong>
+  och <strong>Next</strong>.</li>
+<li>Varje träff kan hoppa direkt till det matchande meddelandet i Sessions-vyn, eller
+  till de commits som är länkade till träffen i Commits-vyn.</li>
+<li>Citerade fraser, FTS-operatorer och <code>*</code> fungerar som i
+  <code>atrain archive search</code>; se <a href="searching.html">Sökning</a> för
+  CLI-syntaxen.</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">Tangentbordsgenvägar</h2>
+<table>
+<thead>
+<tr>
+<th>Tangent</th>
+<th>Åtgärd</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>Öppna Statistik</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Öppna Sessioner</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Öppna Sök</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> eller pilar</td>
+<td>Flytta genom den fokuserade sessionlistan eller meddelandelistan</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Öppna den valda sessionen i sessionlistan</td>
+</tr>
+</tbody>
+</table>
+<p>Genvägar ignoreras medan du skriver i ett inmatningsfält. Commits- och
+Timeline-dukarna stöder också drag-for-pan och sina zoom/anpassa-knappar.</p>
+<h2 id="web-viewer--limits">Gränser och relaterade guider</h2>
+<ul>
+<li><strong>Skrivskyddad.</strong> Webbvisaren stagear, siglar, committar, annoterar,
+  reparerar eller på annat sätt ändrar aldrig arkivet, och den skapar inte CLI:ets
+  annotationstabeller. Använd CLI:t för arkivskrivningar och TUI:n för en interaktiv
+  lokal kontroll-yta.</li>
+<li><strong>Arkivet stannar i din webbläsare.</strong> Shards och den engångs
+  query-databasen lever i OPFS för detta ursprung. Att radera cachen tar bara bort den
+  lokala kopian; GitHub-arkivet rörs inte.</li>
+<li><strong>Privata repositorier stöds inte.</strong> Statisk webbläsarkod kan inte
+  autentisera mot GitHub raw-, media- eller LFS-endpoints; publicera arkivet i ett
+  offentligt repository för att bläddra i det här.</li>
+</ul>
+<p>Se <a href="terminal-ui.html">Terminal-UI</a> för den lokala interaktiva bläddraren,
+eller CLI-guiderna som börjar på <a
+href="scanning-real-sessions.html">Skanna riktiga sessioner</a> för att skapa och
+publicera ett arkiv.</p>
+<p>Nästa: <a href="cli-reference.html">CLI-reference</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentation">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">Föregående</span><span class="doc-pager-title">Terminal-UI</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">Nästa</span><span class="doc-pager-title">CLI-reference</span></a>
+      </nav>

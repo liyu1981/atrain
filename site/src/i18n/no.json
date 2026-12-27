@@ -1,0 +1,99 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain docs"
+  },
+  "skip": "Hopp til innhold",
+  "brand": { "home": "atrain home" },
+  "nav": {
+    "primary": "Primær",
+    "docs": "Docs",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Web-Viewer",
+    "skill": "Agentferdighet",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Søk i dokumentasjonen",
+    "label": "Søk i docs",
+    "placeholder": "Søk i docs…",
+    "close": "Lukk søk",
+    "results": "Søkeresultater",
+    "hintNavigate": "naviger",
+    "hintOpen": "åpne",
+    "hintClose": "lukk",
+    "emptyDocs": "Skriv for å søke i alle veiledninger, referencesider og commands.",
+    "emptyHome": "Skriv for å søke i dokumentasjonen, eller åpne docs for fulltekstsøk.",
+    "emptyQuery": "Skriv for å søke i docs, eller hopp til en seksjon i sidestolpen.",
+    "noMatches": "Ingen treff for “__QUERY__”. Prøv et bredere ord."
+  },
+  "theme": { "toggle": "Bytt fargetema" },
+  "menu": {
+    "open": "Åpne dokumentasjonsnavigasjon",
+    "close": "Lukk dokumentasjonsnavigasjon"
+  },
+  "sidebar": {
+    "label": "Dokumentasjonsnavigasjon",
+    "toc": "På denne siden",
+    "headings": {
+      "gettingStarted": "Kom i gang",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Web-Viewer",
+      "reference": "Referanse",
+      "project": "Prosjekt"
+    },
+    "labels": {
+      "installation": "Installasjon",
+      "quick-start": "Hurtigstart",
+      "core-concepts": "Hovedbegreper",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Skanne virkelige økter",
+      "browsing-and-filtering": "Browse og filtrer",
+      "searching": "Søk",
+      "inspecting-a-session": "Inspektere en økt",
+      "tags-notes-and-diffs": "Tagger, notater og diffar",
+      "exporting": "Eksport",
+      "git-automation": "Git-automatisering",
+      "configuration": "Konfigurasjon",
+      "terminal-ui": "Terminal-UI",
+      "web-viewer": "Web-Viewer",
+      "cli-reference": "CLI-referanse",
+      "json-output-and-exit-codes": "JSON-output og exit-koder",
+      "privacy-and-redaction": "Personvern og maskering",
+      "recovery-and-troubleshooting": "Gjenoppretting og feilsøking",
+      "development": "Utvikling",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "Et varig, søkbart arkiv over historikken til lokale agentøkter.",
+    "documentation": "Dokumentasjon",
+    "reference": "Referanse",
+    "project": "Prosjekt",
+    "license": "© 2026 atrain contributors · MIT",
+    "links": {
+      "installation": "Installasjon",
+      "quickStart": "Hurtigstart",
+      "scanning": "Skanne økter",
+      "terminalUi": "Terminal-UI",
+      "webViewer": "Web-Viewer",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Personvern",
+      "recovery": "Gjenoppretting",
+      "github": "GitHub",
+      "issues": "Issues",
+      "license": "Lisens",
+      "development": "Utvikling"
+    }
+  },
+  "switcher": { "label": "Språk" },
+  "notFound": {
+    "heading": "Den siden tok et feil sving.",
+    "body": "Siden du leter etter finnes ikke, eller også flyttet den seg mens du leste.",
+    "home": "Til startsiden",
+    "quickStart": "Hurtigstart"
+  }
+}

@@ -1,0 +1,53 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hjem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentasjon</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Persónuvernd og felað</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Persónuvernd og felað</h1>
+          <p class="page-lede">Hva som skjules, hva som ikke leses, og hva arkivet ikke beskyttter.</p>
+        </header>
+<p>Maskering utføres <strong>før staging</strong>. Meldingstekst, tenkning, verktøy‑argumenter, og verktøy‑resultater skannes for typede hemmelighetsmønstre og erstattes med stabile merkisnitt.</p>
+<h2 id="privacy-and-redaction–hva‑som‑skjules">Hva som skjules</h2>
+<ul>
+<li>OpenAI/Anthropic‑nøkler (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub‑token (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab‑token (<code>glpat-</code>)</li>
+<li>AWS‑tilgangsnøkler (<code>AKIA...</code>)</li>
+<li>Bearer‑tokener</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code>‑tilordninger</li>
+<li>Privat nøkkel‑blokker</li>
+</ul>
+<p>Treff blir til stabile merkisnitt som <code>«redacted:openai-api-key»</code>.</p>
+<h2 id="privacy-and-redaction–manifest‑bruk">Manifest‑bruk</h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span="w"> "true"</span>
+<span class="n">extra_patterns="w": []</span>
+<span class="n">store_home_paths="w": "true"</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — policy‑flagg for typerte hemmelighetsmaskering. CLI‑stage‑pipeline alltid maskiserer, uavhengig av denne verdien; hold den <code>true</code> for å registrere hensikten.</li>
+<li><code>extra_patterns</code> — reservert for tilleggsregularer. Den nåværende Kingfisher‑baserte scanneren applyer dem ennå ikke.</li>
+<li><code>store_home_paths</code> — når <code>false</code>, tilbyr core home‑sti‑omskjering; CLI‑stage‑pipeline for tiden bevarer stier.</li>
+</ul>
+<h2 id="privacy-and-redaction–hva‑som‑ikke‑beskytttes">Hva som ikke beskytttes</h2>
+<ul>
+<li>Session‑metadata (prosjekt, arbeidsmappe, agent, modell) lagres uforanderlig i shardene</li>
+<li>Offentliggjort data kan gjøres tilgjengelig for LLM‑analysen gjennom web‑viewer‑assistent‑funksjonen</li>
+<li>Archive‑logikken sikrer at shard‑hashar ikkje endres, men innholdsbasert søking kan eksponere data</li>
+</ul>
+<h2 id="privacy-and-redaction–eksempler">Eksempler</h2>
+<p>En nøkkel som <code>sk-ant-1234567890abcdef</code> blir til <code>«redacted:openai-api-key»</code>. Et GitHub‑token <code>ghp_a1b2c3d4e5f6g7h8</code> blir til <code>«redacted:github-token»</code>.</p>
+<p>Næsti: <a href="recovery-and-troubleshooting.html">Korjaus ja vianmääritys</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentasjon">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Fyrri</span><span class="doc-pager-title">Stillingar</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Næsti</span><span class="doc-pager-title">Endurheimt og vandkomuleit</span></a>
+      </nav>

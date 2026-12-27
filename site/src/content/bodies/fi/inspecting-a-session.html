@@ -1,0 +1,61 @@
+<nav class="breadcrumbs" aria-label="Brødsmuler">
+        <a href="../index.html">Hiem</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentaatio</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Istuntoinspektio</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Istunnon tarkastelu</h1>
+          <p class="page-lede">Renderöi session‑tidslinjat tekstinä, JSON‑nä tai kanonisena JSONL‑nä.</p>
+        </header>
+<p><code>atrain archive show</code> renderöi yhden session‑tidsliinan. Anna täysi istunnon ID tai mikä tahansa uniikki etuliite; epäselvä etuliite hylätään luetteloella, ja puuttuva ID on integiteetti‑virhe.</p>
+<h2 id="inspecting-a-session–teksti‑tidslima">Teksti‑tidslima</h2>
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Ensimmäinen rivi on session‑otsikko: ID, otsikko, alkupäivä, mallin tarjoaja/malli. Viestit numberoidaan <code>seq</code>-tunnuksella; osat on sisennetty niiden alle ja merkattu tyypiksi (<code>text</code>, <code>ajatus</code>, <code>tool_call</code>, <code>tool_result</code>, ...).</p>
+<p>Työkalu‑osat sisältävät työkalun nimen ja kutsun‑ID:n, ja epäonnistuneet tulokset merkitään <code>[ERROR]</code>. Pitkä teksti truncataan tähän näkymään 100 merkkiä; käytä <code>--format json</code> tai <code>--format jsonl</code> täyttääksesi sisällön.</p>
+<h2 id="inspecting-a-session–json‑ja‑jsonl">JSON ja JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3 --format json    # pretty‑printed array of canonical records
+atrain archive show 814267d3 --format jsonl   # one canonical record per line
+</code></pre></div>
+
+<p><code>jsonl</code> on kanoninen line‑muoto, jota käytetään shards‑sisällä. Se on vakaa, sorted ja uudelleen‑tuontia varten canonical‑eksport‑/‑tuontityönkulun kautta.</p>
+<h2 id="inspecting-a-session–global‑json‑mode">Global‑JSON‑modus</h2>
+<p><code>--json</code> omistaa stdout ja palauttaa rekordit sisällä olevan vakavan envelopnin:</p>
+<div class="highlight"><pre><span></span><code>atrain archive show 814267d3 --json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span="w": true</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span="w": "show"</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span="w": []</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session–missä‑data‑tulee‑from">Missä data tulee?</h2>
+<p><code>show</code> ratkaisee sessionin <code>atrain/atrain.sessions.jsonl</code>‑läpi, löytää sen shardin <code>atrain/atrain.index.jsonl</code>‑läpi, ja steamee rekordit suoraan shardilta. Se ei vaadi spör‑tietokantaa, joten se toimii edelleen poistettaessa <code>.atrain/query.db</code>. Shard on totuus‑arvo.</p>
+<h2 id="inspecting-a-session–vertaa‑kahta‑istuntoa">Vertaa kahta istuntoa</h2>
+<div class="highlight"><pre><span></span><code>atrain archive diff <session-a> <session-b>
+</code></pre></div>
+
+<p>Diff on strukturalinen: se yhdistää vuorot ja työkalu‑sekvenssit, merkitsee yhdennyttyjä vuoroja <code>same</code> tai <code>changed</code> (teksti‑samankalaisuus‑pistemäärällä), ja raportoi erillisiä vuoroja <code>only-A</code> tai <code>only-B</code>. Se on hyödyllinen kysymyksiin, kuten "muuttiko retry työkö‑kallut?" tai "missä nämä kaksi suoritusta erottuivat?".</p>
+<p>Next: <a href="tags-notes-and-diffs.html">Tagger, notat, ja diffi</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mer dokumentaatio">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">Edellinen</span><span class="doc-pager-title">Haku</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Seuraava</span><span class="doc-pager-title">Tagit, muistiinpanot ja diffit</span></a>
+      </nav>

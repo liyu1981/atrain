@@ -1,0 +1,99 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain docs"
+  },
+  "skip": "Siirry sisältöön",
+  "brand": { "home": "atrain etusivu" },
+  "nav": {
+    "primary": "Ensisijainen",
+    "docs": "Docs",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Selaimen katselu",
+    "skill": "Agentinhäky",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Etsi dokumentaatiosta",
+    "label": "Etsi docs",
+    "placeholder": "Etsi docs…",
+    "close": "Sulje haku",
+    "results": "Hakutulokset",
+    "hintNavigate": "navigoi",
+    "hintOpen": "avaa",
+    "hintClose": "sulje",
+    "emptyDocs": "Kirjoita hakeaksesi oppaista, viitesivuilta ja komennoista.",
+    "emptyHome": "Kirjoita hakeaksesi dokumentaatiosta tai avaa docs koko tekstinhakuun.",
+    "emptyQuery": "Kirjoita hakeaksesi docs tai siirry osioon sivupalkista.",
+    "noMatches": "Ei osumia haulle “__QUERY__”. Kokeile laajempaa termiä."
+  },
+  "theme": { "toggle": "Vaihda väriteema" },
+  "menu": {
+    "open": "Avaa dokumentaationavigaatio",
+    "close": "Sulje dokumentaationavigaatio"
+  },
+  "sidebar": {
+    "label": "Dokumentaationavigaatio",
+    "toc": "Tällä sivulla",
+    "headings": {
+      "gettingStarted": "Aloitus",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Selaimen katselu",
+      "reference": "Viitteet",
+      "project": "Projekti"
+    },
+    "labels": {
+      "installation": "Asennus",
+      "quick-start": "Pika-aloitus",
+      "core-concepts": "Peruskäsitteet",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Todellisten istuntojen skannaus",
+      "browsing-and-filtering": "Selailu ja suodatus",
+      "searching": "Haku",
+      "inspecting-a-session": "Istunnon tarkastelu",
+      "tags-notes-and-diffs": "Tagit, muistiinpanot ja diffit",
+      "exporting": "Vienti",
+      "git-automation": "Git-automaatio",
+      "configuration": "Konfiguraatio",
+      "terminal-ui": "Pääte-UI",
+      "web-viewer": "Selaimen katselu",
+      "cli-reference": "CLI-viite",
+      "json-output-and-exit-codes": "JSON-tuloste ja poistumiskoodit",
+      "privacy-and-redaction": "Yksityisyys ja naamiointi",
+      "recovery-and-troubleshooting": "Palautus ja ongelmanratkaisu",
+      "development": "Kehitys",
+      "faq": "UKK"
+    }
+  },
+  "footer": {
+    "tagline": "Kestävä, haettavissa oleva arkisto paikallisten agentti-istuntojen historiasta.",
+    "documentation": "Dokumentaatio",
+    "reference": "Viitteet",
+    "project": "Projekti",
+    "license": "© 2026 atrain contributors · MIT",
+    "links": {
+      "installation": "Asennus",
+      "quickStart": "Pika-aloitus",
+      "scanning": "Istuntojen skannaus",
+      "terminalUi": "Pääte-UI",
+      "webViewer": "Selaimen katselu",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Yksityisyys",
+      "recovery": "Palautus",
+      "github": "GitHub",
+      "issues": "Issues",
+      "license": "Lisenssi",
+      "development": "Kehitys"
+    }
+  },
+  "switcher": { "label": "Kieli" },
+  "notFound": {
+    "heading": "Tämä sivu eksyi.",
+    "body": "Etsimääsi sivua ei ole, tai se siirtyi, kun luit.",
+    "home": "Takaisin etusivulle",
+    "quickStart": "Pika-aloitus"
+  }
+}
