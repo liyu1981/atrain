@@ -27,7 +27,7 @@ const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=
 
 /** Sets <html lang> before first paint from the stored/browser locale, so the
  *  chrome (rendered right after hydration) starts in the right language. */
-const LANG_INIT_SCRIPT = `try{var l=localStorage.getItem('atrain-lang');if(['en','zh','zh-Hant','ja','ko','pt','es','fr','de','ru'].indexOf(l)<0){var n=navigator.language.replace(/_/g,'-');l=/^zh-Hant/i.test(n)||/^zh-(?:TW|HK|MO)(?:-|$)/i.test(n)?'zh-Hant':(/^zh(?:-Hans)?(?:-CN)?$/i.test(n)?'zh':(/^ja/i.test(n)?'ja':(/^ko/i.test(n)?'ko':(/^pt/i.test(n)?'pt':(/^es/i.test(n)?'es':(/^fr/i.test(n)?'fr':(/^de/i.test(n)?'de':(/^ru/i.test(n)?'ru':'en')))))))));}document.documentElement.lang=l;}catch(e){}`;
+const LANG_INIT_SCRIPT = `try{var m=['en','zh','zh-Hant','ja','ko','pt','es','fr','de','ru','sv','da','no','fi','is'];var l=localStorage.getItem('atrain-lang');if(m.indexOf(l)<0){var n=navigator.language.replace(/_/g,'-');l='en';if(/^zh-Hant/i.test(n)||/^zh-(?:TW|HK|MO)(?:-|$)/i.test(n))l='zh-Hant';else if(/^zh(?:-Hans)?(?:-CN)?$/i.test(n))l='zh';else if(/^ja/i.test(n))l='ja';else if(/^ko/i.test(n))l='ko';else if(/^pt/i.test(n))l='pt';else if(/^es/i.test(n))l='es';else if(/^fr/i.test(n))l='fr';else if(/^de/i.test(n))l='de';else if(/^ru/i.test(n))l='ru';else if(/^sv/i.test(n))l='sv';else if(/^da/i.test(n))l='da';else if(/^(?:nb|nn|no)/i.test(n))l='no';else if(/^fi(?:-|$)/i.test(n))l='fi';else if(/^is/i.test(n))l='is';}document.documentElement.lang=l;}catch(e){}`;
 
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';

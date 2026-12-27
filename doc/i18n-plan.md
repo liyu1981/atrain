@@ -4,12 +4,12 @@ Status: website Astro routing, deploy integration, hreflang sitemap, locale
 switcher, 404 routing, and per-locale search indexes are implemented in
 `site/`. English and Chinese chrome catalogs are present, with a Chinese
 installation page; untranslated locale catalogs and page bodies still use the
-English fallback. The web viewer work in Part B is implemented for waves 1–4
-(`en` + `zh` + `zh-Hant` + `ja` + `ko` + `pt` + `es` + `fr` + `de` + `ru`):
-react-i18next foundation, chrome/views/components extracted to `t()`, `Intl`
-locale wiring, parity + landmark tests, README section. Wave 5 (`sv`, `da`,
-`no`, `fi`, `is`) follows the same pattern: add a catalog module next to
-`en.ts` and register it in `src/i18n/index.ts`.
+English fallback. The web viewer work in Part B is implemented for waves 1–5
+(`en` + `zh` + `zh-Hant` + `ja` + `ko` + `pt` + `es` + `fr` + `de` + `ru` +
+`sv` + `da` + `no` + `fi` + `is`): react-i18next foundation, chrome/views/
+components extracted to `t()`, `Intl` locale wiring, parity + landmark tests,
+and a README section. All fifteen viewer locales ship as bundled catalogs;
+the website still falls back to English for locales without a catalog.
 
 - **Website** (`site/`, Astro static output, GitHub Pages): locale-prefixed
   routes and static translation catalogs (Part A).

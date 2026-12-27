@@ -15,8 +15,13 @@ import es from './es';
 import fr from './fr';
 import de from './de';
 import ru from './ru';
+import sv from './sv';
+import da from './da';
+import no from './no';
+import fi from './fi';
+import is from './is';
 
-export const LOCALES = ['en', 'zh', 'zh-Hant', 'ja', 'ko', 'pt', 'es', 'fr', 'de', 'ru'] as const;
+export const LOCALES = ['en', 'zh', 'zh-Hant', 'ja', 'ko', 'pt', 'es', 'fr', 'de', 'ru', 'sv', 'da', 'no', 'fi', 'is'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const LOCALE_LABELS: Record<Locale, string> = {
@@ -30,6 +35,11 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   fr: 'Français',
   de: 'Deutsch',
   ru: 'Русский',
+  sv: 'Svenska',
+  da: 'Dansk',
+  no: 'Norsk bokmål',
+  fi: 'Suomi',
+  is: 'Íslenska',
 };
 
 const STORAGE_KEY = 'atrain-lang';
@@ -58,6 +68,14 @@ export function detectLocale(): Locale {
     if (/^fr/i.test(lang)) return 'fr';
     if (/^de/i.test(lang)) return 'de';
     if (/^ru/i.test(lang)) return 'ru';
+    if (/^sv/i.test(lang)) return 'sv';
+    if (/^da/i.test(lang)) return 'da';
+    // Norwegian: generic (no), Bokmål (nb), Nynorsk (nn) all map to the
+    // Bokmål catalog. Tightened to avoid matching e.g. no other "n*" langs.
+    if (/^(?:nb|nn|no)/i.test(lang)) return 'no';
+    // Finnish only on "fi" / "fi-XX" — not "fil" (Filipino).
+    if (/^fi(?:-|$)/i.test(lang)) return 'fi';
+    if (/^is/i.test(lang)) return 'is';
   }
   return 'en';
 }
@@ -74,6 +92,11 @@ void i18next.use(initReactI18next).init({
     fr: { translation: fr },
     de: { translation: de },
     ru: { translation: ru },
+    sv: { translation: sv },
+    da: { translation: da },
+    no: { translation: no },
+    fi: { translation: fi },
+    is: { translation: is },
   },
   // Default to English on the server / first pass so SSR and the first client
   // render agree; RootLayout syncs <html lang> to the detected locale after

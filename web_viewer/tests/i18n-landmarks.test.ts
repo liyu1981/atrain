@@ -78,6 +78,41 @@ describe('i18n landmark strings (wave B)', () => {
     expect(i18n.t('session.pickTitle')).toBe('Выберите сессию');
   });
 
+  it('switching to sv resolves the sv landmarks', async () => {
+    await i18n.changeLanguage('sv');
+    expect(i18n.t('home.title')).toBe('Bläddra i ett atrain-arkiv');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Tidslinje');
+    expect(i18n.t('session.pickTitle')).toBe('Välj en session');
+  });
+
+  it('switching to da resolves the da landmarks', async () => {
+    await i18n.changeLanguage('da');
+    expect(i18n.t('home.title')).toBe('Bladre i et atrain-arkiv');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Tidslinje');
+    expect(i18n.t('session.pickTitle')).toBe('Vælg en session');
+  });
+
+  it('switching to no resolves the no landmarks', async () => {
+    await i18n.changeLanguage('no');
+    expect(i18n.t('home.title')).toBe('Bla i et atrain-arkiv');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Tidslinje');
+    expect(i18n.t('session.pickTitle')).toBe('Velg en økt');
+  });
+
+  it('switching to fi resolves the fi landmarks', async () => {
+    await i18n.changeLanguage('fi');
+    expect(i18n.t('home.title')).toBe('Selaa atrain-arkistoa');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Aikajana');
+    expect(i18n.t('session.pickTitle')).toBe('Valitse istunto');
+  });
+
+  it('switching to is resolves the is landmarks', async () => {
+    await i18n.changeLanguage('is');
+    expect(i18n.t('home.title')).toBe('Fletta í atrain-safni');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Tímálínja');
+    expect(i18n.t('session.pickTitle')).toBe('Veldu setningu');
+  });
+
   it('switching back to en restores the en landmarks', async () => {
     await i18n.changeLanguage('en');
     expect(i18n.t('home.title')).toBe('Browse an atrain archive');
