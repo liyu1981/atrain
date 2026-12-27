@@ -1,0 +1,195 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">ターミナル UI</span>
+      </nav>
+
+<article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">TUI</p>
+          <h1>ターミナル UI</h1>
+          <p class="page-lede">TUI からセッションの閲覧、検索、スキャン、シール、保存、メンテナンスを実行する。</p>
+        </header>
+<p><code>atrain tui</code> は CLI と同じコアサービスの上にある ratatui のブラウザ兼操作面
+です。閲覧にはクエリ層を読み、アーカイブへの書き込みはすべて明示的な
+<code>y/N</code> 確認の背後に置きます。<strong>TUI は Git にプッシュしません。</strong>
+確認された操作はバックグラウンドワーカーで実行されるため、ライブの進捗行
+（<code>scan: 12/134 (9%) — file.jsonl</code>）がステータス行に表示されている間も
+インターフェースは応答を維持します。</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
+atrain<span class="w"> </span>tui<span class="w"> </span>--repo<span class="w"> </span>/path/to/archive
+atrain<span class="w"> </span>tui<span class="w"> </span>--no-color<span class="w">       </span><span class="c1"># NO_COLOR も尊重する</span>
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class="w">     </span><span class="c1"># キーマップを出力して終了。TTY 不要</span>
+</code></pre></div>
+
+<h2 id="terminal-ui--views">ビュー</h2>
+<table>
+<thead>
+<tr>
+<th>キー</th>
+<th>ビュー</th>
+<th>役割</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>ダッシュボード</td>
+<td>ステージングとクエリのサイズ、カウント、シールトリガー、健全性の警告、
+doctor レポート、すべての操作（スキャン、シール、保存、検証、再構築、整理）</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>セッション</td>
+<td>SQL 合成フィルター、ファジーフィルター、並び替え/ソース/コミッターの
+サイクル、ページめくり</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>3</code></td>
+<td>コミット</td>
+<td>リンクリップマップからのコミット ↔ メッセージグラフ。Enter でコミットの
+メッセージを開く</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</code></td>
+<td>検索</td>
+<td>スニペット付き FTS5 クエリ。7 つのフィルター項目（ソース、プロジェクト、
+エージェント、プロバイダ、ロール、種類、コミッター）。一致したメッセージへ
+ジャンプ</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</code></td>
+<td>統計と予算</td>
+<td>ソース/モデル/ツール/コミッター別の集計、圧縮、想定される LFS 増加</td>
+</tr>
+</tbody>
+</table>
+<p>セッションリストからの <code>Enter</code> はセッションドロワー（右からスライドイン
+する詳細パネル）を開きます。<code>q</code> はどのビューからも終了し、<code>Esc</code> は
+1 つ戻る（ダッシュボードからは終了）。<code>Ctrl-C</code> はどこからでも終了します。
+<code>Ctrl-Y</code> は現在の画面をプレーンテキストとして取得し、<strong>OSC 52</strong>
+エスケープシーケンスでクリップボードにコピーします。ターミナルエミュレータが
+base64 ペイロードをデコードしてコピー自身を行うため、ローカルのクリップボード
+ヘルパーは不要で、SSH 経由やヘッドレスセッションでも動作します（トーストが確認を
+示します。一部のターミナルやマルチプレクサはクリップボードアクセスを許可する必要が
+あります。例えば tmux の <code>set-clipboard</code>）。<code>r</code> は現在のビューを
+更新します。<code>?</code> はアプリ内ヘルパーオーバーレイの切り替えです。</p>
+<p>タイトルの下のタブバーはすべてのビューを番号のトリガー付きで示します
+（<code>1 ダッシュボード │ 2 セッション │ 3 コミット │ 4 検索 │ 5 統計と予算</code>）。
+<code>Tab</code> / <code>Shift-Tab</code> で循環します。マウスも動作します。タブをクリックして
+ビューを切り替え、セッション行をクリックして開き、操作をクリックして y/N 確認を
+得て、下部ヒント行の <code>help</code>、<code>refresh</code>、<code>quit</code> の文字を
+クリックし、スクロールホイールで現在の選択を移動できます。</p>
+<h2 id="terminal-ui--keymap">キーマップ</h2>
+<p>完全なキーマップ。<code>atrain tui --print-keys</code> でも出力されます:</p>
+<div class="highlight"><pre><span></span><code>?            このヘルパーオーバーレイの切り替え
+q / Esc      どのビューからも終了（q）または戻る（Esc）
+Ctrl-C       どこからでも終了
+Ctrl-Y       現在の画面をクリップボードにコピー
+1 / d        ダッシュボード（統計、操作、doctor）
+2 / s        セッションリスト
+3 / c        コミット（コミット ↔ メッセージ言及マップ）
+4 / f        検索
+5 / t        統計
+1-5          ビューへジャンプ（タブバー順）
+Tab / Shift-Tab  タブバーを循環
+Tab / ← →  （検索）  フィルター項目にフォーカスし値を循環（ソース、プロジェクト、エージェント、プロバイダ、ロール、種類、コミッター）
+/  （ドロワー）  開いているセッション内でメッセージをフィルター。n/p で一致を移動
+mouse        タブ、カード、ラベルをクリック · ホイールで選択を移動
+r            現在のビューを更新
+（セッション）  / フィルター · j/k または ↑/↓ で移動 · n/p でページ
+（セッション）  o 並び替えのサイクル · c ソースのサイクル · a コミッターのサイクル · Enter 開く
+（ドロワー）  Enter 開く · j/k 移動 · space 展開 · c 正規レコード · n/p ページ · Esc 閉じる
+（検索）      / クエリを編集 · Enter 実行 · j/k 選択 · Enter ジャンプ
+（コミット）  j/k 移動 · Enter でコミットのメッセージをドロワーで開く
+（ダッシュボード）  j/k 操作を選択 · Enter で y/N を確認（プッシュしない）
+y / n        確認プロンプトに回答
+任意のキー    操作結果ダイアログを閉じる
+</code></pre></div>
+
+<h2 id="terminal-ui--sessions-view">セッションビュー</h2>
+<ul>
+<li><code>/</code> は読み込み済みの行に対するクライアント側のファジーフィルターを
+開きます。</li>
+<li><code>j</code>/<code>k</code> または矢印で移動。<code>n</code>/<code>p</code> でページ。</li>
+<li><code>o</code> は並び順をサイクル（<code>started_desc</code>、<code>started_asc</code>、
+<code>title_asc</code>）。</li>
+<li><code>c</code> はソースをサイクル（<code>all</code>、<code>pi</code>、<code>pig</code>、
+<code>opencode</code>、...）。</li>
+<li><code>a</code> はコミッターをサイクル — 厳密には <code>atrain.toml</code> の登録済みの
+<code>[[authors]]</code>。ステージングされたセッションには帰属情報がなく、コミッター
+フィルターがアクティブな間は除外されます。</li>
+<li><code>Enter</code> はセッションドロワーを開きます。</li>
+</ul>
+<h2 id="terminal-ui--session-detail">セッションドロワー</h2>
+<p>セッションでの <code>Enter</code> は画面の右端からドロワーを開きます。下のビューは
+左に残って表示され、ビューの切り替え（または <code>Esc</code>）で再び閉じられます。
+タイムラインは仮想化されており、一度に 1 ページ分のメッセージで、パートは
+メッセージごとに遅延読み込みされます。<code>space</code> は選択中のメッセージを展開または
+折りたたみます — 展開されたテキストは切り捨てられるのではなくドロワー幅に
+<strong>折り返し</strong>られます。<code>c</code> は正規レコードインスペクタを開き、
+<code>n</code>/<code>p</code> はメッセージをページめくり、<code>j</code>/<code>k</code>（または
+マウスホイール）はスクロールして選択を画面内に保ちます。<code>/</code> は開いている
+セッション内でメッセージをフィルターします。ヘッダーは一致数を示し
+<code>n</code>/<code>p</code> で一致を移動します（必要に応じてメッセージページをまたいで
+ページめくり）。入力中に <code>Esc</code> を押すとドロワーを閉じずに入力を取り消します。
+ヘッダーの <code>close</code> と <code>message (&lt;[p] 1/19 [n]&gt;</code> ページャーは
+クリック可能で、左でもう別のセッションカードをクリックするとドロワーがそのセッション
+に切り替わります。</p>
+<h2 id="terminal-ui--commits-view">コミットビュー</h2>
+<p>アーカイブのリンクリップマップからコミット ↔ メッセージグラフをレンダリング
+します。ブランチごとに 1 レーン、曲がった子→親のリボン、マップ順のコミット行。
+<code>j</code>/<code>k</code> で選択を移動し、<code>Enter</code> でコミットの言及メッセージを
+セッションドロワーで開きます。レイアウトはループフリーで任意のコミット順で
+動作するため、マージの多いマップでも回転することなくレンダリングされます。</p>
+<h2 id="terminal-ui--search-view">検索ビュー</h2>
+<p>クエリを入力して <code>Enter</code> を押します。結果はスニペットを示します。
+<code>j</code>/<code>k</code> で選択し、<code>Enter</code> で正確なメッセージ行の位置の
+セッションドロワーを開きます。FTS5 構文が適用され、引用句やすべてを表す
+<code>"*"</code> も含まれます。</p>
+<p>クエリの下のフィルター行は 7 つの項目をサイクルします — ソース、プロジェクト、
+エージェント、プロバイダ、ロール、種類、コミッター（登録済みの
+<code>[[authors]]</code>）。<code>Tab</code>/<code>Shift-Tab</code> でフォーカスの括弧を
+移動し、<code>←</code>/<code>→</code> でフォーカス中の項目の値を異なる値と
+<code>all</code> の間でサイクルし、そのたびに検索が再実行されます。コミッター項目は他の
+場所と同じく登録済みのみという規則に従います。</p>
+<h2 id="terminal-ui--operations">ダッシュボードでの操作</h2>
+<p>ダッシュボードはすべての操作を 1 つのカードに列挙します（古い Scan/Seal/Save と
+Maintenance ビューはこれに統合されました）。ステージング/シール済みのバイト数、
+シールトリガー、健全性カード、doctor レポート、メディア/LFS の状態がその周囲に
+あります:</p>
+<ul>
+<li><strong>Scan</strong> — 変更されたソースセッションを発見してステージする。</li>
+<li><strong>Seal</strong> — ステージングされたセッションをシャードにパッキングする。</li>
+<li><strong>Save</strong> — シールしてローカルでコミットする。</li>
+<li><strong>Doctor</strong> — チェックを実行する（安全な修復付き）。</li>
+<li><strong>Verify</strong> — すべてのインデックス化されたシャードをカタログハッシュと
+照合する。</li>
+<li><strong>Rebuild</strong> — シャードからクエリ DB を再マテリアライズする。</li>
+<li><strong>Prune</strong> — 破棄可能なローカルキャッシュを削除する。</li>
+</ul>
+<p><code>j</code>/<code>k</code> で操作を選択し、<code>Enter</code> で <code>y/N</code> を
+確認します。マウスは直接クリックできます。すべての操作は確認を必須とし、
+ファイルごとまたはシャードごとの進捗を中央の <strong>working</strong> ダイアログに
+表示しながらワースレッドで実行され、ビューは応答を維持します — いつでも
+<code>q</code> で終了できます。Save はローカルでコミットするだけで、プッシュはし
+ません。公開するにはシェル（または cron）からプレーンな <code>git push</code> を
+実行してください。</p>
+<p>確認プロンプト自体もダイアログです（ステータス行にはアイドル状態のみが常に
+表示されます）。操作が完了すると結果はステータス行に留まるのではなく中央の
+<strong>result ダイアログ</strong>で開き、任意のキーまたはクリックで閉じられます。
+操作の上にある doctor レポートはダッシュボードの更新（または <code>r</code>）の
+たびに更新されます。</p>
+<h2 id="terminal-ui--colors-and-terminals">色とターミナル</h2>
+<p><code>NO_COLOR=1</code> または <code>--no-color</code> はスタイリングを抑制します。
+TUI は終了時に raw モードを復元し、代替画面を残したまま終了します。エラー時を
+含めて、ターミナルが壊れた状態に残らないようにします。</p>
+<p>次: <a href="web-viewer.html">Web ビューア</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">設定</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">Web ビューア</span></a>
+      </nav>

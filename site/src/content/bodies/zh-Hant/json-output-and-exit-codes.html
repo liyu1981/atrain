@@ -1,0 +1,145 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON 輸出與結束代碼</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">參考</p>
+          <h1>JSON 輸出與結束代碼</h1>
+          <p class="page-lede">穩定的 JSON 信封、stdout/stderr 約定和結束代碼。</p>
+        </header>
+<p>每個命令都支持 <code>--json</code> 以便腳本化。該約定刻意保持小巧和穩定。</p>
+<h2 id="json-output-and-exit-codes--the-envelope">信封</h2>
+<p>成功時：</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>失敗時：</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verify&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;integrity: shard ... does not match catalog&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>命令是否成功</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>穩定的命令路徑（例如 <code>cache rebuild</code>、<code>archive ls</code>、<code>git check</code>）</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>命令特定的載荷；失敗時為 <code>null</code></td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>非致命消息</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>致命錯誤字符串；成功時為空</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> 接管 <strong>stdout</strong>：進度和人類可讀輸出走 stderr，JSON 信封是
+stdout 上唯一的內容。因此可以安全地管道給 <code>jq</code>。</p>
+<h2 id="json-output-and-exit-codes--examples">示例</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.staging&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;.data.sessions[].session_id&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.hits | length&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.records | length&#39;</span>
+</code></pre></div>
+
+<p>在腳本中檢查是否成功：</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;.ok&#39;</span><span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive is healthy&quot;</span>
+<span class="k">else</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive needs attention&quot;</span>
+<span class="k">fi</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">結束代碼</h2>
+<table>
+<thead>
+<tr>
+<th>碼</th>
+<th>含義</th>
+<th>常見原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>成功</td>
+<td>命令完成</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>運行時 / IO / 解析</td>
+<td>文件缺失、JSON 格式錯誤、時間解析失敗</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>用法或配置</td>
+<td>參數錯誤、缺少 <code>atrain.toml</code>、清單無效</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>完整性</td>
+<td>分片損壞、目錄不匹配、未知會話</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Git / LFS 前置條件</td>
+<td>預檢失敗、LFS 未跟蹤、鎖被佔用</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>封存中止</td>
+<td>觸發封存安全護欄</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> 不會改變結束代碼。失敗的命令即使打印了有效的信封，仍會以非零碼退出。</p>
+<h2 id="json-output-and-exit-codes--human-output">人類可讀輸出</h2>
+<p>不帶 <code>--json</code> 時，命令會視命令不同打印可讀文本或美化後的 JSON。
+<code>--quiet</code> 抑制非錯誤輸出；錯誤仍走 stderr。進度消息寫入 stderr，因此重定向
+stdout 永遠不會丟失它們。</p>
+<h2 id="json-output-and-exit-codes--stability">穩定性</h2>
+<ul>
+<li>命令名和信封鍵是穩定的。</li>
+<li>公開的 <code>data</code> 形狀按命令有文件（<code>status</code>、<code>ls</code>、<code>search</code>、
+<code>show</code>、<code>stats</code>、<code>export</code>、<code>git</code>）。</li>
+<li>可能會新增字段；使用方應忽略未知鍵。</li>
+<li>結束代碼是約定的一部分；腳本可以依賴它們。</li>
+</ul>
+<p>接下來：<a href="privacy-and-redaction.html">隱私與脫敏</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">CLI 參考</span></a>
+          <a class="doc-pager-link next" href="privacy-and-redaction.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">隱私與脫敏</span></a>
+      </nav>

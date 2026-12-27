@@ -1,0 +1,89 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">匯出</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>匯出</h1>
+          <p class="page-lede">把會話匯出為 Markdown、JSON 或規範 JSONL。</p>
+        </header>
+<p><code>atrain archive export</code> 把單個會話或一組篩選後的會話寫為 Markdown、JSON
+或規範 JSONL。匯出是隻讀的：它絕不會修改歸檔。</p>
+<h2 id="exporting--one-session">單個會話</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown 時間線（默認）</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># 美化輸出的記錄數組</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># 規範記錄流</span>
+</code></pre></div>
+
+<p>Markdown 是一份可讀的時間線，帶會話頭、消息標題、可摺疊的思考塊，以及以引用塊
+呈現的工具調用/結果。它很適合分享或粘貼到 issue 中。</p>
+<h2 id="exporting--write-to-a-file">寫入文件</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>父目錄必須已存在。不帶 <code>--out</code> 時，匯出輸出到 stdout，因此可以與常規
+shell 工具組合：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">篩選集合</h2>
+<p>省略會話參數即可匯出篩選後的集合：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>參數</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>限定為某個來源類型</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>限定為某個模型 ID</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>會話數量上限（默認 100）</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>寫入文件而不是 stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">規範匯出</h2>
+<p><code>--canonical</code> 會強制輸出確切的規範 JSONL 記錄流，無論 <code>--format</code>
+是什麼：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>規範行是穩定的、鍵排序的 JSON。重新導入它們會產生完全相同的邏輯記錄，並由會話
+哈希驗證。需要長期可移植性、工具處理或餵給另一個歸檔時，就用這個格式。</p>
+<blockquote>
+<p><code>--format jsonl</code> 同樣輸出規範流。<code>--canonical</code> 適用於你想顯式聲明，
+或其他參數可能選中不同格式的情況。</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">匯出與備份的區別</h2>
+<p>匯出用於分享和交換。備份請複製倉庫（包括分片和 LFS 對象）或推送到遠程。匯出
+不保留媒體包；它們只按 ID 引用媒體。</p>
+<p>接下來：<a href="git-automation.html">Git 自動化</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">標籤、筆記與差異</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">Git 自動化</span></a>
+      </nav>

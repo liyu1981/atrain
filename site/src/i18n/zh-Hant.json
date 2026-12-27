@@ -1,0 +1,95 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain 文件"
+  },
+  "skip": "跳到主要內容",
+  "brand": {
+    "home": "atrain 主頁"
+  },
+  "nav": {
+    "primary": "主導航",
+    "docs": "文件",
+    "cli": "CLI",
+    "faq": "常見問題",
+    "viewer": "網頁瀏覽器",
+    "skill": "Agent 技能",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "搜尋文件",
+    "label": "搜尋文件"
+  },
+  "theme": {
+    "toggle": "切換主題"
+  },
+  "menu": {
+    "open": "開啟文件導航",
+    "close": "關閉文件導航"
+  },
+  "sidebar": {
+    "label": "文件導航",
+    "toc": "本頁目錄",
+    "headings": {
+      "gettingStarted": "入門",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "網頁瀏覽器",
+      "reference": "參考",
+      "project": "項目"
+    },
+    "labels": {
+      "installation": "安裝",
+      "quick-start": "快速開始",
+      "core-concepts": "核心概念",
+      "atrain-spec": "Atrain 規範",
+      "scanning-real-sessions": "掃描真實會話",
+      "browsing-and-filtering": "瀏覽與篩選",
+      "searching": "搜尋",
+      "inspecting-a-session": "檢查會話",
+      "tags-notes-and-diffs": "標籤、筆記與差異",
+      "exporting": "匯出",
+      "git-automation": "Git 自動化",
+      "configuration": "配置",
+      "terminal-ui": "終端 UI",
+      "web-viewer": "網頁瀏覽器",
+      "cli-reference": "CLI 參考",
+      "json-output-and-exit-codes": "JSON 輸出與結束代碼",
+      "privacy-and-redaction": "隱私與脫敏",
+      "recovery-and-troubleshooting": "恢復與故障排除",
+      "development": "開發",
+      "faq": "常見問題"
+    }
+  },
+  "footer": {
+    "tagline": "用於本地 Agent 會話歷史的持久化、可查詢歸檔。",
+    "documentation": "文件",
+    "reference": "參考",
+    "project": "項目",
+    "license": "© 2026 atrain 貢獻者 · MIT",
+    "links": {
+      "installation": "安裝",
+      "quickStart": "快速開始",
+      "scanning": "掃描會話",
+      "terminalUi": "終端 UI",
+      "webViewer": "網頁瀏覽器",
+      "cli": "CLI",
+      "spec": "Atrain 規範",
+      "privacy": "隱私",
+      "recovery": "恢復",
+      "github": "GitHub",
+      "issues": "問題",
+      "license": "許可證",
+      "development": "開發"
+    }
+  },
+  "switcher": {
+    "label": "語言"
+  },
+  "notFound": {
+    "heading": "頁面走錯了方向。",
+    "body": "你要查找的頁面不存在，或已在你閱讀時移動。",
+    "home": "返回首頁",
+    "quickStart": "快速開始"
+  }
+}

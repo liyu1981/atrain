@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain ドキュメント"
+  },
+  "skip": "本文へスキップ",
+  "brand": { "home": "atrain ホーム" },
+  "nav": {
+    "primary": "メインナビゲーション",
+    "docs": "ドキュメント",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "ウェブビューア",
+    "skill": "エージェントスキル",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "ドキュメントを検索",
+    "label": "ドキュメントを検索"
+  },
+  "theme": { "toggle": "カラーテーマの切り替え" },
+  "menu": {
+    "open": "ドキュメントナビゲーションを開く",
+    "close": "ドキュメントナビゲーションを閉じる"
+  },
+  "sidebar": {
+    "label": "ドキュメントナビゲーション",
+    "toc": "このページの内容",
+    "headings": {
+      "gettingStarted": "はじめに",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "ウェブビューア",
+      "reference": "リファレンス",
+      "project": "プロジェクト"
+    },
+    "labels": {
+      "installation": "インストール",
+      "quick-start": "クイックスタート",
+      "core-concepts": "コアコンセプト",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "実セッションのスキャン",
+      "browsing-and-filtering": "閲覧とフィルタリング",
+      "searching": "検索",
+      "inspecting-a-session": "セッションの検査",
+      "tags-notes-and-diffs": "タグ、ノート、差分",
+      "exporting": "エクスポート",
+      "git-automation": "Git 自動化",
+      "configuration": "設定",
+      "terminal-ui": "ターミナル UI",
+      "web-viewer": "ウェブビューア",
+      "cli-reference": "CLI リファレンス",
+      "json-output-and-exit-codes": "JSON 出力と終了コード",
+      "privacy-and-redaction": "プライバシーと秘匿",
+      "recovery-and-troubleshooting": "復旧とトラブルシューティング",
+      "development": "開発",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "ローカルのエージェントセッション履歴のための、永続的かつクエリ可能なアーカイブ。",
+    "documentation": "ドキュメント",
+    "reference": "リファレンス",
+    "project": "プロジェクト",
+    "license": "© 2026 atrain コントリビューター · MIT",
+    "links": {
+      "installation": "インストール",
+      "quickStart": "クイックスタート",
+      "scanning": "セッションのスキャン",
+      "terminalUi": "ターミナル UI",
+      "webViewer": "ウェブビューア",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "プライバシー",
+      "recovery": "復旧",
+      "github": "GitHub",
+      "issues": "イシュー",
+      "license": "ライセンス",
+      "development": "開発"
+    }
+  },
+  "switcher": { "label": "言語" },
+  "notFound": {
+    "heading": "そのページは道に迷いました。",
+    "body": "お探しのページは存在しないか、閲覧中に移動されたかしています。",
+    "home": "ホームへ戻る",
+    "quickStart": "クイックスタート"
+  }
+}

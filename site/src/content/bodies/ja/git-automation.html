@@ -1,0 +1,212 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Git 自動化</span>
+      </nav>
+
+<article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Git 自動化</h1>
+          <p class="page-lede">コミット、プリフライトチェック、フック、cron、Git LFS。</p>
+        </header>
+<p>アーカイブは<strong>単一ライター</strong> — 1 マシン、1 つの cron ジョブ、または 1 人 —
+が Git リモートにプッシュすることを想定して設計されています。Git が同期の仕組みで
+あり、同期サーバーもリアルタイムのマルチライターマージもありません。</p>
+<h2 id="git-automation--the-commands">コマンド</h2>
+<table>
+<thead>
+<tr>
+<th>コマンド</th>
+<th>役割</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain commit</code></td>
+<td>LFS を考慮したアーカイブコミット。git-lfs のリポジトリ設定を
+インストールし（冪等）、プリフライトを実行し、pending のシャード/カタログ、
+生成された <code>atrain/links</code> マップ、<code>.gitattributes</code> をステージし、
+コミットします。<code>-m</code> 付きならそのメッセージを使い、なしなら git が
+エディタを開きます。pending がなければ ⇒ コミットなし。</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>プリフライト。ロック、Git 状態、LFS トラッキング、シャード上限、
+<code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-install</code></td>
+<td>atrain 管理の <code>pre-commit</code> と <code>pre-push</code> フックをインストール</td>
+</tr>
+<tr>
+<td><code>atrain git hook-uninstall</code></td>
+<td>atrain 管理のフックのみ削除し、ユーザーのフックは決して消さない</td>
+</tr>
+</tbody>
+</table>
+<p>取り込みは明示的なまま保たれます — <code>atrain stage</code> と <code>atrain seal</code>
+は明確な境界を持つ別々のコマンドです。また pull/push は atrain が意図的に
+ラップしないプレーンな git コマンドです。</p>
+<h2 id="git-automation--typical-loop">典型的なループ</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># On the writer machine</span>
+atrain stage
+atrain seal
+atrain commit -m <span class="s2">"atrain: seal"</span>
+git push
+</code></pre></div>
+
+<p><code>git push</code> はプレーンな git です。git-lfs の pre-push フック
+（<code>atrain init --git-lfs</code> または <code>atrain commit</code> でインストール）が
+LFS オブジェクトを自動的にアップロードします。別のマシンからプルするには、
+プレーンな <code>git pull --rebase</code> を使ってください。</p>
+<h2 id="git-automation--cron-example">cron の例</h2>
+<p>ライターを 6 時間ごとに実行します:</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain stage --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>ログはアーカイブリポジトリの外に置くか、<code>.gitignore</code> に追加してくだ
+さい。リポジトリの CI にはこのループをスクラッチリポジトリと <code>file://</code>
+リモートに対して実行する <code>cron-archive-loop</code> ジョブが含まれており、
+ネットワークアクセスは不要です。</p>
+<h2 id="git-automation--preflight-checks">プリフライトチェック</h2>
+<p>アーカイブを変更する前に、atrain は次を確認します:</p>
+<ul>
+<li>単一ライターロックが利用可能であること。</li>
+<li>Git が利用可能で、作業ツリーが使用可能な状態にあること。</li>
+<li>シャードサイズが設定された上限以下であること。</li>
+<li>Git LFS がシャードとメディアのパターンをトラッキングしていること。</li>
+<li><code>.gitignore</code> がローカル状態を除外していること。</li>
+</ul>
+<p>明示的に実行します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<p>失敗したチェックは非ゼロで終了し、理由を出力します。報告された問題に対処し、
+再実行してください。<code>atrain commit</code> はコミット前に同じチェックを実行します。</p>
+<h2 id="git-automation--hooks">フック</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+</code></pre></div>
+
+<p>インストールされるもの:</p>
+<ul>
+<li><strong>pre-commit</strong> — atrain のプリフライトが失敗した場合、またはシャード
+blob（<code>.jsonl.zst</code>）が Git LFS の外でコミットされそう場合（ステージング後の
+プレーンな <code>git commit</code> の罠）にコミットをブロックする。</li>
+<li><strong>pre-push</strong> — プッシュ前にアーカイブ状態について警告する。</li>
+</ul>
+<p>フックにはコメントによるマークが付いているため、<code>atrain git hook-uninstall</code>
+は atrain 管理のフックのみを削除できます。既存のユーザーフックはそのまま残され
+ます。</p>
+<h2 id="git-automation--git-lfs">Git LFS</h2>
+<p>シールされたシャードとメディアパックは Git LFS に保存されます。
+<code>atrain init --git-lfs</code> は <code>git lfs install</code> を実行し、次を
+トラッキングします。<code>atrain commit</code> も同様にコミット前にリポジトリローカルの
+LFS 設定を（再）インストールします（<code>git lfs install --local</code>、冪等）。
+そのため LFS が有効になる前にセットアップされたリポジトリでもシャードは常に
+LFS フィルターを通過します。</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
+</code></pre></div>
+
+<p>カタログと注釈はプレーンな Git に残ります。推奨されるホスティングレイアウトは、
+LFS をコードとカタログと同じ<strong>リポジトリ</strong>に置くことです。</p>
+<p>GitHub の無料 LFS クォータは小さい（ストレージと月間帯域幅）。増加は次で観察し
+ます:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> は現在のステージングをシールした場合の増加量を
+見積もります。アーカイブがクォータに近づいたら、ローカルキャッシュを整理する、
+有料の LFS パックを使う、より大きな LFS 制限を持つリモートへアーカイブを移す、の
+いずれかをしてください。</p>
+<blockquote>
+<p>アーカイブ履歴を書き換えないでくださいし、force-push もしないでください。
+シャードは不変であり、他のクローンがすでに取得している可能性があります。</p>
+</blockquote>
+<h2 id="git-automation--compacting">シャードのコンパクト化</h2>
+<p>多くのコミットとともに <code>atrain seal</code> は小さなシャードを追加し続けます。
+<code>atrain doctor</code> が劣化したレイアウト（シャードが多い、中央値が小さい）を
+報告したら <code>atrain compact</code> を実行してください。すべてのインデックス化された
+シャードを 1 つの大きなシャードに統合し、カタログを書き換え、古いシャードファイルを
+削除し、クエリ DB を再構築します。セッションの内容はそのままコピーされるため
+セッションハッシュは変わらず、操作は中断に安全です（中断された実行は孤立した
+シャードファイルを残すだけで、次の実行がそれを削除します）。</p>
+<p>次の <code>atrain commit</code> はシャードディレクトリのパススペックを通じて削除を
+記録するため、新しいコミットには追加されたシャード 1 つと削除された N 個が
+含まれます。LFS の注意点 2 つ:</p>
+<ul>
+<li><strong>ローカルストア</strong>: プッシュ後、<code>git lfs prune</code> が最近のコミットが
+もはや参照していないローカルの LFS オブジェクトを回収します。</li>
+<li><strong>リモートの履歴</strong>: GitHub は履歴内に古いシャードオブジェクトを保持して
+おり、compact はそれらを縮小しません。それを行うには履歴の書き換え
+（古いシャードパスに対する <code>git filter-repo</code>）が必要で、それは履歴を書き換え
+固定された参照を壊します — 上の引用どおりであり、定期メンテナンスではなく明示的な
+手動の判断として扱ってください。</li>
+</ul>
+<h2 id="git-automation--what-is-committed">コミットされるもの</h2>
+<table>
+<thead>
+<tr>
+<th>パス</th>
+<th>トラッカー</th>
+<th>コミット</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>はい</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>はい</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>はい</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Git</td>
+<td>はい</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Git</td>
+<td>はい</td>
+</tr>
+<tr>
+<td><code>atrain/shards/**/*.zst</code></td>
+<td>Git LFS</td>
+<td>はい</td>
+</tr>
+<tr>
+<td><code>atrain/media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>はい</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>いいえ（gitignore）</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>はい</td>
+</tr>
+</tbody>
+</table>
+<p>次: <a href="configuration.html">設定</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">エクスポート</span></a>
+          <a class="doc-pager-link next" href="configuration.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">設定</span></a>
+      </nav>

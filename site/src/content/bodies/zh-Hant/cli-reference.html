@@ -1,0 +1,413 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">CLI 參考</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">參考</p>
+          <h1>CLI 參考</h1>
+          <p class="page-lede">每個命令與參數，含默認值和用法。</p>
+        </header>
+<p><code>atrain</code> 同時包含 CLI 和 TUI。</p>
+<div class="highlight"><pre><span></span><code>atrain [GLOBAL OPTIONS] &lt;COMMAND&gt;
+</code></pre></div>
+
+<h2 id="cli-reference--global-options">全局選項</h2>
+<table>
+<thead>
+<tr>
+<th>選項</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>倉庫根目錄（默認：當前 Git 工作區根目錄）</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>在 stdout 上輸出穩定的 JSON 信封</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>抑制非錯誤的人類可讀輸出</td>
+</tr>
+<tr>
+<td><code>-h</code>、<code>--help</code></td>
+<td>打印幫助</td>
+</tr>
+<tr>
+<td><code>-V</code>、<code>--version</code></td>
+<td>打印版本</td>
+</tr>
+</tbody>
+</table>
+<p>每個命令都接受 <code>--repo</code>、<code>--json</code> 和 <code>--quiet</code>。結束代碼見
+<a href="json-output-and-exit-codes.html">JSON 輸出與結束代碼</a>。</p>
+<h2 id="cli-reference--commands">命令</h2>
+<h3 id="cli-reference--init"><code>init</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>--git-lfs<span class="o">]</span>
+</code></pre></div>
+
+<p>創建 <code>atrain.toml</code>、<code>.gitignore</code> 條目、<code>.gitattributes</code>、目錄文件和
+<code>.atrain/</code> 本地狀態。當 <code>git-lfs</code> 可用時，<code>--git-lfs</code> 運行
+<code>git lfs install</code> 並跟蹤分片/媒體模式。</p> <p class="atrain-muted"><code>atrain setup init</code> 的快捷方式。</p>
+<h3 id="cli-reference--stage"><code>stage</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
+</code></pre></div>
+
+<p>通過光標增量地把配置的來源掃描進 <code>.atrain/staging</code>（攝取管線）。
+<code>--author-hash</code> 充當已註冊的 committer。見<a href="scanning-real-sessions.html">掃描真實會話</a>。</p>
+<h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
+</code></pre></div>
+
+<p>為演示和測試暫存 <code>N</code> 個確定性合成會話（默認 3）。這不是真實的攝取路徑。</p>
+<h3 id="cli-reference--seal"><code>seal</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-links<span class="o">]</span>
+</code></pre></div>
+
+<p>把暫存的會話封存為不可變分片並追加目錄行。<code>--max-sessions</code> 限制一次運行
+封存的會話數量。<code>--dry-run</code> 打印計劃且不寫入任何內容。封存後，提交提及映射
+會自動重新生成（<code>atrain cache link-commits</code>）；<code>--no-links</code> 跳過該
+步驟。在終端上，會在 stderr 繪製實時進度行（按分片）；輸出被管道化或使用
+<code>--json</code>/<code>--quiet</code> 時會被抑制。</p>
+<h3 id="cli-reference--compact"><code>compact</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>把每個已索引分片合併為一個大分片：會話記錄逐字複製（會話哈希不變），按
+<code>(started_at, id)</code> 排序，用單個增量 zstd 編碼器寫入，兩個目錄文件都被改寫，
+舊分片文件被刪除，查詢庫被重建。<code>--dry-run</code> 打印計劃（新分片 id、大小、
+壓縮比）而不寫入。只有一個或零個分片時它是空操作，但仍會清除孤兒分片文件。
+<code>atrain doctor</code> 會報告分片佈局，並在歸檔有很多小分片時建議運行
+<code>compact</code>。下一次 <code>atrain commit</code> 記錄這些刪除；舊 LFS 對象會留在
+歷史中，直到被清理或改寫（見<a href="git-automation.html">Git 自動化</a>）。同樣的
+操作也可用 <code>atrain cache compact</code>。</p>
+<h3 id="cli-reference--status"><code>status</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>報告暫存的字節/記錄/會話數、分片與目錄文件計數、查詢庫行數、封存觸發器和警告。
+JSON 數據是 <code>status::snapshot</code> 對象。</p>
+<h3 id="cli-reference--doctor"><code>doctor</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
+</code></pre></div>
+
+<p>檢查本地狀態、清單/目錄漂移和分片完整性。它還會運行分片佈局調查（計數、大小、
+壓縮比、孤兒文件），並在值得運行 <code>atrain compact</code> 時發出警告。它也會警告
+沒有已註冊 <code>[[authors]]</code> 條目的分片作者哈希 —— 即未註冊的 committer，這在
+健康的倉庫上不應該發生；請用 <code>atrain setup register</code> 註冊他們的來源。
+<code>--fix</code> 應用安全修復（創建缺失的本地狀態）；它絕不會自動 compact。</p>
+<h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+</code></pre></div>
+
+<p>LFS 感知的歸檔提交：暫存待處理的分片/目錄文件/<code>.gitattributes</code>，運行預檢，
+然後提交。見<a href="git-automation.html">Git 自動化</a>。</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>預檢與鉤子管理；LFS 感知的提交位於頂層，即 <code>atrain commit</code>。見
+<a href="git-automation.html">Git 自動化</a>。</p>
+<h3 id="cli-reference--skill"><code>skill</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>skill
+</code></pre></div>
+
+<p>把內嵌的 agent 技能 —— 與網站上發佈的同一份 <code>SKILL.md</code> —— 打印到 stdout，
+因此 agent 可以自行安裝（例如安裝到 <code>~/.pig/skills/atrain/</code>）。
+<code>--json</code> 會把它包進信封的 <code>data.content</code>。</p>
+<h2 id="cli-reference--setup">setup —— 倉庫設置</h2>
+<h3 id="cli-reference--setup-init"><code>setup init</code></h3>
+<p>創建 <code>atrain.toml</code>、目錄文件和 <code>.atrain/</code> 本地狀態；頂層的
+<code>init</code> 是它的快捷方式。見上面的 <code>init</code> 條目。</p>
+<h3 id="cli-reference--setup-register"><code>setup register</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--email<span class="w"> </span>EMAIL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pi-root<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pig-root<span class="w"> </span>PATH<span class="o">]</span>
+</code></pre></div>
+<p>把當前 git 用戶（或 <code>--name</code>/<code>--email</code>）及其會話來源註冊為
+<code>atrain/atrain.toml</code> 中的作者；冪等。</p>
+<h3 id="cli-reference--setup-update-sources"><code>setup update-sources</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>update-sources<span class="w"> </span><span class="o">[</span>--clean-not-found<span class="o">]</span>
+</code></pre></div>
+<p>掃描當前用戶的各適配器常用目錄（pi、pig、codex、antigravity、claude、deepseek、
+opencode），把缺失的加入 <code>atrain/atrain.toml</code>。文件夾已消失的已註冊來源會被
+報告；不帶 <code>--clean-not-found</code> 時命令會逐個來源詢問，帶該參數則不加詢問地
+移除它們。</p>
+<h2 id="cli-reference--cache">cache —— 本地 <code>.atrain</code> 狀態</h2>
+<h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
+</code></pre></div>
+
+<p>重置 stage 光標，使來源被完整重新暫存（例如在解析器修復後重新歸檔媒體）。
+<code>--path</code> 只重置來源路徑包含該子串的光標。</p>
+<h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>刪除並從所有分片重建 <code>.atrain/query.db</code>。在終端上，stderr 上有一行自動
+更新的進度，按分片報告；輸出被管道化或使用 <code>--json</code>/<code>--quiet</code> 時會被
+抑制。重建還會從 <code>atrain/links/*.jsonl</code> 刷新 link 表（<code>link_commits</code>、
+<code>link_messages</code>、<code>link_mentions</code>），因此 TUI 和 CLI 從 SQLite 查詢這些
+映射，而無需重新解析它們。</p>
+<h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
+<p>把每個已索引分片合併為一個；頂層的 <code>compact</code> 是它的快捷方式。見上面的
+<code>compact</code> 條目。</p>
+<h3 id="cli-reference--cache-link-commits"><code>cache link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+</code></pre></div>
+
+<p>重新生成提交 ↔ 對話提及映射：掃描已封存分片文本中的提交哈希提及，對照
+<code>git rev-list</code> 驗證，並寫入 <code>atrain/links/messages.jsonl</code>（正向）和
+<code>atrain/links/commits.jsonl</code>（反向）。<code>--out</code> 覆蓋輸出目錄（相對於
+倉庫根）。倉庫沒有已封存分片時報錯。除非給出 <code>--no-links</code>，否則在
+<code>seal</code> 後自動運行。</p>
+<h2 id="cli-reference--archive">archive —— 已封存數據</h2>
+<h3 id="cli-reference--ls"><code>archive ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>選項</th>
+<th>默認值</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>50</td>
+<td>最大行數</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>分頁時跳過的行數</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>來源類型</td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>—</td>
+<td>精確匹配項目 ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>精確匹配模型 ID</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>開始時間不早於</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>開始時間不晚於</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>—</td>
+<td>不區分大小寫的標題子串</td>
+</tr>
+<tr>
+<td><code>--sort &lt;order&gt;</code></td>
+<td><code>started_desc</code></td>
+<td><code>started_desc</code>、<code>started_asc</code>、<code>title_asc</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--search"><code>archive search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>選項</th>
+<th>默認值</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>20</td>
+<td>最大命中數</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>跳過的命中數</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>來源類型</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>—</td>
+<td>單個會話</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>—</td>
+<td>消息角色</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>—</td>
+<td>part 類型</td>
+</tr>
+</tbody>
+</table>
+<p>查詢是 FTS5 匹配表達式。用 <code>"*"</code> 匹配所有內容，含標點的詞請加引號。</p>
+<h3 id="cli-reference--show"><code>archive show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+</code></pre></div>
+
+<p>渲染單個會話的時間線。默認是 <code>text</code>；<code>json</code> 打印美化的記錄數組；
+<code>jsonl</code> 打印規範記錄流。<code>--json</code> 則把記錄包在標準信封結構中返回。</p>
+<h3 id="cli-reference--stats"><code>archive stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>打印分片/會話/記錄/存儲計數，並在查詢數據庫存在時給出按天/來源/項目/模型的彙總
+和工具用量。</p>
+<h3 id="cli-reference--export"><code>archive export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>選項</th>
+<th>默認值</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--format &lt;fmt&gt;</code></td>
+<td><code>md</code></td>
+<td><code>md</code>、<code>json</code>、<code>jsonl</code></td>
+</tr>
+<tr>
+<td><code>--canonical</code></td>
+<td>關</td>
+<td>強制規範 JSONL 流</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout</td>
+<td>寫入文件</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>集合匯出的篩選條件</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>集合匯出的篩選條件</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>100</td>
+<td>集合匯出的數量上限</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--annotate"><code>archive annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+</code></pre></div>
+
+<p>追加到 <code>atrain/annotations.jsonl</code>。<code>--tag</code> 和 <code>--note</code>
+在同一次調用中互斥。</p>
+<h3 id="cli-reference--annotations"><code>archive annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+</code></pre></div>
+
+<p>列出註釋。篩選條件可以組合。</p>
+<h3 id="cli-reference--diff"><code>archive diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>對輪次/工具序列做結構化比較。</p>
+<h3 id="cli-reference--verify"><code>archive verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>對照目錄文件重新哈希每個已索引分片，並檢查頭部/尾部。完整性失敗以結束代碼 3 退出。
+在終端上，進度是 stderr 上單行自動更新的內容
+（<code>verify: 3/12 (25%) — &lt;shard&gt;</code>）；被管道化時改為打印逐分片的
+<code>[ok]</code> 日誌行。</p>
+<h3 id="cli-reference--repair"><code>archive repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p>丟棄損壞或缺失的分片及其目錄行，然後重建查詢數據庫。完好的分片和媒體包不受影響。
+它會準確報告移除了什麼。</p>
+<h3 id="cli-reference--tui"><code>tui</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui<span class="w"> </span><span class="o">[</span>--repo<span class="w"> </span>&lt;path&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-color<span class="o">]</span><span class="w"> </span><span class="o">[</span>--print-keys<span class="o">]</span>
+</code></pre></div>
+
+<p>啟動終端 UI。<code>--print-keys</code> 打印按鍵映射後退出，無需 TTY。見
+<a href="terminal-ui.html">終端 UI</a>。</p>
+<h2 id="cli-reference--exit-codes">結束代碼</h2>
+<table>
+<thead>
+<tr>
+<th>碼</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>成功</td>
+</tr>
+<tr>
+<td>1</td>
+<td>運行時 / IO / 解析錯誤</td>
+</tr>
+<tr>
+<td>2</td>
+<td>用法或配置錯誤</td>
+</tr>
+<tr>
+<td>3</td>
+<td>完整性錯誤</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Git / LFS 前置條件錯誤</td>
+</tr>
+<tr>
+<td>5</td>
+<td>封存中止</td>
+</tr>
+</tbody>
+</table>
+<p>接下來：<a href="json-output-and-exit-codes.html">JSON 輸出與結束代碼</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="web-viewer.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">網頁瀏覽器</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">JSON 輸出與結束代碼</span></a>
+      </nav>

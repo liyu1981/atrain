@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain 문서"
+  },
+  "skip": "본문으로 건너뛰기",
+  "brand": { "home": "atrain 홈" },
+  "nav": {
+    "primary": "기본 내비게이션",
+    "docs": "문서",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "웹 뷰어",
+    "skill": "에이전트 스킬",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "문서 검색",
+    "label": "문서 검색"
+  },
+  "theme": { "toggle": "색상 테마 전환" },
+  "menu": {
+    "open": "문서 내비게이션 열기",
+    "close": "문서 내비게이션 닫기"
+  },
+  "sidebar": {
+    "label": "문서 내비게이션",
+    "toc": "이 페이지에서",
+    "headings": {
+      "gettingStarted": "시작하기",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "웹 뷰어",
+      "reference": "레퍼런스",
+      "project": "프로젝트"
+    },
+    "labels": {
+      "installation": "설치",
+      "quick-start": "빠른 시작",
+      "core-concepts": "핵심 개념",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "실제 세션 스캔",
+      "browsing-and-filtering": "탐색 및 필터링",
+      "searching": "검색",
+      "inspecting-a-session": "세션 검사",
+      "tags-notes-and-diffs": "태그, 노트, 차이",
+      "exporting": "내보내기",
+      "git-automation": "Git 자동화",
+      "configuration": "설정",
+      "terminal-ui": "터미널 UI",
+      "web-viewer": "웹 뷰어",
+      "cli-reference": "CLI 레퍼런스",
+      "json-output-and-exit-codes": "JSON 출력 및 종료 코드",
+      "privacy-and-redaction": "개인정보 및 비공개 처리",
+      "recovery-and-troubleshooting": "복구 및 문제 해결",
+      "development": "개발",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "로컬 에이전트 세션 기록을 위한 지속 가능하고 쿼리 가능한 아카이브.",
+    "documentation": "문서",
+    "reference": "레퍼런스",
+    "project": "프로젝트",
+    "license": "© 2026 atrain 기여자 · MIT",
+    "links": {
+      "installation": "설치",
+      "quickStart": "빠른 시작",
+      "scanning": "세션 스캔",
+      "terminalUi": "터미널 UI",
+      "webViewer": "웹 뷰어",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "개인정보",
+      "recovery": "복구",
+      "github": "GitHub",
+      "issues": "이슈",
+      "license": "라이선스",
+      "development": "개발"
+    }
+  },
+  "switcher": { "label": "언어" },
+  "notFound": {
+    "heading": "해당 페이지가 길을 잘못 들었네요.",
+    "body": "찾으시는 페이지가 없거나, 읽는 동안 이동했을 수 있습니다.",
+    "home": "홈으로 돌아가기",
+    "quickStart": "빠른 시작"
+  }
+}

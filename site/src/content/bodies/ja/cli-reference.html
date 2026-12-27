@@ -1,0 +1,431 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">CLI リファレンス</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">リファレンス</p>
+          <h1>CLI リファレンス</h1>
+          <p class="page-lede">すべてのコマンドとフラグを、デフォルトと使用法とともに。</p>
+        </header>
+<p><code>atrain</code> は CLI と TUI の両方を含みます。</p>
+<div class="highlight"><pre><span></span><code>atrain [GLOBAL OPTIONS] &lt;COMMAND&gt;
+</code></pre></div>
+
+<h2 id="cli-reference--global-options">グローバルオプション</h2>
+<table>
+<thead>
+<tr>
+<th>オプション</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>リポジトリのルート（デフォルト: 現在の Git ワークツリーのルート）</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>stdout に安定した JSON エンベロープを出力</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>エラー以外の人間向け出力を抑制</td>
+</tr>
+<tr>
+<td><code>-h</code>、<code>--help</code></td>
+<td>ヘルパーを出力</td>
+</tr>
+<tr>
+<td><code>-V</code>、<code>--version</code></td>
+<td>バージョンを出力</td>
+</tr>
+</tbody>
+</table>
+<p>すべてのコマンドは <code>--repo</code>、<code>--json</code>、<code>--quiet</code> を受け付けます。終了コードは
+<a href="json-output-and-exit-codes.html">JSON 出力と終了コード</a>に文書化されています。</p>
+<h2 id="cli-reference--commands">コマンド</h2>
+<h3 id="cli-reference--init"><code>init</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>--git-lfs<span class="o">]</span>
+</code></pre></div>
+
+<p><code>atrain.toml</code>、<code>.gitignore</code> エントリ、<code>.gitattributes</code>、カタログファイル、
+<code>.atrain/</code> ローカル状態を作成します。<code>--git-lfs</code> は <code>git lfs install</code> を実行し、
+<code>git-lfs</code> が利用可能な場合にシャード/メディアのパターンをトラッキングします。</p> <p class="atrain-muted"><code>atrain setup init</code> のショートカット。</p>
+<h3 id="cli-reference--stage"><code>stage</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
+</code></pre></div>
+
+<p>設定されたソースをカーソン経由で増分的に <code>.atrain/staging</code> へスキャンします
+（取り込みパイプライン）。<code>--author-hash</code> は登録済みコミッターとして作用します。
+<a href="scanning-real-sessions.html">実セッションのスキャン</a>を参照してください。</p>
+<h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
+</code></pre></div>
+
+<p>デモとテストのために <code>N</code> 個の決定論的な合成セッション（デフォルト 3）を
+ステージします。これは実際の取り込みパスではありません。</p>
+<h3 id="cli-reference--seal"><code>seal</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-links<span class="o">]</span>
+</code></pre></div>
+
+<p>ステージングされたセッションを不変のシャードにシールし、カタログ行を追記します。
+<code>--max-sessions</code> は 1 回の実行でシールされるセッション数の上限です。
+<code>--dry-run</code> はプランを出力し何も書き込みません。シールの後、コミット言及マップは
+自動的に再生成されます（<code>atrain cache link-commits</code>）。<code>--no-links</code> はその
+ステップをスキップします。ターミナルでは、ライブの進捗行（シャードごと）が stderr に
+描画されます。出力がパイプされている場合や <code>--json</code>/<code>--quiet</code> が使われた場合は
+抑制されます。</p>
+<h3 id="cli-reference--compact"><code>compact</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>すべてのインデックス化されたシャードを 1 つの大きなシャードに統合します。
+セッションレコードの実行はそのままコピーされ（セッションハッシュは変わらず）、
+<code>(started_at, id)</code> で並び替えられ、単一の増分 zstd エンコーダで書き込まれ、両方の
+カタログが書き換えられ、古いシャードファイルが削除され、クエリ DB が再構築されます。
+<code>--dry-run</code> は書き込まずにプラン（新しいシャード ID、サイズ、比率）を出力します。
+シャードが 1 つまたは 0 の場合、孤立したシャードファイルを削除するだけの no-op に
+なります。<code>atrain doctor</code> はシャードレイアウトを報告し、アーカイブに小さなシャードが
+多い場合に <code>compact</code> を提案します。次の <code>atrain commit</code> は削除を記録します。
+古い LFS オブジェクトは整理または書き換えられるまで履歴に残ります（<a href="git-automation.html">Git
+自動化</a>を参照）。同じ操作は <code>atrain cache compact</code> でも利用できます。</p>
+<h3 id="cli-reference--status"><code>status</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>ステージングのバイト数/レコード数/セッション数、シャードとカタログのカウント、
+クエリ DB の行数、シールトリガー、警告を報告します。JSON のデータは
+<code>status::snapshot</code> オブジェクトです。</p>
+<h3 id="cli-reference--doctor"><code>doctor</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
+</code></pre></div>
+
+<p>ローカル状態、マニフェスト/カタログのドリフト、シャードの整合性を確認します。
+さらにシャードレイアウトの調査（カウント、サイズ、圧縮率、孤立ファイル）を行い、
+<code>atrain compact</code> を実行する価値がある場合に警告します。登録済みの
+<code>[[authors]]</code> エントリがないシャードのオーサーハッシュについても警告します —
+未登録のコミッターは健全なリポジトリでは決して起きてはなりません。
+<code>atrain setup register</code> でそのソースを登録してください。<code>--fix</code> は安全な修復を
+適用します（不足しているローカル状態の作成）。自動的に compact することはありません。</p>
+<h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+</code></pre></div>
+
+<p>LFS を考慮したアーカイブコミット。pending のシャード/カタログ/
+<code>.gitattributes</code> をステージし、プリフライトを実行し、コミットします。
+<a href="git-automation.html">Git 自動化</a>を参照してください。</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>プリフライトチェックとフック管理。LFS を考慮したコミットはトップレベルの
+<code>atrain commit</code> にあります。<a href="git-automation.html">Git 自動化</a>を参照してください。</p>
+<h3 id="cli-reference--skill"><code>skill</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>skill
+</code></pre></div>
+
+<p>組み込まれたエージェントスキル — ウェブサイトで公開されているのと同じ
+<code>SKILL.md</code> — を stdout に出力します。エージェントがセルフインストールできる
+ようにするためです（例えば <code>~/.pig/skills/atrain/</code> へ）。<code>--json</code> はそれを
+エンベロープの <code>data.content</code> としてラップします。</p>
+<h2 id="cli-reference--setup">setup — リポジトリのセットアップ</h2>
+<h3 id="cli-reference--setup-init"><code>setup init</code></h3>
+<p><code>atrain.toml</code>、カタログ、<code>.atrain/</code> ローカル状態を作成します。
+トップレベルの <code>init</code> はショートカットです。上の <code>init</code> エントリを参照してください。</p>
+<h3 id="cli-reference--setup-register"><code>setup register</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--email<span class="w"> </span>EMAIL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pi-root<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pig-root<span class="w"> </span>PATH<span class="o">]</span>
+</code></pre></div>
+<p>現在の git ユーザー（または <code>--name</code>/<code>--email</code>）を、そのセッションソースとともに
+<code>atrain/atrain.toml</code> のオーサーとして登録します。冪等です。</p>
+<h3 id="cli-reference--setup-update-sources"><code>setup update-sources</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>update-sources<span class="w"> </span><span class="o">[</span>--clean-not-found<span class="o">]</span>
+</code></pre></div>
+<p>現在のユーザーの well-known なアダプタフォルダ（pi、pig、codex、antigravity、
+claude、deepseek、opencode）をスキャンし、不足しているものを <code>atrain/atrain.toml</code> に
+追加します。フォルダが消えた登録済みソースは報告されます。<code>--clean-not-found</code> なしでは
+コマンドはソースごとにプロンプトを出し、フラグ付きならプロンプトなしでそれらを
+除外します。</p>
+<h2 id="cli-reference--cache">cache — ローカルの <code>.atrain</code> 状態</h2>
+<h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
+</code></pre></div>
+
+<p>ステージカーソンをリセットし、ソースをまるごと再ステージします（例えばパーサー
+修正後にメディアを再アーカイブするため）。<code>--path</code> はソースパスにその部分文字列を
+含むカーソンだけをリセットします。</p>
+<h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p><code>.atrain/query.db</code> をすべてのシャードから削除して再構築します。ターミナルでは
+自己更新される stderr 行がシャードごとの進捗を報告します。出力がパイプされている場合や
+<code>--json</code>/<code>--quiet</code> が使われた場合は抑制されます。再構築はさらに
+<code>atrain/links/*.jsonl</code> からリンクトーブル（<code>link_commits</code>、
+<code>link_messages</code>、<code>link_mentions</code>）も更新するため、TUI と CLI はマップを再解析する
+代わりに SQLite からクエリします。</p>
+<h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
+<p>すべてのインデックス化されたシャードを 1 つに統合します。トップレベルの
+<code>compact</code> はショートカットです。上の <code>compact</code> エントリを参照してください。</p>
+<h3 id="cli-reference--cache-link-commits"><code>cache link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+</code></pre></div>
+
+<p>コミット ↔ 会話の言及マップを再生成します。シールされたシャードテキストを
+コミットハッシュの言及でスキャンし、<code>git rev-list</code> で検証し、
+<code>atrain/links/messages.jsonl</code>（前方）と <code>atrain/links/commits.jsonl</code>（後方）を
+書き込みます。<code>--out</code> は出力ディレクトリ（リポジトリルートからの相対）を
+上書きします。リポジトリにシールされたシャードがない場合はエラーになります。
+<code>--no-links</code> が指定されない限り <code>seal</code> の後に自動実行されます。</p>
+<h2 id="cli-reference--archive">archive — シールされたデータ</h2>
+<h3 id="cli-reference--ls"><code>archive ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>オプション</th>
+<th>デフォルト</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>50</td>
+<td>最大行数</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>ページネーションのための行のスキップ</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>ソースの種類</td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>—</td>
+<td>正確なプロジェクト ID</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>正確なモデル ID</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>以降に開始</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>以前に開始</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>—</td>
+<td>大文字小文字を区別しないタイトルの部分文字列</td>
+</tr>
+<tr>
+<td><code>--sort &lt;order&gt;</code></td>
+<td><code>started_desc</code></td>
+<td><code>started_desc</code>、<code>started_asc</code>、<code>title_asc</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--search"><code>archive search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>オプション</th>
+<th>デフォルト</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>20</td>
+<td>ヒットの最大数</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>ヒットのスキップ</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>ソースの種類</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>—</td>
+<td>1 つのセッション</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>—</td>
+<td>メッセージロール</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>—</td>
+<td>パートの種類</td>
+</tr>
+</tbody>
+</table>
+<p>クエリは FTS5 のマッチ表現式です。すべてに一致させるには <code>"*"</code> を使い、句読点を
+含む語は引用してください。</p>
+<h3 id="cli-reference--show"><code>archive show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+</code></pre></div>
+
+<p>1 つのセッションタイムラインをレンダリングします。デフォルトは <code>text</code>。
+<code>json</code> は整形されたレコード配列を出力し、<code>jsonl</code> は正規レコードストリームを
+出力します。<code>--json</code> は代わりに標準のエンベロープ内でレコードを返します。</p>
+<h3 id="cli-reference--stats"><code>archive stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>シャード/セッション/レコード/ストレージのカウントと、クエリデータベースが存在する
+場合に日別/ソース別/プロジェクト別/モデル別の集計とツール使用量を出力します。</p>
+<h3 id="cli-reference--export"><code>archive export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>オプション</th>
+<th>デフォルト</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--format &lt;fmt&gt;</code></td>
+<td><code>md</code></td>
+<td><code>md</code>、<code>json</code>、<code>jsonl</code></td>
+</tr>
+<tr>
+<td><code>--canonical</code></td>
+<td>オフ</td>
+<td>正規の JSONL ストリームを強制</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout</td>
+<td>ファイルへ書き込む</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>集合エクスポートのフィルター</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>集合エクスポートのフィルター</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>100</td>
+<td>集合エクスポートの上限</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--annotate"><code>archive annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+</code></pre></div>
+
+<p><code>atrain/annotations.jsonl</code> に追記します。<code>--tag</code> と <code>--note</code> は 1 回の
+呼び出しでは競合します。</p>
+<h3 id="cli-reference--annotations"><code>archive annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+</code></pre></div>
+
+<p>注釈を列挙します。フィルターは合成できます。</p>
+<h3 id="cli-reference--diff"><code>archive diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>ターン/ツールシーケンスの構造的比較。</p>
+<h3 id="cli-reference--verify"><code>archive verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>すべてのインデックス化されたシャードをカタログに対して再ハッシュし、ヘッダーと
+フッターを確認します。整合性の失敗はコード 3 で終了します。ターミナルでは進捗は
+自己更新される 1 行の stderr です（<code>verify: 3/12 (25%) — &lt;shard&gt;</code>）。パイプ
+されている場合は代わりにシャードごとの <code>[ok]</code> ログ行が出力されます。</p>
+<h3 id="cli-reference--repair"><code>archive repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p>壊れているまたは不足しているシャードとそのカタログ行を削除し、その後でクエリ
+データベースを再構築します。良好なシャードとメディアパックは触られません。何を
+削除したかを正確に報告します。</p>
+<h3 id="cli-reference--tui"><code>tui</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui<span class="w"> </span><span class="o">[</span>--repo<span class="w"> </span>&lt;path&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-color<span class="o">]</span><span class="w"> </span><span class="o">[</span>--print-keys<span class="o">]</span>
+</code></pre></div>
+
+<p>ターミナル UI を起動します。<code>--print-keys</code> はキーマップを出力して TTY なしで
+終了します。<a href="terminal-ui.html">ターミナル UI</a>を参照してください。</p>
+<h2 id="cli-reference--exit-codes">終了コード</h2>
+<table>
+<thead>
+<tr>
+<th>コード</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>成功</td>
+</tr>
+<tr>
+<td>1</td>
+<td>ランタイム / IO / 解析エラー</td>
+</tr>
+<tr>
+<td>2</td>
+<td>使用法または設定エラー</td>
+</tr>
+<tr>
+<td>3</td>
+<td>整合性エラー</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Git / LFS の前提条件</td>
+</tr>
+<tr>
+<td>5</td>
+<td>シール中止</td>
+</tr>
+</tbody>
+</table>
+<p>次: <a href="json-output-and-exit-codes.html">JSON 出力と終了コード</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="web-viewer.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">Web ビューア</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">JSON 出力と終了コード</span></a>
+      </nav>

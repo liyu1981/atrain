@@ -1,0 +1,443 @@
+<section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> 오픈 소스 · MIT · 초기 개발 단계</p>
+          <h1>코드는 싸다,<br><span class="text-gradient">대화를 보여라 … Atrain으로</span></h1>
+          <p class="sr-only">atrain은 AI 코딩 에이전트의 세션 기록을 아카이브하고 검색하는 오픈 소스 명령줄 도구입니다. Claude Code, Codex CLI, Antigravity, DeepSeek Harness, pi, PiG의 대화를 Git LFS와 함께 Git에 저장되는 불변·압축 샤드로 보관하고, CLI, 터미널 UI, 웹 뷰어로 둘러보고 전문 검색할 수 있습니다.</p>
+          <p class="hero-lede">
+            개발자들은 예전에는 코드로 말하는 것을 좋아했습니다 — 하지만
+            에이전트와 함께 일하게 되면서, 우리는 코드를 쓰기보다 더 많이
+            말하게 됩니다. 코드는 여전히 체크인되지만, 그것을 만들어낸
+            대화는 뒤로 밀려납니다. 그리고 우리는 생성된 코드보다 그
+            대화를 더 읽고 싶어하는 경우가 많습니다. atrain은 단순한 질문에 대한
+            <span class="text-gradient hl">오픈된 답변</span>입니다:
+            <span class="text-gradient hl">"이 코드를 만든 에이전트들과의
+            대화를 보여줘."</span> 로컬 에이전트 기록을
+            <span class="text-gradient hl">지속 가능하고 쿼리 가능한
+            아카이브</span> — 정규 레코드, 불변 zstd 샤드,
+            <span class="text-gradient hl">오픈 사양</span> 하의 Git + Git
+            LFS 저장소 — 로 변환하고, 도구와 뷰어로 이 대화들을
+            즉시 둘러보기·검색하거나 LLM이 분석하게 할 수 있습니다.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="docs/quick-start.html">
+              퀵 투어 시작
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+            </a>
+            <a class="btn btn-ghost" href="../app/" target="_blank" rel="noopener">
+              웹 뷰어 열기
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7Z"></path>
+              </svg>
+              GitHub에서 보기
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="하이라이트">
+            <li>Rust</li>
+            <li>Git + LFS</li>
+            <li>SQLite FTS5</li>
+            <li>MIT</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <span class="terminal-title">atrain — ~/archive</span>
+            </div>
+            <pre><code><span class="t-prompt">$</span> atrain init
+<span class="t-muted">initialized atrain archive at ~/archive</span>
+
+<span class="t-prompt">$</span> atrain stage &amp;&amp; atrain seal &amp;&amp; atrain commit -m <span class="t-str">"atrain: seal"</span>
+<span class="t-muted">scanned 128 sessions · sealed 1 shard · committed</span>
+
+<span class="t-prompt">$</span> atrain archive search <span class="t-str">'"timeout"'</span>
+<span class="t-time">2026-11-02T09:14Z</span>  <span class="t-tag">[pi]</span>   <span class="t-hit">[timeout]</span> while connecting…
+<span class="t-time">2026-11-01T18:03Z</span>  <span class="t-tag">[pig]</span>  retrying after <span class="t-hit">[timeout]</span>
+
+<span class="t-prompt">$</span> <span class="t-cursor"></span></code></pre>
+          </div>
+          <div class="floating-card floating-card-a">
+            <span class="fc-label">아카이브</span>
+            <strong>샤드 1개</strong>
+            <span class="fc-sub">3.2 MiB 압축됨</span>
+          </div>
+          <div class="floating-card floating-card-b">
+            <span class="fc-label">검색</span>
+            <strong>FTS5</strong>
+            <span class="fc-sub">BM25 랭킹</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="설계 원칙">
+      <div class="container stats-grid">
+        <div class="stat"><strong>해시 검증</strong><span>봉인된 샤드는 고정. compact는 명시적으로 실행</span></div>
+        <div class="stat"><strong>로컬 퍼스트</strong><span>쿼리 DB가 집 밖으로 나가지 않습니다</span></div>
+        <div class="stat"><strong>Git 네이티브</strong><span>일반 카탈로그, LFS 샤드</span></div>
+        <div class="stat"><strong>스크립트 가능</strong><span>안정한 JSON과 종료 코드</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">빠른 시작</p>
+          <h2>한 번의 명령으로 atrain을 사용하거나 설치하세요.</h2>
+          <p>
+            <code>npx</code> 또는 <code>pnpm dlx</code>로 바로 실행하거나
+            Linux 및 Windows 설치 프로그램을 사용하세요. 각각은 사용 중인
+            플랫폼용 체크섬이 붙은 릴리스 바이너리를 가져와
+            <code>atrain</code>을 <code>PATH</code>에 배치합니다.
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="설치 방법">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="npx 명령 복사">복사</button>
+            </div>
+            <p class="install-meta">atrain을 바로 실행합니다 — 전역 설치가 필요 없습니다. Node.js 18 이상이 필요합니다. 임의의 <code>atrain</code> 하위 명령을 덧붙일 수 있습니다. 예: <code>npx @liyu1981/atrain stage</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="pnpm dlx 명령 복사">복사</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code>는 pnpm의 <code>npx</code> 상당입니다 — 설치하지 않고 atrain을 실행합니다. pnpm 7 이상 또는 Node.js 18 이상이 필요합니다.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="Linux 설치 명령 복사">복사</button>
+            </div>
+            <p class="install-meta">Linux x86_64 또는 arm64. 최신 릴리스 바이너리를 <code>~/.local/bin</code>에 설치합니다.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">&gt;</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="Windows 설치 명령 복사">복사</button>
+            </div>
+            <p class="install-meta">PowerShell 5.1 이상의 Windows x86_64. <code>%LOCALAPPDATA%\atrain\bin</code>에 설치하고 사용자 PATH에 추가합니다.</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          <code>PATH</code>에 <code>atrain</code>을 두고 싶다면
+          <code>npm install -g @liyu1981/atrain</code> 또는
+          <code>pnpm add -g @liyu1981/atrain</code>으로 전역 설치하거나
+          <a href="docs/installation.html">설치 가이드</a>를 읽으세요.
+        </p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">atrain을 쓰는 이유</p>
+          <h2>채팅 창을 넘어 살아남아, 코드 옆에 사는 기록을 위해.</h2>
+          <p>에이전트 세션은 가치 있는 엔지니어링 기록입니다. atrain은 여기에 같은 Git 저장소 안의 지속 가능한 보금자리를 주고, 오픈 포맷과 빠르게 돌아올 수 있는 길을 제공합니다.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8v9a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 17V8"></path>
+                <path d="m3.3 7.1 8.7 4.9 8.7-4.9M12 22V12"></path>
+                <path d="M12 2v3M7 4.5 12 7l5-2.5"></path>
+              </svg>
+            </span>
+            <h3>구조로부터 불변</h3>
+            <p>봉인된 샤드는 논리 해시와 파일 해시를 가지며 그 자리에서 편집되지 않습니다. 명시적인 <code>atrain compact</code> 명령은 세션 레코드와 해시를 보존하면서 샤드 레이아웃을 교체할 수 있습니다.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+                <path d="M8 11h6M11 8v6"></path>
+              </svg>
+            </span>
+            <h3>스테이지, 봉인, 커밋</h3>
+            <p><code>atrain stage</code>는 새 세션 기록을 수집하고, <code>atrain seal</code>은 불변 샤드로 패킹하며, <code>atrain commit</code>은 LFS 인식을 통해 Git으로 아카이브를 기록합니다.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                <path d="M12 14v3"></path>
+              </svg>
+            </span>
+            <h3>기본값이 프라이버시</h3>
+            <p>비밀은 스테이징 전에 마스킹되고, 자격 증명 테이블은 결코 읽히지 않으며, <code>.atrain/</code> 아래의 로컬 상태는 Git 밖에 남습니다.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="5" r="2.5"></circle>
+                <circle cx="6" cy="19" r="2.5"></circle>
+                <circle cx="18" cy="12" r="2.5"></circle>
+                <path d="M6 7.5v9M8.5 5H13a3 3 0 0 1 3 3v1.5M8.5 19H13a3 3 0 0 0 3-3v-1.5"></path>
+              </svg>
+            </span>
+            <h3>같은 Git 저장소에서 공존</h3>
+            <p>에이전트 기록을 그것이 생성을 도운 코드 옆에 보관하세요. 샤드는 Git LFS를 사용합니다. 카탈로그와 주석은 일반적이고 검토 가능한 Git 파일로 남아 있고, 일반 Git 리모트가 아카이브를 운반합니다.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4.5 6v6c0 4.4 3.1 7.7 7.5 9 4.4-1.3 7.5-4.6 7.5-9V6L12 3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <h3>오픈 아카이브 사양</h3>
+            <p>궤적 포맷은 에이전트 도구 간 상호운용성을 위해 설계되었습니다. 이 오픈 사양으로 구현체는 아카이브를 교환할 수 있습니다. atrain은 그 포맷의 구현체 중 하나입니다.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3M13 15h4"></path>
+              </svg>
+            </span>
+            <h3>CLI, TUI, 웹 뷰어</h3>
+            <p>CLI로 아카이브 작업을 자동화하거나, TUI로 터미널에서 둘러보거나, 읽기 전용 웹 뷰어로 공개 아카이브를 둘러볼 수 있습니다. 모두 세션의 둘러보기·검색·감사를 쉽게 만듭니다.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="demos">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">데모</p>
+          <h2>TUI와 웹 뷰어</h2>
+          <p class="sr-only">atrain에는 아카이브된 AI 코딩 세션을 둘러보고, 세션 기록을 검색하고, Git 커밋을 검토하고, 사용 통계를 검사하기 위한 터미널 UI(TUI)와 읽기 전용 웹 뷰어가 포함되어 있습니다.</p>
+          <p>TUI로 작업하고, 웹 뷰어로 둘러보세요.</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>터미널 UI</h3>
+              </div>
+              <p>터미널 안의 5가지 대화형 뷰 — 브라우저가 필요 없습니다.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="TUI 스크린샷">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_dashboard.png" alt="샤드, 인덱스, doctor 패널이 있는 atrain TUI 대시보드" loading="lazy">
+                    <figcaption>대시보드</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_sessions.png" alt="atrain TUI 세션 목록" loading="lazy">
+                    <figcaption>세션</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_search.png" alt="atrain TUI 전문 검색 결과" loading="lazy">
+                    <figcaption>검색</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_commits.png" alt="atrain TUI 커밋 기록" loading="lazy">
+                    <figcaption>커밋</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_stats.png" alt="atrain TUI 사용 통계" loading="lazy">
+                    <figcaption>통계</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="이전 TUI 스크린샷">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="다음 TUI 스크린샷">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>웹 뷰어</h3>
+                <a class="demo-live" href="https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&amp;ref=HEAD" target="_blank" rel="noopener">
+                  라이브로 사용해 보기
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+              <p>GitHub Pages에서 정적으로 제공되는 공개 아카이브용 읽기 전용 브라우저.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="웹 뷰어 스크린샷">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_timeline.png" alt="세션의 웹 뷰어 타임라인" loading="lazy">
+                    <figcaption>타임라인</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_sessions.png" alt="웹 뷰어 세션 목록" loading="lazy">
+                    <figcaption>세션</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_assistant.png" alt="웹 뷰어 어시스턴트 대화 뷰" loading="lazy">
+                    <figcaption>어시스턴트</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_commits.png" alt="웹 뷰어 커밋 기록" loading="lazy">
+                    <figcaption>커밋</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_stats.png" alt="웹 뷰어 사용 통계" loading="lazy">
+                    <figcaption>통계</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="이전 웹 뷰어 스크린샷">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="다음 웹 뷰어 스크린샷">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">파이프라인</p>
+          <h2>세션을 스테이징하고, 아카이브를 봉인하고, 코드와 함께 보관하세요.</h2>
+          <p>명시적인 세 개의 명령이 로컬 세션 기록을 Git으로 가져갑니다. 그다음 CLI, TUI, 웹 뷰어로 아카이브를 둘러보세요.</p>
+        </div>
+
+        <ol class="pipeline">
+          <li class="pipeline-step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>스테이지</h3>
+              <p><code>atrain stage</code>는 설정된 세션 소스를 증분으로 읽고, 레코드를 정규화하고, 프라이버시 마스킹을 적용한 뒤 로컬 스테이징에 저장합니다.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>봉인</h3>
+              <p><code>atrain seal</code>은 스테이징된 세션을 불변·압축 샤드로 패킹하고 아카이브 카탈로그를 업데이트합니다.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>커밋</h3>
+              <p><code>atrain commit</code>은 아카이브 파일을 Git에 기록하고 Git LFS를 통한 샤드 업로드를 처리합니다. 리모트와 동기화하려면 <code>git push</code>를 사용하세요.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">04</span>
+            <div>
+              <h3>둘러보기</h3>
+              <p>CLI 명령이나 TUI로 아카이브를 둘러보기·검색하세요. 읽기 전용 웹 뷰어는 공개 GitHub 아카이브를 둘러볼 수 있습니다.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">문서</p>
+          <h2>다음 단계를 찾아보세요.</h2>
+          <p class="sr-only">atrain 문서: 첫 아카이브를 만드는 퀵 스타트 가이드, Claude Code, Codex 및 기타 에이전트의 실제 세션을 스캔하고 아카이브하는 워크플로 가이드, 완전한 CLI 명령 레퍼런스.</p>
+          <p>동작하는 아카이브를 만들고, 세션 소스를 연결하거나, 명령과 옵션을 찾아보세요.</p>
+        </div>
+
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/quick-start.html">
+            <span class="doc-card-kicker">atrain 처음이라면</span>
+            <h3>빠른 시작</h3>
+            <p>스크래치 아카이브를 만들고, 데모 세션을 스테이징하고 봉인한 뒤 CLI에서 결과를 둘러봅니다.</p>
+            <span class="doc-card-link">워크스루 시작
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <span class="doc-card-kicker">실제 기록 아카이브</span>
+            <h3>세션 다루기</h3>
+            <p>세션 소스를 설정하고, 기록을 증분으로 스테이징하고, 비밀을 마스킹하고, 세션을 아카이브에 봉인합니다.</p>
+            <span class="doc-card-link">워크플로 가이드 읽기
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/cli-reference.html">
+            <span class="doc-card-kicker">명령이 필요하신가요?</span>
+            <h3>CLI 레퍼런스</h3>
+            <p>명령, 플래그, 예제, JSON 출력, 종료 코드를 찾아보세요.</p>
+            <span class="doc-card-link">레퍼런스 탐색
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <p class="eyebrow">준비가 되면</p>
+          <h2>에이전트 기록에 마땅한 보금자리를 주세요.</h2>
+          <p class="sr-only">atrain을 설치하고 Claude Code, Codex, pi, PiG의 AI 에이전트 채팅 기록을 — CLI, 터미널, 브라우저에서 검색할 수 있는 Git 저장소로 아카이브하세요.</p>
+          <p>임시 디렉터리에 스크래치 아카이브를 만들어 1분 안에 전체 파이프라인을 확인하세요.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="docs/quick-start.html">빠른 시작</a>
+          <a class="btn btn-ghost" href="docs/cli-reference.html">CLI 레퍼런스</a>
+        </div>
+      </div>
+    </section>

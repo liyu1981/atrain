@@ -1,0 +1,76 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">タグ、ノート、diff</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>タグ、ノート、diff</h1>
+          <p class="page-lede">シャードを書き換えることなくセッションに注釈を付け、2 つのセッションを構造的に比較する。</p>
+        </header>
+<p>シャードは不変であるため、atrain は人間のメタデータを別の追記専用ファイルに
+保持します。タグとノートは <code>atrain/annotations.jsonl</code>（プレーンな Git、LFS では
+決してない）にあり、クエリデータベースにマテリアライズされます。ノートを追加する
+ためにシャードが書き換えられることは決してありません。</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">タグを追加する</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">ノートを追加する</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> と <code>--note</code> は 1 回の呼び出しでは相互に排他です。両方を
+追加するにはコマンドを 2 回実行してください。セッションの引数は完全な ID または
+一意なプレフィックスを受け付けます。</p>
+<h2 id="tags-notes-and-diffs--list-annotations">注釈を列挙する</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>フィルターは合成できます。例えば <code>atrain archive annotations --kind tag --value review-later</code>
+はレビュー用にタグ付けされたすべてのセッションを示します。</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">なぜ別のファイルなのか？</h2>
+<ul>
+<li><strong>追記専用</strong> — タグの追加がシャードハッシュを破損いたり無効にしたりする
+ことはありません。</li>
+<li><strong>マージ可能</strong> — プレーンな JSONL 行は、書き換えられたバイナリシャードよりも
+はるかにきれいにマージされます。</li>
+<li><strong>再構築に安全</strong> — 注釈は <code>atrain/annotations.jsonl</code> から新しい
+データベースにリプレイされるため、<code>atrain cache rebuild</code> を生き延びます。</li>
+<li><strong>低コスト</strong> — 一言のノートに対して解圧、再圧縮、LFS アップロードはあり
+ません。</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">セッションを比較する</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>出力はターンとツールシーケンスを整列します:</p>
+<ul>
+<li><code>same</code> — 同じ内容の整列したターン。</li>
+<li><code>changed</code> — テキスト類似度スコアを伴う整列したターン。</li>
+<li><code>only-A</code> / <code>only-B</code> — 一方のセッションにしか存在しないターン。</li>
+</ul>
+<p>これは行の diff ではなく、構造的な比較です。「リトライはツール呼び出しを変えた
+のか？」や「これらの 2 回の実行はどこで分岐したのか？」といった問いのために設計
+されています。</p>
+<h2 id="tags-notes-and-diffs--export-annotations">注釈のエクスポート</h2>
+<p>注釈はクエリデータベースの一部であり、関連する箇所では <code>--json</code> 出力に
+含まれます。永続的なコピーとして、<code>atrain/annotations.jsonl</code> はすでに
+アーカイブリポジトリ内のプレーンテキストファイルです。リポジトリの他の一部として
+バックアップしてください。</p>
+<p>次: <a href="exporting.html">エクスポート</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">セッションの検査</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">エクスポート</span></a>
+      </nav>

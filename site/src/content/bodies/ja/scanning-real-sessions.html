@@ -1,0 +1,277 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">実セッションのスキャン</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>実セッションのスキャン</h1>
+          <p class="page-lede">サポートされるソースを設定し、履歴を増分的にステージし、シークレットを秘匿し、セッションをアーカイブにシールする。</p>
+        </header>
+<p>実際の履歴は <code>atrain stage</code> を通じてアーカイブに入ります。設定された
+ソースデータを発見し、正規レコードに解析し、シークレットを秘匿し、セッション
+フラグメントをローカルのステージングに書き込みます。<code>atrain seal</code> と
+<code>atrain commit</code> は別の明示的なステップです。</p>
+<blockquote>
+<p><strong><code>atrain stage</code> でサポートされるもの:</strong> pi、PiG、opencode、
+Codex CLI、Antigravity、Claude Code、DeepSeek Harness。opencode セッションは
+SQLite データベースから読み取られます。<strong>実験的:</strong> Cursor (Grok Build)
+と GitHub Copilot は明示的な <code>experimental = true</code> マニフェストフラグの
+背後で利用できます。</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">ソースを設定する</h2>
+<p><code>atrain init</code> は完全な <code>atrain.toml</code> を書き込みます。ソース
+セクションは次のようになっています:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> は展開されます。<code>root</code> が省略された場合、atrain はその
+ソースのデフォルト位置を使います。非標準のディレクトリからアーカイブするには、
+<code>root</code> をそこに向けてください。ソースをスキップするには
+<code>enabled = false</code> を設定します。</p>
+<p>現在のリポジトリフォルダの外にあるレガシープロジェクト履歴を採用するには、
+その位置を <code>extra_roots</code> に追加します。ファイルベースのソースではこれは
+セッションストアディレクトリであり、opencode では共有データベース内のセッション
+作業ディレクトリのルートです。opencode の <code>extra_roots</code> を変更すると、
+次の stage 実行時にもとから変更のないデータベースが再マッピングされます。</p>
+<p>atrain が何を見ているかを確認します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--default-source-locations">デフォルトのソース位置</h2>
+<p><code>~</code> はホームディレクトリに解決されます: 最初に <code>$HOME</code>、次に
+<code>USERPROFILE</code>（<code>HOME</code> が未設定の場合の Windows のデフォルト）。
+各ソースには well-known なデフォルトルートがあり、マニフェストが <code>root</code> を
+省略するたびに使用されます:</p>
+<table>
+<thead>
+<tr>
+<th>ソース</th>
+<th>デフォルトルート</th>
+<th>Windows の例 (<code>USERPROFILE=C:\Users\alice</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>、なければ <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>、なければ <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>（実験的）</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>（実験的）</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p>Windows の注意が 2 つあります。<code>HOME</code> が非標準の値に設定されている
+場合（Git Bash と一部のシェルが設定します）、<code>~</code> は
+<code>USERPROFILE</code> ではなく <code>HOME</code> に対して解決されます — 疑わしい
+ときは <code>root</code> を明示的なパスに向けてください。また、一部のツールは
+ホームディレクトリの代わりに <code>%APPDATA%</code> や <code>%LOCALAPPDATA%</code>
+以下にデータを保存します。ソースが見つからない場合は、そのツール自身の
+ドキュメントを確認し、<code>root</code> をそれに応じて設定してください。cursor と
+copilot のデフォルトは未検証です — そのディスク上のレイアウトは依然として
+実験的観察ゲートの背後にあります。</p>
+<h2 id="scanning-real-sessions--other-agent-sources">その他のエージェントソース</h2>
+<p>これらの追加のエージェントストアはデフォルトルートで発見されます
+（<code>root</code> で上書き可能）:</p>
+<ul>
+<li><strong>opencode</strong> — <code>~/.local/share/opencode/opencode.db</code> の
+opencode SQLite データベース（レガシーと v2 のセッションテーブル、
+許可リストのみ。データベーススナップショットには WAL の変更も含まれます）。</li>
+<li><strong>codex</strong> — OpenAI Codex CLI のロールアウト:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code>（<code>session_meta</code>、
+<code>response_item</code> メッセージとツール呼び出し、<code>token_count</code>
+使用量）。</li>
+<li><strong>antigravity</strong> — Google Antigravity CLI の会話:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+（<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code>
+ステップ。タイトルとワークスペースは
+<code>cache/conversation_metadata.json</code> から取得）。</li>
+<li><strong>claude-code</strong> — Claude Code セッション:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code>（テキスト/思考/
+tool_use/tool_result ブロックを伴う user/assistant 行。<code>summary</code> 行が
+セッションにタイトルを付ける）。文書化されたフォーマットから実装。依存する前に
+実インストールで検証してください。</li>
+<li><strong>deepseek-harness</strong> — DeepSeek Harness セッション:
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code> 以下の
+<code>$DSH_HOME</code>（なければ <code>~/.dsh</code>）。セッションディレクトリごとに
+最新の正規世代が勝ちます。user/assistant メッセージ、ツール結果、タイトルは
+マッピングされます。未知のイベント型は警告付きでスキップされます。</li>
+</ul>
+<p>いずれのアダプタも資格情報ストア（例: <code>~/.codex/auth.json</code>）は読み
+取りません。すべてのテキストは他のすべてのソースと同じように秘匿を通過します。</p>
+
+<h2 id="scanning-real-sessions--scan-and-save">ステージ、シール、コミット</h2>
+<p>取り込みは明示的なステップのシーケンスです:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># stage fragments (incremental)</span>
+atrain seal                          <span class="c1"># write shards + catalog lines</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS-aware commit</span>
+git push                            <span class="c1"># plain git; LFS uploads via the pre-push hook</span>
+</code></pre></div>
+
+<p><code>atrain stage</code> 実行が行うこと:</p>
+<ol>
+<li>設定されたソースルート以下でセッションファイルを発見する。</li>
+<li>各ファイルをカーソンと比較し、変更のないファイルをスキップする。</li>
+<li>変更されたファイルを正規レコードに解析する。</li>
+<li>メッセージテキスト、思考、ツール引数、ツール結果からシークレットを秘匿する。</li>
+<li>セッションフラグメントを <code>.atrain/staging/</code> に書き込む。</li>
+</ol>
+<p>シールはステージングされたフラグメントを不変のシャードに書き、カタログ行を
+追記します。続けて <code>atrain commit</code> がシャード、カタログ、
+<code>.gitattributes</code> をコミットします。新しいもののない stage 実行は no-op で、
+pending のない seal と commit も同様です。LFS オブジェクトも新しいコミットも
+ありません。</p>
+<h2 id="scanning-real-sessions--incremental-behavior">増分動作</h2>
+<p>各ソースファイルは <code>(size, mtime_ns, inode, prefix_hash,
+last_offset)</code> を持つカーソンを得ます。次の stage 実行時:</p>
+<table>
+<thead>
+<tr>
+<th>変更</th>
+<th>動作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>カーソンがない、プレフィックスハッシュが変更、ファイルが縮小、または inode が変更</td>
+<td>完全再解析</td>
+</tr>
+<tr>
+<td>同じプレフィックス、サイズ、mtime</td>
+<td>スキップ</td>
+</tr>
+<tr>
+<td>同じプレフィックス、より大きなファイル</td>
+<td>最後の完全な行から追記</td>
+</tr>
+</tbody>
+</table>
+<p>最終行が不完全なファイルは、ライターがそれを完成させた後の次の stage 実行で
+読み直されます。フラグメントは該当セッションに対して丸ごと置き換えられるため、
+再スキャンは冪等です。</p>
+<p>カーソンは <code>.atrain/</code> 以下にあり、フラグメントが正常に書き込まれた後に
+のみ進みます。スキャンが実行中にクラッシュしても、最多で in-flight のファイルが
+繰り返されるだけです。</p>
+<h2 id="scanning-real-sessions--redaction">秘匿</h2>
+<p>秘匿はデフォルトでオンです。一般的な資格情報の形をカバーします:</p>
+<ul>
+<li>OpenAI/Anthropic キー（<code>sk-...</code>、<code>sk-or-v1-...</code>）</li>
+<li>GitHub トークン（<code>ghp_</code>、<code>gho_</code>、<code>github_pat_</code>）</li>
+<li>GitLab トークン（<code>glpat-</code>）</li>
+<li>AWS アクセスキー（<code>AKIA...</code>）</li>
+<li>Bearer トークン</li>
+<li><code>*_API_KEY=</code>、<code>*_TOKEN=</code>、<code>*_SECRET=</code> 代入</li>
+<li>秘密鍵ブロック</li>
+</ul>
+<p>マッチは <code>«redacted:openai-api-key»</code> のような安定した型付きマーカーに
+なります。マニフェストはポリシーを記録します:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>現在のスキャナは Kingfisher の組み込みルールカタログを使用します。
+<code>extra_patterns</code> は将来のカスタムルール用に予約されています。CLI の
+stage パイプラインは常に秘匿します。全体像は<a href="privacy-and-redaction.html">プライバシーと秘匿</a>を
+参照してください。</p>
+<h2 id="scanning-real-sessions--what-gets-stored">保存されるもの</h2>
+<p>セッションレコードは以下を保持します:</p>
+<ul>
+<li>ソースの種類とソースの識別子</li>
+<li>プロジェクト、作業ディレクトリ、エージェント、モデルプロバイダ、モデル ID</li>
+<li>開始/終了タイムスタンプ</li>
+<li>トークン使用量とコスト（コストは Decimal 文字列）</li>
+<li>ロール、シーケンス、親リンク、タイムスタンプを伴うメッセージ</li>
+<li>パート: テキスト、思考、ツール呼び出し（名前、引数、呼び出し ID）、ツール
+結果（エラーフラグを含む）、メディア参照</li>
+<li>サブエージェントトポロジのための親/ルートセッション ID</li>
+</ul>
+<p>バイナリメディアはレコードにインラインされることはありません。<code>atrain/media/</code>
+以下の zstd 圧縮パックにコンテンツハッシュで一度だけ保存され、
+<code>atrain/media/media.index.jsonl</code> がハッシュをパック、オフセット、長さに
+マッピングします。</p>
+<h2 id="scanning-real-sessions--verify-the-result">結果を検証する</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs sealed vs query-db health</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">          </span><span class="c1"># re-hash every indexed shard against the catalogs</span>
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># refresh the disposable query database</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>スキャンが何も生み出さなかった場合は、設定されたルートが存在し
+<code>.jsonl</code> セッションファイルを含むことを確認し、<code>atrain doctor</code> を
+実行してください。</p>
+<p>次: <a href="browsing-and-filtering.html">閲覧とフィルタリング</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="../../docs/atrain-spec.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">Atrain Spec（英語）</span></a>
+          <a class="doc-pager-link next" href="browsing-and-filtering.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">閲覧とフィルタリング</span></a>
+      </nav>

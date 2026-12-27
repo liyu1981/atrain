@@ -21,3 +21,7 @@ npm/atrain/vendor/
 *.swp
 .DS_Store
 
+
+# Python bytecode (site QA scripts)
+__pycache__/
+*.pyc

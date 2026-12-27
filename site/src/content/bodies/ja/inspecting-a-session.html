@@ -1,0 +1,86 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">セッションの検査</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>セッションの検査</h1>
+          <p class="page-lede">セッションのタイムラインをテキスト、JSON、正規 JSONL でレンダリングする。</p>
+        </header>
+<p><code>atrain archive show</code> は 1 つのセッションタイムラインをレンダリングします。
+完全なセッション ID または任意の一意なプレフィックスを渡します。曖昧な
+プレフィックスはリストカウントを伴って拒否され、存在しない ID は整合性エラーに
+なります。</p>
+<h2 id="inspecting-a-session--text-timeline">テキストタイムライン</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>最初の行はセッションヘッダーです: ID、タイトル、開始時刻、モデル
+プロバイダ/モデル。メッセージは <code>seq</code> で番号付けされ、パートはそのメッセージの
+下にインデントされ、種類（<code>text</code>、<code>thinking</code>、<code>tool_call</code>、
+<code>tool_result</code>、...）でラベル付けされます。</p>
+<p>ツールパートはツール名と呼び出し ID を含み、失敗した結果は <code>[ERROR]</code> と
+マークされます。長いテキストはこのビューでは 100 文字に切り捨てられます。完全な
+コンテンツには <code>--format json</code> または <code>--format jsonl</code> を使って
+ください。</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON と JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
+</code></pre></div>
+
+<p><code>jsonl</code> はシャード内で使われる正規の行フォーマットです。安定しており、
+ソートされており、正規のエクスポート/インポートワークフロー経由で再インポート
+できます。</p>
+<h2 id="inspecting-a-session--global-json-mode">グローバル JSON モード</h2>
+<p><code>--json</code> は stdout を所有し、標準のエンベロープ内でレコードを返します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">データはどこから来るか</h2>
+<p><code>show</code> は <code>atrain/atrain.sessions.jsonl</code> を通じてセッションを解決
+し、<code>atrain/atrain.index.jsonl</code> でそのシャードを見つけ、レコードをシャードから
+直接ストリームします。クエリデータベースを必要としないため、
+<code>.atrain/query.db</code> を削除した後も動作します。シャードが真実の情報源であり
+続けます。</p>
+<h2 id="inspecting-a-session--compare-two-sessions">2 つのセッションを比較する</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>diff は構造的です。ターンとツールシーケンスを整列し、整列したターンを
+<code>same</code> または <code>changed</code>（テキスト類似度スコア付き）とマークし、整列
+していないターンを <code>only-A</code> または <code>only-B</code> として報告します。同じ
+プロンプトの 2 回の実行を比較したり、リトライがツールの挙動を変えたかを確認する
+のに有用です。</p>
+<p>次: <a href="tags-notes-and-diffs.html">タグ、ノート、diff</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">検索</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">タグ、ノート、diff</span></a>
+      </nav>

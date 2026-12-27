@@ -1,0 +1,444 @@
+<section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> オープンソース · MIT · 開発初期</p>
+          <h1>コードは安い、<br><span class="text-gradient">あなたの会話を 見せて … Atrain で</span></h1>
+          <p class="sr-only">atrain は、AI コーディングエージェントのセッション履歴をアーカイブし検索するオープンソースのコマンドラインツールです。Claude Code、Codex CLI、Antigravity、DeepSeek Harness、pi、PiG からの会話を、Git に Git LFS で保存された不変・圧縮済みのシャードに格納し、CLI、ターミナル UI、ウェブビューアで閲覧・全文検索できます。</p>
+          <p class="hero-lede">
+            開発者はかつて、コードに語らせることを好みました —— しかし
+            エージェントとの時代では、コードを書くより多くを語ります。
+            コードはそのままコミットされるのに、それを生み出した会話は
+            置き去りにされます。そして私たちは、生成されたコードよりも
+            その会話を読みたいことが多くあります。atrain は、単純な問いへの
+            <span class="text-gradient hl">オープンな回答</span>です：
+            <span class="text-gradient hl">「このコードを作ったエージェントとの
+            会話を見せて。」</span> ローカルのエージェント履歴を
+            <span class="text-gradient hl">永続でクエリ可能な
+            アーカイブ</span> —— 正規レコード、不変の zstd シャード、
+            <span class="text-gradient hl">オープン仕様</span> の下での Git + Git
+            LFS ストレージ —— に変換し、そのツールとビューアでこれらの会話を
+            即座に閲覧・検索したり、LLM に分析させたりできます。
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="docs/quick-start.html">
+              クイックツアーを始める
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+            </a>
+            <a class="btn btn-ghost" href="../app/" target="_blank" rel="noopener">
+              ウェブビューアを開く
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7Z"></path>
+              </svg>
+              GitHub で見る
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="ハイライト">
+            <li>Rust</li>
+            <li>Git + LFS</li>
+            <li>SQLite FTS5</li>
+            <li>MIT</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <span class="terminal-title">atrain — ~/archive</span>
+            </div>
+            <pre><code><span class="t-prompt">$</span> atrain init
+<span class="t-muted">initialized atrain archive at ~/archive</span>
+
+<span class="t-prompt">$</span> atrain stage &amp;&amp; atrain seal &amp;&amp; atrain commit -m <span class="t-str">"atrain: seal"</span>
+<span class="t-muted">scanned 128 sessions · sealed 1 shard · committed</span>
+
+<span class="t-prompt">$</span> atrain archive search <span class="t-str">'"timeout"'</span>
+<span class="t-time">2026-11-02T09:14Z</span>  <span class="t-tag">[pi]</span>   <span class="t-hit">[timeout]</span> while connecting…
+<span class="t-time">2026-11-01T18:03Z</span>  <span class="t-tag">[pig]</span>  retrying after <span class="t-hit">[timeout]</span>
+
+<span class="t-prompt">$</span> <span class="t-cursor"></span></code></pre>
+          </div>
+          <div class="floating-card floating-card-a">
+            <span class="fc-label">アーカイブ</span>
+            <strong>1 シャード</strong>
+            <span class="fc-sub">3.2 MiB に圧縮</span>
+          </div>
+          <div class="floating-card floating-card-b">
+            <span class="fc-label">検索</span>
+            <strong>FTS5</strong>
+            <span class="fc-sub">BM25 ランキング</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="設計原則">
+      <div class="container stats-grid">
+        <div class="stat"><strong>ハッシュ検証済み</strong><span>シール済みシャードは固定。compact は明示的に実行</span></div>
+        <div class="stat"><strong>ローカルファースト</strong><span>クエリ DB は手元から出ません</span></div>
+        <div class="stat"><strong>Git ネイティブ</strong><span>プレーンなカタログ、LFS シャード</span></div>
+        <div class="stat"><strong>スクリプト対応</strong><span>安定した JSON と終了コード</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">クイックスタート</p>
+          <h2>1 行のコマンドで atrain を使うか、インストールする。</h2>
+          <p>
+            <code>npx</code> または <code>pnpm dlx</code> ですぐに実行するか、
+            Linux と Windows のインストーラーをご利用ください。いずれも
+            お使いのプラットフォーム向けのチェックサム付きリリース
+            バイナリを取得し、<code>atrain</code> を <code>PATH</code> に
+            配置します。
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="インストール方法">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="npx コマンドをコピー">コピー</button>
+            </div>
+            <p class="install-meta">atrain を直接実行します — グローバルインストールは不要です。Node.js 18 以降が必要です。任意の <code>atrain</code> サブコマンドを付け加えられます。例: <code>npx @liyu1981/atrain stage</code>。</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="pnpm dlx コマンドをコピー">コピー</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code> は pnpm の <code>npx</code> 相当です — インストールせずに atrain を実行します。pnpm 7+ または Node.js 18 以降が必要です。</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="Linux インストールコマンドをコピー">コピー</button>
+            </div>
+            <p class="install-meta">Linux x86_64 または arm64。最新リリースのバイナリを <code>~/.local/bin</code> にインストールします。</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">&gt;</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="Windows インストールコマンドをコピー">コピー</button>
+            </div>
+            <p class="install-meta">PowerShell 5.1+ を使う Windows x86_64。<code>%LOCALAPPDATA%\atrain\bin</code> にインストールし、ユーザーの PATH に追加します。</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          <code>PATH</code> に <code>atrain</code> を置きたい場合は、
+          <code>npm install -g @liyu1981/atrain</code> または
+          <code>pnpm add -g @liyu1981/atrain</code> でグローバルに
+          インストールするか、<a href="docs/installation.html">インストールガイド</a>をお読みください。
+        </p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">atrain を選ぶ理由</p>
+          <h2>チャットウィンドウを超えて生き、コードのそばにある履歴のために。</h2>
+          <p>エージェントセッションは価値あるエンジニアリング記録です。atrain はそれに、同じ Git リポジトリ内に永続的な住まいを与え、オープンなフォーマットと、すぐ戻れる速さを提供します。</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8v9a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 17V8"></path>
+                <path d="m3.3 7.1 8.7 4.9 8.7-4.9M12 22V12"></path>
+                <path d="M12 2v3M7 4.5 12 7l5-2.5"></path>
+              </svg>
+            </span>
+            <h3>構造から不変</h3>
+            <p>シール済みシャードは論理ハッシュとファイルハッシュを持ち、その場で編集されることはありません。明示的な <code>atrain compact</code> コマンドは、セッションレコードとハッシュを保持したままシャードレイアウトを置き換えるできます。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+                <path d="M8 11h6M11 8v6"></path>
+              </svg>
+            </span>
+            <h3>ステージ、シール、コミット</h3>
+            <p><code>atrain stage</code> は新しいセッション履歴を収集し、<code>atrain seal</code> は不変のシャードにパックし、<code>atrain commit</code> は LFS 対応で Git を通じてアーカイブを記録します。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                <path d="M12 14v3"></path>
+              </svg>
+            </span>
+            <h3>デフォルトでプライベート</h3>
+            <p>シークレットはステージ前に秘匿され、認証情報のテーブルは決して読み取られず、<code>.atrain/</code> 以下のローカル状態は Git の外に留まります。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="5" r="2.5"></circle>
+                <circle cx="6" cy="19" r="2.5"></circle>
+                <circle cx="18" cy="12" r="2.5"></circle>
+                <path d="M6 7.5v9M8.5 5H13a3 3 0 0 1 3 3v1.5M8.5 19H13a3 3 0 0 0 3-3v-1.5"></path>
+              </svg>
+            </span>
+            <h3>同じ Git リポジトリに共存</h3>
+            <p>エージェント履歴を、それが生成を助けたコードのそばに保管しましょう。シャードは Git LFS を使います。カタログと注釈はプレーンでレビュー可能な Git ファイルのまま残り、通常の Git リモートがアーカイブを運べます。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4.5 6v6c0 4.4 3.1 7.7 7.5 9 4.4-1.3 7.5-4.6 7.5-9V6L12 3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <h3>オープンなアーカイブ仕様</h3>
+            <p>軌跡フォーマットは、エージェントツール間の相互運用性のために設計されています。このオープン仕様により実装はアーカイブを交換できます。atrain はそのフォーマットの実装の 1 つです。</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3M13 15h4"></path>
+              </svg>
+            </span>
+            <h3>CLI、TUI、ウェブビューア</h3>
+            <p>CLI でアーカイブ作業を自動化したり、TUI でターミナル内で閲覧したり、読み取り専用のウェブビューアで公開アーカイブを探索したりできます。いずれもセッションの閲覧・検索・監査を容易にします。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="demos">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">デモ</p>
+          <h2>TUI とウェブビューア</h2>
+          <p class="sr-only">atrain には、アーカイブ済み AI コーディングセッションの閲覧、セッション履歴の検索、Git コミットの確認、使用統計の検査のためのターミナル UI (TUI) と読み取り専用ウェブビューアが含まれます。</p>
+          <p>TUI で操作し、ウェブビューアで探索する。</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>ターミナル UI</h3>
+              </div>
+              <p>ターミナル内の 5 つのインタラクティブビュー — ブラウザは不要です。</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="TUI スクリーンショット">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_dashboard.png" alt="シャード、インデックス、doctor パネルを備えた atrain TUI ダッシュボード" loading="lazy">
+                    <figcaption>ダッシュボード</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_sessions.png" alt="atrain TUI セッション一覧" loading="lazy">
+                    <figcaption>セッション</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_search.png" alt="atrain TUI 全文検索結果" loading="lazy">
+                    <figcaption>検索</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_commits.png" alt="atrain TUI コミット履歴" loading="lazy">
+                    <figcaption>コミット</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_stats.png" alt="atrain TUI 使用統計" loading="lazy">
+                    <figcaption>統計</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="前の TUI スクリーンショット">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="次の TUI スクリーンショット">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>ウェブビューア</h3>
+                <a class="demo-live" href="https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&amp;ref=HEAD" target="_blank" rel="noopener">
+                  ライブで試す
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+              <p>GitHub Pages から静的に配信される、公開アーカイブ用の読み取り専用ブラウザ。</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="ウェブビューアのスクリーンショット">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_timeline.png" alt="セッションのウェブビューアタイムライン" loading="lazy">
+                    <figcaption>タイムライン</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_sessions.png" alt="ウェブビューアのセッション一覧" loading="lazy">
+                    <figcaption>セッション</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_assistant.png" alt="ウェブビューアのアシスタント会話ビュー" loading="lazy">
+                    <figcaption>アシスタント</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_commits.png" alt="ウェブビューアのコミット履歴" loading="lazy">
+                    <figcaption>コミット</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_stats.png" alt="ウェブビューアの使用統計" loading="lazy">
+                    <figcaption>統計</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="前のウェブビューアスクリーンショット">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="次のウェブビューアスクリーンショット">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">パイプライン</p>
+          <h2>セッションをステージし、アーカイブをシールし、コードとともに保管する。</h2>
+          <p>3 つの明示的なコマンドが、ローカルのセッション履歴を Git に取り込みます。その後、CLI、TUI、ウェブビューアでアーカイブを閲覧できます。</p>
+        </div>
+
+        <ol class="pipeline">
+          <li class="pipeline-step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>ステージ</h3>
+              <p><code>atrain stage</code> は設定されたセッションソースを段階的に読み取り、レコードを正規化し、プライバシー秘匿を適用してからローカルのステージングに保存します。</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>シール</h3>
+              <p><code>atrain seal</code> はステージ済みセッションを不変・圧縮のシャードにパックし、アーカイブカタログを更新します。</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>コミット</h3>
+              <p><code>atrain commit</code> はアーカイブファイルを Git に記録し、Git LFS 経由のシャードアップロードを処理します。リモートと同期するには <code>git push</code> を使います。</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">04</span>
+            <div>
+              <h3>閲覧</h3>
+              <p>CLI コマンドまたは TUI でアーカイブを探索・検索します。読み取り専用のウェブビューアは公開 GitHub アーカイブを閲覧できます。</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">ドキュメント</p>
+          <h2>次の一歩を見つけましょう。</h2>
+          <p class="sr-only">atrain のドキュメント：最初のアーカイブを作成するクイックスタートガイド、Claude Code、Codex、その他のエージェントから実際のセッションをスキャンしてアーカイブするワークフローガイド、完全な CLI コマンドリファレンス。</p>
+          <p>動くアーカイブを作成する、セッションソースを接続する、コマンドとそのオプションを調べる。</p>
+        </div>
+
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/quick-start.html">
+            <span class="doc-card-kicker">atrain を使い始める</span>
+            <h3>クイックスタート</h3>
+            <p>スクラッチアーカイブを作成し、デモセッションをステージしてシールし、CLI から結果を閲覧します。</p>
+            <span class="doc-card-link">ウォークスルーを始める
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <span class="doc-card-kicker">実際の履歴をアーカイブ</span>
+            <h3>セッションの扱い</h3>
+            <p>セッションソースを設定し、履歴を段階的にステージし、シークレットを秘匿し、セッションをアーカイブにシールします。</p>
+            <span class="doc-card-link">ワークフローガイドを読む
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/cli-reference.html">
+            <span class="doc-card-kicker">コマンドが必要？</span>
+            <h3>CLI リファレンス</h3>
+            <p>コマンド、フラグ、例、JSON 出力、終了コードを調べます。</p>
+            <span class="doc-card-link">リファレンスを閲覧
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <p class="eyebrow">準備ができたら</p>
+          <h2>エージェント履歴に、ふさわしい住まいを。</h2>
+          <p class="sr-only">atrain をインストールし、Claude Code、Codex、pi、PiG からの AI エージェントのチャット履歴を、CLI、ターミナル、ブラウザから検索できる Git リポジトリにアーカイブしましょう。</p>
+          <p>一時ディレクトリにスクラッチアーカイブを作成し、パイプライン全体を 1 分以内で確認できます。</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="docs/quick-start.html">クイックスタート</a>
+          <a class="btn btn-ghost" href="docs/cli-reference.html">CLI リファレンス</a>
+        </div>
+      </div>
+    </section>

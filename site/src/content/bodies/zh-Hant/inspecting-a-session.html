@@ -1,0 +1,78 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">檢查會話</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>檢查會話</h1>
+          <p class="page-lede">把會話時間線渲染為文本、JSON 或規範 JSONL。</p>
+        </header>
+<p><code>atrain archive show</code> 渲染單個會話的時間線。傳入完整會話 ID 或任意唯一
+前綴；有歧義的前綴會被拒絕並列出候選數量，不存在的 ID 則是完整性錯誤。</p>
+<h2 id="inspecting-a-session--text-timeline">文本時間線</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>第一行是會話頭：ID、標題、開始時間、模型提供商/模型。消息按 <code>seq</code> 編號；
+part 縮進在其所屬消息之下，並按類型標註（<code>text</code>、<code>thinking</code>、
+<code>tool_call</code>、<code>tool_result</code> 等）。</p>
+<p>工具 part 包含工具名和調用 ID，失敗的結果標記為 <code>[ERROR]</code>。此視圖中文本
+會截斷到 100 個字符；需要完整內容請使用 <code>--format json</code> 或
+<code>--format jsonl</code>。</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON 與 JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># 美化輸出的規範記錄數組</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># 每行一條規範記錄</span>
+</code></pre></div>
+
+<p><code>jsonl</code> 是分片內部使用的規範行格式。它穩定、有序，並可通過規範
+匯出/導入工作流重新導入。</p>
+<h2 id="inspecting-a-session--global-json-mode">全局 JSON 模式</h2>
+<p><code>--json</code> 接管 stdout，並在標準信封結構中返回記錄：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">數據來自哪裡</h2>
+<p><code>show</code> 通過 <code>atrain/atrain.sessions.jsonl</code> 解析會話，在
+<code>atrain/atrain.index.jsonl</code> 中找到它的分片，並直接從分片流式讀取記錄。
+它不需要查詢數據庫，因此刪除 <code>.atrain/query.db</code> 後仍能工作。分片始終是
+事實來源。</p>
+<h2 id="inspecting-a-session--compare-two-sessions">比較兩個會話</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>該 diff 是結構化的：它對齊輪次與工具序列，把對齊的輪次標記為 <code>same</code> 或
+<code>changed</code>（附文本相似度分數），並把未對齊的輪次報告為 <code>only-A</code> 或
+<code>only-B</code>。它適合比較同一提示詞的兩次運行，或檢查重試是否改變了工具行為。</p>
+<p>接下來：<a href="tags-notes-and-diffs.html">標籤、筆記與差異</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">搜尋</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">標籤、筆記與差異</span></a>
+      </nav>

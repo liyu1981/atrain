@@ -1,0 +1,171 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">復旧とトラブルシューティング</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">リファレンス</p>
+          <h1>復旧とトラブルシューティング</h1>
+          <p class="page-lede">ローカル状態、クエリデータベース、シャード、Git/LFS の問題を診断する。</p>
+        </header>
+<p>正常なシールは新しいシャードを追記します。明示的なコンパクト化は現在のシャード
+レイアウトを置き換えることができます。大半の操作は再試行して安全です。失敗はめず
+らしくローカル状態、再構築可能なクエリデータベース、損傷したシャード、または
+Git/LFS の前提条件に関係します。</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">クイック診断</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>コマンド</th>
+<th>答えること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>ステージング/シールは健全か？ クエリ DB は古くならないか？</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>ローカル状態は存在し、マニフェスト/カタログと整合しているか？</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>シャードのバイトはカタログと一致するか？</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>LFS、シャード上限、ロック、<code>.gitignore</code> は正常か？</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">よくある問題</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>初期化されていないアーカイブでないディレクトリにいるか、初期化されていない
+アーカイブを指しています。リポジトリのルートで <code>atrain init</code> を実行するか、
+<code>--repo /path/to/archive</code> を渡してください。</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>デフォルトのリポジトリルートは現在の Git ワークツリーのルートです。リポジトリの
+内部から実行するか <code>--repo</code> を渡してください。<code>atrain init --repo &lt;path&gt;</code> は
+まだ Git リポジトリでないディレクトリも初期化できますが、Git 操作には引き続き
+リポジトリが必要です。</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">曖昧または未知のセッションプレフィックス</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>より長いプレフィックスを渡してください。未知の ID の場合は <code>atrain archive ls</code>
+とセッションカタログを確認してください。</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">検索が <code>no such column: ...</code> で失敗する</h3>
+<p>FTS5 がクエリの一部を表現式として解析しました。句読点を引用してください:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">クエリデータベースが壊れているか古い</h3>
+<p>クエリデータベースは導出物です。削除して再構築します:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>アーカイブデータは失われません。再構築が失敗した場合は <code>atrain archive verify</code> を
+実行してシャードを確認してください。</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">シャードが検証に失敗する</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>シャードが切り詰められている、壊れている、または欠けている場合:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> は不正なシャードとそのカタログ行を削除し、その後でクエリデータベースを
+再構築します。何を削除したかを正確に報告します。良好なシャードとメディアパックは
+触られません。<strong>削除されたシャード内のデータは、バックアップ（別のクローンや
+Git LFS のコピーなど）がない限り失われます</strong>。</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">プリフライトが失敗する</h3>
+<p><code>atrain git check</code> は具体的な失敗を報告します。典型的な修正:</p>
+<ul>
+<li><strong>LFS がシャードをトラッキングしていない</strong> — <code>atrain init --git-lfs</code> を
+実行するか、パターンを <code>.gitattributes</code> に追加する。</li>
+<li><strong>シャードがハード上限を超えている</strong> — <code>atrain archive stats</code> を検査する。
+シールロジックはこれを防ぐはずだが、手動で追加されたファイルが作動させることが
+ある。問題の原因のオブジェクトを削除する。</li>
+<li><strong>ロックが保持されている</strong> — 別の atrain プロセスが書き込み中です。完了する
+まで待つ。古いロックは <code>.atrain/locks/</code> 以下にある。</li>
+<li><strong><code>.gitignore</code> に <code>/.atrain/</code> がない</strong> — 再追加する（またはエントリを
+追記する <code>atrain init</code> を実行する）。</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> がインストールされていない</h3>
+<p>ローカルの初期化、ステージング、シール、閲覧は LFS なしで動作します。シャードの
+プッシュは動きません。Git LFS をインストールして次を実行してください:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">クローンにシャードの代わりに LFS ポインタファイルがある</h3>
+<p><code>GIT_LFS_SKIP_SMUDGE=1</code> でクローンした場合、シャードはポインタです。取得して
+ください:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">スキャンが何も見つけない</h3>
+<ul>
+<li>ソースルートが存在し <code>.jsonl</code> セッションファイルを含むことを確認する。</li>
+<li><code>atrain.toml</code> の <code>[sources.pi].enabled</code> と <code>root</code> を確認する。</li>
+<li><code>atrain doctor</code> と <code>atrain status</code> を実行する。</li>
+<li>変更のないファイルは設計上スキップされることを覚えておいてください。完全に
+スキャン済みのソースは no-op である。</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">シール中止（終了コード 5）</h3>
+<p>安全装置が作動しました。シャードがハード上限を超えるか、コミットが絶対最大値を
+超える場合です。 <code>atrain seal --dry-run</code> と <code>atrain archive stats</code> を検査し、その後で
+バッチを削減します（<code>atrain seal --max-sessions N</code>）または <code>[seal]</code> の制限を
+意図的に調整します。</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">ローカル状態の再構築</h2>
+<p>クエリデータベースとキャッシュは再構築できます。<code>.atrain/staging/</code> にまだ
+アーカイブへシールされていないセッションを含むなら保存してください。削除すると
+それらのレコードが失われます。ローカル状態を失った場合はローカルファイルを作り直し、
+クエリデータベースを再構築します:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>これはコミット済みのシャードやカタログには触れません。注釈は
+<code>atrain/annotations.jsonl</code> にあるため生き延びます。</p>
+<h2 id="recovery-and-troubleshooting--backups">バックアップ</h2>
+<ul>
+<li><strong>コミット済みアーカイブ</strong> — LFS オブジェクトを含めてリポジトリを
+クローン/プッシュする。</li>
+<li><strong>カタログと注釈</strong> — プレーンな Git ファイル。</li>
+<li><strong>ローカルのステージング/クエリ DB</strong> — クエリ DB は再構築可能。
+ステージングにはシールされていないセッションが含まれることがあり、アーカイブから
+再構築することはできません。両方を機密として扱ってください。失敗した stage 実行の
+秘匿されていないデータを含むことがあります。</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">助けを得る</h2>
+<p>バグレポートに以下を含めてください:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>共有したくないパスやセッションの内容は秘匿してください。</p>
+<p>次: <a href="development.html">開発</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">プライバシーと秘匿</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">開発</span></a>
+      </nav>

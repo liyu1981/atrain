@@ -1,0 +1,152 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">クイックスタート</span>
+      </nav>
+
+<article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">はじめに</p>
+          <h1>クイックスタート</h1>
+          <p class="page-lede">スクラッチアーカイブを作成し、デモセッションをステージし、シールして、CLI から閲覧する。</p>
+        </header>
+<p>このウォークスルーは、使い捨てのアーカイブを作成し、決定論的なデモデータで
+埋め、結果を閲覧します。あなたの実際のエージェントセッションを
+一切読み取ることはありません。</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. アーカイブリポジトリを作成する</h2>
+<p>アーカイブは Git リポジトリ内に存在します。atrain は既存のリポジトリも新しい
+リポジトリも使えます。<code>init</code> はコミット済みのマニフェスト、カタログ、
+<code>.gitignore</code>、<code>.gitattributes</code を作成し、加えて
+<code>.atrain/</code> 以下のローカル専用の状態を作成します。</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>/tmp/atrain-demo
+<span class="nb">cd</span><span class="w"> </span>/tmp/atrain-demo
+git<span class="w"> </span>init
+
+atrain<span class="w"> </span>init
+</code></pre></div>
+
+<p>次のような出力が表示されるはずです:</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitattributes
+  created .gitignore entries
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p><code>atrain.toml</code> を開き、<code>[author]</code>（公開する場合は
+<code>[project].repository</code> も）を埋めます。生成されたファイルは動作する
+テンプレートです。すべてのセクションにデフォルト値があります。</p>
+<blockquote>
+<p><strong>ヒント:</strong> <code>atrain init --git-lfs</code> は <code>git-lfs</code> が利用可能な場合に
+<code>git lfs install</code> も実行し、シャードとメディアパックのパターンを追跡します。</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. デモセッションをいくつかステージする</h2>
+<p><code>stage-synthetics</code> は決定論的な合成セッションをローカルのステージングに
+書き込みます。これは開発とデモの補助ツールであり、実際の履歴がアーカイブに
+入る方法ではありません。</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>ステージングは <code>.atrain/staging/</code にあり、決してコミットされません。</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. ステージングをシャードにシールする</h2>
+<p>シールはステージングされたセッションを <code>atrain/shards/YYYY/MM/</code> 以下の
+不変・zstd 圧縮シャードにパックし、カタログに行を追記します。</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -&gt; 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>何も書き込まずに計画を確認するには <code>--dry-run</code> を使います:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span>--dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. クエリデータベースを構築する</h2>
+<p>クエリデータベースはシャードの使い捨て可能な SQLite プロジェクションです。
+閲覧コマンドが初めて必要になったときに自動的に作成されますが、明示的に
+再構築することもできます:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p><code>.atrain/query.db</code> はローカルで再構築可能です。削除しても安全です。</p>
+<h2 id="quick-start--5-browse-the-archive">5. アーカイブを閲覧する</h2>
+<p>セッションを列挙します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>1 つのセッションのタイムラインを表示します（完全な ID または一意な任意の
+プレフィックス）:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>検索します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>FTS5 構文:</strong> 裸のハイフン付き語は式として解析されます。<code>-</code>、
+<code>:</code>、またはその他の FTS 演算子を含むフレーズは引用符で囲んでください:
+<code>atrain archive search '"parse error"'</code>。</p>
+</blockquote>
+<p>アーカイブの健全性を確認します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<h2 id="quick-start--6-archive-real-sessions">6. 実際のセッションをアーカイブする</h2>
+<p>デモが動作したら、atrain を実際のソースに向けます。単一ライターループを
+実行します。デフォルトでは <code>atrain.toml</code> に設定された pi セッションルートを
+ステージします:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># stage fragments (incremental)</span>
+atrain<span class="w"> </span>seal<span class="w">          </span><span class="c1"># write shards + catalog lines</span>
+atrain<span class="w"> </span>commit<span class="w"> </span>-m MSG<span class="w"> </span><span class="c1"># LFS-aware commit</span>
+git<span class="w"> </span>push<span class="w">          </span><span class="c1"># plain git; LFS uploads via the pre-push hook</span>
+</code></pre></div>
+
+<p>新しいセッションがなければコミットもありません。設定と cron の例については
+<a href="scanning-real-sessions.html">実セッションのスキャン</a> と
+<a href="git-automation.html">Git 自動化</a> を参照してください。</p>
+<p>インタラクティブなローカルブラウザについては <a href="terminal-ui.html">ターミナル UI</a>
+へ、公開アーカイブをブラウザで閲覧するには <a href="web-viewer.html">ウェブビューア</a>
+ガイドを開いてください。</p>
+<h2 id="quick-start--clean-up">クリーンアップ</h2>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>そのディレクトリの外は触られていません。</p>
+<p>次: <a href="core-concepts.html">コアコンセプト</a> で、ステージング、シャード、
+カタログ、クエリデータベースが実際に何かを説明します。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="installation.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">インストール</span></a>
+          <a class="doc-pager-link next" href="core-concepts.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">コアコンセプト</span></a>
+      </nav>

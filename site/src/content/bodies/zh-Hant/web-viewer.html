@@ -1,0 +1,162 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">網頁瀏覽器</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">網頁瀏覽器</p>
+          <h1>網頁瀏覽器</h1>
+          <p class="page-lede">在瀏覽器中開啟、瀏覽、搜尋並分析已發佈的歸檔 —— 只讀且離線優先。</p>
+        </header>
+<p><a href="../../app/">網頁瀏覽器</a>是面向公開 GitHub 倉庫上託管的 <code>atrain/</code>
+歸檔的客戶端瀏覽器。它把歸檔目錄文件和分片下載到瀏覽器的 Origin Private File
+System（OPFS），在本地驗證並解碼，然後投影為帶 FTS5 的一次性 SQLite 數據庫。它
+絕不會寫入歸檔，也無需服務器。</p>
+<h2 id="web-viewer--open-an-archive">開啟歸檔</h2>
+<p>在主頁上，以 <code>owner/repo</code>、<code>owner/repo@branch</code> 或形如
+<code>https://github.com/owner/repo</code> 的 GitHub URL 輸入倉庫，然後按
+<strong>Load</strong>。要顯式選擇分支或標籤，勾選 <strong>custom branch</strong> 並輸入
+名稱。atrain 倉庫本身（<code>liyu1981/atrain</code>）就是個好例子。</p>
+<ul>
+<li><strong>僅支持公開倉庫。</strong>瀏覽器端沒有後端，也不會發起需要認證的 GitHub API
+請求；私有歸檔不受支持。</li>
+<li><strong>分支和標籤會被固定。</strong>名稱通過未認證的 GitHub API 解析為當前提交
+SHA，URL 和緩存鍵使用該 SHA。可讀的來源（例如
+<code>github.com/owner/repo@branch</code>）會被記住，並顯示在倉庫卡片和歸檔頭部。
+分支或標籤不存在時顯示錯誤頁。</li>
+<li><strong>需要桌面瀏覽器。</strong>手機和平板瀏覽器會被"需要桌面設備"的提示攔住。
+OPFS 還要求安全上下文（<code>https://</code> 或 <code>http://localhost</code>）；
+普通 HTTP 的局域網地址無法存儲歸檔。</li>
+<li><strong>歸檔數據必須已提交。</strong>倉庫需要一個已提交的 <code>atrain/</code> 文件夾，
+包含 <code>atrain.toml</code>、JSONL 目錄文件和分片。瀏覽器端從 GitHub raw 主機獲取
+目錄文件和分片，並自動解析 Git LFS 指針。</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">同步與緩存</h2>
+<p>加載倉庫時，瀏覽器端會下載並驗證其分片，投影查詢數據庫，並把兩者存入瀏覽器的
+OPFS 緩存。之後再次訪問時無需網絡即可開啟緩存的歸檔。</p>
+<ul>
+<li>主頁上的<strong>已緩存倉庫</strong>顯示每份本地歸檔副本。<strong>Open</strong> 進入，
+<strong>Update</strong> 檢查 GitHub 是否有新分片，<strong>Delete</strong> 從 OPFS 驅逐
+緩存副本。</li>
+<li><strong>Update</strong> 遵循緩存最初加載的分支（未指定分支時遵循默認分支）。如果沒有
+新分片，會報告緩存已是最新。</li>
+<li>如果同一倉庫以另一個提交緩存過，開啟不同的 ref 時會詢問是
+<strong>升級現有緩存</strong>還是<strong>創建新緩存</strong>。</li>
+<li>離線時緩存的歸檔仍可開啟；同步控件被禁用。未緩存的歸檔鏈接會回到主頁並預填
+倉庫名。</li>
+<li>歸檔頭部重複顯示來源和上次同步時間，並提供歸檔搜尋、<strong>Check for
+updates</strong> 和 <strong>Delete cache</strong> 按鈕。</li>
+</ul>
+<h2 id="web-viewer--views">視圖</h2>
+<p>歸檔以五個標籤頁開啟。視圖狀態（如開啟的會話、篩選條件和分頁）都保存在 URL 中，
+因此視圖和單個會話都是可分享的鏈接。</p>
+<table>
+<thead>
+<tr>
+<th>標籤頁</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeline</td>
+<td>按時間軸為每個已註冊 committer 顯示一條通道。選擇 committer、聚合粒度
+（分鐘、小時、天、周或月）和時間窗口；可選擇包含未註冊的會話。會話節點顯示
+來源標籤和提及的提交 chip，支持縮放、適配和拖拽平移。點擊會話開啟它，或點擊
+提交 chip 跳轉到 Commits 視圖。</td>
+</tr>
+<tr>
+<td>Stats</td>
+<td>概覽卡片、token 總計、按已註冊 committer、來源、模型、天和工具用量的圖表，
+以及分片表。</td>
+</tr>
+<tr>
+<td>Sessions</td>
+<td>可篩選、分頁的會話列表，旁邊是選中的會話。篩選涵蓋來源、項目、提供商和已註冊
+committer。會話面板有 <strong>Messages</strong>、<strong>Events</strong> 和
+<strong>Session</strong> 標籤頁：閱讀消息與 part、在開啟的消息內搜尋、複製消息文本、
+開啟圖片媒體、檢查元數據，或查看會話事件與元數據。<strong>Search in this
+session</strong> 把全文搜尋限定在開啟的會話內。</td>
+</tr>
+<tr>
+<td>Commits</td>
+<td>由歸檔的 link 映射構建的提交 ↔ 消息 ↔ 會話圖，旁邊是帶 git-graph 側欄的提交
+選擇器。可篩選提交、選擇子集、按已註冊 committer 篩選、在 harness 與模型之間
+切換會話顏色、縮放、適配、平移，點擊節點固定其詳情卡片。</td>
+</tr>
+<tr>
+<td>Assistant</td>
+<td>內嵌的瀏覽器本地 ReAgent 聊天，用於就開啟的歸檔提問。模型密鑰和對話都留在
+你的瀏覽器中，且對話按倉庫分別保存。它使用只讀的 WebMCP 工具
+（<code>atrain_ls</code>、<code>atrain_search</code>、<code>atrain_show</code>、
+<code>atrain_stats</code>、<code>atrain_diff</code>、<code>atrain_annotations</code>）；
+會修改狀態的 CLI 功能不會暴露。Agent 與模型設置在 Assistant 標籤頁中。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">搜尋</h2>
+<p>從歸檔頭部的放大鏡按鈕開啟搜尋對話框，或按 <code>3</code>。查詢在已索引的 part 文本
+和工具名上使用 SQLite FTS5，按 BM25 排序並顯示片段。</p>
+<ul>
+<li>可按會話、來源、committer（僅限註冊的 <code>[[authors]]</code>）、角色和 part 類型
+篩選命中結果；用 <strong>Previous</strong> 和 <strong>Next</strong> 分頁。</li>
+<li>每條命中都可以直接跳轉到 Sessions 視圖中匹配的消息，或跳轉到 Commits 視圖中
+與該命中關聯的提交。</li>
+<li>帶引號的短語、FTS 操作符和 <code>*</code> 的用法與 <code>atrain archive search</code>
+相同；CLI 語法見<a href="searching.html">搜尋</a>。</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">鍵盤快捷鍵</h2>
+<table>
+<thead>
+<tr>
+<th>按鍵</th>
+<th>動作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>開啟 Stats</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>開啟 Sessions</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>開啟搜尋</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> 或方向鍵</td>
+<td>在聚焦的會話列表或消息列表中移動</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>在會話列表中開啟選中的會話</td>
+</tr>
+</tbody>
+</table>
+<p>在輸入框中打字時快捷鍵會被忽略。Commits 和 Timeline 畫布還支持拖拽平移及各自的
+縮放/適配按鈕。</p>
+<h2 id="web-viewer--limits">限制與相關指南</h2>
+<ul>
+<li><strong>只讀。</strong>網頁瀏覽器絕不會暫存、封存、提交、註釋、修復或以其他方式更改
+歸檔，也不會創建 CLI 的註釋表。歸檔寫入請用 CLI，交互式本地控制面板請用 TUI。</li>
+<li><strong>歸檔留在你的瀏覽器中。</strong>分片和一次性查詢數據庫存放在該 origin 的 OPFS
+中。刪除緩存只移除這份本地副本；GitHub 上的歸檔不受影響。</li>
+<li><strong>不支持私有倉庫。</strong>靜態瀏覽器代碼無法向 GitHub raw、媒體或 LFS 端點
+認證；請把歸檔發佈在公開倉庫中才能在此瀏覽。</li>
+</ul>
+<p>本地交互式瀏覽器見<a href="terminal-ui.html">終端 UI</a>；創建和發佈歸檔請從
+<a href="scanning-real-sessions.html">掃描真實會話</a>開始的 CLI 指南讀起。</p>
+<p>接下來：<a href="cli-reference.html">CLI 參考</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">終端 UI</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">CLI 參考</span></a>
+      </nav>

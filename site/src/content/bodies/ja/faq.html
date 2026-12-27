@@ -1,0 +1,107 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">FAQ</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">プロジェクト</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">ソース、ストレージ、プライバシー、Git、アーカイブサイズに関するよくある質問。</p>
+        </header>
+<h3 id="faq--what-is-atrain">atrain とは何ですか？</h3>
+<p>ローカルのエージェントセッション履歴の永続的でクエリ可能なアーカイブです。
+エージェントツールからのセッションを正規レコードに正規化し、不変の圧縮シャードに
+シールし、Git + Git LFS に保存し、列挙、検索、閲覧用の破棄可能な SQLite
+データベースに投影します。</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">atrain は pi / PiG / opencode を置き換えますか？</h3>
+<p>いいえ。彼らのセッションデータを読みますが、エージェントを実行したりセッションを
+リプレイしたりしません。エージェントは自身の履歴を保持し、atrain は正規化された
+コピーをアーカイブします。</p>
+<h3 id="faq--where-is-my-data-stored">私のデータはどこに保存されますか？</h3>
+<ul>
+<li><strong>アーカイブ</strong> — 初期化する Git リポジトリ内の <code>atrain/</code> 以下:
+<code>atrain/shards/</code>、<code>atrain/media/</code>、JSONL カタログ。</li>
+<li><strong>ローカル状態</strong> — 同じリポジトリ内の <code>.atrain/</code> 以下:
+ステージング、クエリデータベース、キャッシュ、ロック、ログ。コミットされることは
+決してありません。</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">atrain はセッションをどこかにアップロードしますか？</h3>
+<p>設定したリモートへプレーンな <code>git push</code> を実行した場合だけです。atrain
+サーバーもテレメトリもありません。atrain は自らプッシュしません。</p>
+<h3 id="faq--can-i-use-atrain-without-git">Git なしで atrain を使えますか？</h3>
+<p><code>--repo</code> で初期化し、セッションソースや合成をステージし、シールし、ローカルで
+閲覧することはできます。コミットのワークフローと既存アーカイブのクローンには Git が
+必要です。アーカイブフォーマット自体はプレーンなファイルなので、好むなら Git なしで
+バックアップできます。</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">2 つのマシンが同じアーカイブに書き込めますか？</h3>
+<p>いいえ。設計は<strong>単一ライター</strong>です。1 つのマシンまたは cron ジョブが
+プッシュし、他のマシンはクローンして読めます。同時のライターは競合しうるし、
+シャードは不変なので復旧は厄介です。マルチライター同期が必要ならこれはそのための
+ツールではありません。</p>
+<h3 id="faq--which-sources-are-supported">どのソースがサポートされていますか？</h3>
+<p><code>atrain stage</code> は現在 <strong>pi</strong>、<strong>PiG</strong>、<strong>Codex CLI</strong>、
+<strong>Antigravity</strong>、<strong>Claude Code</strong>、<strong>DeepSeek Harness</strong> を
+サポートします。opencode のリーダーはコアに存在しますが、まだ stage パイプラインに
+配線されていません。ソースのパスと詳細は<a href="scanning-real-sessions.html">実セッションの
+スキャン</a>を参照してください。</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">なぜ <code>atrain ingest</code> コマンドがないのですか？</h3>
+<p>取り込みは意図的に明示的なステップに分割されています。<code>atrain stage</code> が
+フラグメントをステージし、<code>atrain seal</code> がシャードを書き込むため、境界が明確に
+保たれ、各ステップを単独で実行、検査、再試行できます。TUI は両方をアクションとして
+公開します。</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">秘匿はシークレットが保存されないことを保証しますか？</h3>
+<p>いいえ。秘匿はパターンベースでベストエフォートです。一般的なトークン形式は
+捕まえますがすべてではありませんし、バイナリメディアをスクラブもしません。
+プライベートリポジトリを使い、公開前に確認してください。<a href="privacy-and-redaction.html">プライバシーと
+秘匿</a>を参照してください。</p>
+<h3 id="faq--can-i-delete-atrain"><code>.atrain/</code> を削除できますか？</h3>
+<p>クエリデータベース、ロック、ログ、キャッシュは再構築または再作成できます。
+<code>.atrain/staging/</code> には注意してください。まだシールされていないセッションを
+含むことがあり、削除するとそれらの pending レコードが失われます。ステージカーソンを
+クリアすると次の <code>atrain stage</code> がアーカイブ済みのセッションを含むソースファイルを
+再処理します。ステージングやシールが実行中の間に <code>.atrain/</code> を削除しないで
+ください。</p>
+<h3 id="faq--how-big-will-the-archive-get">アーカイブはどのくらい大きくなりますか？</h3>
+<p>エージェントとどれだけ話すか次第です。シャードは zstd 圧縮されます。
+<code>atrain archive stats</code> が圧縮率と現在のステージングの <code>projected_lfs_bytes</code>
+を報告します。Git LFS のストレージと帯域幅のクォータに注意してください。
+256 MiB の非圧縮シャードターゲットと 64 MiB の圧縮ソフトターゲットは個々の
+オブジェクトを管理可能なままに保ちます。</p>
+<h3 id="faq--why-is-the-query-database-not-committed">なぜクエリデータベースはコミットされないのですか？</h3>
+<p>これは導出された投影です。SQLite をコミットするとバイナリのマージ競合、重複した
+データ、2 つ目の真実の情報源ができます。シャードが真実の情報源であり、クエリ
+データベースはオンデマンドで再構築されます。</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">ウェブブラウザでアーカイブを閲覧できますか？</h3>
+<p>はい。読み取り専用の <a href="../app/">Web ビューア</a>がブラウザで公開 GitHub
+アーカイブを閲覧できます。アーカイブデータをブラウザにローカルキャッシュし、
+アーカイブへの書き込みはしません。ローカルのアーカイブ操作には CLI と TUI が
+残り続けます。</p>
+<h3 id="faq--how-do-i-start-over">どうすれば最初からやり直せますか？</h3>
+<p>スクラッチアーカイブの場合:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>実際のアーカイブの場合、コミット済みのシャードを安易に削除しないで
+ください。ローカル状態を失った場合は再度初期化し、クエリデータベースを再構築し
+ます。シールされていないステージングデータは失われるため、pending のセッションを
+含むなら <code>.atrain/staging/</code> を保存してください:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">ライセンスは何ですか？</h3>
+<p>MIT。リポジトリの <code>LICENSE</code> ファイルを参照してください。</p>
+<h3 id="faq--where-do-i-report-bugs">バグはどこで報告しますか？</h3>
+<p><a href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a> で issue を開いてください。
+<code>atrain --version</code>、<code>atrain status --json</code>、<code>atrain doctor --json</code> の
+出力を含め、必要に応じてパスと内容を秘匿してください。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">開発</span></a>
+      </nav>

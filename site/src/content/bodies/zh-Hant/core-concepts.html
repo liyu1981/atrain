@@ -1,0 +1,156 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">核心概念</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">入門</p>
+          <h1>核心概念</h1>
+          <p class="page-lede">規範記錄、暫存、分片、目錄文件、查詢投影與單寫者同步。</p>
+        </header>
+<p>atrain 將四件容易混淆的東西分開：<strong>源歷史</strong>、<strong>暫存</strong>、
+<strong>已提交歸檔</strong>和<strong>查詢投影</strong>。每一層都有不同的生命週期和
+不同的安全屬性。</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, pending sessions, never committed
+        │  seal
+        ▼
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+<p>本地暫存區可能包含尚未封存的會話，因此無法從已提交歸檔重建。請保留它，直到
+這些會話被封存或被有意丟棄。顯式的 <code>atrain compact</code> 維護命令會在保留
+會話記錄與哈希的前提下，用新的分片文件替換當前分片佈局。</p>
+
+<h2 id="core-concepts--canonical-records">規範記錄</h2>
+<p>每個來源都會被規範化為同一套記錄模型：</p>
+<table>
+<thead>
+<tr>
+<th>記錄</th>
+<th>含義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>一次 Agent 對話：來源、項目、cwd、模型、時間戳、token、成本</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>會話中的一輪：角色、序號、父節點、時間戳</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>消息附帶的內容：文本、思考、工具調用、工具結果、媒體引用</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>非消息的源級事件（模型切換、錯誤等）</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>超大 part 的逐字節精確分塊，讀取時重組</td>
+</tr>
+</tbody>
+</table>
+<p>ID 是確定性的。同一個源會話會產生相同的會話 ID，這使重新掃描是冪等的，
+也使 <code>atrain archive show &lt;prefix&gt;</code> 保持穩定。</p>
+<p>記錄以鍵排序的規範 JSONL 序列化。成本以十進制字符串存儲，絕不使用浮點數。</p>
+<h2 id="core-concepts--staging">暫存</h2>
+<p>暫存是 <code>.atrain/staging/</code> 下的可變工作區。掃描會解析源文件，並在那裡
+寫入（或替換）一個會話片段。暫存的特點是：</p>
+<ul>
+<li><strong>增量</strong> —— 每個文件的光標記錄大小、mtime、inode、前綴哈希和
+最後一條完整行的偏移量；未變動的文件會被跳過；</li>
+<li><strong>本地</strong> —— <code>.atrain/</code> 下的任何內容都不會被提交；</li>
+<li><strong>源於源文件</strong> —— 會話可以從源文件重新暫存，但重置光標會重新處理
+這些文件，可能把已在歸檔中的會話再次暫存。</li>
+</ul>
+<p>不完整的最後一行永遠不會推進光標，因此寫了一半的會話文件會在之後的掃描中
+被補全處理。</p>
+<h2 id="core-concepts--shards-and-catalogs">分片與目錄文件</h2>
+<p><code>atrain seal</code> 把完整的暫存會話打包成不可變分片：</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>每個分片都是 zstd 壓縮的規範記錄流：</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>會話永遠不會被拆分到多個分片中。大於封存閾值的會話會獨佔一個分片，並被報告
+為超大分片。分片由 <strong>Git LFS</strong> 跟蹤；小型文本目錄文件是普通 Git 文件，
+支持按行合併：</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>每個分片一行：路徑、文件哈希、邏輯哈希、大小、計數</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>會話 ID → 分片映射</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>標籤與筆記，追加寫入，不改寫分片</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>內容哈希 → 媒體包、偏移、長度</td>
+</tr>
+</tbody>
+</table>
+<p><strong>邏輯哈希</strong>標識記錄內容；<strong>文件哈希</strong>標識壓縮後的字節。
+用不同的壓縮級別重新壓縮分片會改變文件哈希，但不會改變邏輯哈希。</p>
+<h2 id="core-concepts--query-database">查詢數據庫</h2>
+<p><code>.atrain/query.db</code> 是從分片物化出來的 SQLite 數據庫。它保存
+<code>sessions</code>、<code>messages</code>、<code>parts</code>、<code>session_events</code>，
+以及一個覆蓋 part 文本與工具名的 FTS5 表。</p>
+<p>它是一個<strong>投影</strong>，不是事實來源：</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>從相同的分片重建會產生相同的邏輯結果。<code>ls</code>、<code>search</code>、
+<code>show</code> 和 <code>stats</code> 會盡可能使用查詢數據庫；<code>show</code>
+可以回退到直接讀分片。</p>
+<h2 id="core-concepts--redaction">脫敏</h2>
+<p>脫敏在<strong>暫存之前</strong>進行。消息文本、思考、工具參數和工具結果都會被
+掃描分類型的秘密模式，並替換為穩定的標記，例如
+<code>«redacted:openai-api-key»</code>。憑據/賬戶表絕不會從源數據庫讀取。</p>
+<h2 id="core-concepts--single-writer">單寫者</h2>
+<p>歸檔是為<strong>單個寫者</strong>設計的。由 cron 或一臺機器運行：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage
+atrain<span class="w"> </span>seal
+atrain<span class="w"> </span>commit
+<span class="w"> </span>git<span class="w"> </span>push
+</code></pre></div>
+
+<p><code>stage</code> 發現並暫存源會話，<code>seal</code> 寫入分片，
+<code>commit</code> 進行 LFS 感知的提交，普通的 <code>git push</code> 完成發佈。
+沒有新會話的運行不會產生提交，也不會有 LFS 上傳。請勿讓兩個寫者併發地指向
+同一個遠程倉庫。</p>
+<p>接下來：<a href="scanning-real-sessions.html">掃描真實會話</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">快速開始</span></a>
+          <a class="doc-pager-link next" href="../../docs/atrain-spec.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">Atrain 規範（英文）</span></a>
+      </nav>

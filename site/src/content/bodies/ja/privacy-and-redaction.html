@@ -1,0 +1,100 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">プライバシーと秘匿</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">リファレンス</p>
+          <h1>プライバシーと秘匿</h1>
+          <p class="page-lede">何が秘匿され、何が読まれることなく、アーカイブが保護しないものは何か。</p>
+        </header>
+<p>エージェントセッションは並外れて機密です。ソースコード、内部ホスト名、顧客
+データ、資格情報、半完成の思考を含むことがあります。atrain は偶然の露出を減らす
+ために設計されていますが、保証ではありません。アーカイブは機密データとして扱って
+ください。</p>
+<h2 id="privacy-and-redaction--what-atrain-does">atrain が行うこと</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">保存前の秘匿</h3>
+<p>秘匿は <code>atrain stage</code> の間、レコードがステージングに到達する前に実行されます。
+メッセージテキスト、思考、ツール引数、ツール結果をカバーします。マッチはスキャナの
+ルール ID から導かれた安定した型付きマーカーに置き換えられます:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>組み込みパターンには次が含まれます:</p>
+<ul>
+<li>OpenAI/Anthropic キー（<code>sk-...</code>、<code>sk-or-v1-...</code>）</li>
+<li>GitHub トークン（<code>ghp_</code>、<code>gho_</code>、<code>github_pat_</code>）</li>
+<li>GitLab トークン（<code>glpat-</code>）</li>
+<li>AWS アクセスキー（<code>AKIA...</code>）</li>
+<li>Bearer トークン</li>
+<li><code>*_API_KEY=</code>、<code>*_TOKEN=</code>、<code>*_SECRET=</code> 代入</li>
+<li>秘密鍵ブロック</li>
+</ul>
+<p>現在のスキャナは Kingfisher の組み込みルールカタログを使用します。マニフェストは
+将来のカスタムルール用に <code>[privacy].extra_patterns</code> を持っていますが、CLI の
+stage パイプラインはそれをまだ適用しません。現在のカバーレッジは組み込みカタログと
+して扱ってください。</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">資格情報ストアは決して読まれません</h3>
+<p>ソースアダプタはセッション/メッセージ/パートデータのみを読みます。opencode では
+許可リストされたテーブルのみが触れられ、<code>account</code>、<code>credential</code>、その他の
+認証テーブルは読まれることはありません。</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">ローカル状態はローカルに留まる</h3>
+<p><code>.atrain/</code> は gitignore されており、コミットされることはありません。
+ステージング、クエリデータベース、キャッシュ、ロック、ログ、チェックアウトごとの
+インスタンス ID を含みます。アーカイブのアイデンティティの一部ではありません。</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">バイナリメディアは別</h3>
+<p>画像と添付ファイルはコンテンツアドレス指定された blob として別のパックに保存され、
+レコード内にインラインされることも base64 されることもありません。重複した blob は
+一度だけ保存されます。</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">コストは float ではない</h3>
+<p>コストは Decimal 文字列として保存されます。float への変換は表示用の集計でのみ使
+われるため、合計が静かにずれることはありません。</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">atrain が行わないこと</h2>
+<ul>
+<li><strong>シークレットスキャナの保証ではありません。</strong> 秘匿はパターンベースです。
+新しいトークン形式、変わったエンコーディング、メッセージをまたいで分割された
+シークレット、バイナリメディア内のシークレットは捕まらないことがあります。</li>
+<li><strong>アーカイブを暗号化しません。</strong> シャードは圧縮されており、暗号化されて
+いません。リポジトリへのアクセスを持つ者は誰でも読めます。</li>
+<li><strong>メディアをスクラブしません。</strong> 画像と添付ファイルのバイトはそのまま
+（コンテンツハッシュとパッキングの後）保存されます。</li>
+<li><strong><code>.atrain/</code> のコミットを妨げません。</strong> 生成された <code>.gitignore</code> が
+カバーします。その行を削除しないでください。</li>
+<li><strong>履歴を書き換えません。</strong> シークレットがコミットされた場合は
+そのシークレットをローテーションし、アーカイブを露出済みとして扱ってください。不変のシャード履歴の
+書き換えはスコープ外です。</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">推奨</h2>
+<ol>
+<li><code>redact = true</code> を保つ。</li>
+<li>共有リモートにプッシュする前にシール済みセッションのサンプルを確認する。</li>
+<li>個人用アーカイブには<strong>プライベート</strong>リポジトリを使う。</li>
+<li>組織のトークン形式について秘匿出力を確認する。組み込みルールは網羅的では
+ありません。</li>
+<li>コンテンツを確認し露出を承諾した場合を除き、公開リポジトリにアーカイブを保存
+しない。</li>
+<li>秘匿が捕まえたと見えても、取得された可能性のある資格情報はすべて
+ローテーションする。</li>
+<li>まだシールされていないセッションを含むなら <code>.atrain/staging/</code> をバックアップ
+する。クエリデータベースは再構築可能だが、ステージ実行が秘匿の完了前に失敗した
+場合、ローカルステージングには秘匿されていないソースデータが含まれていることが
+ある。</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">秘匿の無効化</h2>
+<p>現在の CLI の stage パイプラインは常に秘匿します。それをオフにするサポートされた
+<code>atrain</code> フラグはありません。コアの opencode マッパーはライブラリ呼び出し側の
+監査用の逃げ道として <code>with_redaction(false)</code> を公開しています。使う場合は隔離された
+リポジトリで行い、出力を確認し、その後で秘匿を再有効化してください。</p>
+<p>次: <a href="recovery-and-troubleshooting.html">復旧とトラブルシューティング</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">JSON 出力と終了コード</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">復旧とトラブルシューティング</span></a>
+      </nav>

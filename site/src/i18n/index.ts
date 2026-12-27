@@ -5,6 +5,9 @@
 // with an English fallback, so a page missing a translation still renders.
 import en from './en.json';
 import zh from './zh.json';
+import zhHant from './zh-Hant.json';
+import ja from './ja.json';
+import ko from './ko.json';
 import localeConfig from './locales.json';
 
 export const LOCALES = localeConfig.map(({ code }) => code);
@@ -18,6 +21,9 @@ export const LOCALE_LABELS = Object.fromEntries(localeConfig.map(({ code, label 
 const catalogs: Partial<Record<Locale, Record<string, unknown>>> = {
   en: en as Record<string, unknown>,
   zh: zh as Record<string, unknown>,
+  'zh-Hant': zhHant as Record<string, unknown>,
+  ja: ja as Record<string, unknown>,
+  ko: ko as Record<string, unknown>,
 };
 
 export function isLocale(value: string): value is Locale {

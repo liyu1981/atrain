@@ -1,0 +1,69 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">標籤、筆記與差異</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>標籤、筆記與差異</h1>
+          <p class="page-lede">不改寫分片地為會話添加註釋，並對兩個會話做結構化比較。</p>
+        </header>
+<p>分片是不可變的，因此 atrain 把人類元數據保存在單獨的僅追加文件中。標籤和筆記
+存放在 <code>atrain/annotations.jsonl</code>（普通 Git，絕不走 LFS），並會物化進查詢
+數據庫。添加筆記絕不會改寫任何分片。</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">添加標籤</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">添加筆記</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> 和 <code>--note</code> 在同一次調用中互斥；兩者都要加就運行兩次命令。
+會話參數接受完整 ID 或唯一前綴。</p>
+<h2 id="tags-notes-and-diffs--list-annotations">列出註釋</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>篩選條件可以組合：例如 <code>atrain archive annotations --kind tag --value review-later</code>
+會顯示所有被標記為待審查的會話。</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">為什麼要單獨的文件？</h2>
+<ul>
+<li><strong>僅追加</strong> —— 添加標籤不可能破壞或使分片哈希失效。</li>
+<li><strong>可合併</strong> —— 普通 JSONL 行比改寫後的二進制分片合併起來乾淨得多。</li>
+<li><strong>重建安全</strong> —— 註釋能在 <code>atrain cache rebuild</code> 後保留，因為它們
+會從 <code>atrain/annotations.jsonl</code> 重放進新數據庫。</li>
+<li><strong>低成本</strong> —— 一條單詞筆記不需要解壓、重新壓縮或 LFS 上傳。</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">比較會話</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>輸出會對齊輪次與工具序列：</p>
+<ul>
+<li><code>same</code> —— 內容完全相同的對齊輪次；</li>
+<li><code>changed</code> —— 帶文本相似度分數的對齊輪次；</li>
+<li><code>only-A</code> / <code>only-B</code> —— 只存在於其中一個會話的輪次。</li>
+</ul>
+<p>這是結構化比較，不是逐行 diff。它面向這樣的問題：“重試改變了工具調用嗎？”或
+“這兩次運行在哪裡開始分叉？”</p>
+<h2 id="tags-notes-and-diffs--export-annotations">匯出註釋</h2>
+<p>註釋是查詢數據庫的一部分，並在相關處以 <code>--json</code> 輸出包含。需要持久副本時，
+<code>atrain/annotations.jsonl</code> 本身就是歸檔倉庫中的純文本文件；隨倉庫其餘部分
+一起備份即可。</p>
+<p>接下來：<a href="exporting.html">匯出</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">檢查會話</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">匯出</span></a>
+      </nav>

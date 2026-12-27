@@ -1,0 +1,108 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">開發</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">項目</p>
+          <h1>開發</h1>
+          <p class="page-lede">構建、測試、lint、預覽站點並參與貢獻。</p>
+        </header>
+<p>atrain 是一個 Rust 工作區。歸檔與查詢邏輯在 <code>atrain-core</code> 中；
+<code>atrain</code> 二進制（CLI + TUI）在 <code>atrain-cli</code> 中。</p>
+<h2 id="development--layout">目錄結構</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # 歸檔、暫存、查詢、適配器、攝取、脫敏、git
+crates/atrain-cli/    # `atrain` 二進制：clap 命令與 ratatui TUI
+atrain.toml           # 已提交的清單模板
+fixtures/             # 匿名化/合成測試輸入
+doc/                  # 設計與執行計劃
+website/              # 靜態文件站點（HTML/CSS/JS）
+scripts/              # 發佈輔助
+.atrain/              # 僅本地狀態（已 gitignore）
+</code></pre></div>
+
+<h2 id="development--build-and-test">構建與測試</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build
+cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--all
+cargo<span class="w"> </span>fmt<span class="w"> </span>--all<span class="w"> </span>--<span class="w"> </span>--check
+cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
+</code></pre></div>
+
+<p>CI 在 Linux、macOS 和 Windows 上運行格式、clippy 和測試檢查，並禁用 LFS smudge
+以保持代碼構建小巧。</p>
+<h2 id="development--try-a-local-archive">試用本地歸檔</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+</code></pre></div>
+
+<p>在測試和腳本中使用 <code>--json</code> 對命令輸出做斷言。</p>
+<h2 id="development--documentation-site">文件站點</h2>
+<p>站點是 <code>website/</code> 中的純靜態 HTML、CSS 和 JavaScript。沒有構建步驟，也沒有
+框架：</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          首頁
+├── docs.html           一頁式全部文件
+├── 404.html            404 頁面
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>本地預覽：</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span>-d<span class="w"> </span>website<span class="w"> </span><span class="m">8000</span>
+<span class="c1"># 開啟 http://localhost:8000/</span>
+</code></pre></div>
+
+<p>GitHub Actions 工作流 <code>.github/workflows/pages.yml</code> 在每次推送到
+<code>master</code>/<code>main</code> 時把 <code>website/</code> 直接上傳到 GitHub Pages。請在倉庫
+設置中啟用一次 <strong>Settings → Pages → Build and deployment → Source: GitHub
+Actions</strong>。</p>
+<h3 id="development--writing-docs">編寫文件</h3>
+<ul>
+<li>在 <code>website/docs.html</code> 中添加一個
+<code>&lt;article class="doc-article" id="..."&gt;</code>，並在側邊欄加上對應鏈接。</li>
+<li>保持命令可直接複製粘貼，並與 <code>atrain --help</code> 一致。</li>
+<li>提交代碼示例之前，先在臨時歸檔中測試。</li>
+<li>搜尋、目錄、主題切換和代碼複製按鈕由 <code>website/assets/app.js</code> 處理；
+不需要生成的索引。</li>
+</ul>
+<h2 id="development--design-documents">設計文件</h2>
+<p>倉庫把設計與執行計劃保存在 <code>doc/</code>：</p>
+<ul>
+<li><code>doc/plan.md</code> —— 架構、數據模型、存儲決策。</li>
+<li><code>doc/execution-plan.md</code> —— 階段、任務、門檻。</li>
+<li><code>doc/decisions.md</code> —— 已鎖定的 v1 決策與推遲事項。</li>
+<li><code>doc/research-notes.md</code> —— 觀察到的源格式與測量數據。</li>
+</ul>
+<p>更改歸檔格式、哈希或存儲行為之前請先閱讀它們。</p>
+<h2 id="development--contributing">貢獻</h2>
+<ul>
+<li>保持已封存分片文件不可變。<code>atrain compact</code> 是顯式的維護例外：它寫入替換
+分片，並在一次普通提交中更新目錄文件。</li>
+<li>為行為變更添加測試，尤其是哈希、封存、脫敏和查詢重建相關的部分。</li>
+<li>提交 pull request 之前運行完整的檢查集：</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>不要提交 <code>.atrain/</code> 下的任何內容。</li>
+<li>未經請求，不要代他人創建提交。</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">恢復與故障排除</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">常見問題</span></a>
+      </nav>

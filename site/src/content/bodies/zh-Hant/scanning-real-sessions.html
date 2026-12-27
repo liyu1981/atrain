@@ -1,0 +1,257 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">掃描真實會話</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>掃描真實會話</h1>
+          <p class="page-lede">配置受支持的來源，增量暫存歷史，脫敏秘密信息，並將會話封存進歸檔。</p>
+        </header>
+<p>真實歷史通過 <code>atrain stage</code> 進入歸檔。它會發現配置好的源數據，
+解析為規範記錄，脫敏秘密信息，並把會話片段寫入本地暫存區。
+<code>atrain seal</code> 和 <code>atrain commit</code> 是獨立的、顯式的步驟。</p>
+<blockquote>
+<p><strong><code>atrain stage</code> 支持的來源：</strong>pi、PiG、opencode、Codex CLI、
+Antigravity、Claude Code 和 DeepSeek Harness。opencode 會話從它的 SQLite 數據庫
+讀取。<strong>實驗性：</strong>Cursor（Grok Build）和 GitHub Copilot 需要在清單中
+顯式設置 <code>experimental = true</code> 才可用。</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">配置來源</h2>
+<p><code>atrain init</code> 會寫出完整的 <code>atrain.toml</code>。來源小節長這樣：</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # 收養遺留會話 cwd 根目錄，與倉庫根無關</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> 會被展開。如果省略 <code>root</code>，atrain 使用該來源的默認位置。
+要從非標準目錄歸檔，把 <code>root</code> 指向它即可。設置
+<code>enabled = false</code> 可跳過某個來源。</p>
+<p>要收養位於當前倉庫文件夾之外的遺留項目歷史，把它的位置加入
+<code>extra_roots</code>。對於基於文件的來源，這是會話存儲目錄；對於 opencode，
+這是共享數據庫內的會話工作目錄根。修改 opencode 的 <code>extra_roots</code> 後，
+下次 stage 運行會重新映射本來未變化的數據庫。</p>
+<p>查看 atrain 看到了什麼：</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--default-source-locations">默認來源位置</h2>
+<p><code>~</code> 解析為你的主目錄：優先 <code>$HOME</code>，其次是
+<code>USERPROFILE</code>（未設置 <code>HOME</code> 時的 Windows 默認值）。每個來源都有
+一個廣為人知的默認根目錄，清單省略 <code>root</code> 時即使用它：</p>
+<table>
+<thead>
+<tr>
+<th>來源</th>
+<th>默認根目錄</th>
+<th>Windows 示例（<code>USERPROFILE=C:\Users\alice</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>，否則 <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>，否則 <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>（實驗性）</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>（實驗性）</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p>兩個 Windows 注意事項：如果 <code>HOME</code> 被設為非標準值（Git Bash 和某些
+shell 會這樣做），<code>~</code> 會按 <code>HOME</code> 解析而不是
+<code>USERPROFILE</code> —— 拿不準時把 <code>root</code> 指向顯式路徑。另外，有些工具
+把數據存放在 <code>%APPDATA%</code> 或 <code>%LOCALAPPDATA%</code> 而不是主目錄；如果
+找不到某個來源，請查閱該工具自身的文件並相應設置 <code>root</code>。cursor 和
+copilot 的默認值未經核實 —— 它們的磁盤佈局仍處於實驗性觀察門檻之後。</p>
+<h2 id="scanning-real-sessions--other-agent-sources">其他 Agent 來源</h2>
+<p>這些額外的 Agent 存儲會在其默認根目錄下被發現（可用 <code>root</code> 覆蓋）：</p>
+<ul>
+<li><strong>opencode</strong> —— 位於
+<code>~/.local/share/opencode/opencode.db</code> 的 opencode SQLite 數據庫（遺留與 v2
+會話表，僅允許列表內的表；數據庫快照包含 WAL 變更）。</li>
+<li><strong>codex</strong> —— OpenAI Codex CLI rollouts：
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code>（<code>session_meta</code>、
+<code>response_item</code> 消息與工具調用、<code>token_count</code> 用量）。</li>
+<li><strong>antigravity</strong> —— Google Antigravity CLI 對話：
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+（<code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> / <code>GENERIC</code> 步驟；標題與工作區來自
+<code>cache/conversation_metadata.json</code>）。</li>
+<li><strong>claude-code</strong> —— Claude Code 會話：
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code>（帶
+text/thinking/tool_use/tool_result 塊的用戶/助手行；<code>summary</code> 行為會話
+命名）。依據公開文件格式實現；依賴之前請對照真實安裝驗證。</li>
+<li><strong>deepseek-harness</strong> —— DeepSeek Harness 會話：
+<code>$DSH_HOME</code>（否則 <code>~/.dsh</code>）下的
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code>；每個會話
+目錄中最新的規範世代生效。用戶/助手消息、工具結果和標題會被映射；未知事件類型
+會被跳過並給出警告。</li>
+</ul>
+<p>所有適配器都不會讀取憑據存儲（例如
+<code>~/.codex/auth.json</code>）；所有文本都和其他來源一樣經過脫敏。</p>
+
+<h2 id="scanning-real-sessions--scan-and-save">暫存、封存與提交</h2>
+<p>攝取是一系列顯式步驟：</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># 暫存片段（增量）</span>
+atrain seal                          <span class="c1"># 寫入分片 + 目錄行</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS 感知的提交</span>
+git push                            <span class="c1"># 普通 git；LFS 經 pre-push 鉤子上傳</span>
+</code></pre></div>
+
+<p>一次 <code>atrain stage</code> 運行會做：</p>
+<ol>
+<li>在配置的來源根目錄下發現會話文件。</li>
+<li>將每個文件與其光標比較，跳過未變動的文件。</li>
+<li>把變化的文件解析為規範記錄。</li>
+<li>從消息文本、思考、工具參數和工具結果中脫敏秘密信息。</li>
+<li>把會話片段寫入 <code>.atrain/staging/</code>。</li>
+</ol>
+<p>封存把暫存片段寫入不可變分片並追加目錄行；隨後 <code>atrain commit</code> 提交
+分片、目錄文件和 <code>.gitattributes</code>。沒有新內容的 stage 運行是空操作，
+沒有待處理內容的 seal 和 commit 同理：沒有 LFS 對象，沒有新提交。</p>
+<h2 id="scanning-real-sessions--incremental-behavior">增量行為</h2>
+<p>每個源文件都有一個光標，記錄 <code>(size, mtime_ns, inode, prefix_hash,
+last_offset)</code>。下次 stage 運行時：</p>
+<table>
+<thead>
+<tr>
+<th>變化</th>
+<th>動作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>沒有光標、前綴哈希變化、文件變小或 inode 變化</td>
+<td>完整重新解析</td>
+</tr>
+<tr>
+<td>前綴、大小和 mtime 相同</td>
+<td>跳過</td>
+</tr>
+<tr>
+<td>前綴相同、文件變大</td>
+<td>從最後一條完整行開始追加</td>
+</tr>
+</tbody>
+</table>
+<p>最後一行不完整的文件會在寫者完成它之後的下次 stage 運行中重新讀取。片段會針對
+受影響的會話整體替換，因此重新掃描是冪等的。</p>
+<p>光標存放在 <code>.atrain/</code> 下，只有在片段成功寫入之後才會推進。如果掃描在
+運行中途崩潰，最多隻有正在處理的那個文件被重複處理。</p>
+<h2 id="scanning-real-sessions--redaction">脫敏</h2>
+<p>脫敏默認開啟。它覆蓋常見的憑據形態，包括：</p>
+<ul>
+<li>OpenAI/Anthropic 密鑰（<code>sk-...</code>、<code>sk-or-v1-...</code>）</li>
+<li>GitHub 令牌（<code>ghp_</code>、<code>gho_</code>、<code>github_pat_</code>）</li>
+<li>GitLab 令牌（<code>glpat-</code>）</li>
+<li>AWS 訪問密鑰（<code>AKIA...</code>）</li>
+<li>Bearer 令牌</li>
+<li><code>*_API_KEY=</code>、<code>*_TOKEN=</code>、<code>*_SECRET=</code> 賦值</li>
+<li>私鑰塊</li>
+</ul>
+<p>匹配到的內容會變成穩定的分類型標記，例如 <code>«redacted:openai-api-key»</code>。
+清單會記錄該策略：</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>當前掃描器使用 Kingfisher 內置的規則目錄；<code>extra_patterns</code> 預留給未來的
+自定義規則。CLI 的 stage 管線始終脫敏。全貌見
+<a href="privacy-and-redaction.html">隱私與脫敏</a>。</p>
+<h2 id="scanning-real-sessions--what-gets-stored">會存儲什麼</h2>
+<p>會話記錄保留：</p>
+<ul>
+<li>來源類型與來源標識</li>
+<li>項目、工作目錄、agent、模型提供商與模型 ID</li>
+<li>開始/結束時間戳</li>
+<li>token 用量與成本（成本為十進制字符串）</li>
+<li>帶角色、序號、父鏈接和時間戳的消息</li>
+<li>part：文本、思考、工具調用（名稱、參數、調用 ID）、工具結果（含錯誤標誌）
+以及媒體引用</li>
+<li>用於子 Agent 拓撲的父/根會話 ID</li>
+</ul>
+<p>二進制媒體永遠不會內聯在記錄中。它按內容哈希在 <code>atrain/media/</code> 下的
+zstd 壓縮包中存儲一次，由 <code>atrain/media/media.index.jsonl</code> 把哈希映射到包、
+偏移和長度。</p>
+<h2 id="scanning-real-sessions--verify-the-result">驗證結果</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># 暫存 vs 封存 vs 查詢庫健康狀況</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">          </span><span class="c1"># 對照目錄文件重新哈希每個已索引分片</span>
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># 刷新一次性的查詢數據庫</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>如果掃描沒有產出，檢查配置的根目錄是否存在並包含 <code>.jsonl</code> 會話文件，
+然後運行 <code>atrain doctor</code>。</p>
+<p>接下來：<a href="browsing-and-filtering.html">瀏覽與篩選</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link" href="../../docs/atrain-spec.html"><span class="doc-pager-label">上一頁</span><span class="doc-pager-title">Atrain 規範（英文）</span></a>
+          <a class="doc-pager-link next" href="browsing-and-filtering.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">瀏覽與篩選</span></a>
+      </nav>

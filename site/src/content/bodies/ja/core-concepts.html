@@ -1,0 +1,167 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">コアコンセプト</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">はじめに</p>
+          <h1>コアコンセプト</h1>
+          <p class="page-lede">正規レコード、ステージング、シャード、カタログ、クエリ投影、単一ライター同期。</p>
+        </header>
+<p>atrain は、混同されやすい 4 つのものを分離します：<strong>ソース履歴</strong>、
+<strong>ステージング</strong>、<strong>コミット済みアーカイブ</strong>、<strong>クエリ投影</strong>。各層は
+異なる寿命と異なる安全性の話を持ちます。</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, pending sessions, never committed
+        │  seal
+        ▼
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+<p>ローカルのステージングにはシールされていないセッションが含まれる可能性があるため、
+コミット済みアーカイブから再構築することはできません。それらのセッションが
+シールされるか、意図的に破棄されるまで保持してください。明示的な
+<code>atrain compact</code> メンテナンスコマンドは、セッションレコードとハッシュを
+保持したまま現在のシャードレイアウトを新しいシャードファイルに置き換えます。</p>
+
+<h2 id="core-concepts--canonical-records">正規レコード</h2>
+<p>すべてのソースは同じレコードモデルに正規化されます:</p>
+<table>
+<thead>
+<tr>
+<th>レコード</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>1 つのエージェント会話：ソース、プロジェクト、cwd、モデル、タイムスタンプ、トークン、コスト</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>セッション内のターン：ロール、シーケンス、親、タイムスタンプ</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>メッセージに添付された内容：テキスト、思考、ツール呼び出し、ツール結果、メディア参照</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>メッセージではないソースレベルのイベント（モデルの切り替え、エラーなど）</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>サイズ超過パートのバイト単位で正確なチャンク。読み取り時に再結合</td>
+</tr>
+</tbody>
+</table>
+<p>ID は決定論的です。同じソースセッションは同じセッション ID を生成します。これが
+再スキャンを冪等にし、<code>atrain archive show &lt;prefix&gt;</code> を安定させるものです。</p>
+<p>レコードはソート済みキーの正規 JSONL としてシリアライズされます。コストは
+Decimal 文字列として保存され、浮動小数点数ではありません。</p>
+<h2 id="core-concepts--staging">ステージング</h2>
+<p>ステージングは <code>.atrain/staging/</code> 以下の変更可能なワークスペースです。スキャンは
+ソースファイルを解析し、そこにセッションフラグメントを書き込み（または置き換え）
+ます。ステージングは：</p>
+<ul>
+<li><strong>増分</strong> — ファイルごとのカーソルがサイズ、mtime、inode、プレフィックス
+ハッシュ、最後の完全な行のオフセットを記録します。変更のないファイルは
+スキップされます。</li>
+<li><strong>ローカル</strong> — <code>.atrain/</code> 以下のものは決してコミットされません。</li>
+<li><strong>ソース由来</strong> — セッションはソースファイルから再度ステージングできますが、
+カーソルをリセットするとそれらのファイルを再処理し、アーカイブにある
+セッションを再度ステージングする可能性があります。</li>
+</ul>
+<p>不完全な最終行はカーソンを進めないため、途中で書かれたセッションファイルは
+後のスキャンで拾われます。</p>
+<h2 id="core-concepts--shards-and-catalogs">シャードとカタログ</h2>
+<p><code>atrain seal</code> はステージングされたセッション全体を不変のシャードに
+パックします:</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>各シャードは zstd 圧縮された正規レコードストリームです:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>セッションはシャード間に分割されることはありません。シールトリガーより大きい
+セッションは専用のシャードを持ち、サイズ超過として報告されます。シャードは
+<strong>Git LFS</strong> で追跡されます。小さなテキストカタログはプレーンな Git で、
+行マージ可能です:</p>
+<table>
+<thead>
+<tr>
+<th>ファイル</th>
+<th>目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>シャードごとに 1 行：パス、ファイルハッシュ、論理ハッシュ、サイズ、カウント</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>セッション ID → シャード マッピング</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>タグとノート。シャードを書き換えずに追記</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>コンテンツハッシュ → メディアパック、オフセット、長さ</td>
+</tr>
+</tbody>
+</table>
+<p><strong>論理ハッシュ</strong>はレコードの内容を識別し、<strong>ファイルハッシュ</strong>は
+圧縮バイト列を識別します。異なるレベルでシャードを再圧縮するとファイルハッシュは
+変わりますが、論理ハッシュは変わりません。</p>
+<h2 id="core-concepts--query-database">クエリデータベース</h2>
+<p><code>.atrain/query.db</code> はシャードからマテリアライズされた SQLite データベースです。
+<code>sessions</code>、<code>messages</code>、<code>parts</code>、<code>session_events</code>、およびパート
+テキストとツール名にまたがる FTS5 テーブルを保持します。</p>
+<p>これは<strong>投影</strong>であり、信頼できる源ではありません:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>同じシャードからの再構築は同じ論理結果を生成します。<code>ls</code>、<code>search</code>、
+<code>show</code>、<code>stats</code> は使用可能なときにクエリデータベースを使います。
+<code>show</code> はシャードにフォールバックできます。</p>
+<h2 id="core-concepts--redaction">秘匿</h2>
+<p>秘匿は<strong>ステージングの前</strong>に実行されます。メッセージテキスト、思考、ツール
+引数、ツール結果は型付きシークレットパターンについてスキャンされ、
+<code>«redacted:openai-api-key»</code> のような安定したマーカーに置き換えられます。
+資格情報/アカウントテーブルはソースデータベースから決して読み取られません。</p>
+<h2 id="core-concepts--single-writer">単一ライター</h2>
+<p>アーカイブは<strong>1 人のライター</strong>向けに設計されています。Cron または 1 台の
+マシンが以下を実行します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage
+atrain<span class="w"> </span>seal
+atrain<span class="w"> </span>commit
+<span class="w"> </span>git<span class="w"> </span>push
+</code></pre></div>
+
+<p><code>stage</code> はソースセッションを発見してステージし、<code>seal</code> はシャードを
+書き、<code>commit</code> は LFS 対応でコミットし、プレーンな <code>git push</code> が
+公開します。新しいセッションのない実行はコミットも LFS アップロードも生成
+しません。同じリモートに対して 2 人のライターを同時実行しないでください。</p>
+<p>次: <a href="scanning-real-sessions.html">実セッションのスキャン</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">クイックスタート</span></a>
+          <a class="doc-pager-link next" href="../../docs/atrain-spec.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">Atrain Spec（英語）</span></a>
+      </nav>

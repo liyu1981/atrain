@@ -156,7 +156,7 @@ writeFileSync(
     '  description: string;\n' +
     '  hasToc: boolean;\n' +
     '  toc?: string;\n' +
-    '  body: { en: string; zh?: string };\n' +
+    '  body: { en: string; [locale: string]: string | undefined };\n' +
     '}\n\n' +
     `export const PAGES_BASE: PageEntry[] = [\n${entries},\n];\n\n` +
     `export const SIDEBAR_SECTIONS = ${JSON.stringify(SIDEBAR, null, 2)};\n`

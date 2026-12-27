@@ -1,0 +1,105 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">インストール</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">はじめに</p>
+          <h1>インストール</h1>
+          <p class="page-lede">npx で atrain を試す、リリースバイナリをインストールする、またはソースからビルドする。</p>
+        </header>
+<p>atrain は CLI とターミナル UI の両方を含む単一バイナリです。試す最速の方法は
+<code>npx</code> です。<code>PATH</code> に常設コマンドとして使うにはリリースインストーラーを
+使い、プロジェクトへの貢献を検討している場合はソースからビルドしてください。</p>
+<h2 id="installation--try-without-installing">インストールせずに試す</h2>
+<p>Node.js 18 以降では、npm ラッパーを直接実行できます。初回使用時にお使いの
+プラットフォームに対応するリリースバイナリをダウンロードし、<code>atrain</code> を
+グローバルにインストールせずに実行します:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--version
+npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--help
+</code></pre></div>
+<p>パッケージ名の後に任意の CLI コマンドを同じように渡せます。例:
+<code>npx @liyu1981/atrain status</code>。常設のインストールを選ぶ前に atrain を試したい
+ときにこの方法を使ってください。</p>
+<h2 id="installation--one-line">ワンラインインストール</h2>
+<p><code>PATH</code> にスタンドアロンの <code>atrain</code> コマンドを残すには、最新リリースの
+バイナリをインストールします:</p>
+<p>Linux/macOS:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
+</code></pre></div>
+<p>Windows (PowerShell):</p>
+<div class="highlight"><pre><span></span><code>irm<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1<span class="w"> </span>|<span class="w"> </span>iex
+</code></pre></div>
+
+<p>両方のスクリプトは、お使いのプラットフォーム用のチェックサム付きリリース
+tarball を <code>~/.local/bin</code>（Windows では <code>%LOCALAPPDATA%\atrain\bin</code>）に
+ダウンロードします。バージョンは <code>ATRAIN_VERSION</code> /
+<code>$env:ATRAIN_VERSION</code> で、インストールディレクトリは
+<code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code> で上書きできます。</p>
+<h2 id="installation--prerequisites">前提条件</h2>
+<ul>
+<li><strong>Rust stable</strong>（edition 2024、つまり Rust <strong>1.85+</strong>）。まだ
+入っていない場合は <a href="https://rustup.rs/">rustup</a> でインストールしてください。</li>
+<li><strong>Git</strong> — アーカイブ自体が Git リポジトリです。</li>
+<li><strong>Git LFS</strong> — シール済みシャードをリモートにプッシュときに必要です。
+ローカルのアーカイブ作成と閲覧は LFS なしでも動作します。</li>
+<li>このサイトの例のための Unix 系シェル。Windows はコードと CI でサポート
+されています。必要に応じてパスを調整してください。</li>
+</ul>
+<p>ツールチェーンを確認します:</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># optional, but recommended</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">ソースからビルド</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>PATH</code> にインストールします:</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code> は最適化されたバイナリをビルドし、
+<code>~/.cargo/bin</code> にコピーします。ツールを試すだけなら
+<code>./target/release/atrain</code> パスでも同じように使えます。</p>
+<h2 id="installation--release-packaging">リリースパッケージング</h2>
+<p>リポジトリには、リリースバイナリをビルドし、その隣に SHA-256
+チェックサムを書き出す小さなヘルパーが含まれています:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">アーカイブリポジトリのクローン</h2>
+<p>クローンするリポジトリが既に Git LFS で追跡されたシール済みシャードを含んでいる
+場合、通常のクローンでシャードの内容もダウンロードされます。アーカイブデータを
+必要としないコードのみのチェックアウトでは、LFS smudge をスキップします:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>これによりチェックアウトは小さく保たれ、LFS ポインタファイルはそのまま残ります。
+ポインタのみのシャードをアーカイブにコミットしないでください。</p>
+<h2 id="installation--verify-the-install">インストールの確認</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code> はすべてのコマンドを列挙します。<code>tui --print-keys</code> は
+インタラクティブなターミナルなしでターミナルのキーマップを出力します。</p>
+<p>次: <a href="quick-start.html">クイックスタート</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">クイックスタート</span></a>
+      </nav>

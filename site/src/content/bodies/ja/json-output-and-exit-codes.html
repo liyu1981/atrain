@@ -1,0 +1,149 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON 出力と終了コード</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">リファレンス</p>
+          <h1>JSON 出力と終了コード</h1>
+          <p class="page-lede">安定した JSON エンベロープ、stdout/stderr の契約、終了コード。</p>
+        </header>
+<p>すべてのコマンドはスクリプト用で <code>--json</code> をサポートします。契約は意図的に小さく
+安定しています。</p>
+<h2 id="json-output-and-exit-codes--the-envelope">エンベロープ</h2>
+<p>成功時:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>失敗時:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verify&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;integrity: shard ... does not match catalog&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>フィールド</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>コマンドが成功したかどうか</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>安定したコマンドパス（例: <code>cache rebuild</code>、<code>archive ls</code>、<code>git check</code>）</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>コマンド固有のペイロード。失敗時は <code>null</code></td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>非致命のメッセージ</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>致命のエラー文字列。成功時は空</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> は<strong>stdout</strong> を所有します。進捗と人間向け出力は stderr に向かい、
+JSON エンベロープが stdout 唯一の何かになります。これにより <code>jq</code> へ安全にパイプできます。</p>
+<h2 id="json-output-and-exit-codes--examples">例</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.staging&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;.data.sessions[].session_id&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.hits | length&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.records | length&#39;</span>
+</code></pre></div>
+
+<p>スクリプトで成功を確認します:</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;.ok&#39;</span><span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive is healthy&quot;</span>
+<span class="k">else</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive needs attention&quot;</span>
+<span class="k">fi</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">終了コード</h2>
+<table>
+<thead>
+<tr>
+<th>コード</th>
+<th>意味</th>
+<th>よくある原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>成功</td>
+<td>コマンドが完了</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>ランタイム / IO / 解析</td>
+<td>ファイルの不足、不正な JSON、時間の解析</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>使用法または設定</td>
+<td>不正なフラグ、<code>atrain.toml</code> の不足、無効なマニフェスト</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>整合性</td>
+<td>壊れたシャード、カタログの不一致、未知のセッション</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Git / LFS の前提条件</td>
+<td>プリフライトの失敗、LFS がトラッキングされていない、ロックの保持</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>シール中止</td>
+<td>シールの安全装置が作動</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> は終了コードを変更しません。失敗したコマンドは有効なエンベロープを出力
+しても引き続き非ゼロで終了します。</p>
+<h2 id="json-output-and-exit-codes--human-output">人間向け出力</h2>
+<p><code>--json</code> がない場合、コマンドはコマンドに応じて読み取りやすいテキストまたは
+整形された JSON を出力します。<code>--quiet</code> はエラー以外の出力を抑制します。エラーは
+引き続き stderr に向かいます。進捗メッセージは stderr に書き込まれるため、stdout の
+リダイレクトで失われることはありません。</p>
+<h2 id="json-output-and-exit-codes--stability">安定性</h2>
+<ul>
+<li>コマンド名とエンベロープのキーは安定しています。</li>
+<li><code>data</code> の形は公開されている箇所（<code>status</code>、<code>ls</code>、<code>search</code>、
+<code>show</code>、<code>stats</code>、<code>export</code>、<code>git</code>）でコマンドごとに文書化されています。</li>
+<li>新しいフィールドが追加されることがあります。コンシューマは未知のキーを無視する
+べきです。</li>
+<li>終了コードは契約の一部です。スクリプトはそれに依存できます。</li>
+</ul>
+<p>次: <a href="privacy-and-redaction.html">プライバシーと秘匿</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">CLI リファレンス</span></a>
+          <a class="doc-pager-link next" href="privacy-and-redaction.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">プライバシーと秘匿</span></a>
+      </nav>

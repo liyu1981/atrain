@@ -53,7 +53,7 @@ export interface PageEntry {
   description: string;
   hasToc: boolean;
   toc?: string;
-  body: { en: string; zh?: string };
+  body: { en: string; [locale: string]: string | undefined };
 }
 
 export const PAGES_BASE: PageEntry[] = [

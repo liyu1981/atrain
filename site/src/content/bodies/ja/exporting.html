@@ -1,0 +1,93 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">エクスポート</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>エクスポート</h1>
+          <p class="page-lede">セッションを Markdown、JSON、正規 JSONL としてエクスポートする。</p>
+        </header>
+<p><code>atrain archive export</code> はセッション、またはフィルタリングされたセッションの
+集合を Markdown、JSON、正規 JSONL として書き込みます。エクスポートは読み取り専用で、
+アーカイブを変更することはありません。</p>
+<h2 id="exporting--one-session">1 つのセッション</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown timeline (default)</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed record array</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># canonical record stream</span>
+</code></pre></div>
+
+<p>Markdown は読み取りやすいタイムラインで、セッションヘッダー、メッセージの
+見出し、折りたたみ可能ブロック内の思考、引用ブロックとしてのツール呼び出し/結果を
+持ちます。共有したりイシューに貼り付けたりするのに良いフォーマットです。</p>
+<h2 id="exporting--write-to-a-file">ファイルへの書き込み</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>親ディレクトリは存在しなければなりません。<code>--out</code> がない場合、エクスポート
+は stdout に向かうため、通常のシェルツールと合成できます:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">フィルタリングされた集合</h2>
+<p>セッション引数を省略すると、フィルタリングされた集合をエクスポートします:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>フラグ</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>ソースの種類に限定</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>モデル ID に限定</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>セッション数の上限（デフォルト 100）</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout の代わりにファイルへ書き込む</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">正規エクスポート</h2>
+<p><code>--canonical</code> は <code>--format</code> にかかわらず正確な正規 JSONL レコード
+ストリームを強制します:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>正規の行は安定した、キーがソートされた JSON です。これを再インポートすると
+セッションハッシュによって検証された同一の論理レコードが生成されます。長期的な
+移植性、ツール利用、別のアーカイブへの供給に使うフォーマットです。</p>
+<blockquote>
+<p><code>--format jsonl</code> も正規ストリームを出力します。<code>--canonical</code> は、明示
+したい場合や、別のフラグが異なるフォーマットを選択してしまう場合に有用です。</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">エクスポートとバックアップ</h2>
+<p>エクスポートは共有と交換のためです。バックアップには、リポジトリ（シャードと
+LFS オブジェクトを含む）をコピーするか、リモートにプッシュしてください。
+エクスポートはメディアパックを保持しません。メディアは ID で参照されます。</p>
+<p>次: <a href="git-automation.html">Git 自動化</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">タグ、ノート、diff</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">Git 自動化</span></a>
+      </nav>

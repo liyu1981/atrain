@@ -1,0 +1,167 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Web ビューア</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">Web ビューア</p>
+          <h1>Web ビューア</h1>
+          <p class="page-lede">公開済みのアーカイブをブラウザで開き、閲覧し、検索し、分析する — 読み取り専用でオフラインファースト。</p>
+        </header>
+<p><a href="../app/">Web ビューア</a>は、公開 GitHub リポジトリにホストされた
+<code>atrain/</code> アーカイブ用のクライアント側ブラウザです。アーカイブのカタログと
+シャードをブラウザの Origin Private File System（OPFS）にダウンロードし、ローカルで
+検証・デコードし、FTS5 付きの破棄可能な SQLite データベースに投影します。
+アーカイブへの書き込みは行わず、サーバーも必要としません。</p>
+<h2 id="web-viewer--open-an-archive">アーカイブを開く</h2>
+<p>ホームページでリポジトリを <code>owner/repo</code>、<code>owner/repo@branch</code>、
+または <code>https://github.com/owner/repo</code> のような GitHub URL で入力し、
+<strong>読み込み</strong>を押します。ブランチやタグを明示的に選ぶには
+<strong>カスタムブランチ</strong>にチェックを入れて名前を入力します。atrain 自体の
+リポジトリ（<code>liyu1981/atrain</code>）が良い例です。</p>
+<ul>
+<li><strong>公開リポジトリのみ。</strong> ビューアにはバックエンドがなく、認証付きの
+GitHub API リクエストは行いません。プライベートアーカイブはサポートされません。</li>
+<li><strong>ブランチとタグは固定されます。</strong> 名前は認証なしの GitHub API を
+通じて現在のコミット SHA に解決され、URL とキャッシュキーはその SHA を使います。
+読み取りやすいソース（例: <code>github.com/owner/repo@branch</code>）は記憶され、
+リポジトリカードとアーカイブヘッダーに表示されます。ブランチやタグが存在しない
+場合はエラーページを示します。</li>
+<li><strong>デスクトップブラウザが必要。</strong> スマホとタブレットのブラウザは
+デスクトップ必須の案内の背後に置かれます。OPFS は secure context も必要です
+（<code>https://</code> または <code>http://localhost</code>）。プレーン HTTP の LAN
+アドレスではアーカイブを保存できません。</li>
+<li><strong>アーカイブデータはコミット済みでなければなりません。</strong> リポジトリには
+<code>atrain.toml</code>、JSONL カタログ、シャードを含むコミット済みの <code>atrain/</code>
+フォルダが必要です。ビューアはカタログとシャードを GitHub の raw ホストから取得し、
+Git LFS ポインタを自動的に解決します。</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">同期とキャッシュ</h2>
+<p>リポジトリを読み込むと、ビューアはそのシャードをダウンロードして検証し、
+クエリデータベースを投影し、その両方をブラウザの OPFS キャッシュに保存します。
+後のアクセスではネットワークアクセスなしでキャッシュされたアーカイブが開きます。</p>
+<ul>
+<li>ホームページの<strong>キャッシュされたリポジトリ</strong>はすべてのローカル
+アーカイブコピーを示します。<strong>開く</strong>で入り、<strong>更新</strong>で GitHub を
+新しいシャードの有無を確認し、<strong>削除</strong>でキャッシュされたコピーを OPFS から
+追い出します。</li>
+<li><strong>更新</strong>はキャッシュが元々読み込まれたブランチ（ブランチが指定され
+なかった場合はデフォルトブランチ）に従います。新しいシャードが存在しない場合、
+キャッシュはすでに最新であると報告します。</li>
+<li>同じリポジトリが別のコミットでキャッシュされている場合、別の ref を開くと
+<strong>既存キャッシュのアップグレード</strong>か<strong>新しいキャッシュの作成</strong>か
+を尋ねられます。</li>
+<li>オフライン中もキャッシュされたアーカイブは開けます。同期の制御は無効になり
+ます。キャッシュされていないアーカイブのリンクは、リポジトリが事前入力された状態で
+ホームページに戻ります。</li>
+<li>アーカイブヘッダーはソースと最終同期時刻を繰り返し、アーカイブ検索、
+<strong>更新の確認</strong>、<strong>キャッシュの削除</strong>のボタンを提供します。</li>
+</ul>
+<h2 id="web-viewer--views">ビュー</h2>
+<p>アーカイブは 5 つのタブで開きます。開いているセッション、フィルター、ページめくり
+などのビューの状態は URL に運ばれるため、ビューや個別のセッションは共有可能なリンク
+になります。</p>
+<table>
+<thead>
+<tr>
+<th>タブ</th>
+<th>役割</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>タイムライン</td>
+<td>登録コミッターごとに 1 レーンを時間軸で表示。コミッター、集計単位（分、時、日、週、月）、時間窓を選び、必要に応じて未登録のセッションも含めます。セッションノードはソースピルと言及コミットのチップを示し、ズーム、フィット、ドラッグによるパンの制御付き。セッションをクリックして開くか、コミットのチップをクリックしてコミットビューへジャンプします。</td>
+</tr>
+<tr>
+<td>統計</td>
+<td>概要カード、トークン合計、登録コミッター、ソース、モデル、日、ツール使用量別のチャート、加えてシャードテーブル。</td>
+</tr>
+<tr>
+<td>セッション</td>
+<td>選択中のセッションの隣にフィルタリング可能なページ付きセッションリスト。フィルターはソース、プロジェクト、プロバイダ、登録コミッターをカバー。セッションペーンには<strong>メッセージ</strong>、<strong>イベント</strong>、<strong>セッション</strong>のタブがあり、メッセージとパートを読み、開いているメッセージ内を検索し、メッセージテキストをコピーし、画像メディアを開き、メタデータを検査し、セッションイベントとメタデータを確認できます。<strong>このセッション内を検索</strong>は全文検索を開いているセッションに限定します。</td>
+</tr>
+<tr>
+<td>コミット</td>
+<td>アーカイブのリンクリップマップから構築されたコミット ↔ メッセージ ↔ セッションの図と、git グラフのガター付きコミットピッカー。コミットをフィルターし、サブセットを選び、登録コミッターで絞り込み、セッションの色をハーネスとモデルの間で切り替え、ズーム、フィット、パンし、ノードをクリックして詳細カードを固定できます。</td>
+</tr>
+<tr>
+<td>アシスタント</td>
+<td>開いているアーカイブへの質問のためのブラウザローカルの ReAgent チャットが組み込まれています。モデルキーと会話はブラウザに残り、会話はリポジトリごとに別々に保持されます。読み取り専用の WebMCP ツール（<code>atrain_ls</code>、<code>atrain_search</code>、<code>atrain_show</code>、<code>atrain_stats</code>、<code>atrain_diff</code>、<code>atrain_annotations</code>）を使用し、変更を伴う CLI 機能は公開されません。エージェントとモデルの設定はアシスタントタブで利用できます。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">検索</h2>
+<p>アーカイブヘッダーの虫眼鏡ボタンから検索ダイアログを開くか、<code>3</code> を押します。
+クエリはインデックス化されたパートテキストとツール名に対する SQLite FTS5 を使い、
+BM25 で順位付けされ、スニペット付きで表示されます。</p>
+<ul>
+<li>セッション、ソース、コミッター（登録済みの <code>[[authors]]</code> のみ）、
+ロール、パートの種類でヒットを絞り込み、<strong>前へ</strong>と<strong>次へ</strong>で
+ページめくりします。</li>
+<li>各ヒットは Sessions ビューで一致するメッセージへ直接ジャンプでき、または
+Commits ビューでそのヒットにリンクされたコミットへ移動できます。</li>
+<li>引用句、FTS 演算子、<code>*</code> は <code>atrain archive search</code> と同じように
+動作します。CLI の構文は<a href="searching.html">検索</a>を参照してください。</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">キーボードショートカット</h2>
+<table>
+<thead>
+<tr>
+<th>キー</th>
+<th>動作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>統計を開く</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>セッションを開く</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>検索を開く</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> または矢印</td>
+<td>フォーカス中のセッションリストまたはメッセージリストを移動</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>セッションリストで選択中のセッションを開く</td>
+</tr>
+</tbody>
+</table>
+<p>入力にタイピングしている間はショートカットは無視されます。Commits と
+Timeline のキャンバスはドラッグによるパンとそのズーム/フィットボタンもサポートし
+ます。</p>
+<h2 id="web-viewer--limits">制限と関連ガイド</h2>
+<ul>
+<li><strong>読み取り専用。</strong> Web ビューアはアーカイブをステージも、シールも、
+コミットも、注釈付けも、修復もせず、その他アーカイブを変更することはありません。
+CLI の注釈テーブルを作成もしません。アーカイブへの書き込みには CLI を、
+インタラクティブなローカル操作面には TUI を使ってください。</li>
+<li><strong>アーカイブはあなたのブラウザに残ります。</strong> シャードと破棄可能な
+クエリデータベースはこのオリジンの OPFS にあります。キャッシュを削除するのはその
+ローカルコピーのみで、GitHub のアーカイブには一切触れません。</li>
+<li><strong>プライベートリポジトリはサポートされません。</strong> 静的なブラウザコードは
+GitHub の raw、メディア、LFS エンドポイントに認証できません。ここで閲覧するには
+アーカイブを公開リポジトリで公開してください。</li>
+</ul>
+<p>ローカルのインタラクティブブラウザは<a href="terminal-ui.html">ターミナル UI</a>を、
+アーカイブの作成と公開については<a href="scanning-real-sessions.html">実セッションのスキャン</a>から始まる
+CLI ガイドを参照してください。</p>
+<p>次: <a href="cli-reference.html">CLI リファレンス</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">ターミナル UI</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">CLI リファレンス</span></a>
+      </nav>

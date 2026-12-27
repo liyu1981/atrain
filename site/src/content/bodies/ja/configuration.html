@@ -1,0 +1,208 @@
+<nav class="breadcrumbs" aria-label="パンくずリスト">
+        <a href="../index.html">ホーム</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">ドキュメント</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">設定</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>設定</h1>
+          <p class="page-lede">アーカイブレイアウトからソースとプライバシーまで、atrain.toml のすべてのセクション。</p>
+        </header>
+<p>アーカイブは 1 つのコミット済みファイル <code>atrain.toml</code> で設定されます。
+<code>atrain init</code> が動作中のテンプレートからこれを作成します。ローダは未知の
+フィールドを拒否するため、タイプミスは黙って無視されるのではなく明確な設定エラーに
+なります。</p>
+<blockquote>
+<p>ローカル状態のパス（<code>[query].query_db</code>、<code>staging_dir</code>、
+<code>cache_dir</code>）は <code>.atrain/</code> 以下にとどまなければなりません。絶対
+パスや <code>.atrain/</code> の外のパスは拒否されます。</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">最小のマニフェスト</h2>
+<p>厳密に必須なのは <code>manifest_version</code> のみです。他のすべてのセクションには
+デフォルトがあります。</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>新規の <code>atrain init</code> はすべてのデフォルトを明記した完全なテンプレート
+書き込みます。</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> と <code>[author]</code></h2>
+<p>人間と公開のためのメタデータ。アーカイブを共有する前にこれらを記入してくだ
+さい。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain&quot;</span>
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Agentic Trajectory Information&quot;</span>
+<span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/liyu1981/atrain&quot;</span>
+<span class="n">license</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MIT&quot;</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Your Name&quot;</span>
+<span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;you@example.com&quot;</span>
+<span class="n">github</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;your-handle&quot;</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>シャード、メディア、カタログの場所と、レコードのエンコード方法。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/shards&quot;</span>
+<span class="n">media_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/media&quot;</span>
+<span class="n">index_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.index.jsonl&quot;</span>
+<span class="n">sessions_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.sessions.jsonl&quot;</span>
+<span class="n">annotations_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/annotations.jsonl&quot;</span>
+<span class="n">record_codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span>    <span class="c1"># &quot;jsonl&quot; | &quot;cbor&quot;</span>
+<span class="n">compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span>
+<span class="n">zstd_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<span class="n">zstd_long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span>
+<span class="c1"># dictionary = &quot;dict/atrain-v1.zdict&quot;</span>
+</code></pre></div>
+
+<p><code>jsonl</code> が v1 のコーデックです。<code>cbor</code> はモデル化されていますが
+v1 では実装されていません。辞書はオプションです。v1 ではそれを使用しません。</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>ステージングされたデータがいつ、どのようにシャードになるか。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">  </span><span class="c1"># 256 MiB accumulation trigger</span>
+<span class="n">shard_target_compressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span><span class="w">     </span><span class="c1"># 64 MiB soft LFS target</span>
+<span class="n">shard_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">             </span><span class="c1"># 256 MiB hard cap</span>
+<span class="n">commit_absolute_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">536870912</span><span class="w">        </span><span class="c1"># 512 MiB; refuse above this</span>
+<span class="n">seal_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;size&quot;</span><span class="w">                         </span><span class="c1"># &quot;size&quot; | &quot;manual&quot;</span>
+<span class="n">max_record_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8388608</span><span class="w">                   </span><span class="c1"># split larger text into part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4194304</span>
+</code></pre></div>
+
+<p>セッションはシャードをまたいで分割されることは決してありません。トリガーより
+大きなセッションは自身のシャードを得て、過大サイズとして報告されます。ハード上限
+と絶対的な拒否は Git ホスティングの安全装置です。</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>バイナリ blob は別の zstd パックに保存され、インラインされることはありません。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;separate&quot;</span>   <span class="c1"># &quot;separate&quot; | &quot;none&quot;</span>
+<span class="n">pack_target_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span>
+<span class="n">pack_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span>
+</code></pre></div>
+
+<p><code>none</code> は画像の保存をスキップします。重複した blob はコンテンツハッシュで
+一度だけ保存されます。</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>ローカル専用で破棄可能なパス。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/query.db&quot;</span>
+<span class="n">staging_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/staging&quot;</span>
+<span class="n">cache_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/cache&quot;</span>
+<span class="n">fts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;local&quot;</span>
+</code></pre></div>
+
+<p>これらのパスはリポジトリのルートに対する相対であり、<code>.atrain/</code> 以下に
+とどまなければなりません。クエリデータベースは再構築可能であり、削除しても
+アーカイブデータは失われません。</p>
+<h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>セッションはどこから来るか。</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span>   <span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+
+<span class="k">[sources.deepseek]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.dsh/sessions&quot;</span>   <span class="c1"># default honours $DSH_HOME</span>
+</code></pre></div>
+
+<p><code>~</code> は展開されます。<code>root</code> が省略された場合、そのソースの
+デフォルト位置が使われます。<code>extra_roots</code> はレガシーの位置を列挙します。
+そこから得られるセッションはセッションの cwd にかかわらず採用されます。ファイルベース
+のアダプタにはストアディレクトリを、opencode の共有データベースにはセッションの作業
+ディレクトリのルートを指定します。アダプタの詳細は<a href="scanning-real-sessions.html">実セッションの
+スキャン</a>を参照してください。</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — 型付きシークレット秘匿のポリシーフラグ。現在の CLI の stage
+パイプラインはこの値にかかわらず常に秘匿します。意図を記録するために <code>true</code> の
+ままにしてください。</li>
+<li><code>extra_patterns</code> — 追加の正規表現用に予約されています。現在の
+Kingfisher ベースのスキャナはそれをまだ適用しません。</li>
+<li><code>store_home_paths</code> — <code>false</code> の場合、コアはホームパスの書き換えを
+提供します。CLI の stage パイプラインは現在パスを保持します。</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">auto_push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="n">commit_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain: &quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — シャードとメディアパックに Git LFS を想定する。</li>
+<li><code>auto_push</code> — 将来の自動プッシュ挙動用に予約されています。atrain は現在
+プッシュしません。公開はプレーンな <code>git push</code> です。</li>
+<li><code>commit_prefix</code> — 文書化されたコミットメッセージの接頭辞（助言的。
+<code>atrain commit</code> は <code>-m</code> またはエディタで指定したメッセージを
+使います）。</li>
+</ul>
+<h2 id="configuration--environment-and-flags">環境変数とフラグ</h2>
+<table>
+<thead>
+<tr>
+<th>変数 / フラグ</th>
+<th>効果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>現在の Git ワークツリーの代わりに別のアーカイブで操作する</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>stdout に安定した JSON エンベロープ</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>エラー以外の人間向け出力を抑制</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>TUI/CLI のスタイリングを無効化</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>LFS のシャード内容をダウンロードせずにクローン</td>
+</tr>
+</tbody>
+</table>
+<p>次: <a href="terminal-ui.html">ターミナル UI</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="その他のドキュメント">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">前</span><span class="doc-pager-title">Git 自動化</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">次</span><span class="doc-pager-title">ターミナル UI</span></a>
+      </nav>

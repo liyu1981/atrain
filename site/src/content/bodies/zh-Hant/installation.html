@@ -1,0 +1,95 @@
+<nav class="breadcrumbs" aria-label="麵包屑導航">
+        <a href="../index.html">主頁</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">文件</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">安裝</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">入門</p>
+          <h1>安裝</h1>
+          <p class="page-lede">用 npx 試用 atrain、安裝發行版二進制文件，或從源碼構建。</p>
+        </header>
+<p>atrain 是包含 CLI 與終端 UI 的單一二進制文件。最快的試用方式是 <code>npx</code>；若想在
+<code>PATH</code> 中保留一個常駐命令，可使用發行版安裝器；若想參與項目開發，則可從源碼構建。</p>
+<h2 id="installation--try-without-installing">免安裝試用</h2>
+<p>在 Node.js 18 或更高版本下，可直接運行 npm wrapper。首次使用時它會下載與你的平臺
+匹配的發行版二進制文件並運行，無需全局安裝 <code>atrain</code>：</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--version
+npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--help
+</code></pre></div>
+<p>之後可以像這樣在包名後跟任意 CLI 命令，例如
+<code>npx @liyu1981/atrain status</code>。在決定常駐安裝之前，可以用這種方式先試用 atrain。</p>
+<h2 id="installation--one-line">一鍵安裝</h2>
+<p>若想在 <code>PATH</code> 中保留一個獨立的 <code>atrain</code> 命令，請安裝最新發行版
+二進制文件：</p>
+<p>Linux/macOS：</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
+</code></pre></div>
+<p>Windows（PowerShell）：</p>
+<div class="highlight"><pre><span></span><code>irm<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1<span class="w"> </span>|<span class="w"> </span>iex
+</code></pre></div>
+
+<p>兩個腳本都會把你所在平臺的帶校驗和發行版壓縮包下載到
+<code>~/.local/bin</code>（Windows 上為 <code>%LOCALAPPDATA%\atrain\bin</code>）。可通過
+<code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code> 覆蓋版本，或通過
+<code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code> 覆蓋安裝目錄。</p>
+<h2 id="installation--prerequisites">前置條件</h2>
+<ul>
+<li><strong>Rust stable</strong>（edition 2024，即 Rust <strong>1.85+</strong>）。若尚未安裝，請通過
+  <a href="https://rustup.rs/">rustup</a> 安裝。</li>
+<li><strong>Git</strong> —— 歸檔本身就是一個 Git 倉庫。</li>
+<li><strong>Git LFS</strong> —— 將封裝分片推送到遠程時需要。本地歸檔的創建與瀏覽無需它。</li>
+<li>一個類 Unix shell 用於本站示例。代碼與 CI 支持 Windows；請按需調整路徑。</li>
+</ul>
+<p>檢查你的工具鏈：</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># optional, but recommended</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">從源碼構建</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p>將它安裝到你的 <code>PATH</code>：</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code> 會構建一個優化過的二進制文件並將其複製到
+<code>~/.cargo/bin</code>。如果你只想試用該工具，<code>./target/release/atrain</code> 路徑同樣適用。</p>
+<h2 id="installation--release-packaging">發行版打包</h2>
+<p>倉庫自帶一個小助手，用於構建發行版二進制文件並在其旁邊寫入
+SHA-256 校驗和：</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">克隆歸檔倉庫</h2>
+<p>如果你克隆的倉庫已包含由 Git LFS 跟蹤的封裝分片，普通克隆會下載分片內容。若只需
+僅含代碼的檢出、不需要歸檔數據，可跳過 LFS smudge：</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>這能讓檢出保持小巧；LFS 指針文件會保留在原處。請勿將僅含指針的分片提交回歸檔。</p>
+<h2 id="installation--verify-the-install">驗證安裝</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code> 會列出每個命令。<code>tui --print-keys</code> 無需交互式終端即可打印終端按鍵映射。</p>
+<p>下一步：<a href="quick-start.html">快速開始</a>。</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="更多文件">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">下一頁</span><span class="doc-pager-title">快速開始</span></a>
+      </nav>
