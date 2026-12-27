@@ -27,7 +27,7 @@ const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('atrain-theme');if(t!=
 
 /** Sets <html lang> before first paint from the stored/browser locale, so the
  *  chrome (rendered right after hydration) starts in the right language. */
-const LANG_INIT_SCRIPT = `try{var l=localStorage.getItem('atrain-lang');if(['en','zh','zh-Hant','ja','ko','pt','es'].indexOf(l)<0){var n=navigator.language.replace(/_/g,'-');l=/^zh-Hant/i.test(n)||/^zh-(?:TW|HK|MO)(?:-|$)/i.test(n)?'zh-Hant':(/^zh(?:-Hans)?(?:-CN)?$/i.test(n)?'zh':(/^ja/i.test(n)?'ja':(/^ko/i.test(n)?'ko':(/^pt/i.test(n)?'pt':(/^es/i.test(n)?'es':'en'))))));}document.documentElement.lang=l;}catch(e){}`;
+const LANG_INIT_SCRIPT = `try{var l=localStorage.getItem('atrain-lang');if(['en','zh','zh-Hant','ja','ko','pt','es','fr','de','ru'].indexOf(l)<0){var n=navigator.language.replace(/_/g,'-');l=/^zh-Hant/i.test(n)||/^zh-(?:TW|HK|MO)(?:-|$)/i.test(n)?'zh-Hant':(/^zh(?:-Hans)?(?:-CN)?$/i.test(n)?'zh':(/^ja/i.test(n)?'ja':(/^ko/i.test(n)?'ko':(/^pt/i.test(n)?'pt':(/^es/i.test(n)?'es':(/^fr/i.test(n)?'fr':(/^de/i.test(n)?'de':(/^ru/i.test(n)?'ru':'en')))))))));}document.documentElement.lang=l;}catch(e){}`;
 
 export const SITE_URL = 'https://liyu1981.github.io/atrain/';
 export const REPO_URL = 'https://github.com/liyu1981/atrain';

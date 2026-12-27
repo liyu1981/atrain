@@ -6,6 +6,9 @@ import ja from '~/i18n/ja';
 import ko from '~/i18n/ko';
 import pt from '~/i18n/pt';
 import es from '~/i18n/es';
+import fr from '~/i18n/fr';
+import de from '~/i18n/de';
+import ru from '~/i18n/ru';
 
 /** Flatten a nested catalog to dotted leaf-key paths. */
 function keyPaths(node: object, prefix = ''): string[] {
@@ -22,6 +25,9 @@ const CATALOGS: [string, object][] = [
   ['ko', ko],
   ['pt', pt],
   ['es', es],
+  ['fr', fr],
+  ['de', de],
+  ['ru', ru],
 ];
 
 describe('i18n catalogs (web viewer)', () => {

@@ -12,8 +12,11 @@ import ja from './ja';
 import ko from './ko';
 import pt from './pt';
 import es from './es';
+import fr from './fr';
+import de from './de';
+import ru from './ru';
 
-export const LOCALES = ['en', 'zh', 'zh-Hant', 'ja', 'ko', 'pt', 'es'] as const;
+export const LOCALES = ['en', 'zh', 'zh-Hant', 'ja', 'ko', 'pt', 'es', 'fr', 'de', 'ru'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const LOCALE_LABELS: Record<Locale, string> = {
@@ -24,6 +27,9 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   ko: '한국어',
   pt: 'Português (Brasil)',
   es: 'Español',
+  fr: 'Français',
+  de: 'Deutsch',
+  ru: 'Русский',
 };
 
 const STORAGE_KEY = 'atrain-lang';
@@ -49,6 +55,9 @@ export function detectLocale(): Locale {
     if (/^ko/i.test(lang)) return 'ko';
     if (/^pt/i.test(lang)) return 'pt';
     if (/^es/i.test(lang)) return 'es';
+    if (/^fr/i.test(lang)) return 'fr';
+    if (/^de/i.test(lang)) return 'de';
+    if (/^ru/i.test(lang)) return 'ru';
   }
   return 'en';
 }
@@ -62,6 +71,9 @@ void i18next.use(initReactI18next).init({
     ko: { translation: ko },
     pt: { translation: pt },
     es: { translation: es },
+    fr: { translation: fr },
+    de: { translation: de },
+    ru: { translation: ru },
   },
   // Default to English on the server / first pass so SSR and the first client
   // render agree; RootLayout syncs <html lang> to the detected locale after

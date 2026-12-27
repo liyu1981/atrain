@@ -57,6 +57,27 @@ describe('i18n landmark strings (wave B)', () => {
     expect(i18n.t('session.pickTitle')).toBe('Elige una sesión');
   });
 
+  it('switching to fr resolves the fr landmarks', async () => {
+    await i18n.changeLanguage('fr');
+    expect(i18n.t('home.title')).toBe('Parcourir une archive atrain');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Chronologie');
+    expect(i18n.t('session.pickTitle')).toBe('Choisissez une session');
+  });
+
+  it('switching to de resolves the de landmarks', async () => {
+    await i18n.changeLanguage('de');
+    expect(i18n.t('home.title')).toBe('Ein atrain-Archiv durchsuchen');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Zeitleiste');
+    expect(i18n.t('session.pickTitle')).toBe('Wähle eine Session');
+  });
+
+  it('switching to ru resolves the ru landmarks', async () => {
+    await i18n.changeLanguage('ru');
+    expect(i18n.t('home.title')).toBe('Просмотр архива atrain');
+    expect(i18n.t('viewer.tabTimeline')).toBe('Хронология');
+    expect(i18n.t('session.pickTitle')).toBe('Выберите сессию');
+  });
+
   it('switching back to en restores the en landmarks', async () => {
     await i18n.changeLanguage('en');
     expect(i18n.t('home.title')).toBe('Browse an atrain archive');
