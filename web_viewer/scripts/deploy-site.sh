@@ -33,9 +33,18 @@ if [ ! -f "$OUT/index.html" ] && [ -f "$OUT/_shell.html" ]; then
   cp "$OUT/_shell.html" "$OUT/index.html"
 fi
 
-# GitHub Pages has no server-side rewrites: deep links such as
-# /atrain/app/r/owner/repo/sessions/<id> 404, and Pages then serves 404.html.
-# Copying index.html there lets the router take over the URL client-side.
+# The viewer is a client-routed SPA: the only real paths are `/` and `/r`
+# (everything else — repo, ref, tab, open session, filters, paging — rides as
+# query params, see web_viewer/src/routes/r.tsx). GitHub Pages has no
+# server-side rewrites, but it resolves an extensionless URL to a sibling
+# `.html` file with no redirect, so a copied shell at `r.html` makes
+# /atrain/app/r?repo=...&ref=HEAD load the app directly (HTTP 200, URL and
+# query untouched).
+cp "$OUT/index.html" "$OUT/r.html"
+
+# Hosts that DO serve a per-directory 404.html (Pages serves the site-wide
+# root one, which is the docs 404) get the shell for unknown /app/* paths so
+# the router can take over. Harmless elsewhere.
 cp "$OUT/index.html" "$OUT/404.html"
 
 echo "==> staged:"

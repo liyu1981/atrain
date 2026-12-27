@@ -10,7 +10,13 @@ import Base from '../layouts/Base.astro';
 import DocsSidebar from '../components/DocsSidebar.astro';
 import { PAGES, resolveBody, resolveToc } from '../content/pages';
 import { LOCALES, t } from '../i18n';
-import { pageUrl } from '../lib/urls';
+import { pageUrl, BASE } from '../lib/urls';
+
+// The web viewer SPA is published under /atrain/app/ (see
+// web_viewer/scripts/deploy-site.sh). Its real paths have static files
+// (index.html, r.html), but GitHub Pages serves this site-wide 404 for any
+// other /atrain/app/* miss — the shim below bounces those into the SPA.
+const appBase = `${BASE}/app`;
 
 export function getStaticPaths() {
   return PAGES.flatMap((page) =>
@@ -58,6 +64,18 @@ const searchBase = page.kind === 'docs-index' ? 'docs/' : page.kind === 'doc' ? 
             </div>
           </div>
         </section>
+        {/* Client-routed SPA lives at appBase: any miss under it (e.g. a
+            stray trailing slash) lands on this site-wide 404, so send it to a
+            path that has a static file (index.html or r.html) and keep the
+            query string — the repo/ref/tab/session state rides there. */}
+        <script is:inline define:vars={{ appBase }}>
+          (function () {
+            var p = location.pathname;
+            if (p !== appBase && p.indexOf(appBase + '/') !== 0) return;
+            var target = p.replace(/\/+$/, '') === appBase + '/r' ? appBase + '/r' : appBase + '/';
+            location.replace(target + location.search);
+          })();
+        </script>
       </main>
     ) : hasDocsShell ? (
       <div class="docs-shell">

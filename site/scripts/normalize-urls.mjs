@@ -6,9 +6,16 @@
 // files, while KEEPING:
 //   - dist/index.html            (site root)
 //   - dist/<locale>/index.html   (locale roots, e.g. /zh/ — a directory by design)
+//   - dist/app/index.html        (web viewer SPA — served at /atrain/app/)
+//
+// The SPA (staged from website/app/ into public/app/) is a client-routed app
+// published under a directory URL, so its index.html must NOT be renamed: the
+// router's basepath is /atrain/app and deep links rely on real files there
+// (see web_viewer/scripts/deploy-site.sh). Detected by the `_shell.html`
+// sibling emitted by the viewer's build, so a different mount path is covered.
 //
 // Run automatically after `astro build` (see package.json "build" script).
-import { readdirSync, statSync, renameSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import localeConfig from '../src/i18n/locales.json' with { type: 'json' };
@@ -34,6 +41,7 @@ for (const file of findIndexFiles(DIST)) {
   const dir = rel.slice(0, -INDEX.length).replace(/\/$/, '');
   if (dir === '') continue; // root index.html
   if (LOCALES.has(dir)) continue; // locale root (/zh/) stays a directory
+  if (existsSync(join(DIST, dir, '_shell.html'))) continue; // SPA shell dir (/app/)
   const target = join(DIST, `${dir}.html`);
   renameSync(file, target);
   console.log(`  normalized ${rel} → ${dir}.html`);
