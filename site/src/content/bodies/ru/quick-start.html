@@ -1,0 +1,152 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Быстрый старт</span>
+      </nav>
+
+<article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">Начало работы</p>
+          <h1>Быстрый старт</h1>
+          <p class="page-lede">Создайте черновой архив, поставьте в staging демонстрационные сессии, запечатайте и просматривайте через CLI.</p>
+        </header>
+<p>Это руководство создаёт одноразовый архив, наполняет его детерминированными
+демонстрационными данными и просматривает результат. Оно не читает ни одну из ваших
+реальных сессий агентов.</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. Создание репозитория архива</h2>
+<p>Архив находится в репозитории Git. atrain может использовать существующий репозиторий
+или новый; <code>init</code> создаёт коммитимый манифест, каталоги, <code>.gitignore</code> и
+<code>.gitattributes</code>, а также локальное состояние в <code>.atrain/</code>.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>/tmp/atrain-demo
+<span class="nb">cd</span><span class="w"> </span>/tmp/atrain-demo
+git<span class="w"> </span>init
+
+atrain<span class="w"> </span>init
+</code></pre></div>
+
+<p>Вы должны увидеть вывод вроде:</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitattributes
+  created .gitignore entries
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p>Откройте <code>atrain.toml</code> и заполните <code>[author]</code> (и
+<code>[project].repository</code>, если собираетесь публиковать). Сгенерированный файл —
+рабочий шаблон; у каждого раздела есть значение по умолчанию.</p>
+<blockquote>
+<p><strong>Совет:</strong> <code>atrain init --git-lfs</code> также выполняет
+<code>git lfs install</code> и отслеживает шаблоны шардов и медиа-паков, когда
+<code>git-lfs</code> доступен.</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. Постановка демо-сессий в staging</h2>
+<p><code>stage-synthetics</code> записывает детерминированные синтетические сессии в
+локальный staging. Это средство для разработки и демонстрации, а не способ, которым
+реальные истории попадают в архив.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>Staging находится в <code>.atrain/staging/</code> и никогда не коммитится.</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. Запечатывание staging в шарды</h2>
+<p>Запечатывание упаковывает сессии из staging в неизменяемые, сжатые zstd шарды в
+<code>atrain/shards/YYYY/MM/</code> и добавляет строки в каталоги.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -&gt; 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>Используйте <code>--dry-run</code>, чтобы увидеть план, ничего не записывая:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span>--dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. Построение базы данных запросов</h2>
+<p>База данных запросов — одноразовая проекция SQLite поверх шардов. Она создаётся
+автоматически при первом обращении команды просмотра, но её можно перестроить и
+явно:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p><code>.atrain/query.db</code> локален и подлежит перестроению. Его удаление
+ безопасно.</p>
+<h2 id="quick-start--5-browse-the-archive">5. Просмотр архива</h2>
+<p>Список сессий:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>Хронология одной сессии (полный ID или любой уникальный префикс):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Поиск по ней:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>Синтаксис FTS5:</strong> голые термины с дефисами разбираются как выражения.
+Берите в кавычки фразы, содержащие <code>-</code>, <code>:</code> или другие операторы
+FTS: <code>atrain archive search '"parse error"'</code>.</p>
+</blockquote>
+<p>Проверка состояния архива:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<h2 id="quick-start--6-archive-real-sessions">6. Архивирование реальных сессий</h2>
+<p>Когда демо заработает, укажите atrain на ваш реальный источник и запустите цикл с
+одним писателем. По умолчанию он ставит в staging корень сессий pi, настроенный в
+<code>atrain.toml</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># stage fragments (incremental)</span>
+atrain<span class="w"> </span>seal<span class="w">          </span><span class="c1"># write shards + catalog lines</span>
+atrain<span class="w"> </span>commit<span class="w"> -m MSG<span class="w"> </span><span class="c1"># LFS-aware commit</span>
+git<span class="w"> </span>push<span class="w">          </span><span class="c1"># plain git; LFS uploads via the pre-push hook</span>
+</code></pre></div>
+
+<p>Нет новых сессий — нет коммита. См. <a href="scanning-real-sessions.html">
+Сканирование реальных сессий</a> и <a href="git-automation.html">Автоматизация
+Git</a> — настройка и примеры cron.</p>
+<p>Для интерактивного локального просмотра переходите к <a href="terminal-ui.html">
+Терминальному интерфейсу</a>; чтобы просматривать опубликованный архив в браузере,
+откройте руководство по <a href="web-viewer.html">Веб-просмотрщику</a>.</p>
+<h2 id="quick-start--clean-up">Очистка</h2>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>Ничего вне этого каталога не было затронуто.</p>
+<p>Далее: <a href="core-concepts.html">Основные понятия</a> объясняет, чем на самом
+деле являются staging, шарды, каталоги и база данных запросов.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="installation.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Установка</span></a>
+          <a class="doc-pager-link next" href="core-concepts.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Основные понятия</span></a>
+      </nav>

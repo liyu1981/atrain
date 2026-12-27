@@ -1,0 +1,146 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Поиск</span>
+      </nav>
+
+<article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Поиск</h1>
+          <p class="page-lede">Полнотекстовый поиск с FTS5, фильтрами, фрагментами и постраничностью.</p>
+        </header>
+<p><code>atrain archive search</code> выполняет полнотекстовый поиск SQLite
+<strong>FTS5</strong> по индексированному тексту parts и именам инструментов, с
+ранжированием BM25 и возвратом с контекстом фрагмента. Системные промпты включены:
+слой запросов проецирует поле <code>sections</code>, в котором Pi хранит их, в виде
+поискового текстового part. База данных запросов создаётся автоматически, если её нет.</p>
+<h2 id="searching--basic-search">Базовый поиск</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>Каждый результат печатает метку времени, вид источника, ID сессии и фрагмент с
+совпадением в скобках.</p>
+<h2 id="searching--fts5-query-syntax">Синтаксис запросов FTS5</h2>
+<p>Запрос передаётся в SQLite FTS5, поэтому доступен полный язык выражений:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
+</code></pre></div>
+
+<p>Берите в кавычки всё, что содержит операторы FTS или пунктуацию:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<p>Используйте <code>"*"</code> для совпадения со всем (полезно вместе с фильтрами):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>Частая ошибка:</strong> голый термин с дефисом вроде
+<code>SYNTH-UNIQUE</code> разбирается как выражение и завершается ошибкой
+<code>no such column: UNIQUE</code>. Возьмите его в кавычки:
+<code>'"SYNTH-UNIQUE"'</code>.</p>
+</blockquote>
+<h2 id="searching--filtering-hits">Фильтрация результатов</h2>
+<p>Эти фильтры применяются к <code>atrain archive search</code>. Руководства
+<a href="terminal-ui.html">TUI</a> и <a href="web-viewer.html">Веб-просмотрщика</a>
+описывают их собственные представления поиска, включая фильтр по зарегистрированному
+коммитеру.</p>
+<table>
+<thead>
+<tr>
+<th>Флаг</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Ограничить <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>Ограничить одной сессией</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>Ограничить ролями сообщений вроде <code>user</code> или <code>assistant</code></td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>Ограничить видами parts вроде <code>text</code>, <code>thinking</code>,
+<code>tool_call</code>, <code>tool_result</code></td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>Максимум результатов (по умолчанию 20)</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>Пропуск результатов для постраничности</td>
+</tr>
+</tbody>
+</table>
+<p>Примеры:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Tool calls named bash</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
+
+<span class="c1"># What the user asked, across all sources</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+
+<span class="c1"># Search one long session</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
+
+<span class="c1"># Page through everything</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+
+<h2 id="searching--json-output">JSON-вывод</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;search&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;hits&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0f4c...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793610843000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;snippet&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...the parser returned a [parse error] while reading...&quot;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching--tips-for-large-archives">Советы для больших архивов</h2>
+<ul>
+<li>Сначала фильтруйте (<code>--source</code>, <code>--session</code>, <code>--kind</code>),
+затем листайте страницы.</li>
+<li>Используйте <code>--limit</code>, даже если ожидаете мало результатов; запрос всё
+равно ранжирует и даёт фрагменты.</li>
+<li><code>atrain cache rebuild</code> пересоздаёт FTS-индекс из шардов, если база
+данных устарела или повреждена. Результаты поиска после перестроения идентичны.</li>
+</ul>
+<p>Далее: <a href="inspecting-a-session.html">Просмотр сессии</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Просмотр и фильтрация</span></a>
+          <a class="doc-pager-link next" href="inspecting-a-session.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Просмотр сессии</span></a>
+      </nav>

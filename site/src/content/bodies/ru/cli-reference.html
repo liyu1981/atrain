@@ -1,0 +1,438 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Справочник CLI</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">Справочник</p>
+          <h1>Справочник CLI</h1>
+          <p class="page-lede">Каждая команда и флаг со значениями по умолчанию и примерами использования.</p>
+        </header>
+<p><code>atrain</code> содержит как CLI, так и TUI.</p>
+<div class="highlight"><pre><span></span><code>atrain [GLOBAL OPTIONS] &lt;COMMAND&gt;
+</code></pre></div>
+
+<h2 id="cli-reference--global-options">Глобальные опции</h2>
+<table>
+<thead>
+<tr>
+<th>Опция</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Корень репозитория (по умолчанию: корень текущего рабочего дерева Git)</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Выводит стабильный JSON-конверт в stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Подавляет не-ошибочный человекочитаемый вывод</td>
+</tr>
+<tr>
+<td><code>-h</code>, <code>--help</code></td>
+<td>Печатает справку</td>
+</tr>
+<tr>
+<td><code>-V</code>, <code>--version</code></td>
+<td>Печатает версию</td>
+</tr>
+</tbody>
+</table>
+<p>Каждая команда принимает <code>--repo</code>, <code>--json</code> и <code>--quiet</code>. Коды
+завершения задокументированы в <a href="json-output-and-exit-codes.html">JSON-вывод и коды
+завершения</a>.</p>
+<h2 id="cli-reference--commands">Команды</h2>
+<h3 id="cli-reference--init"><code>init</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>--git-lfs<span class="o">]</span>
+</code></pre></div>
+
+<p>Создаёт <code>atrain.toml</code>, записи <code>.gitignore</code>, <code>.gitattributes</code>, файлы
+каталогов и локальное состояние <code>.atrain/</code>. <code>--git-lfs</code> выполняет
+<code>git lfs install</code> и отслеживает шаблоны шардов/медиа, когда
+<code>git-lfs</code> доступен.</p> <p class="atrain-muted">Ярлык для <code>atrain setup init</code>.</p>
+<h3 id="cli-reference--stage"><code>stage</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
+</code></pre></div>
+
+<p>Сканирует настроенные источники в <code>.atrain/staging</code> (конвейер приёма),
+инкрементально через курсоры. <code>--author-hash</code> действует как зарегистрированный
+коммитер. См. <a href="scanning-real-sessions.html">Сканирование реальных сессий</a>.</p>
+<h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
+</code></pre></div>
+
+<p>Ставит в staging <code>N</code> детерминированных синтетических сессий (по умолчанию 3)
+для демонстраций и тестов. Это не реальный путь приёма.</p>
+<h3 id="cli-reference--seal"><code>seal</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-links<span class="o">]</span>
+</code></pre></div>
+
+<p>Запечатывает сессии из staging в неизменяемые шарды и добавляет строки каталога.
+<code>--max-sessions</code> ограничивает число сессий, запечатываемых за один запуск.
+<code>--dry-run</code> печатает план и ничего не записывает. После запечатывания карта
+упоминаний коммитов пересоздаётся автоматически
+(<code>atrain cache link-commits</code>); <code>--no-links</code> пропускает этот шаг. В
+терминале живая строка прогресса (на шард) рисуется в stderr; она подавляется, когда
+вывод передаётся в pipe или используется <code>--json</code>/<code>--quiet</code>.</p>
+<h3 id="cli-reference--compact"><code>compact</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>Объединяет каждый проиндексированный шард в один большой: прогоны записей сессий
+копируются дословно (хеши сессий не меняются), упорядочены по
+<code>(started_at, id)</code>, записаны одним инкрементальным zstd-кодером, оба каталога
+перезаписываются, старые файлы шардов удаляются, и база запросов перестраивается.
+<code>--dry-run</code> печатает план (новый id шарда, размеры, коэффициент) без записи. С
+одним или нулём шардов это no-op, который всё равно удаляет файлы-сироты.
+<code>atrain doctor</code> сообщает раскладку шардов и предлагает <code>compact</code>, когда в
+архиве много мелких шардов. Следующий <code>atrain commit</code> фиксирует удаления;
+старые LFS-объекты остаются в истории, пока их не вычистят или не перепишут (см.
+<a href="git-automation.html">Автоматизация Git</a>). Та же операция доступна и как
+<code>atrain cache compact</code>.</p>
+<h3 id="cli-reference--status"><code>status</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>Сообщает байты/записи/сессии staging, количество шардов и каталогов, строки
+query-db, триггер запечатывания и предупреждения. JSON-данные — это объект
+<code>status::snapshot</code>.</p>
+<h3 id="cli-reference--doctor"><code>doctor</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
+</code></pre></div>
+
+<p>Проверяет локальное состояние, дрейф манифеста/каталога и целостность шардов. Он
+также проводит исследование раскладки шардов (количества, размеры, коэффициент
+сжатия, файлы-сироты) и предупреждает, когда <code>atrain compact</code> стоит
+запустить. Он также предупреждает о хешах авторов шардов без записи в
+<code>[[authors]]</code> — незарегистрированном коммитере, чего не должно случаться в
+здоровом репозитории; зарегистрируйте их источники через <code>atrain setup register</code>.
+<code>--fix</code> применяет безопасные ремонты (создаёт отсутствующее локальное
+состояние); он никогда не компактирует автоматически.</p>
+<h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+</code></pre></div>
+
+<p>LFS-осведомлённый коммит архива: ставит в staging ожидающие
+шарды/каталоги/<code>.gitattributes</code>, выполняет предполётную проверку и
+коммитит. См. <a href="git-automation.html">Автоматизация Git</a>.</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>Предполётные проверки и управление хуками; LFS-осведомлённый коммит находится на
+верхнем уровне как <code>atrain commit</code>. См. <a href="git-automation.html">Автоматизация Git</a>.</p>
+<h3 id="cli-reference--skill"><code>skill</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>skill
+</code></pre></div>
+
+<p>Печатает встроенный навык агента — тот самый <code>SKILL.md</code>, опубликованный на
+сайте — в stdout, чтобы агент мог установить его самостоятельно (например, в
+<code>~/.pig/skills/atrain/</code>). <code>--json</code> упаковывает его в конверт как
+<code>data.content</code>.</p>
+<h2 id="cli-reference--setup">setup — настройка репозитория</h2>
+<h3 id="cli-reference--setup-init"><code>setup init</code></h3>
+<p>Создаёт <code>atrain.toml</code>, каталоги и локальное состояние <code>.atrain/</code>;
+<code>init</code> верхнего уровня — это ярлык. См. запись <code>init</code> выше.</p>
+<h3 id="cli-reference--setup-register"><code>setup register</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--email<span class="w"> </span>EMAIL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pi-root<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pig-root<span class="w"> </span>PATH<span class="o">]</span>
+</code></pre></div>
+<p>Регистрирует текущего git-пользователя (или <code>--name</code>/<code>--email</code>) как
+автора с его источниками сессий в <code>atrain/atrain.toml</code>; идемпотентно.</p>
+<h3 id="cli-reference--setup-update-sources"><code>setup update-sources</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>update-sources<span class="w"> </span><span class="o">[</span>--clean-not-found<span class="o">]</span>
+</code></pre></div>
+<p>Сканирует известные папки адаптеров текущего пользователя (pi, pig, codex,
+antigravity, claude, deepseek, opencode) и добавляет отсутствующие в
+<code>atrain/atrain.toml</code>. Зарегистрированные источники, чья папка исчезла,
+сообщаются; без <code>--clean-not-found</code> команда спрашивает по каждому источнику,
+с флагом — отбрасывает их без вопросов.</p>
+<h2 id="cli-reference--cache">cache — локальное состояние <code>.atrain</code></h2>
+<h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
+</code></pre></div>
+
+<p>Сбрасывает курсоры stage, чтобы источники были добавлены в staging заново целиком
+(например, чтобы заново заархивировать медиа после исправления парсера).
+<code>--path</code> сбрасывает только те курсоры, путь источника которых содержит
+подстроку.</p>
+<h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Удаляет и перестраивает <code>.atrain/query.db</code> из всех шардов. В терминале
+самообновляющаяся строка stderr сообщает прогресс на шард; она подавляется, когда
+вывод передаётся в pipe или используется <code>--json</code>/<code>--quiet</code>. Перестройка
+также обновляет таблицы связей (<code>link_commits</code>, <code>link_messages</code>,
+<code>link_mentions</code>) из <code>atrain/links/*.jsonl</code>, чтобы TUI и CLI запрашивали
+карты из SQLite вместо их повторного разбора.</p>
+<h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
+<p>Объединяет каждый проиндексированный шард в один; <code>compact</code> верхнего уровня
+— это ярлык. См. запись <code>compact</code> выше.</p>
+<h3 id="cli-reference--cache-link-commits"><code>cache link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+</code></pre></div>
+
+<p>Пересоздаёт карту упоминаний коммит ↔ диалог: сканирует текст запечатанных шардов
+на упоминания хешей коммитов, проверяет их через <code>git rev-list</code> и записывает
+<code>atrain/links/messages.jsonl</code> (прямую) и <code>atrain/links/commits.jsonl</code>
+(обратную). <code>--out</code> переопределяет каталог вывода (относительно корня
+репозитория). Ошибка, когда в репозитории нет запечатанных шардов. Запускается
+автоматически после <code>seal</code>, если не задан <code>--no-links</code>.</p>
+<h2 id="cli-reference--archive">archive — запечатанные данные</h2>
+<h3 id="cli-reference--ls"><code>archive ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Опция</th>
+<th>По умолчанию</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>50</td>
+<td>Максимум строк</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Пропускать строки для постраничности</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Вид источника</td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>—</td>
+<td>Точный ID проекта</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>Точный ID модели</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Начата с/после</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Начата с/до</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>—</td>
+<td>Подстрока заголовка без учёта регистра</td>
+</tr>
+<tr>
+<td><code>--sort &lt;order&gt;</code></td>
+<td><code>started_desc</code></td>
+<td><code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--search"><code>archive search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Опция</th>
+<th>По умолчанию</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>20</td>
+<td>Максимум совпадений</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Пропускать совпадения</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Вид источника</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>—</td>
+<td>Одна сессия</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>—</td>
+<td>Роль сообщения</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Вид части</td>
+</tr>
+</tbody>
+</table>
+<p>Запрос — это выражение соответствия FTS5. Используйте <code>"*"</code>, чтобы
+сопоставить всё, и берите в кавычки термины с пунктуацией.</p>
+<h3 id="cli-reference--show"><code>archive show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+</code></pre></div>
+
+<p>Отображает хронологию одной сессии. По умолчанию — <code>text</code>; <code>json</code>
+печатает красиво отформатированный массив записей; <code>jsonl</code> печатает канонический
+поток записей. <code>--json</code> возвращает записи внутри стандартного конверта.</p>
+<h3 id="cli-reference--stats"><code>archive stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>Печатает количества шардов/сессий/записей/хранилища и, когда база данных запросов
+существует, сводки по дню/источнику/проекту/модели и использованию инструментов.</p>
+<h3 id="cli-reference--export"><code>archive export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Опция</th>
+<th>По умолчанию</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--format &lt;fmt&gt;</code></td>
+<td><code>md</code></td>
+<td><code>md</code>, <code>json</code>, <code>jsonl</code></td>
+</tr>
+<tr>
+<td><code>--canonical</code></td>
+<td>off</td>
+<td>Принудительно канонический поток JSONL</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout</td>
+<td>Записывать в файл</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Фильтр для экспорта набора</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>Фильтр для экспорта набора</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>100</td>
+<td>Ограничить экспорт набора</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--annotate"><code>archive annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+</code></pre></div>
+
+<p>Добавляет в <code>atrain/annotations.jsonl</code>. <code>--tag</code> и <code>--note</code>
+конфликтуют в одном вызове.</p>
+<h3 id="cli-reference--annotations"><code>archive annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+</code></pre></div>
+
+<p>Выводит список аннотаций. Фильтры композируются.</p>
+<h3 id="cli-reference--diff"><code>archive diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Структурное сравнение последовательностей ходов/инструментов.</p>
+<h3 id="cli-reference--verify"><code>archive verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Заново хеширует каждый проиндексированный шард по каталогам и проверяет
+заголовки/подвалы. При сбое целостности завершается с кодом 3. В терминале прогресс
+— одна самообновляющаяся строка stderr
+(<code>verify: 3/12 (25%) — &lt;shard&gt;</code>); при передаче в pipe печатаются вместо неё
+строки лога <code>[ok]</code> на шард.</p>
+<h3 id="cli-reference--repair"><code>archive repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p>Отбрасывает повреждённые или отсутствующие шарды и их строки каталога, затем
+перестраивает базу данных запросов. Хорошие шарды и паки медиа не трогаются.
+Сообщает точно, что было удалено.</p>
+<h3 id="cli-reference--tui"><code>tui</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui<span class="w"> </span><span class="o">[</span>--repo<span class="w"> </span>&lt;path&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-color<span class="o">]</span><span class="w"> </span><span class="o">[</span>--print-keys<span class="o">]</span>
+</code></pre></div>
+
+<p>Запускает терминальный интерфейс. <code>--print-keys</code> печатает карту клавиш и
+завершается без необходимости в TTY. См. <a href="terminal-ui.html">Терминальный интерфейс</a>.</p>
+<h2 id="cli-reference--exit-codes">Коды завершения</h2>
+<table>
+<thead>
+<tr>
+<th>Код</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Успех</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Ошибка времени выполнения / IO / разбора</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Ошибка использования или конфигурации</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Ошибка целостности</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Предусловие Git / LFS</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Запечатывание прервано</td>
+</tr>
+</tbody>
+</table>
+<p>Далее: <a href="json-output-and-exit-codes.html">JSON-вывод и коды
+завершения</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="web-viewer.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Веб-просмотрщик</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">JSON-вывод и коды завершения</span></a>
+      </nav>

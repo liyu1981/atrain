@@ -143,6 +143,72 @@ import privacyAndRedactionEs from './bodies/es/privacy-and-redaction.html?raw';
 import recoveryAndTroubleshootingEs from './bodies/es/recovery-and-troubleshooting.html?raw';
 import developmentEs from './bodies/es/development.html?raw';
 import faqEs from './bodies/es/faq.html?raw';
+// fr (wave 4) — fully translated: marketing, docs index, and all docs pages.
+import homeFr from './bodies/fr/home.html?raw';
+import docsIndexFr from './bodies/fr/docs-index.html?raw';
+import installationFr from './bodies/fr/installation.html?raw';
+import quickStartFr from './bodies/fr/quick-start.html?raw';
+import coreConceptsFr from './bodies/fr/core-concepts.html?raw';
+import scanningRealSessionsFr from './bodies/fr/scanning-real-sessions.html?raw';
+import browsingAndFilteringFr from './bodies/fr/browsing-and-filtering.html?raw';
+import searchingFr from './bodies/fr/searching.html?raw';
+import inspectingASessionFr from './bodies/fr/inspecting-a-session.html?raw';
+import tagsNotesAndDiffsFr from './bodies/fr/tags-notes-and-diffs.html?raw';
+import exportingFr from './bodies/fr/exporting.html?raw';
+import gitAutomationFr from './bodies/fr/git-automation.html?raw';
+import configurationFr from './bodies/fr/configuration.html?raw';
+import terminalUiFr from './bodies/fr/terminal-ui.html?raw';
+import webViewFr from './bodies/fr/web-viewer.html?raw';
+import cliReferenceFr from './bodies/fr/cli-reference.html?raw';
+import jsonOutputAndExitCodesFr from './bodies/fr/json-output-and-exit-codes.html?raw';
+import privacyAndRedactionFr from './bodies/fr/privacy-and-redaction.html?raw';
+import recoveryAndTroubleshootingFr from './bodies/fr/recovery-and-troubleshooting.html?raw';
+import developmentFr from './bodies/fr/development.html?raw';
+import faqFr from './bodies/fr/faq.html?raw';
+// de (wave 4) — fully translated: marketing, docs index, and all docs pages.
+import homeDe from './bodies/de/home.html?raw';
+import docsIndexDe from './bodies/de/docs-index.html?raw';
+import installationDe from './bodies/de/installation.html?raw';
+import quickStartDe from './bodies/de/quick-start.html?raw';
+import coreConceptsDe from './bodies/de/core-concepts.html?raw';
+import scanningRealSessionsDe from './bodies/de/scanning-real-sessions.html?raw';
+import browsingAndFilteringDe from './bodies/de/browsing-and-filtering.html?raw';
+import searchingDe from './bodies/de/searching.html?raw';
+import inspectingASessionDe from './bodies/de/inspecting-a-session.html?raw';
+import tagsNotesAndDiffsDe from './bodies/de/tags-notes-and-diffs.html?raw';
+import exportingDe from './bodies/de/exporting.html?raw';
+import gitAutomationDe from './bodies/de/git-automation.html?raw';
+import configurationDe from './bodies/de/configuration.html?raw';
+import terminalUiDe from './bodies/de/terminal-ui.html?raw';
+import webViewDe from './bodies/de/web-viewer.html?raw';
+import cliReferenceDe from './bodies/de/cli-reference.html?raw';
+import jsonOutputAndExitCodesDe from './bodies/de/json-output-and-exit-codes.html?raw';
+import privacyAndRedactionDe from './bodies/de/privacy-and-redaction.html?raw';
+import recoveryAndTroubleshootingDe from './bodies/de/recovery-and-troubleshooting.html?raw';
+import developmentDe from './bodies/de/development.html?raw';
+import faqDe from './bodies/de/faq.html?raw';
+// ru (wave 4) — fully translated: marketing, docs index, and all docs pages.
+import homeRu from './bodies/ru/home.html?raw';
+import docsIndexRu from './bodies/ru/docs-index.html?raw';
+import installationRu from './bodies/ru/installation.html?raw';
+import quickStartRu from './bodies/ru/quick-start.html?raw';
+import coreConceptsRu from './bodies/ru/core-concepts.html?raw';
+import scanningRealSessionsRu from './bodies/ru/scanning-real-sessions.html?raw';
+import browsingAndFilteringRu from './bodies/ru/browsing-and-filtering.html?raw';
+import searchingRu from './bodies/ru/searching.html?raw';
+import inspectingASessionRu from './bodies/ru/inspecting-a-session.html?raw';
+import tagsNotesAndDiffsRu from './bodies/ru/tags-notes-and-diffs.html?raw';
+import exportingRu from './bodies/ru/exporting.html?raw';
+import gitAutomationRu from './bodies/ru/git-automation.html?raw';
+import configurationRu from './bodies/ru/configuration.html?raw';
+import terminalUiRu from './bodies/ru/terminal-ui.html?raw';
+import webViewRu from './bodies/ru/web-viewer.html?raw';
+import cliReferenceRu from './bodies/ru/cli-reference.html?raw';
+import jsonOutputAndExitCodesRu from './bodies/ru/json-output-and-exit-codes.html?raw';
+import privacyAndRedactionRu from './bodies/ru/privacy-and-redaction.html?raw';
+import recoveryAndTroubleshootingRu from './bodies/ru/recovery-and-troubleshooting.html?raw';
+import developmentRu from './bodies/ru/development.html?raw';
+import faqRu from './bodies/ru/faq.html?raw';
 import docTocZh from './tos/zh/doc.toc.html?raw';
 import docsIndexTocZh from './tos/zh/docs-index.toc.html?raw';
 import docTocZhHant from './tos/zh-Hant/doc.toc.html?raw';
@@ -155,31 +221,37 @@ import docTocPt from './tos/pt/doc.toc.html?raw';
 import docsIndexTocPt from './tos/pt/docs-index.toc.html?raw';
 import docTocEs from './tos/es/doc.toc.html?raw';
 import docsIndexTocEs from './tos/es/docs-index.toc.html?raw';
+import docTocFr from './tos/fr/doc.toc.html?raw';
+import docsIndexTocFr from './tos/fr/docs-index.toc.html?raw';
+import docTocDe from './tos/de/doc.toc.html?raw';
+import docsIndexTocDe from './tos/de/docs-index.toc.html?raw';
+import docTocRu from './tos/ru/doc.toc.html?raw';
+import docsIndexTocRu from './tos/ru/docs-index.toc.html?raw';
 
 // Per-locale body overrides: page key → locale → fragment. Only translated pages
 // appear here; everything else falls back to English at render time.
 const bodyOverrides: Record<string, Partial<Record<Locale, string>>> = {
-  home: { zh: homeZh, 'zh-Hant': homeZhHant, ja: homeJa, ko: homeKo, pt: homePt, es: homeEs },
-  'docs-index': { zh: docsIndexZh, 'zh-Hant': docsIndexZhHant, ja: docsIndexJa, ko: docsIndexKo, pt: docsIndexPt, es: docsIndexEs },
-  installation: { zh: installationZh, 'zh-Hant': installationZhHant, ja: installationJa, ko: installationKo, pt: installationPt, es: installationEs },
-  'quick-start': { zh: quickStartZh, 'zh-Hant': quickStartZhHant, ja: quickStartJa, ko: quickStartKo, pt: quickStartPt, es: quickStartEs },
-  'core-concepts': { zh: coreConceptsZh, 'zh-Hant': coreConceptsZhHant, ja: coreConceptsJa, ko: coreConceptsKo, pt: coreConceptsPt, es: coreConceptsEs },
-  'scanning-real-sessions': { zh: scanningRealSessionsZh, 'zh-Hant': scanningRealSessionsZhHant, ja: scanningRealSessionsJa, ko: scanningRealSessionsKo, pt: scanningRealSessionsPt, es: scanningRealSessionsEs },
-  'browsing-and-filtering': { zh: browsingAndFilteringZh, 'zh-Hant': browsingAndFilteringZhHant, ja: browsingAndFilteringJa, ko: browsingAndFilteringKo, pt: browsingAndFilteringPt, es: browsingAndFilteringEs },
-  searching: { zh: searchingZh, 'zh-Hant': searchingZhHant, ja: searchingJa, ko: searchingKo, pt: searchingPt, es: searchingEs },
-  'inspecting-a-session': { zh: inspectingASessionZh, 'zh-Hant': inspectingASessionZhHant, ja: inspectingASessionJa, ko: inspectingASessionKo, pt: inspectingASessionPt, es: inspectingASessionEs },
-  'tags-notes-and-diffs': { zh: tagsNotesAndDiffsZh, 'zh-Hant': tagsNotesAndDiffsZhHant, ja: tagsNotesAndDiffsJa, ko: tagsNotesAndDiffsKo, pt: tagsNotesAndDiffsPt, es: tagsNotesAndDiffsEs },
-  exporting: { zh: exportingZh, 'zh-Hant': exportingZhHant, ja: exportingJa, ko: exportingKo, pt: exportingPt, es: exportingEs },
-  'git-automation': { zh: gitAutomationZh, 'zh-Hant': gitAutomationZhHant, ja: gitAutomationJa, ko: gitAutomationKo, pt: gitAutomationPt, es: gitAutomationEs },
-  configuration: { zh: configurationZh, 'zh-Hant': configurationZhHant, ja: configurationJa, ko: configurationKo, pt: configurationPt, es: configurationEs },
-  'terminal-ui': { zh: terminalUiZh, 'zh-Hant': terminalUiZhHant, ja: terminalUiJa, ko: terminalUiKo, pt: terminalUiPt, es: terminalUiEs },
-  'web-viewer': { zh: webViewZh, 'zh-Hant': webViewZhHant, ja: webViewJa, ko: webViewKo, pt: webViewPt, es: webViewEs },
-  'cli-reference': { zh: cliReferenceZh, 'zh-Hant': cliReferenceZhHant, ja: cliReferenceJa, ko: cliReferenceKo, pt: cliReferencePt, es: cliReferenceEs },
-  'json-output-and-exit-codes': { zh: jsonOutputAndExitCodesZh, 'zh-Hant': jsonOutputAndExitCodesZhHant, ja: jsonOutputAndExitCodesJa, ko: jsonOutputAndExitCodesKo, pt: jsonOutputAndExitCodesPt, es: jsonOutputAndExitCodesEs },
-  'privacy-and-redaction': { zh: privacyAndRedactionZh, 'zh-Hant': privacyAndRedactionZhHant, ja: privacyAndRedactionJa, ko: privacyAndRedactionKo, pt: privacyAndRedactionPt, es: privacyAndRedactionEs },
-  'recovery-and-troubleshooting': { zh: recoveryAndTroubleshootingZh, 'zh-Hant': recoveryAndTroubleshootingZhHant, ja: recoveryAndTroubleshootingJa, ko: recoveryAndTroubleshootingKo, pt: recoveryAndTroubleshootingPt, es: recoveryAndTroubleshootingEs },
-  development: { zh: developmentZh, 'zh-Hant': developmentZhHant, ja: developmentJa, ko: developmentKo, pt: developmentPt, es: developmentEs },
-  faq: { zh: faqZh, 'zh-Hant': faqZhHant, ja: faqJa, ko: faqKo, pt: faqPt, es: faqEs },
+  home: { zh: homeZh, 'zh-Hant': homeZhHant, ja: homeJa, ko: homeKo, pt: homePt, es: homeEs, fr: homeFr, de: homeDe, ru: homeRu },
+  'docs-index': { zh: docsIndexZh, 'zh-Hant': docsIndexZhHant, ja: docsIndexJa, ko: docsIndexKo, pt: docsIndexPt, es: docsIndexEs, fr: docsIndexFr, de: docsIndexDe, ru: docsIndexRu },
+  installation: { zh: installationZh, 'zh-Hant': installationZhHant, ja: installationJa, ko: installationKo, pt: installationPt, es: installationEs, fr: installationFr, de: installationDe, ru: installationRu },
+  'quick-start': { zh: quickStartZh, 'zh-Hant': quickStartZhHant, ja: quickStartJa, ko: quickStartKo, pt: quickStartPt, es: quickStartEs, fr: quickStartFr, de: quickStartDe, ru: quickStartRu },
+  'core-concepts': { zh: coreConceptsZh, 'zh-Hant': coreConceptsZhHant, ja: coreConceptsJa, ko: coreConceptsKo, pt: coreConceptsPt, es: coreConceptsEs, fr: coreConceptsFr, de: coreConceptsDe, ru: coreConceptsRu },
+  'scanning-real-sessions': { zh: scanningRealSessionsZh, 'zh-Hant': scanningRealSessionsZhHant, ja: scanningRealSessionsJa, ko: scanningRealSessionsKo, pt: scanningRealSessionsPt, es: scanningRealSessionsEs, fr: scanningRealSessionsFr, de: scanningRealSessionsDe, ru: scanningRealSessionsRu },
+  'browsing-and-filtering': { zh: browsingAndFilteringZh, 'zh-Hant': browsingAndFilteringZhHant, ja: browsingAndFilteringJa, ko: browsingAndFilteringKo, pt: browsingAndFilteringPt, es: browsingAndFilteringEs, fr: browsingAndFilteringFr, de: browsingAndFilteringDe, ru: browsingAndFilteringRu },
+  searching: { zh: searchingZh, 'zh-Hant': searchingZhHant, ja: searchingJa, ko: searchingKo, pt: searchingPt, es: searchingEs, fr: searchingFr, de: searchingDe, ru: searchingRu },
+  'inspecting-a-session': { zh: inspectingASessionZh, 'zh-Hant': inspectingASessionZhHant, ja: inspectingASessionJa, ko: inspectingASessionKo, pt: inspectingASessionPt, es: inspectingASessionEs, fr: inspectingASessionFr, de: inspectingASessionDe, ru: inspectingASessionRu },
+  'tags-notes-and-diffs': { zh: tagsNotesAndDiffsZh, 'zh-Hant': tagsNotesAndDiffsZhHant, ja: tagsNotesAndDiffsJa, ko: tagsNotesAndDiffsKo, pt: tagsNotesAndDiffsPt, es: tagsNotesAndDiffsEs, fr: tagsNotesAndDiffsFr, de: tagsNotesAndDiffsDe, ru: tagsNotesAndDiffsRu },
+  exporting: { zh: exportingZh, 'zh-Hant': exportingZhHant, ja: exportingJa, ko: exportingKo, pt: exportingPt, es: exportingEs, fr: exportingFr, de: exportingDe, ru: exportingRu },
+  'git-automation': { zh: gitAutomationZh, 'zh-Hant': gitAutomationZhHant, ja: gitAutomationJa, ko: gitAutomationKo, pt: gitAutomationPt, es: gitAutomationEs, fr: gitAutomationFr, de: gitAutomationDe, ru: gitAutomationRu },
+  configuration: { zh: configurationZh, 'zh-Hant': configurationZhHant, ja: configurationJa, ko: configurationKo, pt: configurationPt, es: configurationEs, fr: configurationFr, de: configurationDe, ru: configurationRu },
+  'terminal-ui': { zh: terminalUiZh, 'zh-Hant': terminalUiZhHant, ja: terminalUiJa, ko: terminalUiKo, pt: terminalUiPt, es: terminalUiEs, fr: terminalUiFr, de: terminalUiDe, ru: terminalUiRu },
+  'web-viewer': { zh: webViewZh, 'zh-Hant': webViewZhHant, ja: webViewJa, ko: webViewKo, pt: webViewPt, es: webViewEs, fr: webViewFr, de: webViewDe, ru: webViewRu },
+  'cli-reference': { zh: cliReferenceZh, 'zh-Hant': cliReferenceZhHant, ja: cliReferenceJa, ko: cliReferenceKo, pt: cliReferencePt, es: cliReferenceEs, fr: cliReferenceFr, de: cliReferenceDe, ru: cliReferenceRu },
+  'json-output-and-exit-codes': { zh: jsonOutputAndExitCodesZh, 'zh-Hant': jsonOutputAndExitCodesZhHant, ja: jsonOutputAndExitCodesJa, ko: jsonOutputAndExitCodesKo, pt: jsonOutputAndExitCodesPt, es: jsonOutputAndExitCodesEs, fr: jsonOutputAndExitCodesFr, de: jsonOutputAndExitCodesDe, ru: jsonOutputAndExitCodesRu },
+  'privacy-and-redaction': { zh: privacyAndRedactionZh, 'zh-Hant': privacyAndRedactionZhHant, ja: privacyAndRedactionJa, ko: privacyAndRedactionKo, pt: privacyAndRedactionPt, es: privacyAndRedactionEs, fr: privacyAndRedactionFr, de: privacyAndRedactionDe, ru: privacyAndRedactionRu },
+  'recovery-and-troubleshooting': { zh: recoveryAndTroubleshootingZh, 'zh-Hant': recoveryAndTroubleshootingZhHant, ja: recoveryAndTroubleshootingJa, ko: recoveryAndTroubleshootingKo, pt: recoveryAndTroubleshootingPt, es: recoveryAndTroubleshootingEs, fr: recoveryAndTroubleshootingFr, de: recoveryAndTroubleshootingDe, ru: recoveryAndTroubleshootingRu },
+  development: { zh: developmentZh, 'zh-Hant': developmentZhHant, ja: developmentJa, ko: developmentKo, pt: developmentPt, es: developmentEs, fr: developmentFr, de: developmentDe, ru: developmentRu },
+  faq: { zh: faqZh, 'zh-Hant': faqZhHant, ja: faqJa, ko: faqKo, pt: faqPt, es: faqEs, fr: faqFr, de: faqDe, ru: faqRu },
 };
 
 // Per-locale docs TOC asides, keyed by page kind. The docs-index TOC lists the
@@ -193,8 +265,11 @@ const tocOverrides: Partial<Record<'doc' | 'docs-index', Partial<Record<Locale, 
     ko: docsIndexTocKo,
     pt: docsIndexTocPt,
     es: docsIndexTocEs,
+    fr: docsIndexTocFr,
+    de: docsIndexTocDe,
+    ru: docsIndexTocRu,
   },
-  doc: { zh: docTocZh, 'zh-Hant': docTocZhHant, ja: docTocJa, ko: docTocKo, pt: docTocPt, es: docTocEs },
+  doc: { zh: docTocZh, 'zh-Hant': docTocZhHant, ja: docTocJa, ko: docTocKo, pt: docTocPt, es: docTocEs, fr: docTocFr, de: docTocDe, ru: docTocRu },
 };
 
 // Per-locale <title>/meta-description overrides. The home <title> comes from the
@@ -224,6 +299,18 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     es: {
       description:
         'CLI de código abierto y archivo nativo de Git para sesiones de agentes de codificación de IA. Archiva, oculta y busca con texto completo historiales de Claude Code, Codex, PiG y más.',
+    },
+    fr: {
+      description:
+        'CLI open source et archive native Git pour les sessions d\'agents de codage IA. Archivez, occultez et recherchez en texte intégral les historiques de Claude Code, Codex, PiG et plus.',
+    },
+    de: {
+      description:
+        'Open-Source-CLI und Git-native Archive für Sessions von KI-Coding-Agenten. Archiviere, schwärze und durchsuche Verläufe von Claude Code, Codex, PiG und mehr per Volltextsuche.',
+    },
+    ru: {
+      description:
+        'Открытый CLI и нативный для Git архив для сессий агентов ИИ-кодинга. Архивируйте, скрывайте и ищите по полному тексту истории из Claude Code, Codex, PiG и других инструментов.',
     },
   },
   'docs-index': {
@@ -255,6 +342,18 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
       description:
         'Instalación, inicio rápido, guías de CLI, TUI y visor web, referencia de la CLI, formato del archivo, privacidad y recuperación de atrain.',
     },
+    fr: {
+      title: 'Documentation',
+      description: 'Installation, démarrage rapide, guides CLI, TUI et Visionneuse web, référence CLI, format d\'archive, confidentialité et récupération d\'atrain.',
+    },
+    de: {
+      title: 'Dokumentation',
+      description: 'Installation, Schnellstart, CLI-, TUI- und Web-Viewer-Anleitungen, CLI-Referenz, Archivformat, Privatsphäre und Wiederherstellung für atrain.',
+    },
+    ru: {
+      title: 'Документация',
+      description: 'Установка, быстрый старт, руководства по CLI, TUI и веб-просмотрщику, справочник CLI, формат архива, приватность и восстановление для atrain.',
+    },
   },
   installation: {
     zh: { title: '安装', description: '用 npx 试用 atrain、安装发行版二进制文件，或从源码构建。' },
@@ -263,6 +362,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '설치', description: 'npx로 atrain을 사용해 보고, 릴리스 바이너리를 설치하거나 소스에서 빌드합니다.' },
     pt: { title: 'Instalação', description: 'Experimente o atrain com npx, instale um binário de release ou compile a partir do código-fonte.' },
     es: { title: 'Instalación', description: 'Prueba atrain con npx, instala un binario de release o compílalo desde el código fuente.' },
+    fr: { title: 'Installation', description: 'Essayez atrain avec npx, installez un binaire de release ou compilez à partir des sources.' },
+    de: { title: 'Installation', description: 'Probiere atrain mit npx aus, installiere eine Release-Binärdatei oder baue aus dem Quellcode.' },
+    ru: { title: 'Установка', description: 'Попробуйте atrain через npx, установите релизный бинарный файл или соберите из исходного кода.' },
   },
   'quick-start': {
     zh: { title: '快速开始', description: '创建一个临时归档，暂存演示会话，封存，并从 CLI 浏览结果。' },
@@ -271,6 +373,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '빠른 시작', description: '스크래치 아카이브를 만들고, 데모 세션을 스테이징하고, 봉인한 뒤 CLI에서 살펴봅니다.' },
     pt: { title: 'Início rápido', description: 'Crie um arquivo de rascunho, faça o stage de sessões de demonstração, sele e navegue pela CLI.' },
     es: { title: 'Inicio rápido', description: 'Crea un archivo de prueba, prepara sesiones de demostración, sella y explora desde la CLI.' },
+    fr: { title: 'Démarrage rapide', description: 'Créez une archive d\'essai, mettez en stage des sessions de démonstration, scellez-les et naviguez dans le résultat via la CLI.' },
+    de: { title: 'Schnellstart', description: 'Erstelle ein Scratch-Archiv, stage Demo-Sessions, siegle sie und durchblättere das Ergebnis über die CLI.' },
+    ru: { title: 'Быстрый старт', description: 'Создайте черновой архив, поставьте в staging демонстрационные сессии, запечатайте их и просмотрите результат через CLI.' },
   },
   'core-concepts': {
     zh: { title: '核心概念', description: '规范记录、暂存、分片、目录文件、查询投影与单写者同步。' },
@@ -279,6 +384,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '핵심 개념', description: '정규 레코드, 스테이징, 샤드, 카탈로그, 쿼리 프로젝션, 단일 작성자 동기화.' },
     pt: { title: 'Conceitos principais', description: 'Registros canônicos, staging, shards, catálogos, projeção de consulta e sincronização com escritor único.' },
     es: { title: 'Conceptos principales', description: 'Registros canónicos, staging, shards, catálogos, proyección de consulta y sincronización con escritor único.' },
+    fr: { title: 'Concepts fondamentaux', description: 'Registres canoniques, staging, shards, catalogues, projection de requête et synchronisation à écrivain unique.' },
+    de: { title: 'Kernkonzepte', description: 'Kanonische Records, Staging, Shard, Kataloge, Query-Projektion und Single-Writer-Sync.' },
+    ru: { title: 'Основные понятия', description: 'Канонические записи, staging, шарды, каталоги, проекция запросов и синхронизация с одним писателем.' },
   },
   'scanning-real-sessions': {
     zh: { title: '扫描真实会话', description: '配置受支持的来源，增量暂存历史，脱敏秘密信息，并将会话封存进归档。' },
@@ -287,6 +395,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '실제 세션 스캔', description: '지원되는 소스를 설정하고, 기록을 증분으로 스테이징하고, 비밀을 마스킹하고, 세션을 아카이브에 봉인합니다.' },
     pt: { title: 'Escaneando sessões reais', description: 'Configure origens suportadas, faça o stage de históricos incrementalmente, oculte segredos e sele sessões no seu arquivo.' },
     es: { title: 'Escanear sesiones reales', description: 'Configura orígenes compatibles, prepara historiales incrementalmente, oculta secretos y sella sesiones en tu archivo.' },
+    fr: { title: 'Scanner des sessions réelles', description: 'Configurez des sources prises en charge, mettez les historiques en stage par incréments, occultez les secrets et scellez les sessions dans votre archive.' },
+    de: { title: 'Echte Sessions scannen', description: 'Konfiguriere unterstützte Quellen, stage Verläufe inkrementell, schwärze Geheimnisse und siegle Sessions ins Archiv.' },
+    ru: { title: 'Сканирование реальных сессий', description: 'Настраивайте поддерживаемые источники, добавляйте истории в staging по мере поступления, скрывайте секреты и запечатывайте сессии в архив.' },
   },
   'browsing-and-filtering': {
     zh: { title: '浏览与筛选', description: '用 SQL 筛选条件列出会话，排序、分页，并查看归档统计。' },
@@ -295,6 +406,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '탐색 및 필터링', description: 'SQL 필터로 세션을 나열하고, 정렬하고, 페이지네이션하고, 아카이브 통계를 점검합니다.' },
     pt: { title: 'Navegação e filtros', description: 'Liste sessões com filtros SQL, ordene, pagine e inspecione as estatísticas do arquivo.' },
     es: { title: 'Exploración y filtros', description: 'Lista sesiones con filtros SQL, ordena, pagina e inspecciona las estadísticas del archivo.' },
+    fr: { title: 'Navigation et filtrage', description: 'Listez les sessions avec des filtres SQL, triez, paginatez et inspectez les statistiques de l\'archive.' },
+    de: { title: 'Browse und Filtern', description: 'Liste Sessions mit SQL-Filtern auf, sortiere, blättere durch und prüfe die Archivstatistiken.' },
+    ru: { title: 'Просмотр и фильтрация', description: 'Перечисляйте сессии с SQL-фильтрами, сортируйте, выполняйте постраничный просмотр и проверяйте статистику архива.' },
   },
   searching: {
     zh: { title: '搜索', description: '基于 FTS5 的全文搜索，支持筛选、片段和分页。' },
@@ -303,6 +417,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '검색', description: 'FTS5 전문 검색, 필터, 스니펫, 페이지네이션.' },
     pt: { title: 'Busca', description: 'Busca de texto completo com FTS5, filtros, trechos e paginação.' },
     es: { title: 'Búsqueda', description: 'Búsqueda de texto completo con FTS5, filtros, fragmentos y paginación.' },
+    fr: { title: 'Recherche', description: 'Recherche en texte intégral avec FTS5, filtres, extraits et pagination.' },
+    de: { title: 'Suche', description: 'Volltextsuche mit FTS5, Filtern, Snippets und Paginierung.' },
+    ru: { title: 'Поиск', description: 'Полнотекстовый поиск с FTS5, фильтрами, сниппетами и постраничной навигацией.' },
   },
   'inspecting-a-session': {
     zh: { title: '检查会话', description: '把会话时间线渲染为文本、JSON 或规范 JSONL。' },
@@ -311,6 +428,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '세션 검사', description: '세션 타임라인을 텍스트, JSON, 정규 JSONL로 렌더링합니다.' },
     pt: { title: 'Inspecionando uma sessão', description: 'Renderize timelines de sessão como texto, JSON ou JSONL canônico.' },
     es: { title: 'Inspeccionar una sesión', description: 'Renderiza líneas de tiempo de sesiones como texto, JSON o JSONL canónico.' },
+    fr: { title: 'Inspecter une session', description: 'Affichez les timelines de session sous forme de texte, JSON ou JSONL canonique.' },
+    de: { title: 'Eine Session ansehen', description: 'Rendert Session-Timelines als Text, JSON oder kanonisches JSONL.' },
+    ru: { title: 'Просмотр сессии', description: 'Отображайте таймлайны сессий как текст, JSON или канонический JSONL.' },
   },
   'tags-notes-and-diffs': {
     zh: { title: '标签、笔记与差异', description: '不改写分片地为会话添加注释，并对两个会话做结构化比较。' },
@@ -319,6 +439,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '태그, 노트, 차이', description: '샤드를 다시 쓰지 않고 세션에 주석을 달고, 두 세션을 구조적으로 비교합니다.' },
     pt: { title: 'Tags, notas e diffs', description: 'Anote sessões sem reescrever shards e compare duas sessões estruturalmente.' },
     es: { title: 'Etiquetas, notas y diffs', description: 'Anota sesiones sin reescribir shards y compara dos sesiones estructuralmente.' },
+    fr: { title: 'Étiquettes, notes et diffs', description: 'Annotez des sessions sans réécrire les shards et comparez deux sessions structurellement.' },
+    de: { title: 'Tags, Notizen und Diffs', description: 'Versehe Sessions ohne Umschreiben von Shard mit Annotationen und vergliche zwei Sessions strukturell.' },
+    ru: { title: 'Теги, заметки и диффы', description: 'Добавляйте аннотации к сессиям без перезаписи шардов и структурированно сравнивайте две сессии.' },
   },
   exporting: {
     zh: { title: '导出', description: '把会话导出为 Markdown、JSON 或规范 JSONL。' },
@@ -327,6 +450,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '내보내기', description: '세션을 Markdown, JSON, 정규 JSONL로 내보냅니다.' },
     pt: { title: 'Exportação', description: 'Exporte sessões como Markdown, JSON ou JSONL canônico.' },
     es: { title: 'Exportación', description: 'Exporta sesiones como Markdown, JSON o JSONL canónico.' },
+    fr: { title: 'Export', description: 'Exportez des sessions en Markdown, JSON ou JSONL canonique.' },
+    de: { title: 'Export', description: 'Exportiere Sessions als Markdown, JSON oder kanonisches JSONL.' },
+    ru: { title: 'Экспорт', description: 'Экспортируйте сессии как Markdown, JSON или канонический JSONL.' },
   },
   'git-automation': {
     zh: { title: 'Git 自动化', description: '提交、预检、钩子、cron 与 Git LFS。' },
@@ -335,6 +461,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: 'Git 자동화', description: '커밋, 사전 점검, 훅, cron, Git LFS.' },
     pt: { title: 'Automação com Git', description: 'Commits, verificações de pré-voo, hooks, cron e Git LFS.' },
     es: { title: 'Automatización con Git', description: 'Commits, verificaciones previas, hooks, cron y Git LFS.' },
+    fr: { title: 'Automatisation Git', description: 'Commits, vérifications préalables, hooks, cron et Git LFS.' },
+    de: { title: 'Git-Automatisierung', description: 'Commits, Pre-Flight-Checks, Hooks, Cron und Git LFS.' },
+    ru: { title: 'Автоматизация Git', description: 'Коммиты, предварительные проверки, хуки, cron и Git LFS.' },
   },
   configuration: {
     zh: { title: '配置', description: 'atrain.toml 的每个小节，从归档布局到来源与隐私。' },
@@ -343,6 +472,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '설정', description: '아카이브 레이아웃부터 소스와 개인정보까지, atrain.toml의 모든 섹션.' },
     pt: { title: 'Configuração', description: 'Cada seção do atrain.toml, do layout do arquivo às origens e à privacidade.' },
     es: { title: 'Configuración', description: 'Cada sección de atrain.toml, desde el layout del archivo hasta los orígenes y la privacidad.' },
+    fr: { title: 'Configuration', description: 'Chaque section de atrain.toml, de la structure de l\'archive aux sources et à la confidentialité.' },
+    de: { title: 'Konfiguration', description: 'Jeder Abschnitt von atrain.toml, vom Archiv-Layout bis zu Quellen und Privatsphäre.' },
+    ru: { title: 'Конфигурация', description: 'Каждый раздел atrain.toml — от раскладки архива до источников и приватности.' },
   },
   'terminal-ui': {
     zh: { title: '终端 UI', description: '在 TUI 中浏览会话、搜索、扫描、封存、保存并运行维护。' },
@@ -351,6 +483,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '터미널 UI', description: 'TUI에서 세션을 살펴보고, 검색하고, 스캔하고, 봉인하고, 저장하고, 유지 보수를 실행합니다.' },
     pt: { title: 'UI de terminal', description: 'Navegue por sessões, busque, escaneie, sele, salve e execute manutenção pela TUI.' },
     es: { title: 'UI de terminal', description: 'Explora sesiones, busca, escanea, sella, guarda y ejecuta mantenimiento desde la TUI.' },
+    fr: { title: 'Interface terminal', description: 'Naviguez, recherchez, analysez, scellez, sauvegardez et lancez la maintenance depuis la TUI.' },
+    de: { title: 'Terminal-UI', description: 'Durchblättere, suche, scanne, siegle, speichere und führe Wartung über die TUI aus.' },
+    ru: { title: 'Терминальный интерфейс', description: 'Просматривайте сессии, ищите, сканируйте, запечатывайте, сохраняйте и запускайте обслуживание из TUI.' },
   },
   'web-viewer': {
     zh: { title: '网页浏览器', description: '在浏览器中打开公开的 GitHub 归档，探索各视图、搜索并使用离线缓存。' },
@@ -359,6 +494,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '웹 뷰어', description: '게시된 아카이브를 브라우저에서 열고, 탐색하고, 검색하고, 분석합니다 — 읽기 전용, 오프라인 우선.' },
     pt: { title: 'Visualizador web', description: 'Abra arquivos públicos do GitHub no navegador, explore as visões, pesquise e use o cache offline.' },
     es: { title: 'Visor web', description: 'Abre archivos públicos de GitHub en el navegador, explora las vistas, busca y usa la caché sin conexión.' },
+    fr: { title: 'Visionneuse web', description: 'Ouvrez des archives GitHub publiques dans le navigateur, explorez les vues, recherchez et utilisez le cache hors ligne.' },
+    de: { title: 'Web-Viewer', description: 'Öffentliche GitHub-Archive im Browser öffnen, Ansichten erkunden, suchen und den Offline-Cache nutzen.' },
+    ru: { title: 'Веб-просмотрщик', description: 'Открывайте публичные архивы GitHub в браузере, изучайте представления, ищите и используйте офлайн-кэш.' },
   },
   'cli-reference': {
     zh: { title: 'CLI 参考', description: '每个命令与参数，含默认值和用法。' },
@@ -367,6 +505,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: 'CLI 레퍼런스', description: '모든 명령과 플래그, 기본값과 사용법.' },
     pt: { title: 'Referência da CLI', description: 'Cada comando e flag, com padrões e uso.' },
     es: { title: 'Referencia de la CLI', description: 'Cada comando y flag, con valores predeterminados y uso.' },
+    fr: { title: 'Référence CLI', description: 'Chaque commande et drapeau, avec valeurs par défaut et usage.' },
+    de: { title: 'CLI-Referenz', description: 'Jeden Command und Flag, mit Standardwerten und Verwendung.' },
+    ru: { title: 'Справочник CLI', description: 'Каждая команда и флаг, со значениями по умолчанию и примерами использования.' },
   },
   'json-output-and-exit-codes': {
     zh: { title: 'JSON 输出与退出码', description: '稳定的 JSON 信封、stdout/stderr 约定和退出码。' },
@@ -375,6 +516,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: 'JSON 출력 및 종료 코드', description: '안정된 JSON 봉투, stdout/stderr 계약, 종료 코드.' },
     pt: { title: 'Saída JSON e códigos de saída', description: 'O envelope JSON estável, o contrato de stdout/stderr e os códigos de saída.' },
     es: { title: 'Salida JSON y códigos de salida', description: 'El envelope JSON estable, el contrato de stdout/stderr y los códigos de salida.' },
+    fr: { title: 'Sortie JSON et codes de sortie', description: 'L\'enveloppe JSON stable, le contrat stdout/stderr et les codes de sortie.' },
+    de: { title: 'JSON-Ausgabe und Exit-Codes', description: 'Das stabile JSON-Envelope, das stdout/stderr-Vertragsmodell und die Exit-Codes.' },
+    ru: { title: 'JSON-вывод и коды завершения', description: 'Стабильный JSON-конверт, контракты stdout/stderr и коды завершения.' },
   },
   'privacy-and-redaction': {
     zh: { title: '隐私与脱敏', description: '哪些内容会被脱敏，哪些内容绝不会读取，以及归档不保护什么。' },
@@ -383,6 +527,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '개인정보 및 비공개 처리', description: '무엇이 비공개 처리되는지, 무엇이 결코 읽히지 않는지, 그리고 아카이브가 보호하지 못하는 것.' },
     pt: { title: 'Privacidade e ocultação', description: 'O que é ocultado, o que nunca é lido e o que o arquivo não protege.' },
     es: { title: 'Privacidad y ocultación', description: 'Qué se oculta, qué nunca se lee y qué no protege el archivo.' },
+    fr: { title: 'Confidentialité et occultation', description: 'Ce qui est occulté, ce qui n\'est jamais lu et ce que l\'archive ne protège pas.' },
+    de: { title: 'Privatsphäre und Schwärzung', description: 'Was geschwärzt wird, was nie gelesen wird und was das Archiv nicht schützt.' },
+    ru: { title: 'Приватность и скрытие', description: 'Что скрывается, что никогда не читается и что архив не защищает.' },
   },
   'recovery-and-troubleshooting': {
     zh: { title: '恢复与故障排除', description: '诊断本地状态、查询数据库、分片和 Git/LFS 问题。' },
@@ -391,6 +538,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '복구 및 문제 해결', description: '로컬 상태, 쿼리 데이터베이스, 샤드, Git/LFS 문제를 진단합니다.' },
     pt: { title: 'Recuperação e solução de problemas', description: 'Diagnostique problemas de estado local, banco de dados de consulta, shard e Git/LFS.' },
     es: { title: 'Recuperación y solución de problemas', description: 'Diagnostica problemas de estado local, base de datos de consulta, shards y Git/LFS.' },
+    fr: { title: 'Récupération et dépannage', description: 'Diagnostiquez les problèmes d\'état local, de base de données de requête, de shard et Git/LFS.' },
+    de: { title: 'Wiederherstellung und Fehlerbehebung', description: 'Diagnostiziere lokale Zustände, Query-Datenbanken, Shard- und Git/LFS-Probleme.' },
+    ru: { title: 'Восстановление и устранение неполадок', description: 'Диагностика проблем локального состояния, базы данных запросов, шардов и Git/LFS.' },
   },
   development: {
     zh: { title: '开发', description: '构建、测试、lint、预览站点并参与贡献。' },
@@ -399,6 +549,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: '개발', description: '빌드, 테스트, 린트, 사이트 미리보기, 기여하기.' },
     pt: { title: 'Desenvolvimento', description: 'Build, teste, lint, pré-visualize o site e contribua.' },
     es: { title: 'Desarrollo', description: 'Build, prueba, lint, previsualiza el sitio y contribuye.' },
+    fr: { title: 'Développement', description: 'Build, test, lint, prévisualisez le site et contribuez.' },
+    de: { title: 'Entwicklung', description: 'Build, Test, Lint, Site-Vorschau und Mitwirken.' },
+    ru: { title: 'Разработка', description: 'Сборка, тесты, линт, предпросмотр сайта и вклад в развитие.' },
   },
   faq: {
     zh: { title: '常见问题', description: '关于来源、存储、隐私、Git 和归档大小的常见问题。' },
@@ -407,6 +560,9 @@ const metaOverrides: Record<string, Partial<Record<Locale, { title?: string; des
     ko: { title: 'FAQ', description: '소스, 저장, 개인정보, Git, 아카이브 크기에 대한 흔한 질문.' },
     pt: { title: 'FAQ', description: 'Perguntas frequentes sobre origens, armazenamento, privacidade, Git e tamanho do arquivo.' },
     es: { title: 'FAQ', description: 'Preguntas frecuentes sobre orígenes, almacenamiento, privacidad, Git y tamaño del archivo.' },
+    fr: { title: 'FAQ', description: 'Questions fréquentes sur les sources, le stockage, la confidentialité, Git et la taille des archives.' },
+    de: { title: 'FAQ', description: 'Häufige Fragen zu Quellen, Speicherung, Privatsphäre, Git und Archivgröße.' },
+    ru: { title: 'FAQ', description: 'Часто задаваемые вопросы об источниках, хранении, приватности, Git и размере архива.' },
   },
 };
 

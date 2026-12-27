@@ -1,0 +1,445 @@
+<section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> Open Source · MIT · frühe Entwicklung</p>
+          <h1>Code ist billig,<br><span class="text-gradient">zeig mir deine Gespräche ... mit Atrain</span></h1>
+          <p class="sr-only">atrain ist ein Open-Source-Commandline-Tool, das Historien von KI-Coding-Agent-Sessions archiviert und durchsucht. Es speichert Konversationen aus Claude Code, Codex CLI, Antigravity, DeepSeek Harness, pi und PiG in unveränderlichen, komprimierten Shards, die in Git mit Git LFS gespeichert werden, und lässt sie dich mit einer CLI, Terminal-UI oder Web-Viewer durchblättern und per Volltextsuche durchsuchen.</p>
+          <p class="hero-lede">
+            Wir Entwickler bevorzugten früher Code zum Sprechen — aber mit
+            Agenten reden wir mehr, als wir code. Der Code wird weiterhin
+            eingecheckt, doch die Konversationen, die ihn hervorgebracht haben,
+            bleiben zurück; und wir wollen die Gespräche oft lieber lesen als den
+            generierten Code. atrain ist
+            <span class="text-gradient hl">eine offene Antwort</span>
+            auf ein einfaches Problem:
+            <span class="text-gradient hl">„zeig mir deine Gespräche mit den
+            Agenten, die diesen Code gemacht haben.“</span> Es verwandelt lokale
+            Agenten-Historien in ein
+            <span class="text-gradient hl">dauerhaftes, abfragbares
+            Archiv</span> — kanonische Records, unveränderliche zstd-Shards, Git +
+            Git LFS-Speicher unter einer <span class="text-gradient hl">offenen
+            Spezifikation</span>
+            — und seine Tools und Viewer lassen dich diese Gespräche sofort
+            durchblättern und durchsuchen oder einen LLM sie analysieren lassen.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="docs/quick-start.html">
+              Mach die kurze Tour
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+            </a>
+            <a class="btn btn-ghost" href="../app/" target="_blank" rel="noopener">
+              Öffne den Web-Viewer
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7Z"></path>
+              </svg>
+              Auf GitHub ansehen
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="Highlights">
+            <li>Rust</li>
+            <li>Git + LFS</li>
+            <li>SQLite FTS5</li>
+            <li>MIT</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <span class="terminal-title">atrain — ~/archive</span>
+            </div>
+            <pre><code><span class="t-prompt">$</span> atrain init
+<span class="t-muted">initialized atrain archive at ~/archive</span>
+
+<span class="t-prompt">$</span> atrain stage &amp;&amp; atrain seal &amp;&amp; atrain commit -m <span class="t-str">"atrain: seal"</span>
+<span class="t-muted">scanned 128 sessions · sealed 1 shard · committed</span>
+
+<span class="t-prompt">$</span> atrain archive search <span class="t-str">'"timeout"'</span>
+<span class="t-time">2026-11-02T09:14Z</span>  <span class="t-tag">[pi]</span>   <span class="t-hit">[timeout]</span> while connecting…
+<span class="t-time">2026-11-01T18:03Z</span>  <span class="t-tag">[pig]</span>  retrying after <span class="t-hit">[timeout]</span>
+
+<span class="t-prompt">$</span> <span class="t-cursor"></span></code></pre>
+          </div>
+          <div class="floating-card floating-card-a">
+            <span class="fc-label">Archiv</span>
+            <strong>1 Shard</strong>
+            <span class="fc-sub">3,2 MiB komprimiert</span>
+          </div>
+          <div class="floating-card floating-card-b">
+            <span class="fc-label">Suche</span>
+            <strong>FTS5</strong>
+            <span class="fc-sub">BM25-gerankt</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="Design-Prinzipien">
+      <div class="container stats-grid">
+        <div class="stat"><strong>Hash-verifiziert</strong><span>Gesiegelte Shards bleiben fix; compact ist explizit</span></div>
+        <div class="stat"><strong>Local-first</strong><span>Deine Abfrage-DB verlässt nie das Haus</span></div>
+        <div class="stat"><strong>Git-nativ</strong><span>Einfache Kataloge, LFS-Shards</span></div>
+        <div class="stat"><strong>Scriptbar</strong><span>Stabiles JSON und Exit-Codes</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Schnellstart</p>
+          <h2>Nutze oder installiere atrain mit einem einzigen Command.</h2>
+          <p>
+            Führe es sofort mit <code>npx</code> oder <code>pnpm dlx</code> aus,
+            oder nutze die Linux- und Windows-Installers. Jeder holt ein
+            checksummiertes Release-Binary für deine Plattform und legt
+            <code>atrain</code> auf deinen <code>PATH</code>.
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="Installationmethode">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="npx-Befehl kopieren">Kopieren</button>
+            </div>
+            <p class="install-meta">Führt atrain direkt aus — keine globale Installation nötig. Benötigt Node.js 18 oder neuer. Hänge jeden <code>atrain</code>-Subcommand an, z. B. <code>npx @liyu1981/atrain stage</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="pnpm dlx-Befehl kopieren">Kopieren</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code> ist pnpm’s Entsprechung von <code>npx</code> — führt atrain ohne Installation aus. Benötigt pnpm 7+ oder Node.js 18 oder neuer.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="Linux-Installationsbefehl kopieren">Kopieren</button>
+            </div>
+            <p class="install-meta">Linux x86_64 oder arm64. Installiert das neueste Release-Binary nach <code>~/.local/bin</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">&gt;</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="Windows-Installationsbefehl kopieren">Kopieren</button>
+            </div>
+            <p class="install-meta">Windows x86_64 mit PowerShell 5.1+. Installiert nach <code>%LOCALAPPDATA%\atrain\bin</code> und fügt es deinem Benutzer-PATH hinzu.</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          Lieber <code>atrain</code> auf deinem <code>PATH</code>? Installiere es
+          global mit <code>npm install -g @liyu1981/atrain</code> oder
+          <code>pnpm add -g @liyu1981/atrain</code>, oder lies die
+          <a href="docs/installation.html">Installationsanleitung</a>.
+        </p>
+      </div>
+    </section>
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Warum atrain</p>
+          <h2>Gebaut für Historien, die das Chat-Fenster überleben und neben deinem Code leben.</h2>
+          <p>Agent-Sessions sind wertvolle Engineering-Records. Atrain gibt ihnen ein dauerhaftes Zuhause im selben Git-Repository, mit einem offenen Format und einem schnellen Weg zurück.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8v9a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 17V8"></path>
+                <path d="m3.3 7.1 8.7 4.9 8.7-4.9M12 22V12"></path>
+                <path d="M12 2v3M7 4.5 12 7l5-2.5"></path>
+              </svg>
+            </span>
+            <h3>By construction unveränderlich</h3>
+            <p>Gesiegelte Shards tragen logische und Datei-Hashes und werden nie auf der Stelle editiert. Der explizite <code>atrain compact</code>-Command kann das Shard-Layout ersetzen, während Session-Records und Hashes erhalten bleiben.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+                <path d="M8 11h6M11 8v6"></path>
+              </svg>
+            </span>
+            <h3>Stage, siegeln, commit</h3>
+            <p><code>atrain stage</code> sammelt neue Session-Historien, <code>atrain seal</code> packt sie in unveränderliche Shards, und <code>atrain commit</code> zeichnet das Archiv durch Git mit LFS-bewusster Behandlung auf.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                <path d="M12 14v3"></path>
+              </svg>
+            </span>
+            <h3>Standardmäßig privat</h3>
+            <p>Geheimnisse werden vor dem Staging geschwärzt, Credential-Tabellen werden nie gelesen, und lokaler Zustand unter <code>.atrain/</code> bleibt außerhalb von Git.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="5" r="2.5"></circle>
+                <circle cx="6" cy="19" r="2.5"></circle>
+                <circle cx="18" cy="12" r="2.5"></circle>
+                <path d="M6 7.5v9M8.5 5H13a3 3 0 0 1 3 3v1.5M8.5 19H13a3 3 0 0 0 3-3v-1.5"></path>
+              </svg>
+            </span>
+            <h3>Koexistiert im selben Git-Repo</h3>
+            <p>Halte Agenten-Historien neben dem Code, den sie mitgeholfen haben zu erstellen. Shards nutzen Git LFS; Kataloge und Annotationen bleiben einfache, reviewbare Git-Dateien, und gewöhnliche Git-Remotes tragen das Archiv.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4.5 6v6c0 4.4 3.1 7.7 7.5 9 4.4-1.3 7.5-4.6 7.5-9V6L12 3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <h3>Eine offene Archiv-Spezifikation</h3>
+            <p>Das Trajektorienformat ist für Interoperabilität zwischen Agent-Tools ausgelegt. Seine offene Spezifikation lässt Implementationen Archive austauschen; Atrain ist eine Implementation dieses Formats.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3M13 15h4"></path>
+              </svg>
+            </span>
+            <h3>CLI, TUI und Web-Viewer</h3>
+            <p>Nutze die CLI, um Archiv-Arbeit zu automatisieren, die TUI, um sie in deinem Terminal zu durchblättern, oder den schreibgeschützten Web-Viewer, um öffentliche Archive zu erkunden. Jeder macht Sessions leichter durchzublättern, zu durchsuchen und zu auditieren.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="demos">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Demos</p>
+          <h2>TUI und Web-Viewer</h2>
+          <p class="sr-only">Atrain enthält eine Terminal-UI (TUI) und einen schreibgeschützten Web-Viewer zum Durchblättern archivierter KI-Coding-Sessions, Durchsuchen der Session-Historie, Reviewen von Git-Commits und Prüfen von Nutzungsstatistiken.</p>
+          <p>Arbeite mit der TUI, erkunde mit dem Web-Viewer.</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Terminal-UI</h3>
+              </div>
+              <p>Fünf interaktive Ansichten im Terminal — kein Browser nötig.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="TUI-Screenshots">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_dashboard.png" alt="atrain TUI Dashboard mit Shard-, Index- und Doctor-Panels" loading="lazy">
+                    <figcaption>Dashboard</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_sessions.png" alt="atrain TUI Session-Liste" loading="lazy">
+                    <figcaption>Sessions</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_search.png" alt="atrain TUI Volltextsuche-Ergebnisse" loading="lazy">
+                    <figcaption>Suche</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_commits.png" alt="atrain TUI Commit-Historie" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_stats.png" alt="atrain TUI Nutzungsstatistiken" loading="lazy">
+                    <figcaption>Statistiken</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Vorheriger TUI-Screenshot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Nächster TUI-Screenshot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Web-Viewer</h3>
+                <a class="demo-live" href="https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&amp;ref=HEAD" target="_blank" rel="noopener">
+                  Live ausprobieren
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+              <p>Ein schreibgeschützter Browser für öffentliche Archive, statisch von GitHub Pages ausgeliefert.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="Web-Viewer-Screenshots">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_timeline.png" alt="Web-Viewer Zeitleiste der Sessions" loading="lazy">
+                    <figcaption>Zeitleiste</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_sessions.png" alt="Web-Viewer Session-Liste" loading="lazy">
+                    <figcaption>Sessions</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_assistant.png" alt="Web-Viewer Assistant-Konversationsansicht" loading="lazy">
+                    <figcaption>Assistant</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_commits.png" alt="Web-Viewer Commit-Historie" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_stats.png" alt="Web-Viewer Nutzungsstatistiken" loading="lazy">
+                    <figcaption>Statistiken</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Vorheriger Web-Viewer-Screenshot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Nächster Web-Viewer-Screenshot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Die Pipeline</p>
+          <h2>Stage Sessions, siegle das Archiv, bewahre es bei deinem Code auf.</h2>
+          <p>Drei explizite Commands bringen lokale Session-Historie nach Git. Dann durchblättere das Archiv mit der CLI, TUI oder dem Web-Viewer.</p>
+        </div>
+
+        <ol class="pipeline">
+          <li class="pipeline-step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>Stage</h3>
+              <p><code>atrain stage</code> liest konfigurierte Session-Quellen inkrementell, normalisiert ihre Records und wendet die Privatsphäre-Schwärzung an, bevor sie im lokalen Staging gespeichert werden.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>Siegeln</h3>
+              <p><code>atrain seal</code> packt gestagte Sessions in unveränderliche, komprimierte Shards und aktualisiert die Archiv-Kataloge.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>Commit</h3>
+              <p><code>atrain commit</code> zeichnet Archiv-Dateien in Git auf und handhabt Shard-Uploads über Git LFS. Nutze <code>git push</code>, um mit deinem Remote zu synchronisieren.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">04</span>
+            <div>
+              <h3>Durchblättern</h3>
+              <p>Erkunde und durchsuche das Archiv mit CLI-Commands oder der TUI. Der schreibgeschützte Web-Viewer kann öffentliche GitHub-Archive durchblättern.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Dokumentation</p>
+          <h2>Finde deinen nächsten Schritt.</h2>
+          <p class="sr-only">Atrain-Dokumentation: Schnellstart-Anleitung für dein erstes Archiv, Workflow-Anleitung für das Scannen und Archivieren echter Sessions aus Claude Code, Codex und anderen Agenten, und eine vollständige CLI-Command-Referenz.</p>
+          <p>Beschaffe ein funktionierendes Archiv, verbinde deine Session-Quellen oder schlage einen Command und seine Optionen nach.</p>
+        </div>
+
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/quick-start.html">
+            <span class="doc-card-kicker">Neu bei atrain</span>
+            <h3>Schnellstart</h3>
+            <p>Erstelle ein Scratch-Archiv, stage Demo-Sessions, siegle sie und durchblättere das Ergebnis über die CLI.</p>
+            <span class="doc-card-link">Starte die Schritt-für-Schritt-Anleitung
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <span class="doc-card-kicker">Archiviere echte Historien</span>
+            <h3>Mit Sessions arbeiten</h3>
+            <p>Konfiguriere Session-Quellen, stage Historien inkrementell, schwärze Geheimnisse und siegle Sessions ins Archiv.</p>
+            <span class="doc-card-link">Lies die Workflow-Anleitung
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/cli-reference.html">
+            <span class="doc-card-kicker">Command nötig?</span>
+            <h3>CLI-Referenz</h3>
+            <p>Schlage Commands, Flags, Beispiele, JSON-Ausgabe und Exit-Codes nach.</p>
+            <span class="doc-card-link">Durchsuche die Referenz
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <p class="eyebrow">Bereit, wenn du es bist</p>
+          <h2>Gib deiner Agenten-Historie ein echtes Zuhause.</h2>
+          <p class="sr-only">Installiere atrain und archiviere deine KI-Agent-Chat-Historien — von Claude Code, Codex, pi und PiG — in ein Git-Repository, das du über die CLI, das Terminal oder den Browser durchsuchen kannst.</p>
+          <p>Erstelle ein Scratch-Archiv in einem temporären Verzeichnis und sieh die ganze Pipeline in unter einer Minute.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="docs/quick-start.html">Schnellstart</a>
+          <a class="btn btn-ghost" href="docs/cli-reference.html">CLI-Referenz</a>
+        </div>
+      </div>
+    </section>

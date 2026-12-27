@@ -1,0 +1,279 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Сканирование реальных сессий</span>
+      </nav>
+
+<article class="doc-article prose" id="scanning-real-sessions">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Сканирование реальных сессий</h1>
+          <p class="page-lede">Настраивайте поддерживаемые источники, добавляйте истории в staging по мере поступления, скрывайте секреты и запечатывайте сессии в ваш архив.</p>
+        </header>
+<p>Реальные истории попадают в архив через <code>atrain stage</code>. Он обнаруживает
+настроенные данные источника, разбирает их в канонические записи, скрывает секреты и
+записывает фрагменты сессий в локальный staging. <code>atrain seal</code> и
+<code>atrain commit</code> — отдельные, явные шаги.</p>
+<blockquote>
+<p><strong>Поддерживается <code>atrain stage</code>:</strong> pi, PiG, opencode, Codex
+CLI, Antigravity, Claude Code и DeepSeek Harness. Сессии opencode читаются из его
+базы SQLite. <strong>Экспериментально:</strong> Cursor (Grok Build) и GitHub Copilot
+доступны за явным флагом манифеста <code>experimental = true</code>.</p>
+</blockquote>
+<h2 id="scanning-real-sessions--configure-the-source">Настройка источника</h2>
+<p><code>atrain init</code> записывает полный <code>atrain.toml</code>. Секция источников
+выглядит так:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # устаревшие корневые каталоги сессий принимаются независимо от корня репозитория</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w"> </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+</code></pre></div>
+
+<p><code>~</code> раскрывается. Если <code>root</code> опущен, atrain использует место по
+умолчанию для этого источника. Чтобы архивировать из нестандартного каталога,
+укажите <code>root</code> на него. Установите <code>enabled = false</code>, чтобы
+пропустить источник.</p>
+<p>Чтобы принять устаревшую историю проекта, находящуюся вне текущей папки
+репозитория, добавьте её расположение в <code>extra_roots</code>. Для источников на
+файлах это каталог хранилища сессий; для opencode — корень рабочего каталога сессии
+внутри общей базы данных. Изменение <code>extra_roots</code> opencode пересопоставляет
+в остальном неизменённую базу данных при следующем запуске stage.</p>
+<p>Проверьте, что видит atrain:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+</code></pre></div>
+
+<h2 id="scanning-real-sessions--default-source-locations">Места источников по умолчанию</h2>
+<p><code>~</code> разрешается в ваш домашний каталог: сначала <code>$HOME</code>, затем
+<code>USERPROFILE</code> (значение Windows по умолчанию, когда <code>HOME</code> не
+задан). У каждого источника есть известный корень по умолчанию, используемый всякий
+раз, когда манифест опускает <code>root</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Источник</th>
+<th>Корень по умолчанию</th>
+<th>Пример Windows (<code>USERPROFILE=C:\Users\alice</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pi</td>
+<td><code>~/.pi/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pi\agent\sessions</code></td>
+</tr>
+<tr>
+<td>PiG</td>
+<td><code>~/.pig/agent/sessions</code></td>
+<td><code>%USERPROFILE%\.pig\agent\sessions</code></td>
+</tr>
+<tr>
+<td>opencode</td>
+<td><code>~/.local/share/opencode/opencode.db</code></td>
+<td><code>%USERPROFILE%\.local\share\opencode\opencode.db</code></td>
+</tr>
+<tr>
+<td>codex</td>
+<td><code>~/.codex/sessions</code></td>
+<td><code>%USERPROFILE%\.codex\sessions</code></td>
+</tr>
+<tr>
+<td>antigravity</td>
+<td><code>~/.gemini/antigravity-cli/brain</code></td>
+<td><code>%USERPROFILE%\.gemini\antigravity-cli\brain</code></td>
+</tr>
+<tr>
+<td>claude</td>
+<td><code>~/.claude/projects</code></td>
+<td><code>%USERPROFILE%\.claude\projects</code></td>
+</tr>
+<tr>
+<td>deepseek</td>
+<td><code>$DSH_HOME</code>, иначе <code>~/.dsh/sessions</code></td>
+<td><code>%DSH_HOME%\sessions</code>, иначе <code>%USERPROFILE%\.dsh\sessions</code></td>
+</tr>
+<tr>
+<td>cursor <em>(экспериментально)</em></td>
+<td><code>~/.cursor/projects</code></td>
+<td><code>%USERPROFILE%\.cursor\projects</code></td>
+</tr>
+<tr>
+<td>copilot <em>(экспериментально)</em></td>
+<td><code>~/.copilot</code></td>
+<td><code>%USERPROFILE%\.copilot</code></td>
+</tr>
+</tbody>
+</table>
+<p>Две оговорки для Windows: если <code>HOME</code> установлен в нестандартное значение
+(Git Bash и некоторые shells его устанавливают), <code>~</code> разрешается по
+<code>HOME</code>, а не по <code>USERPROFILE</code> — в сомнительных случаях укажите
+<code>root</code> на явный путь. А некоторые инструменты хранят данные под
+<code>%APPDATA%</code> или <code>%LOCALAPPDATA%</code> вместо домашнего каталога; если
+источник не найден, проверьте документацию самого инструмента и настройте
+<code>root</code> соответственно. Значения по умолчанию для cursor и copilot не
+проверены — их раскладки на диске пока за экспериментальным порогом наблюдения.</p>
+<h2 id="scanning-real-sessions--other-agent-sources">Другие источники агентов</h2>
+<p>Эти дополнительные хранилища агентов обнаруживаются под их корнями по умолчанию
+(переопределяйте через <code>root</code>):</p>
+<ul>
+<li><strong>opencode</strong> — база SQLite opencode по адресу
+<code>~/.local/share/opencode/opencode.db</code> (устаревшие и v2 таблицы сессий,
+только из белого списка; снимок базы включает изменения WAL).</li>
+<li><strong>codex</strong> — rollouts OpenAI Codex CLI:
+<code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code> (сообщения
+<code>session_meta</code>, <code>response_item</code> и вызовы инструментов,
+использование <code>token_count</code>).</li>
+<li><strong>antigravity</strong> — диалоги Google Antigravity CLI:
+<code>~/.gemini/antigravity-cli/brain/&lt;conv&gt;/.system_generated/logs/transcript.jsonl</code>
+(шаги <code>USER_INPUT</code> / <code>PLANNER_RESPONSE</code> /
+<code>GENERIC</code>; заголовок и рабочее пространство берутся из
+<code>cache/conversation_metadata.json</code>).</li>
+<li><strong>claude-code</strong> — сессии Claude Code:
+<code>~/.claude/projects/&lt;path-slug&gt;/&lt;session-uuid&gt;.jsonl</code> (строки
+user/assistant с блоками text/thinking/tool_use/tool_result; строки
+<code>summary</code> задают заголовок сессии). Реализовано по документированному
+формату; проверьте на реальной установке, прежде чем полагаться на это.</li>
+<li><strong>deepseek-harness</strong> — сессии DeepSeek Harness:
+<code>$DSH_HOME</code> (иначе <code>~/.dsh</code>) в
+<code>sessions/&lt;projectKey&gt;/&lt;encodedId&gt;/session[.vN].jsonl[.zstd]</code>; побеждает
+самая свежая каноническая генерация на каталог сессии. Сообщения user/assistant,
+результаты инструментов и заголовки отображаются; неизвестные типы событий
+пропускаются с предупреждением.</li>
+</ul>
+<p>Ни один из адаптеров не читает хранилища учётных данных (например
+<code>~/.codex/auth.json</code>); весь текст проходит скрытие, как и любой другой
+источник.</p>
+
+<h2 id="scanning-real-sessions--scan-and-save">Staging, запечатывание и коммит</h2>
+<p>Приём данных — это последовательность явных шагов:</p>
+<div class="highlight"><pre><span></span><code>atrain stage                         <span class="c1"># добавить фрагменты в staging (инкрементально)</span>
+atrain seal                          <span class="c1"># записать шарды + строки каталога</span>
+atrain commit -m <span class="s2">"atrain: seal"</span>      <span class="c1"># LFS-осведомлённый коммит</span>
+git push                            <span class="c1"># обычный git; LFS загружаются через pre-push хук</span>
+</code></pre></div>
+
+<p>Что делает запуск <code>atrain stage</code>:</p>
+<ol>
+<li>Обнаружить файлы сессий под настроенными корнями источников.</li>
+<li>Сравнить каждый файл с его курсором и пропустить неизменённые файлы.</li>
+<li>Разобрать изменённые файлы в канонические записи.</li>
+<li>Скрыть секреты из текста сообщений, thinking, аргументов инструментов и
+результатов инструментов.</li>
+<li>Записать фрагменты сессий в <code>.atrain/staging/</code>.</li>
+</ol>
+<p>Запечатывание записывает фрагменты из staging в неизменяемые шарды и добавляет
+строки каталога; затем <code>atrain commit</code> коммитит шарды, каталоги и
+<code>.gitattributes</code>. Запуск stage без нового — это no-op, и то же самое для
+seal и commit без ожидающих изменений: нет LFS-объектов, нет новых коммитов.</p>
+<h2 id="scanning-real-sessions--incremental-behavior">Инкрементальное поведение</h2>
+<p>Каждый файл источника получает курсор с
+<code>(size, mtime_ns, inode, prefix_hash, last_offset)</code>. При следующем запуске
+stage:</p>
+<table>
+<thead>
+<tr>
+<th>Изменение</th>
+<th>Действие</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Нет курсора, изменился prefix hash, файл уменьшился или изменился inode</td>
+<td>Полный повторный разбор</td>
+</tr>
+<tr>
+<td>Тот же prefix, размер и mtime</td>
+<td>Пропустить</td>
+</tr>
+<tr>
+<td>Тот же prefix, файл больше</td>
+<td>Добавить с последней полной строки</td>
+</tr>
+</tbody>
+</table>
+<p>Файл с незавершённой последней строкой перечитывается при следующем запуске stage,
+когда писатель её завершит. Фрагменты заменяются целиком для затронутой сессии,
+поэтому повторное сканирование идемпотентно.</p>
+<p>Курсоры лежат под <code>.atrain/</code> и продвигаются только после успешной записи
+фрагмента. Если сканирование падает в середине запуска, повторится максимум один
+«в полёте» файл.</p>
+<h2 id="scanning-real-sessions--redaction">Скрытие</h2>
+<p>Скрытие включено по умолчанию. Оно покрывает распространённые формы учётных данных,
+включая:</p>
+<ul>
+<li>Ключи OpenAI/Anthropic (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>Токены GitHub (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>Токены GitLab (<code>glpat-</code>)</li>
+<li>Ключи доступа AWS (<code>AKIA...</code>)</li>
+<li>Bearer-токены</li>
+<li>Присваивания <code>*_API_KEY=</code>, <code>*_TOKEN=</code>,
+<code>*_SECRET=</code></li>
+<li>Блоки приватных ключей</li>
+</ul>
+<p>Совпадения превращаются в стабильные типизированные маркеры вида
+<code>«redacted:openai-api-key»</code>. Манифест записывает политику:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<p>Текущий сканер использует встроенный каталог правил Kingfisher;
+<code>extra_patterns</code> зарезервирован для будущих пользовательских правил.
+Конвейер stage в CLI всегда скрывает. Полная картина — в разделе <a href="privacy-and-redaction.html">Приватность и скрытие</a>.</p>
+<h2 id="scanning-real-sessions--what-gets-stored">Что хранится</h2>
+<p>Запись сессии сохраняет:</p>
+<ul>
+<li>вид источника и его идентичность</li>
+<li>проект, рабочий каталог, агента, провайдера модели и ID модели</li>
+<li>метки времени начала/конца</li>
+<li>использование токенов и стоимость (стоимость как десятичная строка)</li>
+<li>сообщения с ролями, последовательностью, родительскими ссылками и метками
+времени</li>
+<li>части: текст, thinking, вызовы инструментов (имя, аргументы, ID вызова),
+результаты инструментов (включая флаги ошибок) и ссылки на медиа</li>
+<li>ID родительских/корневых сессий для топологии суб-агентов</li>
+</ul>
+<p>Двоичные медиа никогда не встраиваются в записи. Они хранятся один раз по хешу
+содержимого в zstd-сжатых паках под <code>atrain/media/</code>, а
+<code>atrain/media/media.index.jsonl</code> отображает хеши в пак, смещение и длину.</p>
+<h2 id="scanning-real-sessions--verify-the-result">Проверка результата</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w">          </span><span class="c1"># staging vs запечатано vs состояние базы запросов</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">          </span><span class="c1"># заново хеширует каждый проиндексированный шард по каталогам</span>
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w">   </span><span class="c1"># обновить одноразовую базу данных запросов</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+
+<p>Если сканирование ничего не дало, проверьте, что настроенный корень существует и
+содержит файлы сессий <code>.jsonl</code>, затем запустите <code>atrain doctor</code>.</p>
+<p>Далее: <a href="browsing-and-filtering.html">Просмотр и
+фильтрация</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="../../docs/atrain-spec.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Atrain Spec (английский)</span></a>
+          <a class="doc-pager-link next" href="browsing-and-filtering.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Просмотр и фильтрация</span></a>
+      </nav>

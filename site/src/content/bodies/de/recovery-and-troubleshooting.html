@@ -1,0 +1,176 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Startseite</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Wiederherstellung und Fehlerbehebung</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">Referenz</p>
+          <h1>Wiederherstellung und Fehlerbehebung</h1>
+          <p class="page-lede">Diagnostiziere lokalen Zustand, Abfragedatenbank, Shards und Git/LFS-Probleme.</p>
+        </header>
+<p>Normale Siegelung fügt neue Shards hinzu; explizites Kompaktieren kann das aktuelle
+Shard-Layout ersetzen. Die meisten Operationen sind zum Wiederholen sicher. Fehlschläge
+betreffen meist lokalen Zustand, die wiederherstellbare Abfragedatenbank, einen
+beschädigten Shard oder Git/LFS-Voraussetzungen.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Schnelle Diagnose</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Beantwortet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Ist Staging/Siegelung gesund? Ist die Abfrage-DB veraltet?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>Ist lokaler Zustand vorhanden und konsistent mit Manifest/Katalogen?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>Stimmen die Shard-Bytes mit den Katalogen überein?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>Sind LFS, Shard-Grenzen, Sperre und <code>.gitignore</code> in Ordnung?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">Häufige Probleme</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>Du bist in einem Verzeichnis, das kein initialisiertes Archiv ist. Führe
+<code>atrain init</code> im Repository-Wurzel aus oder gib <code>--repo
+/path/to/archive</code> an.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>Die standardmäßige Repo-Wurzel ist die aktuelle Git-Worktree-Wurzel. Führe entweder
+aus dem Repository heraus aus oder gib <code>--repo</code> an.
+<code>atrain init --repo &lt;path&gt;</code> kann ein Verzeichnis initialisieren, das noch kein
+Git-Repository ist, aber Git-Operationen brauchen doch eines.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">Mehrdeutiges oder unbekanntes Session-Präfix</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>Gib ein längeres Präfix an. Bei einer unbekannten ID prüfe
+<code>atrain archive ls</code> und den Session-Katalog.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">Suche scheitert an <code>no such column: ...</code></h3>
+<p>FTS5 hat einen Teil deiner Abfrage als Ausdruck geparst. Setze Interpunktion in
+Anführungszeichen:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">Abfragedatenbank ist beschädigt oder veraltet</h3>
+<p>Die Abfragedatenbank ist abgeleitet. Lösche und baue neu auf:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Keine Archivdaten gehen verloren. Wenn der Neuaufbau fehlschlägt, führe
+<code>atrain archive verify</code> aus, um die Shards zu prüfen.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">Shard besteht die Verifizierung nicht</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Wenn ein Shard abgeschnitten, beschädigt oder fehlend ist:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> verwirft den schlechten Shard und seine Katalogzeilen und baut dann
+die Abfragedatenbank neu auf. Es meldet genau, was entfernt wurde. Gute Shards und
+Medien-Packs bleiben unberührt. <strong>Daten im entfernten Shard sind verloren, außer
+du hast ein Backup</strong> (zum Beispiel einen anderen Klon oder eine Git-LFS-Kopie).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">Preflight schlägt fehl</h3>
+<p><code>atrain git check</code> meldet den konkreten Fehlschlag. Typische Fixes:</p>
+<ul>
+<li><strong>LFS verfolgt Shards nicht</strong> — führe <code>atrain init --git-lfs</code>
+aus oder füge die Muster zu <code>.gitattributes</code> hinzu.</li>
+<li><strong>Shard über der harten Grenze</strong> — prüfe <code>atrain archive stats</code>;
+die Siegel-Logik sollte das verhindern, aber eine manuell hinzugefügte Datei kann es
+auslösen. Entferne das problematische Objekt.</li>
+<li><strong>Sperre gehalten</strong> — ein anderer atrain-Prozess schreibt. Warte, bis er
+fertig ist; veraltete Sperren liegen unter <code>.atrain/locks/</code>.</li>
+<li><strong><code>.gitignore</code> fehlt <code>/.atrain/</code></strong> — füge es erneut hinzu
+(oder führe <code>atrain init</code> aus, das die Einträge anhängt).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> ist nicht installiert</h3>
+<p>Lokales Init, Staging, Siegelung und Browse funktionieren ohne LFS. Shards zu
+pushen, nicht. Installiere Git LFS und führe aus:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">Klon hat LFS-Pointer-Dateien statt Shards</h3>
+<p>Wenn der Klon mit <code>GIT_LFS_SKIP_SMUDGE=1</code> erstellt wurde, sind Shards
+Pointer. Rufe sie ab:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">Ein Scan findet nichts</h3>
+<ul>
+<li>Bestätige, dass die Quellenwurzel existiert und <code>.jsonl</code>-Session-Dateien
+enthält.</li>
+<li>Prüfe <code>[sources.pi].enabled</code> und <code>root</code> in
+<code>atrain.toml</code>.</li>
+<li>Führe <code>atrain doctor</code> und <code>atrain status</code> aus.</li>
+<li>Denke daran, dass unveränderte Dateien per Design übersprungen werden; eine
+vollständig gescannte Quelle ist ein no-op.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Siegelung abgebrochen (Exit-Code 5)</h3>
+<p>Eine Sicherheitsschranke hat ausgelöst: Ein Shard würde die harte Grenze
+überschreiten oder der Commit das absolute Maximum. Prüfe <code>atrain seal --dry-run
+</code> und <code>atrain archive stats</code>, reduziere dann den Batch
+(<code>atrain seal --max-sessions N</code>) oder passe <code>[seal]</code>-Grenzen
+bewusst an.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">Lokalen Zustand neu aufbauen</h2>
+<p>Abfragedatenbank und Caches können neu aufgebaut werden. Bewahre
+<code>.atrain/staging/</code> auf, wenn es Sessions enthält, die noch nicht in das
+Archiv gesiegelt wurden; das Löschen verliert diese Records. Wenn lokaler Zustand
+verloren ging, erstelle die lokalen Dateien neu und baue die
+Abfragedatenbank wieder auf:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Das berührt keine committeten Shards oder Kataloge. Annotationen liegen in
+<code>atrain/annotations.jsonl</code>, überleben also.</p>
+<h2 id="recovery-and-troubleshooting--backups">Backups</h2>
+<ul>
+<li><strong>Committetes Archiv</strong> — klone/pushe das Repository, einschließlich
+LFS-Objekten.</li>
+<li><strong>Kataloge und Annotationen</strong> — einfache Git-Dateien.</li>
+<li><strong>Lokales Staging/Abfrage-DB</strong> — die Abfrage-DB ist wiederherstellbar;
+Staging kann ungesiegelte Sessions enthalten und kann nicht aus dem Archiv
+rekonstruiert werden. Behandle beides als sensibel; sie können ungeschwärzte Daten
+aus einem fehlgeschlagenen Stage-Lauf enthalten.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">Hilfe erhalten</h2>
+<p>Füge dem Bug-Report das Folgende bei:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>Schwärze alle Pfade oder Session-Inhalte, die du nicht teilen willst.</p>
+<p>Weiter: <a href="development.html">Entwicklung</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Weitere Dokumentation">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Zurück</span><span class="doc-pager-title">Privatsphäre und Schwärzung</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Weiter</span><span class="doc-pager-title">Entwicklung</span></a>
+      </nav>

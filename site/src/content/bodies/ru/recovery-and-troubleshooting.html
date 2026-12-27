@@ -1,0 +1,174 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Восстановление и устранение неполадок</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">Справочник</p>
+          <h1>Восстановление и устранение неполадок</h1>
+          <p class="page-lede">Диагностика локального состояния, базы данных запросов, шардов и проблем Git/LFS.</p>
+        </header>
+<p>Обычное запечатывание добавляет новые шарды; явная компактизация может заменить
+текущую раскладку шардов. Большинство операций безопасно повторять. Сбои обычно
+связаны с локальным состоянием, восстанавливаемой базой данных запросов, повреждённым
+шардом или предусловиями Git/LFS.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Быстрая диагностика</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Команда</th>
+<th>Отвечает на</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Здоровы ли staging/запечатывание? Устарела ли база запросов?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>Присутствует ли локальное состояние и согласовано ли оно с манифестом/каталогами?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>Соответствуют ли байты шардов каталогам?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>В порядке ли LFS, лимиты шардов, блокировка и <code>.gitignore</code>?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">Частые проблемы</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>Вы находитесь в каталоге, который не является инициализированным архивом.
+Запустите <code>atrain init</code> в корне репозитория или передайте
+<code>--repo /path/to/archive</code>.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>Каталог по умолчанию — корень текущего рабочего дерева Git. Запускайте изнутри
+репозитория или передавайте <code>--repo</code>. <code>atrain init --repo &lt;path&gt;</code>
+может инициализировать каталог, который ещё не является репозиторием Git, но для
+операций Git он всё равно нужен.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">Неоднозначный или неизвестный префикс сессии</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>Передайте более длинный префикс. Для неизвестного ID проверьте
+<code>atrain archive ls</code> и каталог сессий.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">Поиск завершается ошибкой <code>no such column: ...</code></h3>
+<p>FTS5 разобрал часть вашего запроса как выражение. Возьмите пунктуацию в кавычки:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">База данных запросов повреждена или устарела</h3>
+<p>База данных запросов производна. Удалите и перестройте её:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Данные архива не теряются. Если перестроение не удалось, выполните
+<code>atrain archive verify</code>, чтобы проверить шарды.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">Шард не проходит проверку</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Если шард усечён, повреждён или отсутствует:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> удаляет плохой шард и его строки каталога, затем перестраивает базу
+данных запросов. Он сообщает, что именно было удалено. Хорошие шарды и медиа-паки не
+трогают. <strong>Данные в удалённом шарде потеряны, если у вас нет резервной
+копии</strong> (например, другого клона или копии Git LFS).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">Предполётная проверка не проходит</h3>
+<p><code>atrain git check</code> сообщает конкретный сбой. Типичные исправления:</p>
+<ul>
+<li><strong>LFS не отслеживает шарды</strong> — выполните <code>atrain init --git-lfs</code>
+или добавьте шаблоны в <code>.gitattributes</code>.</li>
+<li><strong>Шард выше жёсткого лимита</strong> — проверьте
+<code>atrain archive stats</code>; логика запечатывания должна это предотвращать, но
+вручную добавленный файл может это вызвать. Удалите проблемный объект.</li>
+<li><strong>Блокировка захвачена</strong> — другой процесс atrain пишет. Дождитесь его
+завершения; устаревшие блокировки лежат в <code>.atrain/locks/</code>.</li>
+<li><strong>В <code>.gitignore</code> нет <code>/.atrain/</code></strong> — добавьте снова (или
+запустите <code>atrain init</code>, который добавит записи).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> не установлен</h3>
+<p>Локальная инициализация, staging, запечатывание и просмотр работают без LFS.
+Отправка шардов — нет. Установите Git LFS и выполните:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">В клоне LFS-указатели вместо шардов</h3>
+<p>Если клон делался с <code>GIT_LFS_SKIP_SMUDGE=1</code>, шарды — указатели.
+Загрузите их:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">Сканирование ничего не находит</h3>
+<ul>
+<li>Убедитесь, что корень источника существует и содержит файлы сессий
+<code>.jsonl</code>.</li>
+<li>Проверьте <code>[sources.pi].enabled</code> и <code>root</code> в
+<code>atrain.toml</code>.</li>
+<li>Запустите <code>atrain doctor</code> и <code>atrain status</code>.</li>
+<li>Помните, что неизменённые файлы пропускаются по замыслу; полностью
+просканированный источник — это no-op.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Запечатывание прервано (код завершения 5)</h3>
+<p>Сработал предохранитель: шард превысил бы жёсткий лимит или коммит превысил бы
+абсолютный максимум. Проверьте <code>atrain seal --dry-run</code> и
+<code>atrain archive stats</code>, затем уменьшите партию
+(<code>atrain seal --max-sessions N</code>) или намеренно скорректируйте лимиты
+<code>[seal]</code>.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">Перестроение локального состояния</h2>
+<p>Базу данных запросов и кэши можно перестроить. Сохраните
+<code>.atrain/staging/</code>, если он содержит сессии, ещё не запечатанные в архив;
+его удаление потеряет эти записи. Если локальное состояние потеряно, создайте
+локальные файлы заново и перестройте базу данных запросов:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Это не затрагивает закоммиченные шарды или каталоги. Аннотации находятся в
+<code>atrain/annotations.jsonl</code>, поэтому они переживают.</p>
+<h2 id="recovery-and-troubleshooting--backups">Резервные копии</h2>
+<ul>
+<li><strong>Закоммиченный архив</strong> — клонируйте/отправляйте репозиторий, включая
+LFS-объекты.</li>
+<li><strong>Каталоги и аннотации</strong> — обычные файлы Git.</li>
+<li><strong>Локальный staging/база запросов</strong> — база запросов восстанавливаема;
+staging может содержать незапечатанные сессии и не может быть восстановлен из
+архива. Относитесь к обоим как к чувствительным; они могут содержать нескрытые данные
+из неудачного запуска stage.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">Получение помощи</h2>
+<p>Включите следующее в отчёт об ошибке:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>Скройте любые пути или содержимое сессий, которые вы не хотите распространять.</p>
+<p>Далее: <a href="development.html">Разработка</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Приватность и скрытие</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Разработка</span></a>
+      </nav>

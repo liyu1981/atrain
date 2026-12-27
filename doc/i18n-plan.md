@@ -8,7 +8,9 @@ clean), complete `zh-Hant` page bodies (OpenCC s2tw conversion + TW
 terminology), complete `ja` page bodies (all 21 pages), and complete `ko`
 page bodies (all 21 pages). Wave 3 (`pt`, `es`) is landed: chrome catalogs
 (parity-clean), complete page bodies (all 21 pages), meta overrides, and TOC
-fragments; waves 4–5 still use the English fallback.
+fragments. Wave 4 (`fr`, `de`, `ru`) is landed: chrome catalogs (parity-
+clean), complete page bodies (all 21 pages each), meta overrides, and TOC
+fragments; wave 5 (`sv`, `da`, `no`, `fi`, `is`) still uses the English fallback.
 The web viewer work in Part B is implemented for waves 1–5
 (`en` + `zh` + `zh-Hant` + `ja` + `ko` + `pt` + `es` + `fr` + `de` + `ru` +
 `sv` + `da` + `no` + `fi` + `is`): react-i18next foundation, chrome/views/
@@ -146,8 +148,11 @@ already sank one site refactor.
   page bodies are in place. Wave 2 landed `zh-Hant` (complete bodies), `ja`
   (complete bodies — all 21 pages), and `ko` (complete bodies — all 21 pages);
   wave 3 landed `pt` and `es` (complete bodies — all 21 pages each, plus
-  meta overrides and TOC fragments); waves 4–5 still need translation and
-  review. The parity check covers every locale catalog that has landed.
+  meta overrides and TOC fragments); wave 4 landed `fr`, `de`, and `ru`
+  (complete bodies — all 21 pages each, plus meta overrides and TOC fragments,
+  with sidebar labels aligned to the translated page headings); wave 5 still
+  needs translation and review. The parity check covers every locale catalog
+  that has landed.
 - **A4. Cutover**: Pages now deploys Astro output. Removing the legacy HTML
   sources remains pending because the spec generator still uses them for
   synchronization and as a shell template.

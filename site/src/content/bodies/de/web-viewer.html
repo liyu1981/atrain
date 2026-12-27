@@ -1,0 +1,194 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Startseite</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Web-Viewer</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">Web-Viewer</p>
+          <h1>Web-Viewer</h1>
+          <p class="page-lede">Öffne, durchsuche, durchstöbere und analysiere ein veröffentlichtes Archiv in deinem Browser — schreibgeschützt und offline-first.</p>
+        </header>
+<p>Der <a href="../../app/">Web-Viewer</a> ist ein client-seitiger Browser für
+<code>atrain/</code>-Archive, die in öffentlichen GitHub-Repositories gehostet sind. Er
+lädt die Archiv-Kataloge und Shards in das Origin Private File System (OPFS) deines
+Browsers, verifiziert und dekodiert sie lokal und projiziert sie in eine wegwerfbare
+SQLite-Datenbank mit FTS5. Er schreibt nie in das Archiv und braucht keinen
+Server.</p>
+<h2 id="web-viewer--open-an-archive">Ein Archiv öffnen</h2>
+<p>Gib auf der Startseite ein Repository als <code>owner/repo</code>,
+<code>owner/repo@branch</code> oder eine GitHub-URL wie
+<code>https://github.com/owner/repo</code> ein und drücke dann <strong>Load</strong>.
+Um explizit eine Branche oder einen Tag zu wählen, aktiviere <strong>custom
+branch</strong> und tippe den Namen. Das atrain-Repository selbst
+(<code>liyu1981/atrain</code>) ist ein gutes Beispiel.</p>
+<ul>
+<li><strong>Nur öffentliche Repositorys.</strong> Der Viewer hat kein Backend und
+stellt keine authentifizierten GitHub-API-Anfragen; private Archive werden nicht
+unterstützt.</li>
+<li><strong>Branches und Tags werden angepinnt.</strong> Der Name wird über die
+nicht-authentifizierte GitHub-API auf seinen aktuellen Commit-SHA aufgelöst, und URL
+sowie Cache-Key nutzen diesen SHA. Die lesbare Quelle (zum Beispiel
+<code>github.com/owner/repo@branch</code>) wird gemerkt und auf der Repo-Karte und im
+Archiv-Kopfzeile angezeigt. Eine fehlende Branche oder ein fehlender Tag zeigt eine
+Fehlerseite.</li>
+<li><strong>Desktop-Browser erforderlich.</strong> Telefon- und Tablet-Browser liegen
+hinter einem Desktop-erforderlich-Hinweis. OPFS benötigt außerdem einen sicheren
+Kontext (<code>https://</code> oder <code>http://localhost</code>); eine einfache-HTTP-
+LAN-Adresse kann keine Archive speichern.</li>
+<li><strong>Archivierte Daten müssen committet sein.</strong> Das Repository braucht
+einen committeten <code>atrain/</code>-Ordner mit <code>atrain.toml</code>, den
+JSONL-Katalogen und den Shards. Der Viewer holt Kataloge und Shards von den GitHub-raw
+-Hosts und löst Git-LFS-Pointer automatisch auf.</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">Sync und Cache</h2>
+<p>Wenn du ein Repository lädst, lädt der Viewer seine Shards herunter und
+verifiziert sie, projiziert die Abfragedatenbank und speichert beides im OPFS-Cache
+des Browsers. Spätere Besuche öffnen das gecachte Archiv ohne Netzwerkzugriff.</p>
+<ul>
+<li><strong>Gecachte Repos</strong> auf der Startseite zeigen jede lokale
+Archivkopie. <strong>Open</strong> betritt sie, <strong>Update</strong> prüft GitHub
+auf neue Shards, und <strong>Delete</strong> entfernt die gecachte Kopie aus OPFS.</li>
+<li><strong>Update</strong> folgt der Branche, aus der der Cache ursprünglich geladen
+wurde (oder der Standard-Branche, wenn keine genannt wurde). Gibt es keine neuen
+Shards, meldet er, dass der Cache bereits aktuell ist.</li>
+<li>Ist dasselbe Repository bei einem anderen Commit gecacht, fragt das Öffnen eines
+anderen Refs, ob der <strong>bestehende Cache aktualisiert</strong> oder ein
+<strong>neuer Cache erstellt</strong> werden soll.</li>
+<li>Offline öffnen sich gecachte Archive weiterhin; Sync-Steuerungen sind deaktiviert.
+Ein Link zu einem nicht gecachten Archiv kehrt zur Startseite mit vorbefülltem
+Repository zurück.</li>
+<li>Die Archiv-Kopfzeile wiederholt Quelle und letzte Sync-Zeit und bietet Schaltflächen
+für Archivsuche, <strong>Check for updates</strong> und <strong>Delete cache</strong>.</li>
+</ul>
+<h2 id="web-viewer--views">Ansichten</h2>
+<p>Das Archiv öffnet sich mit fünf Registerkarten. Ansichten-Zustand wie die offene
+Session, Filter und Seitenumbruch liegen in der URL, daher sind Ansichten und
+einzelne Sessions teilbare Links.</p>
+<table>
+<thead>
+<tr>
+<th>Registerkarte</th>
+<th>Was sie tut</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeline</td>
+<td>Eine Spur pro registriertem Committer über die Zeit. Wähle Committer, eine
+Aggregation (Minute, Stunde, Tag, Woche oder Monat) und ein Zeitfenster; optional
+unregistrierte Sessions einschließen. Session-Knoten zeigen Quellen-Pillen und
+erwähnte Commit-Chips, mit Zoom-, Einpassen- und Ziehen-um-verschieben-Steuerungen.
+Klicke eine Session an, um sie zu öffnen, oder einen Commit-Chip, um zur Commits-
+Ansicht zu springen.</td>
+</tr>
+<tr>
+<td>Stats</td>
+<td>Übersichtskarten, Token-Gesamtzahlen, Diagramme nach registriertem Committer,
+Quelle, Modell, Tag und Tool-Nutzung, plus eine Shard-Tabelle.</td>
+</tr>
+<tr>
+<td>Sessions</td>
+<td>Eine filterbare, seitenweise durchblätterte Session-Liste neben der gewählten
+Session. Filter decken Quelle, Projekt, Anbieter und registrierten Committer ab. Das
+Session-Panel hat die Registerkarten <strong>Messages</strong>, <strong>Events</strong>
+und <strong>Session</strong>: Lies Nachrichten und Parts, durchsuche die offene
+Nachricht, kopiere Nachrichten-Text, öffne Bild-Medien, untersuche Metadaten oder
+überprüfe Session-Events und -Metadaten. <strong>Search in this session</strong>
+grenzt die Volltextsuche auf die offene Session ein.</td>
+</tr>
+<tr>
+<td>Commits</td>
+<td>Ein Commit ↔ Nachricht ↔ Session-Diagramm, gebaut aus den Link-Maps des
+Archivs, neben einem Commit-Selector mit git-graph-Gutter. Filtere Commits, wähle eine
+Teilmenge, filtere nach registriertem Committer, wechsle Session-Farben zwischen
+Harness und Modell, zoom, passe ein, verschiebe und klicke Knoten an, um ihre
+Detail-Karten zu anpinnen.</td>
+</tr>
+<tr>
+<td>Assistant</td>
+<td>Ein eingebetteter, browser-lokaler ReAgent-Chat, um Fragen zum offenen Archiv zu
+stellen. Modell-Schlüssel und Konversationen bleiben in deinem Browser, und
+Konversationen werden pro Repository getrennt gehalten. Er nutzt schreibgeschützte
+WebMCP-Tools (<code>atrain_ls</code>, <code>atrain_search</code>,
+<code>atrain_show</code>, <code>atrain_stats</code>, <code>atrain_diff</code>,
+<code>atrain_annotations</code>); mutierende CLI-Funktionen werden nicht bereit
+gestellt. Agent- und Modell-Einstellungen sind im Assistant-Tab verfügbar.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">Suche</h2>
+<p>Öffne den Suchdialog über die Lupen-Schaltfläche in der Archiv-Kopfzeile oder drücke
+<code>3</code>. Abfragen nutzen SQLite FTS5 über indexierten Part-Text und Tool-Namen,
+nach BM25 gerankt und mit Snippets angezeigt.</p>
+<ul>
+<li>Filtere Treffer nach Session, Quelle, Committer (nur registrierte
+<code>[[authors]]</code>), Rolle und Part-Art; blättere mit <strong>Previous</strong>
+und <strong>Next</strong>.</li>
+<li>Jeder Treffer kann direkt zur passenden Nachricht in der Sessions-Anzeige oder zu
+den mit dem Treffer verknüpften Commits in der Commits-Anzeige springen.</li>
+<li>Quote-Phrasen, FTS-Operatoren und <code>*</code> funktionieren wie in
+<code>atrain archive search</code>; siehe <a href="searching.html">Suche</a> für die
+CLI-Syntax.</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">Tastenkürzel</h2>
+<table>
+<thead>
+<tr>
+<th>Taste</th>
+<th>Aktion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>Stats öffnen</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Sessions öffnen</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Suche öffnen</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> oder Pfeile</td>
+<td>Durch die fokussierte Session-Liste oder Nachrichten-Liste bewegen</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Die gewählte Session in der Session-Liste öffnen</td>
+</tr>
+</tbody>
+</table>
+<p>Kürzel werden ignoriert, während in ein Eingabefeld getippt wird. Die Commits- und
+Timeline-Canvas unterstützen zudem Ziehen-um-verschieben und ihre Zoom-/Einpassen-
+Schaltflächen.</p>
+<h2 id="web-viewer--limits">Grenzen und verwandte Anleitungen</h2>
+<ul>
+<li><strong>Schreibgeschützt.</strong> Der Web-Viewer staged nie, siegelt nie,
+committet nie, annotiert nie, repariert nie oder verändert das Archiv sonstwie, und er
+erstellt die Annotation-Tabellen der CLI nicht. Nutze die CLI für Archiv-Schreib-
+operationen und die TUI für eine interaktive lokale Control-Oberfläche.</li>
+<li><strong>Das Archiv bleibt in deinem Browser.</strong> Shards und die wegwerfbare
+Abfragedatenbank liegen in OPFS für diesen Origin. Das Löschen des Caches entfernt nur
+diese lokale Kopie; das GitHub-Archiv bleibt unberührt.</li>
+<li><strong>Private Repositorys werden nicht unterstützt.</strong> Statischer
+Browser-Code kann sich nicht gegen GitHub-raw-, Medien- oder LFS-Endpunkte
+authentifizieren; veröffentliche das Archiv in einem öffentlichen Repository, um es
+hier zu durchsuchen.</li>
+</ul>
+<p>Siehe <a href="terminal-ui.html">Terminal-UI</a> für den lokalen interaktiven
+Browser oder die CLI-Anleitungen ab <a href="scanning-real-sessions.html">Echte
+Sessions scannen</a> für Erstellen und Veröffentlichen eines Archivs.</p>
+<p>Weiter: <a href="cli-reference.html">CLI-Referenz</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Weitere Dokumentation">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">Zurück</span><span class="doc-pager-title">Terminal-UI</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">Weiter</span><span class="doc-pager-title">CLI-Referenz</span></a>
+      </nav>

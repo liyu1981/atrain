@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "atrain-Dokumentation"
+  },
+  "skip": "Zum Inhalt springen",
+  "brand": { "home": "atrain-Startseite" },
+  "nav": {
+    "primary": "Primär",
+    "docs": "Docs",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Web-Viewer",
+    "skill": "Agent-Skill",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Documentation durchsuchen",
+    "label": "Docs durchsuchen"
+  },
+  "theme": { "toggle": "Farbthema umschalten" },
+  "menu": {
+    "open": "Dokumentationsnavigation öffnen",
+    "close": "Dokumentationsnavigation schließen"
+  },
+  "sidebar": {
+    "label": "Dokumentationsnavigation",
+    "toc": "Auf dieser Seite",
+    "headings": {
+      "gettingStarted": "Erste Schritte",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Web-Viewer",
+      "reference": "Referenz",
+      "project": "Projekt"
+    },
+    "labels": {
+      "installation": "Installation",
+      "quick-start": "Schnellstart",
+      "core-concepts": "Kernkonzepte",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Echte Sessions scannen",
+      "browsing-and-filtering": "Browse und Filtern",
+      "searching": "Suche",
+      "inspecting-a-session": "Eine Session ansehen",
+      "tags-notes-and-diffs": "Tags, Notizen und Diffs",
+      "exporting": "Export",
+      "git-automation": "Git-Automatisierung",
+      "configuration": "Konfiguration",
+      "terminal-ui": "Terminal-UI",
+      "web-viewer": "Web-Viewer",
+      "cli-reference": "CLI-Referenz",
+      "json-output-and-exit-codes": "JSON-Ausgabe und Exit-Codes",
+      "privacy-and-redaction": "Privatsphäre und Schwärzung",
+      "recovery-and-troubleshooting": "Wiederherstellung und Fehlerbehebung",
+      "development": "Entwicklung",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "Ein dauerhaftes, abfragbares Archiv für lokale Agent-Session-Historien.",
+    "documentation": "Dokumentation",
+    "reference": "Referenz",
+    "project": "Projekt",
+    "license": "© 2026 atrain-Mitwirkende · MIT",
+    "links": {
+      "installation": "Installation",
+      "quickStart": "Schnellstart",
+      "scanning": "Sessions scannen",
+      "terminalUi": "Terminal-UI",
+      "webViewer": "Web-Viewer",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Privatsphäre",
+      "recovery": "Wiederherstellung",
+      "github": "GitHub",
+      "issues": "Issues",
+      "license": "Lizenz",
+      "development": "Entwicklung"
+    }
+  },
+  "switcher": { "label": "Sprache" },
+  "notFound": {
+    "heading": "Diese Seite hat eine falsche Abzweigung genommen.",
+    "body": "Die gesuchte Seite existiert nicht oder ist umgezogen, während du gelesen hast.",
+    "home": "Zurück zur Startseite",
+    "quickStart": "Schnellstart"
+  }
+}

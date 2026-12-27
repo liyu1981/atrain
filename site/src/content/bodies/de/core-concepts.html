@@ -1,0 +1,171 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Startseite</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Kernkonzepte</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">Erste Schritte</p>
+          <h1>Kernkonzepte</h1>
+          <p class="page-lede">Kanonische Records, Staging, Shards, Kataloge, Abfrage-Projektion und Single-Writer-Sync.</p>
+        </header>
+<p>atrain trennt vier Dinge, die leicht verwechselt werden: <strong>Quell-Historie</strong>,
+<strong>Staging</strong>, das <strong>committete Archiv</strong> und die
+<strong>Abfrage-Projektion</strong>. Jede Schicht hat eine andere Lebensdauer und eine
+andere Sicherheitsgeschichte.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, pending sessions, never committed
+        │  seal
+        ▼
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+<p>Lokales Staging kann noch nicht gesiegelte Sessions enthalten, daher ist es nicht
+aus dem committeten Archiv wiederherstellbar. Bewahre es auf, bis diese Sessions
+gesiegelt oder bewusst verworfen werden. Der explizite Wartungs-Command
+<code>atrain compact</code> ersetzt das aktuelle Shard-Layout durch neue
+Shard-Dateien, während Session-Records und Hashes erhalten bleiben.</p>
+
+<h2 id="core-concepts--canonical-records">Kanonische Records</h2>
+<p>Jede Quelle wird auf dasselbe Record-Modell normalisiert:</p>
+<table>
+<thead>
+<tr>
+<th>Record</th>
+<th>Bedeutung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>Eine Agent-Konversation: Quelle, Projekt, cwd, Modell, Zeitstempel, Tokens, Kosten</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>Ein Zug innerhalb einer Session: Rolle, Sequenz, Eltern, Zeitstempel</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>Ein an eine Nachricht angehängter Inhalt: Text, Thinking, Tool-Call, Tool-Ergebnis, Medien-Referenz</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>Quell-Events, die keine Nachrichten sind (Modellwechsel, Fehler usw.)</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>Ein byte-genauer Chunk einer überdimensionalen Part, beim Lesen wieder zusammengesetzt</td>
+</tr>
+</tbody>
+</table>
+<p>IDs sind deterministisch. Dieselbe Quell-Session erzeugt dieselbe Session-ID, was
+Rescans idempotent macht und <code>atrain archive show &lt;prefix&gt;</code> stabil
+hält.</p>
+<p>Records werden als kanonisches JSONL mit sortierten Schlüsseln serialisiert. Kosten
+werden als Dezimal-Zeichenkette gespeichert, nie als Float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>Staging ist der mutable Arbeitsbereich unter <code>.atrain/staging/</code>. Ein Scan
+parst eine Quelldatei und schreibt (oder ersetzt) dort ein Session-Fragment. Staging
+ist:</p>
+<ul>
+<li><strong>inkrementell</strong> — ein Cursor pro Datei erfasst Größe, mtime, Inode,
+einen Präfix-Hash und den Offset der letzten vollständigen Zeile; unveränderte Dateien
+werden übersprungen;</li>
+<li><strong>lokal</strong> — nichts unter <code>.atrain/</code> wird jemals committet;</li>
+<li><strong>aus der Quelle abgeleitet</strong> — Sessions können aus ihren Quelldateien erneut
+gestaged werden, aber das Zurücksetzen der Cursor verarbeitet diese Dateien erneut und
+kann bereits im Archiv befindliche Sessions erneut staging.</li>
+</ul>
+<p>Eine partielle letzte Zeile schiebt den Cursor nie vor, daher wird eine halb
+geschriebene Session-Datei erst bei einem späteren Scan aufgegriffen.</p>
+<h2 id="core-concepts--shards-and-catalogs">Shards und Kataloge</h2>
+<p><code>atrain seal</code> packt ganze gestagede Sessions in unveränderliche
+Shards:</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>Jeder Shard ist ein zstd-komprimierter kanonischer Record-Stream:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Sessions werden nie über Shards hinweg geteilt. Eine Session größer als der
+Siegel-Trigger erhält einen eigenen Shard und wird als überdimensioniert gemeldet.
+Shards werden von <strong>Git LFS</strong> verfolgt; die kleinen Text-Kataloge sind
+einfaches Git und zeilenweise mergebar:</p>
+<table>
+<thead>
+<tr>
+<th>Datei</th>
+<th>Zweck</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Eine Zeile pro Shard: Pfad, Datei-Hash, logischer Hash, Größen, Anzahlen</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Session-ID → Shard-Mapping</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Tags und Notizen, angehängt ohne Shards umzuschreiben</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Content-Hash → Medien-Pack, Offset, Länge</td>
+</tr>
+</tbody>
+</table>
+<p>Der <strong>logische Hash</strong> identifiziert den Record-Inhalt; der
+<strong>Datei-Hash</strong> identifiziert die komprimierten Bytes. Einen Shard bei
+einem anderen Level neu zu komprimieren ändert den Datei-Hash, aber nicht den
+logischen Hash.</p>
+<h2 id="core-concepts--query-database">Abfragedatenbank</h2>
+<p><code>.atrain/query.db</code> ist eine SQLite-Datenbank, die aus den Shards
+materialisiert wird. Sie enthält <code>sessions</code>, <code>messages</code>,
+<code>parts</code>, <code>session_events</code> und eine FTS5-Tabelle über Part-Text
+und Tool-Namen.</p>
+<p>Sie ist eine <strong>Projektion</strong>, keine Quelle der Wahrheit:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Ein Neuaufbau aus denselben Shards erzeugt dieselben logischen Ergebnisse.
+<code>ls</code>, <code>search</code>, <code>show</code> und <code>stats</code> nutzen die
+Abfragedatenbank, wenn sie können; <code>show</code> kann auf den Shard zurückfallen.</p>
+<h2 id="core-concepts--redaction">Schwärzung</h2>
+<p>Die Schwärzung läuft <strong>vor dem Staging</strong>. Nachrichten-Text, Thinking,
+Tool-Argumente und Tool-Ergebnisse werden auf typisierte Geheimnis-Muster gescannt und
+durch stabile Marker wie <code>«redacted:openai-api-key»</code> ersetzt.
+Zugangsdaten-/Konto-Tabellen werden aus Quelldatenbanken nie gelesen.</p>
+<h2 id="core-concepts--single-writer">Einzel-Schreiber</h2>
+<p>Das Archiv ist für <strong>einen Schreiber</strong> ausgelegt. Cron oder eine
+einzige Maschine führt aus:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage
+atrain<span class="w"> </span>seal
+atrain<span class="w"> </span>commit
+<span class="w"> </span>git<span class="w"> </span>push
+</code></pre></div>
+
+<p><code>stage</code> findet und staged Quell-Sessions, <code>seal</code> schreibt
+Shards, <code>commit</code> committet LFS-bewusst, und ein einfaches <code>git
+push</code> veröffentlicht. Ein Lauf ohne neue Sessions erzeugt keinen Commit und kein
+LFS-Upload. Führe nicht zwei Schreiber gleichzeitig gegen denselben Remote.</p>
+<p>Weiter: <a href="scanning-real-sessions.html">Echte Sessions scannen</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Weitere Dokumentation">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">Zurück</span><span class="doc-pager-title">Schnellstart</span></a>
+          <a class="doc-pager-link next" href="../../docs/atrain-spec.html"><span class="doc-pager-label">Weiter</span><span class="doc-pager-title">Atrain Spec (Englisch)</span></a>
+      </nav>

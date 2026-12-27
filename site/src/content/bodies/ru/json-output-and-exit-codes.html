@@ -1,0 +1,150 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON-вывод и коды завершения</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">Справочник</p>
+          <h1>JSON-вывод и коды завершения</h1>
+          <p class="page-lede">Стабильный JSON-конверт, контракт stdout/stderr и коды завершения.</p>
+        </header>
+<p>Каждая команда поддерживает <code>--json</code> для скриптов. Контракт намеренно
+мал и стабилен.</p>
+<h2 id="json-output-and-exit-codes--the-envelope">Конверт</h2>
+<p>При успехе:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>При ошибке:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verify&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;integrity: shard ... does not match catalog&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Поле</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>Успешна ли команда</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>Стабильный путь команды (например, <code>cache rebuild</code>, <code>archive ls</code>, <code>git check</code>)</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>Полезная нагрузка команды; <code>null</code> при ошибке</td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>Нефатальные сообщения</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>Строки фатальных ошибок; пусты при успехе</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> занимает <strong>stdout</strong>: прогресс и человеческий вывод идут в
+stderr, и JSON-конверт — единственное, что находится в stdout. Благодаря этому его
+можно безопасно передавать в <code>jq</code>.</p>
+<h2 id="json-output-and-exit-codes--examples">Примеры</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.staging&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;.data.sessions[].session_id&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.hits | length&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.records | length&#39;</span>
+</code></pre></div>
+
+<p>Проверка успеха в скрипте:</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;.ok&#39;</span><span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive is healthy&quot;</span>
+<span class="k">else</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive needs attention&quot;</span>
+<span class="k">fi</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">Коды завершения</h2>
+<table>
+<thead>
+<tr>
+<th>Код</th>
+<th>Значение</th>
+<th>Типичная причина</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Успех</td>
+<td>Команда завершена</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Runtime / IO / разбор</td>
+<td>Отсутствующий файл, неверный JSON, разбор времени</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Использование или конфигурация</td>
+<td>Неверный флаг, отсутствует <code>atrain.toml</code>, неверный манифест</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Целостность</td>
+<td>Повреждённый шард, расхождение каталога, неизвестная сессия</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Предусловие Git / LFS</td>
+<td>Сбой предполётной проверки, LFS не отслеживается, захвачена блокировка</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>Запечатывание прервано</td>
+<td>Сработал предохранитель запечатывания</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> не изменяет код завершения. Неудачная команда всё равно завершается
+с ненулевым кодом, даже если печатает корректный конверт.</p>
+<h2 id="json-output-and-exit-codes--human-output">Человеческий вывод</h2>
+<p>Без <code>--json</code> команды печатают читаемый текст или красиво отформатированный
+JSON в зависимости от команды. <code>--quiet</code> подавляет нефатальный вывод; ошибки
+по-прежнему идут в stderr. Сообщения прогресса пишутся в stderr, поэтому
+перенаправление stdout никогда их не теряет.</p>
+<h2 id="json-output-and-exit-codes--stability">Стабильность</h2>
+<ul>
+<li>Имена команд и ключи конверта стабильны.</li>
+<li>Формы <code>data</code> задокументированы для каждой публичной команды
+(<code>status</code>, <code>ls</code>, <code>search</code>, <code>show</code>, <code>stats</code>,
+<code>export</code>, <code>git</code>).</li>
+<li>Могут появляться новые поля; потребители должны игнорировать неизвестные ключи.</li>
+<li>Коды завершения — часть контракта; скрипты могут на них полагаться.</li>
+</ul>
+<p>Далее: <a href="privacy-and-redaction.html">Приватность и скрытие</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Справочник CLI</span></a>
+          <a class="doc-pager-link next" href="privacy-and-redaction.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Приватность и скрытие</span></a>
+      </nav>

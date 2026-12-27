@@ -1,0 +1,105 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Установка</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">Начало работы</p>
+          <h1>Установка</h1>
+          <p class="page-lede">Опробуйте atrain с npx, установите релизный бинарный файл или соберите из исходников.</p>
+        </header>
+<p>atrain — это один бинарный файл, содержащий и CLI, и терминальный интерфейс.
+Самый быстрый способ опробовать его — через <code>npx</code>; используйте установщик релиза
+для постоянной команды в вашем <code>PATH</code> или собирайте из исходников, если хотите
+работать над проектом.</p>
+<h2 id="installation--try-without-installing">Опробовать без установки</h2>
+<p>С Node.js 18 или новее запускайте npm-обёртку напрямую. При первом использовании она
+загружает соответствующий релизный бинарный файл для вашей платформы и запускает его,
+не устанавливая <code>atrain</code> глобально:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--version
+npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--help
+</code></pre></div>
+<p>Передавайте любую команду CLI после имени пакета тем же способом, например
+<code>npx @liyu1981/atrain status</code>. Используйте этот вариант, чтобы опробовать atrain
+перед выбором постоянной установки.</p>
+<h2 id="installation--one-line">Установка в одну строку</h2>
+<p>Чтобы сохранить самостоятельную команду <code>atrain</code> в вашем <code>PATH</code>, установите
+последний релизный бинарный файл:</p>
+<p>Linux/macOS:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
+</code></pre></div>
+<p>Windows (PowerShell):</p>
+<div class="highlight"><pre><span></span><code>irm<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1<span class="w"> </span>|<span class="w"> </span>iex
+</code></pre></div>
+
+<p>Оба скрипта загружают релизный tarball с контрольной суммой для вашей платформы в
+<code>~/.local/bin</code> (или <code>%LOCALAPPDATA%\atrain\bin</code> в Windows). Переопределите
+версию через <code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code> или каталог установки через
+<code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>.</p>
+<h2 id="installation--prerequisites">Требования</h2>
+<ul>
+<li><strong>Rust stable</strong> (edition 2024, то есть Rust <strong>1.85+</strong>). Установите его
+  через <a href="https://rustup.rs/">rustup</a>, если он у вас не стоит.</li>
+<li><strong>Git</strong> — сам архив представляет собой репозиторий Git.</li>
+<li><strong>Git LFS</strong> — требуется при отправке запечатанных шардов на remote. Локальное
+  создание архива и просмотр работают без него.</li>
+<li>Shell типа Unix для примеров на этом сайте. Windows поддерживается кодом и CI;
+  при необходимости подстройте пути.</li>
+</ul>
+<p>Проверьте свой инструментарий:</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># optional, but recommended</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">Сборка из исходников</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p>Установите его в свой <code>PATH</code>:</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code> собирает оптимизированный бинарный файл
+и копирует его в <code>~/.cargo/bin</code>. Если вы хотите лишь опробовать инструмент, путь
+<code>./target/release/atrain</code> работает не хуже.</p>
+<h2 id="installation--release-packaging">Упаковка релиза</h2>
+<p>Репозиторий поставляет небольшой помощник, который собирает релизный бинарный файл и
+записывает рядом контрольную сумму SHA-256:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">Клонирование репозитория архива</h2>
+<p>Если клонируемый репозиторий уже содержит запечатанные шарды, отслеживаемые Git LFS,
+обычный clone загружает содержимое шардов. Для checkout только с кодом, где данные
+архива не нужны, пропустите smudge LFS:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>Это позволяет держать checkout компактным; LFS-указатели остаются на месте. Не
+коммитьте шард, состоящий только из указателя, обратно в архив.</p>
+<h2 id="installation--verify-the-install">Проверка установки</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code> перечисляет все команды. <code>tui --print-keys</code> выводит карту клавиш
+терминала без интерактивного терминала.</p>
+<p>Далее: <a href="quick-start.html">Быстрый старт</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Быстрый старт</span></a>
+      </nav>

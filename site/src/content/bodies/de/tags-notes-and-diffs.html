@@ -1,0 +1,80 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Startseite</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Tags, Notizen und Diffs</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Tags, Notizen und Diffs</h1>
+          <p class="page-lede">Sessions annotieren, ohne Shards neu zu schreiben, und zwei Sessions strukturell vergleichen.</p>
+        </header>
+<p>Shards sind unveränderlich, daher behält atrain menschliche Metadaten in einer
+separaten Anhängedatei (append-only). Tags und Notizen liegen in
+<code>atrain/annotations.jsonl</code> (einfaches Git, nie LFS) und werden in die
+Abfragedatenbank materialisiert. Ein Shard wird niemals umgeschrieben, um eine Notiz
+hinzuzufügen.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">Ein Tag hinzufügen</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">Eine Notiz hinzufügen</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> und <code>--note</code> sind in einem einzigen Aufruf geschlossen
+auseinander; führe den Command zweimal aus, um beides hinzuzufügen. Das
+Session-Argument akzeptiert eine vollständige ID oder ein eindeutiges Präfix.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">Annotationen auflisten</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>Filter kombinieren sich: zum Beispiel zeigt
+<code>atrain archive annotations --kind tag --value review-later</code> alle Sessions,
+die zur Überprüfung getaggt sind.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">Warum eine separate Datei?</h2>
+<ul>
+<li><strong>Append-only</strong> — ein Tag kann einen Shard-Hash weder beschädigen noch
+ungültig machen.</li>
+<li><strong>Zusammenführbar</strong> — einfache JSONL-Zeilen lassen sich viel sauberer
+zusammenführen als neu geschriebene Binär-Shards.</li>
+<li><strong>Rebuild-sicher</strong> — Annotationen überleben <code>atrain cache rebuild</code>,
+weil sie aus <code>atrain/annotations.jsonl</code> in die neue Datenbank abgespielt
+werden.</li>
+<li><strong>Billig</strong> — keine Dekompression, Rekompression oder LFS-Upload für eine
+Notiz aus einem Wort.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">Sessions vergleichen</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Die Ausgabe richtet Züge und Tool-Folgen aus:</p>
+<ul>
+<li><code>same</code> — ausgerichteter Zug mit identischem Inhalt;</li>
+<li><code>changed</code> — ausgerichteter Zug mit Textähnlichkeitswert;</li>
+<li><code>only-A</code> / <code>only-B</code> — Züge, die nur in einer der beiden Sessions
+vorkommen.</li>
+</ul>
+<p>Das ist ein struktureller Vergleich, kein Zeilen-Diff. Er ist für Fragen wie
+„Hat der Retry die Tool-Aufrufe geändert?“ oder „Wo haben sich diese beiden Läufe
+getrennt?“ gedacht.</p>
+<h2 id="tags-notes-and-diffs--export-annotations">Annotationen exportieren</h2>
+<p>Annotationen sind Teil der Abfragedatenbank und werden, sofern relevant, in der
+<code>--json</code>-Ausgabe mitgeführt. Für eine dauerhafte Kopie ist
+<code>atrain/annotations.jsonl</code> bereits eine einfache Textdatei im
+Archiv-Repository; sichere sie mit dem Rest des Repository.</p>
+<p>Weiter: <a href="exporting.html">Export</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Weitere Dokumentation">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">Zurück</span><span class="doc-pager-title">Eine Session inspizieren</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">Weiter</span><span class="doc-pager-title">Export</span></a>
+      </nav>

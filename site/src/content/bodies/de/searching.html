@@ -1,0 +1,148 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Startseite</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Suche</span>
+      </nav>
+
+<article class="doc-article prose" id="searching">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Suche</h1>
+          <p class="page-lede">Volltextsuche mit FTS5, Filtern, Snippets und Paginierung.</p>
+        </header>
+<p><code>atrain archive search</code> führt die SQLite-<strong>FTS5</strong>-
+Volltextsuche über indexierten Part-Text und Tool-Namen aus, nach BM25 gerankt und mit
+Snippet-Kontext zurückgegeben. System-Prompts sind enthalten: die Abfrageschicht
+projiziert das <code>sections</code>-Feld, in dem Pi sie als durchsuchbaren Text-Part
+speichert. Die Abfragedatenbank wird automatisch erstellt, falls sie fehlt.</p>
+<h2 id="searching--basic-search">Einfache Suche</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s2">&quot;parse error&quot;</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>2026-11-02T09:14:03.000Z  [pi] 0f4c...  ...the parser returned a [parse error] while reading...
+</code></pre></div>
+
+<p>Jeder Treffer druckt Zeitstempel, Quellenart, Session-ID und ein Snippet mit der
+in Klammern gesetzten Übereinstimmung.</p>
+<h2 id="searching--fts5-query-syntax">FTS5-Abfragesyntax</h2>
+<p>Die Abfrage wird an SQLite FTS5 übergeben, daher ist die volle Ausdrucks­sprache
+verfügbar:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser AND error&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;parser OR tokenizer&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;exact phrase&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;tool:*&#39;</span>
+</code></pre></div>
+
+<p>Setze alles, was FTS-Operatoren oder Interpunktion enthält, in Anführungszeichen:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;sk-or-v1&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<p>Nutze <code>"*"</code>, um alles zu treffen (nützlich mit Filtern):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--source<span class="w"> </span>opencode<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>Häufiger Fehler:</strong> ein nackter Bindestrich-Term wie
+<code>SYNTH-UNIQUE</code> wird als Ausdruck geparst und scheitert an
+<code>no such column: UNIQUE</code>. Setze ihn in Anführungszeichen:
+<code>'"SYNTH-UNIQUE"'</code>.</p>
+</blockquote>
+<h2 id="searching--filtering-hits">Treffer filtern</h2>
+<p>Diese Filter gelten für <code>atrain archive search</code>. Die Anleitungen
+<a href="terminal-ui.html">TUI</a> und <a href="web-viewer.html">Web-Viewer</a>
+behandeln ihre eigenen Suchansichten, einschließlich des
+registrierten-Committer-Filters.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Bedeutung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Beschränken auf <code>pi</code>, <code>pig</code>, <code>opencode</code>, ...</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>Auf eine Session beschränken</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>Auf Nachrichten-Rollen wie <code>user</code> oder <code>assistant</code> beschränken</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>Auf Part-Arten wie <code>text</code>, <code>thinking</code>, <code>tool_call</code>,
+<code>tool_result</code> beschränken</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>Maximale Trefferzahl (Standard 20)</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>Treffer für die Paginierung überspringen</td>
+</tr>
+</tbody>
+</table>
+<p>Beispiele:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Tool calls named bash</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>bash<span class="w"> </span>--kind<span class="w"> </span>tool_call
+
+<span class="c1"># What the user asked, across all sources</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;deploy&quot;&#39;</span><span class="w"> </span>--role<span class="w"> </span>user<span class="w"> </span>--limit<span class="w"> </span><span class="m">50</span>
+
+<span class="c1"># Search one long session</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--session<span class="w"> </span>814267d3
+
+<span class="c1"># Page through everything</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;*&#39;</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+
+<h2 id="searching--json-output">JSON-Ausgabe</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;parse error&quot;&#39;</span><span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;search&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;hits&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0f4c...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793610843000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;snippet&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...the parser returned a [parse error] while reading...&quot;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="searching--tips-for-large-archives">Tipps für große Archive</h2>
+<ul>
+<li>Filtere zuerst (<code>--source</code>, <code>--session</code>, <code>--kind</code>),
+dann paginiere.</li>
+<li>Nutze <code>--limit</code>, auch wenn du nur wenige Treffer erwartest; die Abfrage
+ranked und liefert weiterhin Snippets.</li>
+<li><code>atrain cache rebuild</code> erstellt den FTS-Index aus den Shards neu,
+falls die Datenbank veraltet oder beschädigt ist. Die Suchergebnisse sind nach einem
+Neuaufbau identisch.</li>
+</ul>
+<p>Weiter: <a href="inspecting-a-session.html">Eine Session ansehen</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Weitere Dokumentation">
+          <a class="doc-pager-link" href="browsing-and-filtering.html"><span class="doc-pager-label">Zurück</span><span class="doc-pager-title">Browse und Filtern</span></a>
+          <a class="doc-pager-link next" href="inspecting-a-session.html"><span class="doc-pager-label">Weiter</span><span class="doc-pager-title">Eine Session ansehen</span></a>
+      </nav>

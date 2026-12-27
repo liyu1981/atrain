@@ -1,0 +1,201 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Терминальный интерфейс</span>
+      </nav>
+
+<article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">TUI</p>
+          <h1>Терминальный интерфейс</h1>
+          <p class="page-lede">Просматривайте сессии, ищите, сканируйте, запечатывайте, сохраняйте и выполняйте обслуживание через TUI.</p>
+        </header>
+<p><code>atrain tui</code> — это браузер на ratatui и поверхность управления поверх
+тех же базовых сервисов, что и CLI. Он читает слой запросов для просмотра и ставит
+каждую запись в архив за явным подтверждением <code>y/N</code>. <strong>TUI никогда
+не отправляет данные в Git.</strong> Подтверждённые операции выполняются фоновым
+работником, поэтому интерфейс остаётся отзывчивым, пока в строке состояния показывается
+живая строка прогресса (<code>scan: 12/134 (9%) — file.jsonl</code>).</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
+atrain<span class="w"> </span>tui<span class="w"> </span>--repo<span class="w"> </span>/path/to/archive
+atrain<span class="w"> </span>tui<span class="w"> </span>--no-color<span class="w">       </span><span class="c1"># also honours NO_COLOR</span>
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class="w">     </span><span class="c1"># print the keymap and exit; no TTY needed</span>
+</code></pre></div>
+
+<h2 id="terminal-ui--views">Представления</h2>
+<table>
+<thead>
+<tr>
+<th>Клавиша</th>
+<th>Представление</th>
+<th>Что делает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>Панель</td>
+<td>Размеры и количества staging и запроса, триггер запечатывания, предупреждения
+о состоянии, отчёт doctor и каждая операция (scan, seal, save, verify, rebuild,
+prune)</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>Сессии</td>
+<td>SQL-составные фильтры, нечёткий фильтр, переключение сортировки/источника/
+коммитера, постраничность</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>3</code></td>
+<td>Commits</td>
+<td>Граф commit ↔ сообщение по картам связей; Enter открывает сообщения коммита</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</code></td>
+<td>Поиск</td>
+<td>Запрос FTS5 с фрагментами, семь полей фильтра (источник, проект, агент,
+провайдер, роль, вид, коммитер); переход к соответствующему сообщению</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</code></td>
+<td>Статистика и бюджет</td>
+<td>Сводки по источнику/модели/инструменту/коммитеру, сжатие, прогнозируемый рост
+LFS</td>
+</tr>
+</tbody>
+</table>
+<p><code>Enter</code> из списка сессий открывает выдвинутую панель сессии (панель
+подробностей, выезжающая справа). <code>q</code> выходит из любого представления;
+<code>Esc</code> возвращается на уровень назад (и выходит с панели).
+<code>Ctrl-C</code> выходит откуда угодно. <code>Ctrl-Y</code> захватывает текущий
+экран как обычный текст и копирует его в буфер обмена через escape-последовательность
+<strong>OSC 52</strong>: эмулятор терминала декодирует base64-нагрузку и копирует
+сам, поэтому локальный помощник буфера обмена не нужен, и это работает по SSH и в
+безголовых сессиях (подтверждение показывает тост; некоторым
+терминалам или мультиплексорам нужно разрешить доступ к буферу обмена, например
+<code>set-clipboard</code> в tmux). <code>r</code> обновляет текущее представление.
+<code>?</code> переключает встроенную справку.</p>
+<p>Полоса вкладок под заголовком показывает каждое представление с его номером-
+триггером (<code>1 Dashboard │ 2 Sessions │ 3 Commits │ 4 Search │ 5 Stats &amp;
+budget</code>). <code>Tab</code> / <code>Shift-Tab</code> переключают по ней. Мышь
+тоже работает: щёлкните вкладку, чтобы сменить представление, щёлкните строку
+сессии, чтобы открыть её, щёлкните операцию, чтобы получить подтверждение y/N,
+щёлкните слова <code>help</code>, <code>refresh</code> и <code>quit</code> в нижней
+строке подсказок, и колесо прокрутки перемещает текущий выбор.</p>
+<h2 id="terminal-ui--keymap">Карта клавиш</h2>
+<p>Полная карта клавиш, также выводимая командой
+<code>atrain tui --print-keys</code>:</p>
+<div class="highlight"><pre><span></span><code>?            toggle this help overlay
+q / Esc      quit from any view (q) or go back (Esc)
+Ctrl-C       quit from anywhere
+Ctrl-Y       copy the current screen to the clipboard
+1 / d        dashboard (stats, operations, doctor)
+2 / s        session list
+3 / c        commits (commit ↔ message mention maps)
+4 / f        search
+5 / t        stats
+1-5          jump to a view (tab-bar order)
+Tab / Shift-Tab cycle through the tab bar
+Tab / ← →  (search)  focus a filter field and cycle its value (source, project, agent, provider, role, kind, committer)
+/  (drawer)  filter messages inside the open session; n/p walk the matches
+mouse        click tabs, cards and labels · wheel moves the selection
+r            refresh current view
+(sessions)   / filter · j/k or ↑/↓ move · n/p pages
+(sessions)   o cycle sort · c cycle source · a cycle committer · Enter open
+(drawer)     Enter open · j/k move · space expand · c canonical · n/p pages · Esc close
+(search)     / edit query · Enter run · j/k select · Enter jump
+(commits)    j/k move · Enter opens the commit's messages in the drawer
+(dashboard)  j/k select an operation · Enter ask y/N (never pushes)
+y / n        answer a confirmation prompt
+any key      close the operation result dialog
+</code></pre></div>
+
+<h2 id="terminal-ui--sessions-view">Представление сессий</h2>
+<ul>
+<li><code>/</code> открывает клиентский нечёткий фильтр по загруженным строкам.</li>
+<li><code>j</code>/<code>k</code> или стрелки перемещают; <code>n</code>/<code>p</code>
+листает.</li>
+<li><code>o</code> переключает порядок сортировки (<code>started_desc</code>,
+<code>started_asc</code>, <code>title_asc</code>).</li>
+<li><code>c</code> переключает источник (<code>all</code>, <code>pi</code>,
+<code>pig</code>, <code>opencode</code>, ...).</li>
+<li><code>a</code> переключает коммитера — строго зарегистрированных
+<code>[[authors]]</code> из <code>atrain.toml</code>; сессии в staging не несут
+атрибуции и выпадают, пока активен фильтр коммитера.</li>
+<li><code>Enter</code> открывает панель сессии.</li>
+</ul>
+<h2 id="terminal-ui--session-detail">Панель сессии</h2>
+<p><code>Enter</code> на сессии открывает панель от правого края экрана; представление
+под ней остаётся видимым слева, а смена представления (или <code>Esc</code>) снова
+закрывает её. Хронология виртуализирована: страница сообщений за раз, с частями,
+загружаемыми лениво по сообщению. <code>space</code> разворачивает или сворачивает
+выбранное сообщение — развёрнутый текст <strong>переносится по словам</strong> на
+ширину панели вместо обрезки — <code>c</code> открывает инспектор канонических
+записей, <code>n</code>/<code>p</code> листает сообщения, а <code>j</code>/<code>k</code>
+(или колесо мыши) прокручивает так, чтобы выбор оставался в поле зрения.
+<code>/</code> фильтрует сообщения внутри открытой сессии: заголовок показывает
+количество совпадений, а <code>n</code>/<code>p</code> обходит совпадения (при
+необходимости листая страницы сообщений); <code>Esc</code> во время ввода отменяет
+ввод, не закрывая панель. <code>close</code> в заголовке и пейджер
+<code>message (&lt;[p] 1/19 [n]&gt;</code> кликабельны, и щелчок по другой карточке
+сессии слева переключает панель на неё.</p>
+<h2 id="terminal-ui--commits-view">Представление Commits</h2>
+<p>Отображает граф commit ↔ сообщение по картам связей архива: одна дорожка на
+ветку, изогнутые ленты ребёнок→родитель, строки коммитов в порядке карты.
+<code>j</code>/<code>k</code> перемещают выбор; <code>Enter</code> открывает
+упоминающие коммит сообщения в панели сессии. Раскладка без петель и работает в
+любом порядке коммитов, поэтому карты с большим числом слияний отображаются без
+цикления.</p>
+<h2 id="terminal-ui--search-view">Представление поиска</h2>
+<p>Введите запрос и нажмите <code>Enter</code>. Результаты показывают фрагменты;
+<code>j</code>/<code>k</code> выбирают, а <code>Enter</code> открывает панель сессии
+на точной строке сообщения. Синтаксис FTS5 применяется, включая фразы в кавычках и
+<code>"*"</code> для всего.</p>
+<p>Под запросом строка фильтров перебирает семь полей — источник, проект, агент,
+провайдер, роль, вид и коммитер (зарегистрированные <code>[[authors]]</code>).
+<code>Tab</code>/<code>Shift-Tab</code> перемещают фокус-скобки,
+<code>←</code>/<code>→</code> перебирают значение сфокусированного поля по
+различным значениям плюс <code>all</code>, и поиск перезапускается на каждом шаге.
+Поле коммитера следует тому же правилу «только зарегистрированные», что и везде
+иначе.</p>
+<h2 id="terminal-ui--operations">Операции на панели</h2>
+<p>Панель перечисляет каждую операцию в одной карточке (старые представления
+Scan/Seal/Save и Maintenance объединены в неё), с байтовыми счётчиками
+staged/sealed, триггером запечатывания, карточкой состояния, отчётом doctor и
+состоянием медиа/LFS вокруг:</p>
+<ul>
+<li><strong>Scan</strong> — найти и поставить в staging изменённые исходные
+сессии.</li>
+<li><strong>Seal</strong> — упаковать сессии из staging в шарды.</li>
+<li><strong>Save</strong> — запечатать и закоммитить локально.</li>
+<li><strong>Doctor</strong> — выполнить проверки (с безопасными ремонтами).</li>
+<li><strong>Verify</strong> — проверить каждый индексированный шард по его хешу
+каталога.</li>
+<li><strong>Rebuild</strong> — заново материализовать базу запросов из шардов.</li>
+<li><strong>Prune</strong> — удалить одноразовый локальный кэш.</li>
+</ul>
+<p><code>j</code>/<code>k</code> выбирают операцию, <code>Enter</code> спрашивает
+<code>y/N</code>; мышь щёлкает её сразу. Каждая операция защищена подтверждением,
+выполняется в рабочем потоке с прогрессом по файлу или по шарду в отцентрированном
+диалоге <strong>working</strong>, а представление остаётся отзывчивым — нажмите
+<code>q</code>, чтобы выйти в любой момент. Save коммитит локально; он не
+отправляет. Запустите обычный <code>git push</code> из shell (или cron), чтобы
+опубликовать.</p>
+<p>Само приглашение подтверждения — тоже диалог (строка состояния показывает только
+состояние покоя), и когда операция завершается, её результат открывается в
+отцентрированном <strong>диалоге результата</strong> вместо того, чтобы застревать в
+строке состояния; любая клавиша или щелчок закрывает его. Отчёт doctor над операциями
+обновляется каждый раз, когда это делает панель (или <code>r</code>).</p>
+<h2 id="terminal-ui--colors-and-terminals">Цвета и терминалы</h2>
+<p><code>NO_COLOR=1</code> или <code>--no-color</code> подаёт оформление. TUI
+восстанавливает raw-режим и покидает alternate-экран при выходе, включая ошибки, так
+что ваш терминал не остаётся в сломанном состоянии.</p>
+<p>Далее: <a href="web-viewer.html">Веб-просмотрщик</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Конфигурация</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Веб-просмотрщик</span></a>
+      </nav>

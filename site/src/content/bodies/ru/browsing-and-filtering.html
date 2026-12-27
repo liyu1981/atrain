@@ -1,0 +1,168 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Просмотр и фильтрация</span>
+      </nav>
+
+<article class="doc-article prose" id="browsing-and-filtering">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Просмотр и фильтрация</h1>
+          <p class="page-lede">Выводите список сессий с SQL-фильтрами, сортируйте, листайте страницы и просматривайте статистику архива.</p>
+        </header>
+<p><code>atrain archive ls</code> выводит список запечатанных сессий из базы данных
+запросов. Фильтры композируются в SQL, поэтому постраничность и большие архивы
+остаются дешёвыми; ничего не загружается в память лишь ради сортировки или
+постраничности.</p>
+<h2 id="browsing-and-filtering--basic-listing">Базовый список</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+5671a392-1dd4-5fc2-b731-d9bb25c1e929   2026-10-27T14:03:12.000Z synthetic  synthetic-model        2 Synthetic session 0
+</code></pre></div>
+
+<p>Сортировка по умолчанию — <code>started_desc</code> (сначала newest). Лимит по
+умолчанию — 50.</p>
+<h2 id="browsing-and-filtering--filters">Фильтры</h2>
+<table>
+<thead>
+<tr>
+<th>Флаг</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td><code>pi</code>, <code>pig</code>, <code>opencode</code>, <code>synthetic</code></td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>Точный ID проекта</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>Точный ID модели</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>Совпадение подстроки в заголовке без учёта регистра</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>Начата в этот момент времени или позже</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>Начата в этот момент времени или раньше</td>
+</tr>
+</tbody>
+</table>
+<p>Примеры:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Всё из pi</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi
+
+<span class="c1"># Одна модель, сначала новые</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span>
+
+<span class="c1"># Временное окно (миллисекунды epoch)</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--since<span class="w"> </span><span class="m">1761984000000</span><span class="w"> </span>--until<span class="w"> </span><span class="m">1762070400000</span>
+
+<span class="c1"># Поиск по заголовку</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;parser&quot;</span><span class="w"> </span>--sort<span class="w"> </span>title_asc
+</code></pre></div>
+
+<p>Метки времени — в <strong>миллисекундах epoch</strong>. Чтобы пересчитать из
+shell:</p>
+<div class="highlight"><pre><span></span><code>date<span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;2026-11-01T00:00:00Z&#39;</span><span class="w"> </span>+%s%3N
+<span class="c1"># macOS:</span>
+<span class="c1"># date -j -f &#39;%Y-%m-%dT%H:%M:%SZ&#39; &#39;2026-11-01T00:00:00Z&#39; +%s000</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--sorting-and-pagination">Сортировка и постраничность</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_desc<span class="w">   </span><span class="c1"># по умолчанию</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_asc<span class="w">    </span><span class="c1"># сначала старые</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>title_asc<span class="w">      </span><span class="c1"># заголовок A→Z</span>
+</code></pre></div>
+
+<p>Алиасы <code>newest</code> и <code>title</code> принимаются. Листайте страницы через
+<code>--limit</code> и <code>--offset</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">0</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">20</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--machine-readable-output">Машиночитаемый вывод</h2>
+<p>Каждая команда поддерживает <code>--json</code>, который выводит стабильный конверт
+в stdout:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109852000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;model_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic-model&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Synthetic session 1&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;message_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Полный контракт смотрите в <a href="json-output-and-exit-codes.html">JSON-вывод
+и коды завершения</a>.</p>
+<h2 id="browsing-and-filtering--archive-statistics">Статистика архива</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>Человеческий вывод — это красиво отформатированный JSON. Когда база данных
+запросов существует, она включает сводки по дням, источнику, проекту, модели и
+использованию инструментов, а также итоги по токенам и стоимости. Без базы данных
+запросов она по-прежнему сообщает количество шардов/сессий/записей и хранилище:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;shards&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;uncompressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3852</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1068</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compression_ratio&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.277</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;media_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;projected_lfs_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;rollups&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> оценивает, сколько добавят в настоящее время
+отфедеренные данные после сжатия.</p>
+<h2 id="browsing-and-filtering--health-and-status">Здоровье и статус</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>Сообщает путь репозитория, байты/записи/сессии staging, количество шардов и
+каталогов, строки query-db, триггер запечатывания и предупреждения. Используйте его
+после <code>atrain stage</code> или перед запечатыванием и коммитом.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w">        </span><span class="c1"># проверяет локальное состояние, дрейф манифеста/каталога, целостность шардов</span>
+atrain<span class="w"> </span>doctor<span class="w"> </span>--fix<span class="w">  </span><span class="c1"># применяет безопасные ремонты (создаёт отсутствующее локальное состояние)</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">        </span><span class="c1"># заново хеширует каждый проиндексированный шард по каталогам</span>
+</code></pre></div>
+
+<p>Далее: <a href="searching.html">Поиск</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="scanning-real-sessions.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Сканирование реальных сессий</span></a>
+          <a class="doc-pager-link next" href="searching.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Поиск</span></a>
+      </nav>

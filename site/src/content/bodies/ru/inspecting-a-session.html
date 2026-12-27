@@ -1,0 +1,84 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Просмотр сессии</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Просмотр сессии</h1>
+          <p class="page-lede">Отображение хронологий сессий в виде текста, JSON или канонического JSONL.</p>
+        </header>
+<p><code>atrain archive show</code> отображает хронологию одной сессии. Передайте полный
+ID сессии или любой уникальный префикс; неоднозначный префикс отклоняется с
+указанием количества совпадений, а отсутствующий ID — ошибка целостности.</p>
+<h2 id="inspecting-a-session--text-timeline">Текстовая хронология</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Первая строка — заголовок сессии: ID, название, время начала, провайдер/модель.
+Сообщения нумеруются по <code>seq</code>; части с отступом под своим сообщением и с
+метками по виду (<code>text</code>, <code>thinking</code>, <code>tool_call</code>,
+<code>tool_result</code>, ...).</p>
+<p>Части инструментов включают имя инструмента и ID вызова, а неудачные результаты
+помечаются <code>[ERROR]</code>. Длинный текст в этом представлении обрезается до 100
+символов; используйте <code>--format json</code> или <code>--format jsonl</code> для
+полного содержимого.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON и JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
+</code></pre></div>
+
+<p><code>jsonl</code> — канонический построчный формат, используемый внутри шардов. Он
+стабилен, отсортирован и повторно импортируем через канонические процессы
+экспорта/импорта.</p>
+<h2 id="inspecting-a-session--global-json-mode">Глобальный режим JSON</h2>
+<p><code>--json</code> занимает stdout и возвращает записи внутри стандартного конверта:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">Откуда берутся данные</h2>
+<p><code>show</code> находит сессию через <code>atrain/atrain.sessions.jsonl</code>, определяет
+её шард в <code>atrain/atrain.index.jsonl</code> и передаёт записи напрямую из шарда. База
+данных запросов не требуется, поэтому это работает и после удаления
+<code>.atrain/query.db</code>. Шард остаётся источником истины.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">Сравнение двух сессий</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Diff структурный: он выравнивает ходы и последовательности инструментов, помечает
+выровненные ходы как <code>same</code> или <code>changed</code> (с оценкой текстового
+сходства), а невыровненные сообщает как <code>only-A</code> или <code>only-B</code>. Это
+полезно для сравнения двух запусков одного промпта или для проверки, изменил ли
+повтор поведение инструментов.</p>
+<p>Далее: <a href="tags-notes-and-diffs.html">Теги, заметки и диффы</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Поиск</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Теги, заметки и диффы</span></a>
+      </nav>

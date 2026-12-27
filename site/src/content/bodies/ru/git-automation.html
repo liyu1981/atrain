@@ -1,0 +1,212 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Автоматизация Git</span>
+      </nav>
+
+<article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Автоматизация Git</h1>
+          <p class="page-lede">Коммит, предполётные проверки, хуки, cron и Git LFS.</p>
+        </header>
+<p>Архив рассчитан на <strong>одного писателя</strong> — одну машину, одну cron-задачу
+или одного человека — отправляющего в remote Git. Git — механизм синхронизации;
+сервера синхронизации и многопользовательского слияния в реальном времени нет.</p>
+<h2 id="git-automation--the-commands">Команды</h2>
+<table>
+<thead>
+<tr>
+<th>Команда</th>
+<th>Что делает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain commit</code></td>
+<td>LFS-осознанный коммит архива: устанавливает конфигурацию git-lfs репозитория
+(идемпотентно), выполняет предполётную проверку, ставит в staging ожидающие
+шарды/каталоги, сгенерированные карты <code>atrain/links</code> и
+<code>.gitattributes</code>, и коммитит. С <code>-m</code> используется сообщение; без
+него git открывает редактор. Ничего ожидающего ⇒ нет коммита.</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>Предполётная проверка: блокировка, состояние Git, отслеживание LFS, лимиты
+шардов, <code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-install</code></td>
+<td>Устанавливает управляемые atrain хуки <code>pre-commit</code> и
+<code>pre-push</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-uninstall</code></td>
+<td>Удаляет только управляемые atrain хуки, никогда пользовательские</td>
+</tr>
+</tbody>
+</table>
+<p>Приём данных остаётся явным — <code>atrain stage</code> и <code>atrain seal</code> —
+отдельные команды с чёткими границами, — а pull/push это обычные команды git, которые
+atrain намеренно не оборачивает.</p>
+<h2 id="git-automation--typical-loop">Типичный цикл</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># On the writer machine</span>
+atrain stage
+atrain seal
+atrain commit -m <span class="s2">"atrain: seal"</span>
+git push
+</code></pre></div>
+
+<p><code>git push</code> — обычный git; pre-push хук git-lfs (установленный через
+<code>atrain init --git-lfs</code> или <code>atrain commit</code>) автоматически
+загружает LFS-объекты. Чтобы получить данные с другой машины, используйте обычный
+<code>git pull --rebase</code>.</p>
+<h2 id="git-automation--cron-example">Пример cron</h2>
+<p>Запускайте писателя каждые шесть часов:</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain stage --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>Держите журнал вне репозитория архива или добавьте его в <code>.gitignore</code>. CI
+репозитория включает задачу <code>cron-archive-loop</code>, которая отрабатывает этот
+цикл против чернового репозитория и remote <code>file://</code> без доступа к
+сети.</p>
+<h2 id="git-automation--preflight-checks">Предполётные проверки</h2>
+<p>Перед изменением архива atrain проверяет:</p>
+<ul>
+<li>блокировка одиночного писателя доступна;</li>
+<li>Git доступен, а рабочее дерево в пригодном состоянии;</li>
+<li>размеры шардов ниже настроенных лимитов;</li>
+<li>Git LFS отслеживает шаблоны шардов и медиа;</li>
+<li><code>.gitignore</code> исключает локальное состояние.</li>
+</ul>
+<p>Запустите её явно:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<p>Непройденная проверка завершается с ненулевым кодом и печатает причину. Исправьте
+сообщённую проблему и запустите снова. <code>atrain commit</code> выполняет те же
+проверки перед коммитом.</p>
+<h2 id="git-automation--hooks">Хуки</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+</code></pre></div>
+
+<p>Устанавливает:</p>
+<ul>
+<li><strong>pre-commit</strong> — блокирует коммит, если предполётная проверка atrain
+не прошла или если blob шарда (<code>.jsonl.zst</code>) будет закоммичен вне Git LFS
+(ловушка обычного <code>git commit</code> после staging);</li>
+<li><strong>pre-push</strong> — предупреждает о состоянии архива перед push.</li>
+</ul>
+<p>Хуки помечены комментарием, чтобы <code>atrain git hook-uninstall</code> мог удалять
+только управляемые atrain хуки. Существующие пользовательские хуки не трогают.</p>
+<h2 id="git-automation--git-lfs">Git LFS</h2>
+<p>Запечатанные шарды и медиа-паки хранятся в Git LFS.
+<code>atrain init --git-lfs</code> выполняет <code>git lfs install</code> и
+отслеживает: <code>atrain commit</code> также (пере)устанавливает локальную
+конфигурацию LFS репозитория (<code>git lfs install --local</code>, идемпотентно)
+перед коммитом, поэтому шарды всегда проходят через LFS-фильтр, даже в репозиториях,
+настроенных до включения LFS.</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
+</code></pre></div>
+
+<p>Каталоги и аннотации остаются в обычном Git. Рекомендуемая схема размещения — LFS в
+<strong>том же репозитории</strong>, что код и каталоги.</p>
+<p>Бесплатные квоты GitHub LFS малы (хранилище и ежемесячный канал). Следите за ростом
+с помощью:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> оценивает, что добавит запечатывание текущего
+staging. Если архив приближается к квоте, очистите локальные кэши, используйте платный
+LFS-пак или перенесите архив в remote с более широкими лимитами LFS.</p>
+<blockquote>
+<p>Не переписывайте историю архива и не делайте force-push. Шарды неизменяемы, и
+другие клоны могли их уже получить.</p>
+</blockquote>
+<h2 id="git-automation--compacting">Компактизация шардов</h2>
+<p>Вместе со множеством коммитов <code>atrain seal</code> продолжает добавлять малые
+шарды. Когда <code>atrain doctor</code> сообщает об ухудшенной раскладке (много
+шардов, маленькая медиана), запустите <code>atrain compact</code>: он объединяет
+каждый индексированный шард в один большой, перезаписывает каталоги, удаляет старые
+файлы шардов и перестраивает базу запросов. Содержимое сессий копируется дословно,
+поэтому хеши сессий не меняются, а операция устойчива к прерыванию (прерванный запуск
+оставляет только осиротевшие файлы шардов, которые удалит следующий запуск).</p>
+<p>Следующий <code>atrain commit</code> фиксирует удаления через pathspec каталога
+шардов, поэтому новый коммит содержит один добавленный шард и N удалённых. Два
+замечания об LFS:</p>
+<ul>
+<li><strong>Локальное хранилище</strong>: после push <code>git lfs prune</code>
+освобождает локальные LFS-объекты, на которые последние коммиты уже не ссылаются.</li>
+<li><strong>Удалённая история</strong>: GitHub хранит старые объекты шардов в истории;
+compact их не уменьшает. Только переписывание истории (<code>git filter-repo</code> по
+старым путям шардов) сделало бы это, что переписывает историю и ломает закреплённые
+refs — приведённое выше цитата по-прежнему в силе, поэтому рассматривайте это как
+явное ручное решение, а не рутинное обслуживание.</li>
+</ul>
+<h2 id="git-automation--what-is-committed">Что коммитится</h2>
+<table>
+<thead>
+<tr>
+<th>Путь</th>
+<th>Отслеживается</th>
+<th>Коммитится</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>Да</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>Да</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>Да</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Git</td>
+<td>Да</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Git</td>
+<td>Да</td>
+</tr>
+<tr>
+<td><code>atrain/shards/**/*.zst</code></td>
+<td>Git LFS</td>
+<td>Да</td>
+</tr>
+<tr>
+<td><code>atrain/media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>Да</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>Никогда (игнорируется git)</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>Да</td>
+</tr>
+</tbody>
+</table>
+<p>Далее: <a href="configuration.html">Конфигурация</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Экспорт</span></a>
+          <a class="doc-pager-link next" href="configuration.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Конфигурация</span></a>
+      </nav>

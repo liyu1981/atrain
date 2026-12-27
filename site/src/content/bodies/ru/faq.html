@@ -1,0 +1,106 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">FAQ</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Проект</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">Частые вопросы об источниках, хранении, приватности, Git и размере архива.</p>
+        </header>
+<h3 id="faq--what-is-atrain">Что такое atrain?</h3>
+<p>Долговременный архив локальных историй сессий агентов, доступный для запросов. Он
+нормализует сессии из инструментов агентов в канонические записи, запечатывает их в
+неизменяемые сжатые шарды, хранит их в Git + Git LFS и проецирует в одноразовую базу
+SQLite для вывода списков, поиска и просмотра.</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">Заменяет ли atrain pi / PiG / opencode?</h3>
+<p>Нет. Он читает их данные сессий; он не запускает агентов и не проигрывает сессии.
+Агенты сохраняют собственные истории, а atrain архивирует нормализованную копию.</p>
+<h3 id="faq--where-is-my-data-stored">Где хранятся мои данные?</h3>
+<ul>
+<li><strong>Архив</strong> — в репозитории Git, который вы инициализируете, в
+<code>atrain/</code>: <code>atrain/shards/</code>, <code>atrain/media/</code> и каталоги
+JSONL.</li>
+<li><strong>Локальное состояние</strong> — в <code>.atrain/</code> в том же репозитории:
+staging, база данных запросов, кэш, блокировки, журналы. Никогда не коммитится.</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">Загружает ли atrain мои сессии куда-либо?</h3>
+<p>Только когда вы выполняете обычный <code>git push</code> в настроенный вами remote.
+Сервера atrain и телеметрии нет; atrain никогда не отправляет данные сам.</p>
+<h3 id="faq--can-i-use-atrain-without-git">Можно ли использовать atrain без Git?</h3>
+<p>Вы можете инициализировать с <code>--repo</code>, ставить в staging источники сессий
+или синтетику, запечатывать и просматривать локально. Git нужен для процесса коммита
+и для клонирования существующего архива. Формат архива — обычные файлы, поэтому при
+желании его можно резервно копировать без Git.</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">Могут ли две машины писать в один архив?</h3>
+<p>Нет. Конструкция рассчитана на <strong>одного писателя</strong>. Одна машина или
+cron-задача отправляет; другие машины могут клонировать и читать. Одновременные
+писатели могут конфликтовать, а шарды неизменяемы, поэтому восстановление неудобно.
+Если вам нужна синхронизация нескольких писателей, этот инструмент не для этого.</p>
+<h3 id="faq--which-sources-are-supported">Какие источники поддерживаются?</h3>
+<p><code>atrain stage</code> сейчас поддерживает <strong>pi</strong>, <strong>PiG</strong>,
+<strong>Codex CLI</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong> и
+<strong>DeepSeek Harness</strong>. Читатель opencode существует в core, но пока не
+включён в конвейер stage. См. <a href="scanning-real-sessions.html">Сканирование
+реальных сессий</a> — пути источников и подробности.</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">Почему нет команды <code>atrain ingest</code>?</h3>
+<p>Приём данных намеренно разделён на явные шаги: <code>atrain stage</code> ставит
+фрагменты в staging, а <code>atrain seal</code> записывает шарды, поэтому границы
+остаются ясными, и каждый шаг можно выполнить, проверить и повторить отдельно. TUI
+предоставляет оба как действия.</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">Гарантирует ли скрытие, что секреты не хранятся?</h3>
+<p>Нет. Скрытие основано на шаблонах и делается по мере возможностей. Оно ловит
+распространённые форматы токенов, но не всё, и не вычищает двоичные медиа.
+Используйте приватный репозиторий и проверяйте перед публикацией. См.
+<a href="privacy-and-redaction.html">Приватность и скрытие</a>.</p>
+<h3 id="faq--can-i-delete-atrain">Можно ли удалить <code>.atrain/</code>?</h3>
+<p>Базу данных запросов, блокировки, журналы и кэши можно перестроить или создать
+заново. Осторожнее с <code>.atrain/staging/</code>: там могут быть ещё не запечатанные
+сессии, и удаление потеряет эти ожидающие записи. Очистка курсоров stage также
+заставляет следующий <code>atrain stage</code> заново обрабатывать файлы источников,
+включая сессии, уже находящиеся в архиве. Не удаляйте <code>.atrain/</code> во время
+выполнения staging или запечатывания.</p>
+<h3 id="faq--how-big-will-the-archive-get">Насколько большим будет архив?</h3>
+<p>Зависит от того, много ли вы общаетесь с агентами. Шарды сжаты zstd;
+<code>atrain archive stats</code> сообщает коэффициент сжатия и
+<code>projected_lfs_bytes</code> для текущего staging. Следите за квотами хранилища и
+канала Git LFS. Целевой 256-МиБ несжатый шард и мягкая цель 64-МиБ сжатого делают
+отдельные объекты управляемыми.</p>
+<h3 id="faq--why-is-the-query-database-not-committed">Почему база данных запросов не коммитится?</h3>
+<p>Это производная проекция. Коммит SQLite создал бы бинарные конфликты слияния,
+дублированные данные и второй источник истины. Шарды — источник истины; база данных
+запросов перестраивается по требованию.</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">Можно ли просматривать архив в веб-браузере?</h3>
+<p>Да. Версия только для чтения — <a href="../../app/">Веб-просмотрщик</a> — может
+просматривать публичные архивы GitHub в браузере; он кэширует данные архива локально
+в браузере и не пишет в архив. CLI и TUI остаются инструментами для локальных
+операций с архивом.</p>
+<h3 id="faq--how-do-i-start-over">Как начать заново?</h3>
+<p>Для чернового архива:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>Для реального архива <strong>не</strong> удаляйте закоммиченные шарды легкомысленно.
+Если локальное состояние потеряно, инициализируйте его заново и перестройте базу
+данных запросов. Любые незапечатанные данные staging теряются, поэтому сохраните
+<code>.atrain/staging/</code>, если там есть ожидающие сессии:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">Какая лицензия?</h3>
+<p>MIT. См. файл <code>LICENSE</code> в репозитории.</p>
+<h3 id="faq--where-do-i-report-bugs">Где сообщать о багах?</h3>
+<p>Откройте issue на <a href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a>.
+Приложите вывод <code>atrain --version</code>, <code>atrain status --json</code> и
+<code>atrain doctor --json</code>, при необходимости скрыв пути и содержимое.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Разработка</span></a>
+      </nav>

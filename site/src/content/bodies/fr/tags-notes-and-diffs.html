@@ -1,0 +1,77 @@
+<nav class="breadcrumbs" aria-label="Fil d'Ariane">
+        <a href="../index.html">Accueil</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Étiquettes, notes et diffs</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Étiquettes, notes et diffs</h1>
+          <p class="page-lede">Annotez des sessions sans réécrire les shards et comparez deux sessions structurellement.</p>
+        </header>
+<p>Les shards sont immuables, atrain garde donc les métadonnées humaines dans un
+fichier distinct en ajout seul. Les étiquettes et les notes vivent dans
+<code>atrain/annotations.jsonl</code> (Git simple, jamais LFS) et sont matérialisées dans
+la base de données de requêtes. Aucun shard n’est jamais réécrit pour ajouter une note.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">Ajouter une étiquette</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">Ajouter une note</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> et <code>--note</code> sont mutuellement exclusifs dans un seul appel ;
+exécutez la commande deux fois pour ajouter les deux. L’argument session accepte un
+ID complet ou un préfixe unique.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">Lister les annotations</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>Les filtres se combinent : par exemple, <code>atrain archive annotations --kind tag --value review-later</code>
+affiche toutes les sessions étiquetées pour révision.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">Pourquoi un fichier distinct ?</h2>
+<ul>
+<li><strong>Ajout seul</strong> — ajouter une étiquette ne peut ni corrompre ni invalider le
+hash d’un shard.</li>
+<li><strong>Fusionnable</strong> — de simples lignes JSONL fusionnent beaucoup plus
+proprement que des shards binaires réécrits.</li>
+<li><strong>Sûr pour la reconstruction</strong> — les annotations survivent à
+<code>atrain cache rebuild</code> car elles sont rejouées dans la nouvelle base de données
+depuis <code>atrain/annotations.jsonl</code>.</li>
+<li><strong>Peu coûteux</strong> — aucune décompression, recompression ni téléversement LFS
+pour une note d’un mot.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">Comparer des sessions</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>La sortie aligne les tours et les séquences d’outils :</p>
+<ul>
+<li><code>same</code> — tour aligné avec un contenu identique;</li>
+<li><code>changed</code> — tour aligné avec un score de similarité textuelle;</li>
+<li><code>only-A</code> / <code>only-B</code> — tours présents dans une seule des deux sessions.</li>
+</ul>
+<p>Ceci est une comparaison structurelle, pas un diff ligne à ligne. Elle est conçue
+pour des questions telles que « la nouvelle tentative a-t-elle changé les appels
+d’outils ? » ou « où ces deux exécutions ont-elles divergé ? ».</p>
+<h2 id="tags-notes-and-diffs--export-annotations">Exporter les annotations</h2>
+<p>Les annotations font partie de la base de données de requêtes et sont incluses
+le cas échéant dans la sortie <code>--json</code>. Pour une copie durable,
+<code>atrain/annotations.jsonl</code> est déjà un fichier texte simple dans le dépôt de
+l’archive ; sauvegardez-le avec le reste du dépôt.</p>
+<p>Suivant : <a href="exporting.html">Export</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Plus de documentation">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">Précédent</span><span class="doc-pager-title">Inspecter une session</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">Suivant</span><span class="doc-pager-title">Export</span></a>
+      </nav>

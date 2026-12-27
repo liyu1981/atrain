@@ -1,0 +1,169 @@
+<nav class="breadcrumbs" aria-label="Fil d'Ariane">
+        <a href="../index.html">Accueil</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Navigation et filtrage</span>
+      </nav>
+
+<article class="doc-article prose" id="browsing-and-filtering">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Navigation et filtrage</h1>
+          <p class="page-lede">Listez les sessions avec des filtres SQL, triez, paginez, et inspectez les statistiques d’archive.</p>
+        </header>
+<p><code>atrain archive ls</code> liste les sessions scellées depuis la base de données
+de requête. Les filtres se composent en SQL, de sorte que la pagination et les
+grosses archives restent bon marché ; rien n’est chargé en mémoire simplement pour
+trier ou paginer.</p>
+<h2 id="browsing-and-filtering--basic-listing">Liste de base</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+5671a392-1dd4-5fc2-b731-d9bb25c1e929   2026-10-27T14:03:12.000Z synthetic  synthetic-model        2 Synthetic session 0
+</code></pre></div>
+
+<p>Le tri par défaut est <code>started_desc</code> (le plus récent d’abord). La limite
+par défaut est 50.</p>
+<h2 id="browsing-and-filtering--filters">Filtres</h2>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td><code>pi</code>, <code>pig</code>, <code>opencode</code>, <code>synthetic</code></td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>ID de projet exact</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>ID de modèle exact</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>Correspondance de sous-chaîne insensible à la casse sur le titre</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>Démarré à ou après cet horodatage</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>Démarré à ou avant cet horodatage</td>
+</tr>
+</tbody>
+</table>
+<p>Exemples :</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Tout depuis pi</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi
+
+<span class="c1"># Un modèle, le plus récent d’abord</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span>
+
+<span class="c1"># Une fenêtre temporelle (millisecondes epoch)</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--since<span class="w"> </span><span class="m">1761984000000</span><span class="w"> </span>--until<span class="w"> </span><span class="m">1762070400000</span>
+
+<span class="c1"># Recherche par titre</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;parser&quot;</span><span class="w"> </span>--sort<span class="w"> </span>title_asc
+</code></pre></div>
+
+<p>Les horodatages sont en <strong>millisecondes epoch</strong>. Pour convertir depuis
+un shell :</p>
+<div class="highlight"><pre><span></span><code>date<span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;2026-11-01T00:00:00Z&#39;</span><span class="w"> </span>+%s%3N
+<span class="c1"># macOS :</span>
+<span class="c1"># date -j -f &#39;%Y-%m-%dT%H:%M:%SZ&#39; &#39;2026-11-01T00:00:00Z&#39; +%s000</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--sorting-and-pagination">Tri et pagination</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_desc<span class="w">   </span><span class="c1"># par défaut</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>started_asc<span class="w">    </span><span class="c1"># le plus ancien d’abord</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--sort<span class="w"> </span>title_asc<span class="w">      </span><span class="c1"># titre A→Z</span>
+</code></pre></div>
+
+<p>Les alias <code>newest</code> et <code>title</code> sont acceptés. Paginez avec
+<code>--limit</code> et <code>--offset</code> :</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">0</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--offset<span class="w"> </span><span class="m">20</span>
+</code></pre></div>
+
+<h2 id="browsing-and-filtering--machine-readable-output">Sortie lisible par machine</h2>
+<p>Chaque commande prend en charge <code>--json</code>, qui émet une enveloppe stable
+sur stdout :</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;started_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1793109852000</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;source_kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;model_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;synthetic-model&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Synthetic session 1&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;message_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;shown&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Voir <a href="json-output-and-exit-codes.html">Sortie JSON et codes de
+sortie</a> pour le contrat complet.</p>
+<h2 id="browsing-and-filtering--archive-statistics">Statistiques d’archive</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>La sortie humaine est du JSON mis en forme. Lorsque la base de données de requête
+existe, elle inclut des résumés par jour, source, projet, modèle et utilisation
+d’outils, plus les totaux de jetons et de coûts. Sans base de données de requête,
+elle signale quand même les comptes de shards/sessions/records et le stockage :</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;shards&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;sessions&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;uncompressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3852</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compressed_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1068</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;compression_ratio&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.277</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;media_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;projected_lfs_bytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;rollups&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> estime ce que les données actuellement en staging
+ajouteraient après compression.</p>
+<h2 id="browsing-and-filtering--health-and-status">Santé et état</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>Rapporte le chemin du dépôt, les octets/records/sessions de staging, les comptes
+de shards et de catalogues, les lignes de la base de requête, le déclencheur de
+scellement et les avertissements. Utilisez-le après <code>atrain stage</code> ou
+avant de sceller et de committer.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w">        </span><span class="c1"># vérifie l&#39;état local, la dérive manifeste/catalogue, l&#39;intégrité des shards</span>
+atrain<span class="w"> </span>doctor<span class="w"> </span>--fix<span class="w">  </span><span class="c1"># applique des réparations sûres (crée l&#39;état local manquant)</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w">        </span><span class="c1"># re-hashe chaque shard indexé face aux catalogues</span>
+</code></pre></div>
+
+<p>Ensuite : <a href="searching.html">Recherche</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Documentation supplémentaire">
+          <a class="doc-pager-link" href="scanning-real-sessions.html"><span class="doc-pager-label">Précédent</span><span class="doc-pager-title">Scanner des sessions réelles</span></a>
+          <a class="doc-pager-link next" href="searching.html"><span class="doc-pager-label">Suivant</span><span class="doc-pager-title">Recherche</span></a>
+      </nav>

@@ -1,0 +1,198 @@
+<nav class="breadcrumbs" aria-label="Fil d'Ariane">
+        <a href="../index.html">Accueil</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Visionneuse web</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">Visionneuse web</p>
+          <h1>Visionneuse web</h1>
+          <p class="page-lede">Ouvrez, naviguez, cherchez, et analysez une archive publiée dans votre navigateur — en lecture seule et hors-ligne d’abord.</p>
+        </header>
+<p>La <a href="../../app/">Visionneuse web</a> est un navigateur côté client pour les
+archives <code>atrain/</code> hébergées sur des dépôts GitHub publics. Elle télécharge
+les catalogues et les shards de l’archive dans le système de fichiers privé d’origine
+de votre navigateur (OPFS), les vérifie et les décode localement, et les projette dans
+une base SQLite jetable avec FTS5. Elle n’écrit jamais dans l’archive et ne nécessite
+aucun serveur.</p>
+<h2 id="web-viewer--open-an-archive">Ouvrir une archive</h2>
+<p>Sur la page d’accueil, saisissez un dépôt sous la forme
+<code>owner/repo</code>, <code>owner/repo@branch</code>, ou une URL GitHub telle que
+<code>https://github.com/owner/repo</code>, puis appuyez sur <strong>Load</strong>.
+Pour choisir explicitement une branche ou un tag, cochez <strong>custom branch</strong>
+et tapez son nom. Le dépôt atrain lui-même (<code>liyu1981/atrain</code>) est un bon
+exemple.</p>
+<ul>
+<li><strong>Dépôts publics uniquement.</strong> La visionneuse n’a pas de backend et
+n’effectue aucune requête GitHub API authentifiée ; les archives privées ne sont pas
+supportées.</li>
+<li><strong>Les branches et les tags sont épinglés.</strong> Le nom est résolu vers son
+SHA de commit actuel via l’API GitHub non authentifiée, et l’URL et la clé de cache
+utilisent ce SHA. La source lisible (par exemple
+<code>github.com/owner/repo@branch</code>) est mémorisée et affichée sur la carte du
+dépôt et l’en-tête de l’archive. Une branche ou un tag manquant affiche une page
+d’erreur.</li>
+<li><strong>Navigateur de bureau requis.</strong> Les navigateurs de téléphone et de
+tablette sont derrière un avis « bureau requis ». OPFS nécessite aussi un contexte
+sécurisé (<code>https://</code> ou <code>http://localhost</code>) ; une adresse LAN en
+HTTP simple ne peut pas stocker d’archives.</li>
+<li><strong>Les données archivées doivent être commitées.</strong> Le dépôt nécessite un
+dossier <code>atrain/</code> commité avec <code>atrain.toml</code>, les catalogues
+JSONL, et les shards. La visionneuse récupère les catalogues et les shards depuis les
+hôtes GitHub raw et résout automatiquement les pointeurs Git LFS.</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">Synchronisation et cache</h2>
+<p>Quand vous chargez un dépôt, la visionneuse télécharge et vérifie ses shards,
+projette la base de données de requête, et stocke les deux dans le cache OPFS du
+navigateur. Les visites suivantes ouvrent l’archive en cache sans accès réseau.</p>
+<ul>
+<li>Les <strong>dépôts en cache</strong> sur la page d’accueil affichent chaque copie
+locale d’archive. <strong>Open</strong> y entre, <strong>Update</strong> vérifie GitHub
+pour de nouveaux shards, et <strong>Delete</strong> évacue la copie en cache de
+OPFS.</li>
+<li><strong>Update</strong> suit la branche depuis laquelle le cache a été chargé à
+l’origine (ou la branche par défaut quand aucune branche n’a été nommée). S’il
+n’existe pas de nouveaux shards, il signale que le cache est déjà à jour.</li>
+<li>Si le même dépôt est en cache à un autre commit, ouvrir une ref différente demande
+s’il faut <strong>mettre à niveau le cache existant</strong> ou <strong>créer un
+nouveau cache</strong>.</li>
+<li>Hors-ligne, les archives en cache s’ouvrent toujours ; les contrôles de
+synchronisation sont désactivés. Un lien d’archive non en cache renvoie à la page
+d’accueil avec le dépôt prérempli.</li>
+<li>L’en-tête de l’archive répète la source et l’heure de la dernière synchronisation,
+et offre des boutons pour la recherche dans l’archive, <strong>Check for
+updates</strong>, et <strong>Delete cache</strong>.</li>
+</ul>
+<h2 id="web-viewer--views">Vues</h2>
+<p>L’archive s’ouvre avec cinq onglets. L’état de vue, tel que la session ouverte, les
+filtres, et la pagination, est porté dans l’URL, donc les vues et les sessions
+individuelles sont des liens partageables.</p>
+<table>
+<thead>
+<tr>
+<th>Onglet</th>
+<th>Ce qu’il fait</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeline</td>
+<td>Une piste par committer enregistré à travers le temps. Choisissez les committers,
+une agrégation (minute, heure, jour, semaine, ou mois), et une fenêtre de temps ;
+incluez optionnellement les sessions non enregistrées. Les nœuds de session affichent
+des pastilles de source et des puces de commits mentionnés, avec des contrôles de zoom,
+d’ajustement, et de glisser pour déplacer. Cliquez sur une session pour l’ouvrir, ou
+sur une puce de commit pour sauter vers la vue Commits.</td>
+</tr>
+<tr>
+<td>Stats</td>
+<td>Cartes d’aperçu, totaux de tokens, graphiques par committer enregistré, source,
+modèle, jour, et utilisation des outils, plus une table des shards.</td>
+</tr>
+<tr>
+<td>Sessions</td>
+<td>Une liste de sessions filtrable et paginée à côté de la session sélectionnée. Les
+filtres couvrent la source, le projet, le fournisseur, et le committer enregistré. Le
+panneau de session a des onglets <strong>Messages</strong>, <strong>Events</strong>, et
+<strong>Session</strong> : lisez les messages et les parties, cherchez dans le message
+ouvert, copiez le texte d’un message, ouvrez les médias image, inspectez les
+métadonnées, ou passez en revue les évènements et les métadonnées de session.
+<strong>Search in this session</strong> restreint la recherche plein texte à la session
+ouverte.</td>
+</tr>
+<tr>
+<td>Commits</td>
+<td>Un diagramme commit ↔ message ↔ session construit depuis les cartes de liens de
+l’archive, à côté d’un sélecteur de commits avec une gouttière de git-graph. Filtrez
+les commits, sélectionnez un sous-ensemble, filtrez par committer enregistré,
+basculez les couleurs de session entre harness et modèle, zoomez, ajustez, déplacez,
+et cliquez sur les nœuds pour épingler leurs cartes de détail.</td>
+</tr>
+<tr>
+<td>Assistant</td>
+<td>Un chat ReAgent local au navigateur, intégré, pour poser des questions sur
+l’archive ouverte. Les clés de modèle et les conversations restent dans votre
+navigateur, et les conversations sont conservées séparément par dépôt. Il utilise des
+outils WebMCP en lecture seule (<code>atrain_ls</code>, <code>atrain_search</code>,
+<code>atrain_show</code>, <code>atrain_stats</code>, <code>atrain_diff</code>,
+<code>atrain_annotations</code>) ; les fonctionnalités CLI de mutation ne sont pas
+exposées. Les réglages d’agent et de modèle sont disponibles dans l’onglet
+Assistant.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">Recherche</h2>
+<p>Ouvrez le dialogue de recherche depuis le bouton en forme de loupe dans l’en-tête de
+l’archive, ou appuyez sur <code>3</code>. Les requêtes utilisent SQLite FTS5 sur le
+texte des parts indexées et les noms d’outils, classées par BM25 et affichées avec des
+extraits.</p>
+<ul>
+<li>Filtrez les résultats par session, source, committer (uniquement les
+<code>[[authors]]</code> enregistrés), rôle, et type de part ; paginez avec
+<strong>Previous</strong> et <strong>Next</strong>.</li>
+<li>Chaque résultat peut sauter directement au message correspondant dans la vue
+Sessions, ou aux commits liés au résultat dans la vue Commits.</li>
+<li>Les phrases entre guillemets, les opérateurs FTS, et <code>*</code> fonctionnent
+comme dans <code>atrain archive search</code> ; voir <a href="searching.html">Recherche</a>
+pour la syntaxe CLI.</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">Raccourcis clavier</h2>
+<table>
+<thead>
+<tr>
+<th>Touche</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>Ouvrir Stats</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Ouvrir Sessions</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Ouvrir la recherche</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> ou les flèches</td>
+<td>Se déplacer dans la liste de sessions ou la liste de messages ciblée</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Ouvrir la session sélectionnée dans la liste de sessions</td>
+</tr>
+</tbody>
+</table>
+<p>Les raccourcis sont ignorés pendant la saisie dans un champ. Les canevas Commits et
+Timeline supportent aussi le glisser pour déplacer et leurs boutons de zoom/ajustement.</p>
+<h2 id="web-viewer--limits">Limites et guides associés</h2>
+<ul>
+<li><strong>Lecture seule.</strong> La visionneuse web ne met jamais en staging, ne
+scelle jamais, ne committe jamais, n’annote jamais, ne répare jamais, ne change pas
+autrement l’archive, et ne crée pas les tables d’annotation de la CLI. Utilisez la CLI
+pour les écritures d’archive et la TUI pour une surface de contrôle locale
+interactive.</li>
+<li><strong>L’archive reste dans votre navigateur.</strong> Les shards et la base de
+données de requête jetable vivent dans OPFS pour cette origine. Supprimer le cache ne
+retire que cette copie locale ; l’archive GitHub reste intacte.</li>
+<li><strong>Les dépôts privés ne sont pas supportés.</strong> Le code navigateur statique
+ne peut pas s’authentifier auprès des points d’entrée GitHub raw, media, ou LFS ;
+publiez l’archive dans un dépôt public pour la parcourir ici.</li>
+</ul>
+<p>Voir <a href="terminal-ui.html">Interface terminal</a> pour le navigateur local
+interactif, ou les guides CLI à partir de <a href="scanning-real-sessions.html">Scanner
+des sessions réelles</a> pour créer et publier une archive.</p>
+<p>Suivant : <a href="cli-reference.html">Référence CLI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Plus de documentation">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">Précédent</span><span class="doc-pager-title">Interface terminal</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">Suivant</span><span class="doc-pager-title">Référence CLI</span></a>
+      </nav>

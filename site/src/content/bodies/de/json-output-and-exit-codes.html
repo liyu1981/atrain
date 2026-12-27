@@ -1,0 +1,150 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Startseite</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">JSON-Ausgabe und Exit-Codes</span>
+      </nav>
+
+<article class="doc-article prose" id="json-output-and-exit-codes">
+        <header class="page-header">
+          <p class="eyebrow">Referenz</p>
+          <h1>JSON-Ausgabe und Exit-Codes</h1>
+          <p class="page-lede">Die stabile JSON-Hülle, der stdout/stderr-Vertrag und die Exit-Codes.</p>
+        </header>
+<p>Jeder Command unterstützt <code>--json</code> für Skripte. Der Vertrag ist
+absichtlich klein und stabil.</p>
+<h2 id="json-output-and-exit-codes--the-envelope">Die Hülle</h2>
+<p>Bei Erfolg:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ls&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Bei Fehlschlag:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verify&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;integrity: shard ... does not match catalog&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Feld</th>
+<th>Bedeutung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>Ob der Command erfolgreich war</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>Stabiler Command-Pfad (zum Beispiel <code>cache rebuild</code>, <code>archive ls</code>, <code>git check</code>)</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>Command-spezifische Nutzlast; <code>null</code> bei Fehlschlag</td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>Nicht-fehlerhafte Meldungen</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>Fehler-Zeichenketten; leer bei Erfolg</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> besitzt <strong>stdout</strong>: Fortschritt und menschliche Ausgabe gehen
+nach stderr, und die JSON-Hülle ist das Einzige auf stdout. Das macht es sicher, in
+<code>jq</code> zu pipen.</p>
+<h2 id="json-output-and-exit-codes--examples">Beispiele</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.staging&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;.data.sessions[].session_id&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;timeout&quot;&#39;</span><span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.hits | length&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">&#39;.data.records | length&#39;</span>
+</code></pre></div>
+
+<p>Prüfe Erfolg in einem Skript:</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;.ok&#39;</span><span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive is healthy&quot;</span>
+<span class="k">else</span>
+<span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;archive needs attention&quot;</span>
+<span class="k">fi</span>
+</code></pre></div>
+
+<h2 id="json-output-and-exit-codes--exit-codes">Exit-Codes</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Bedeutung</th>
+<th>Typische Ursache</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Erfolg</td>
+<td>Command abgeschlossen</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Runtime / IO / Parse</td>
+<td>Fehlende Datei, ungültiges JSON, Zeit-Parse</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Nutzung oder Konfiguration</td>
+<td>Falscher Flag, fehlendes <code>atrain.toml</code>, ungültiges Manifest</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Integrität</td>
+<td>Kaputter Shard, Katalog-Abweichung, unbekannte Session</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Git-/LFS-Voraussetzung</td>
+<td>Vorflug-Fehlschlag, LFS nicht verfolgt, Sperre gehalten</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>Siegelung abgebrochen</td>
+<td>Sicherheits-Schranke der Siegelung ausgelöst</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> ändert den Exit-Code nicht. Ein fehlgeschlagener Command beendet
+sich weiterhin mit null ungleich, auch wenn er eine gültige Hülle ausdruckt.</p>
+<h2 id="json-output-and-exit-codes--human-output">Menschliche Ausgabe</h2>
+<p>Ohne <code>--json</code> drucken Commands lesbaren Text oder hübsches JSON, je nach
+Command. <code>--quiet</code> unterdrückt Nicht-Fehler-Ausgabe; Fehler gehen weiterhin
+nach stderr. Fortschritts-Meldungen werden nach stderr geschrieben, daher geht beim Umleiten von stdout nichts davon verloren.</p>
+<h2 id="json-output-and-exit-codes--stability">Stabilität</h2>
+<ul>
+<li>Command-Namen und Hüllen-Schlüssel sind stabil.</li>
+<li><code>data</code>-Formen sind pro Command dokumentiert, wo sie öffentlich sind
+(<code>status</code>, <code>ls</code>, <code>search</code>, <code>show</code>, <code>stats</code>,
+<code>export</code>, <code>git</code>).</li>
+<li>Neue Felder können hinzukommen; Konsumenten sollten unbekannte Schlüssel
+ignorieren.</li>
+<li>Exit-Codes sind Teil des Vertrags; Skripte können sich darauf verlassen.</li>
+</ul>
+<p>Weiter: <a href="privacy-and-redaction.html">Privatsphäre und Schwärzung</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Weitere Dokumentation">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">Zurück</span><span class="doc-pager-title">CLI-Referenz</span></a>
+          <a class="doc-pager-link next" href="privacy-and-redaction.html"><span class="doc-pager-label">Weiter</span><span class="doc-pager-title">Privatsphäre und Schwärzung</span></a>
+      </nav>

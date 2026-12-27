@@ -1,0 +1,77 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Теги, заметки и диффы</span>
+      </nav>
+
+<article class="doc-article prose" id="tags-notes-and-diffs">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Теги, заметки и диффы</h1>
+          <p class="page-lede">Добавляйте аннотации к сессиям, не перезаписывая шарды, и сравнивайте две сессии структурно.</p>
+        </header>
+<p>Шарды неизменяемы, поэтому atrain хранит человеческие метаданные в отдельном
+файле только на добавление. Теги и заметки находятся в
+<code>atrain/annotations.jsonl</code> (обычный Git, никогда LFS) и материализуются в
+базу данных запросов. Шард никогда не перезаписывается ради добавления заметки.</p>
+<h2 id="tags-notes-and-diffs--add-a-tag">Добавить тег</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>interesting
+atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--tag<span class="w"> </span>review-later
+</code></pre></div>
+
+<h2 id="tags-notes-and-diffs--add-a-note">Добавить заметку</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session&gt;<span class="w"> </span>--note<span class="w"> </span><span class="s2">&quot;reviewed 2026-11-01; retry fixed the timeout&quot;</span>
+</code></pre></div>
+
+<p><code>--tag</code> и <code>--note</code> взаимоисключающи в рамках одного вызова; чтобы
+добавить и то и другое, выполните команду дважды. Аргумент сессии принимает полный
+ID или уникальный префикс.</p>
+<h2 id="tags-notes-and-diffs--list-annotations">Список аннотаций</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--session<span class="w"> </span>814267d3
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>tag
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--kind<span class="w"> </span>note
+atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span>--value<span class="w"> </span>interesting
+</code></pre></div>
+
+<p>Фильтры комбинируются: например,
+<code>atrain archive annotations --kind tag --value review-later</code> показывает все
+сессии, помеченные для проверки.</p>
+<h2 id="tags-notes-and-diffs--why-a-separate-file">Почему отдельный файл?</h2>
+<ul>
+<li><strong>Только добавление</strong> — добавление тега не может испортить или
+аннулировать хеш шарда.</li>
+<li><strong>Слияние</strong> — обычные строки JSONL сливаются куда чище, чем перезаписанные
+двоичные шарды.</li>
+<li><strong>Безопасно при перестроении</strong> — аннотации переживают
+<code>atrain cache rebuild</code>, потому что заново проигрываются в новую базу данных из
+<code>atrain/annotations.jsonl</code>.</li>
+<li><strong>Дёшево</strong> — никакого расжатия, повторного сжатия или выгрузки в LFS ради
+заметки из одного слова.</li>
+</ul>
+<h2 id="tags-notes-and-diffs--compare-sessions">Сравнение сессий</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Вывод выравнивает ходы и последовательности инструментов:</p>
+<ul>
+<li><code>same</code> — выровненный ход с идентичным содержимым;</li>
+<li><code>changed</code> — выровненный ход с оценкой текстового сходства;</li>
+<li><code>only-A</code> / <code>only-B</code> — ходы, которые есть только в одной из сессий.</li>
+</ul>
+<p>Это структурное сравнение, а не построчный дифф. Оно рассчитано на вопросы вроде
+«изменил ли повтор вызовы инструментов?» или «где эти два запуска разошлись?».</p>
+<h2 id="tags-notes-and-diffs--export-annotations">Экспорт аннотаций</h2>
+<p>Аннотации являются частью базы данных запросов и включаются, когда релевантно, в
+вывод <code>--json</code>. Для долговременной копии <code>atrain/annotations.jsonl</code> уже
+представляет собой обычный текстовый файл в репозитории архива; резервируйте его
+вместе с остальным репозиторием.</p>
+<p>Далее: <a href="exporting.html">Экспорт</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="inspecting-a-session.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Проверка сессии</span></a>
+          <a class="doc-pager-link next" href="exporting.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Экспорт</span></a>
+      </nav>

@@ -1,0 +1,112 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Разработка</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">Проект</p>
+          <h1>Разработка</h1>
+          <p class="page-lede">Собирайте, тестируйте, проверяйте линтером, просматривайте сайт и вносите вклад.</p>
+        </header>
+<p>atrain — это рабочее пространство Rust. Логика архива и запросов находится в
+<code>atrain-core</code>; бинарный файл <code>atrain</code> (CLI + TUI) — в
+<code>atrain-cli</code>.</p>
+<h2 id="development--layout">Структура</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
+crates/atrain-cli/    # `atrain` binary: clap commands and the ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymized/synthetic test inputs
+doc/                  # design and execution plans
+website/              # static documentation site (HTML/CSS/JS)
+scripts/              # release helper
+.atrain/              # local-only state (gitignored)
+</code></pre></div>
+
+<h2 id="development--build-and-test">Сборка и тесты</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build
+cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--all
+cargo<span class="w"> </span>fmt<span class="w"> </span>--all<span class="w"> </span>--<span class="w"> </span>--check
+cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
+</code></pre></div>
+
+<p>CI запускает проверки форматирования, clippy и тестов на Linux, macOS и Windows с
+отключённым smudge LFS, чтобы сборки кода оставались небольшими.</p>
+<h2 id="development--try-a-local-archive">Попробовать локальный архив</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+</code></pre></div>
+
+<p>Используйте <code>--json</code>, чтобы проверять вывод команд в тестах и скриптах.</p>
+<h2 id="development--documentation-site">Сайт документации</h2>
+<p>Сайт — это обычный статический HTML, CSS и JavaScript в <code>website/</code>. Этап
+сборки и фреймворк отсутствуют:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          landing page
+├── docs.html           all documentation in one page
+├── 404.html            not-found page
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>Просмотр локально:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span>-d<span class="w"> </span>website<span class="w"> </span><span class="m">8000</span>
+<span class="c1"># open http://localhost:8000/</span>
+</code></pre></div>
+
+<p>Рабочий процесс GitHub Actions <code>.github/workflows/pages.yml</code> загружает
+<code>website/</code> напрямую на GitHub Pages при каждом push в <code>master</code>/<code>main</code>.
+Включите <strong>Settings → Pages → Build and deployment → Source: GitHub Actions</strong>
+однократно в настройках репозитория.</p>
+<h3 id="development--writing-docs">Написание документации</h3>
+<ul>
+<li>Добавьте <code>&lt;article class="doc-article" id="..."&gt;</code> в
+<code>website/docs.html</code> и соответствующую ссылку в боковой панели.</li>
+<li>Делайте команды копируемыми и согласованными с <code>atrain --help</code>.</li>
+<li>Проверяйте примеры кода в черновом архиве перед коммитом.</li>
+<li>Поиск, оглавление, переключение темы и кнопки копирования кода обрабатывает
+<code>website/assets/app.js</code>; генерировать индекс не нужно.</li>
+</ul>
+<h2 id="development--design-documents">Документы проектирования</h2>
+<p>Репозиторий хранит планы проектирования и выполнения в <code>doc/</code>:</p>
+<ul>
+<li><code>doc/plan.md</code> — архитектура, модель данных, решения по хранению.</li>
+<li><code>doc/execution-plan.md</code> — фазы, задачи, контрольные точки.</li>
+<li><code>doc/decisions.md</code> — зафиксированные решения v1 и отложенные пункты.</li>
+<li><code>doc/research-notes.md</code> — наблюдаемые форматы источников и измерения.</li>
+</ul>
+<p>Прочитайте их, прежде чем менять формат архива, хеширование или поведение
+хранения.</p>
+<h2 id="development--contributing">Вклад в проект</h2>
+<ul>
+<li>Сохраняйте запечатанные файлы шардов неизменяемыми. <code>atrain compact</code> —
+явное исключение для обслуживания: он записывает заменяющие шарды и обновляет
+каталоги обычным коммитом.</li>
+<li>Добавляйте тесты на изменения поведения, особенно вокруг хеширования, запечатывания,
+скрытия и перестроения запросов.</li>
+<li>Запускайте полный набор проверок перед открытием pull request:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>Не коммитьте ничего внутри <code>.atrain/</code>.</li>
+<li>Не создавайте коммиты от чужого имени без просьбы.</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Восстановление и устранение неполадок</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">FAQ</span></a>
+      </nav>

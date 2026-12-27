@@ -1,0 +1,102 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Startseite</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Dokumentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Privatsphäre und Schwärzung</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">Referenz</p>
+          <h1>Privatsphäre und Schwärzung</h1>
+          <p class="page-lede">Was geschwärzt wird, was nie gelesen wird und was das Archiv nicht schützt.</p>
+        </header>
+<p>Agent-Sessions sind ungewöhnlich sensibel: sie können Quellcode, interne
+Hostnamen, Kundendaten, Zugangsdaten und unfertige Gedanken enthalten. atrain ist
+darauf ausgelegt, versehentliche Preisgabe zu verringern, aber es ist keine
+Garantie. Behandle ein Archiv wie sensible Daten.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">Was atrain tut</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">Schwärzung vor der Speicherung</h3>
+<p>Die Schwärzung läuft während <code>atrain stage</code>, bevor Records das Staging
+erreichen. Sie deckt Nachrichten-Text, Thinking, Tool-Argumente und Tool-Ergebnisse
+ab. Treffer werden durch stabile typisierte Marker ersetzt, die von der Regel-ID des
+Scanners abgeleitet sind:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>Eingebaute Muster umfassen:</p>
+<ul>
+<li>OpenAI/Anthropic-Schlüssel (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>GitHub-Tokens (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>GitLab-Tokens (<code>glpat-</code>)</li>
+<li>AWS-Zugriffsschlüssel (<code>AKIA...</code>)</li>
+<li>Bearer-Tokens</li>
+<li><code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code>-Zuweisungen</li>
+<li>Blöcke privater Schlüssel</li>
+</ul>
+<p>Der aktuelle Scanner nutzt den eingebauten Regelkatalog von Kingfisher. Das
+Manifest führt <code>[privacy].extra_patterns</code> für künftig eigene Regeln, aber die
+CLI-Stage-Pipeline wendet sie noch nicht an; betrachte den eingebauten Katalog als
+aktuelle Abdeckung.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">Zugangsspeicher werden nie gelesen</h3>
+<p>Quell-Adapter lesen nur Session-/Message-/Part-Daten. Bei opencode werden nur
+freigegebene Tabellen angefasst; <code>account</code>, <code>credential</code> und andere
+Auth-Tabellen werden nie gelesen.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">Lokaler Zustand bleibt lokal</h3>
+<p><code>.atrain/</code> ist gitignored und wird nie committet. Es enthält Staging, die
+Abfragedatenbank, Caches, Sperren, Logs und eine Instanz-ID pro Checkout. Es ist
+nicht Teil der Archiv-Identität.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">Binäre Medien sind getrennt</h3>
+<p>Bilder und Anhänge werden als inhaltsadressierte Blobs in separaten Packs
+gespeichert, niemals inline oder base64 in Records. Doppelte Blobs werden einmal
+gespeichert.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">Kosten sind keine Gleitkommazahl</h3>
+<p>Kosten werden als Dezimal-Zeichenkette gespeichert. Float-Casts werden nur für
+Anzeige-Aggregete verwendet, damit Summen nicht still davonlaufen.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">Was atrain nicht tut</h2>
+<ul>
+<li><strong>Es ist keine Garantie für einen Secret-Scanner.</strong> Die Schwärzung ist
+musterbasiert. Neue Token-Formate, ungewöhnliche Kodierungen, über Nachrichten
+verteilte Geheimnisse oder Geheimnisse in binären Medien können durchrutschen.</li>
+<li><strong>Es verschlüsselt das Archiv nicht.</strong> Shards sind komprimiert, nicht
+verschlüsselt. Jeder mit Repository-Zugriff kann sie lesen.</li>
+<li><strong>Es bereinigt Medien nicht.</strong> Bild- und Anhang-Bytes werden unverändert
+gespeichert (nach Content-Hashing und Packing).</li>
+<li><strong>Es hindert dich nicht daran, <code>.atrain/</code> zu committen.</strong> Die generierte
+<code>.gitignore</code> deckt es ab; entferne diese Zeilen nicht.</li>
+<li><strong>Es schreibt die Historie nicht um.</strong> Wenn ein Geheimnis committet wurde,
+rotiere es und behandle das Archiv als preisgegeben; die unveränderliche
+Shard-Historie umzuschreiben ist nicht vorgesehen.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">Empfehlungen</h2>
+<ol>
+<li>Lass <code>redact = true</code> stehen.</li>
+<li>Prüfe eine Stichprobe gesiegelter Sessions, bevor du zu einem geteilten Remote
+pushst.</li>
+<li>Nutze ein <strong>privates</strong> Repository für persönliche Archive.</li>
+<li>Prüfe die Schwärzungsausgabe für die Token-Formate deiner Organisation; die
+eingebauten Regeln sind nicht erschöpfend.</li>
+<li>Speichere das Archiv nicht in einem öffentlichen Repository, außer du hast den
+Inhalt geprüft und akzeptierst die Preisgabe.</li>
+<li>Rotiere alle Zugangsdaten, die erfasst worden sein könnten, selbst wenn die
+Schwärzung sie scheint erwischt zu haben.</li>
+<li>Sichere <code>.atrain/staging/</code>, wenn es noch nicht gesiegelte Sessions enthält.
+Die Abfragedatenbank ist wiederherstellbar; lokales Staging kann ungeschwärzte
+Quelldaten enthalten, wenn ein Stage-Lauf vor Abschluss der Schwärzung fehlschlug.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">Die Schwärzung deaktivieren</h2>
+<p>Die aktuelle CLI-Stage-Pipeline schwärzt immer; es gibt keinen unterstützten
+<code>atrain</code>-Flag, der es abschaltet. Der opencode-Mapper im Core stellt
+<code>with_redaction(false)</code> als Audit-Schlupfloch für Bibliotheksafrufer bereit.
+Wenn du es nutzt, tue es in einem isolierten Repository, prüfe die Ausgabe und
+aktiviere die Schwärzung danach wieder ein.</p>
+<p>Weiter: <a href="recovery-and-troubleshooting.html">Wiederherstellung und Fehlerbehebung</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Weitere Dokumentation">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Zurück</span><span class="doc-pager-title">JSON-Ausgabe und Exit-Codes</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Weiter</span><span class="doc-pager-title">Wiederherstellung und Fehlerbehebung</span></a>
+      </nav>

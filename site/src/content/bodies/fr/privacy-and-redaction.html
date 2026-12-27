@@ -1,0 +1,105 @@
+<nav class="breadcrumbs" aria-label="Fil d'Ariane">
+        <a href="../index.html">Accueil</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Confidentialité et occultation</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">Référence</p>
+          <h1>Confidentialité et occultation</h1>
+          <p class="page-lede">Ce qui est occulté, ce qui n’est jamais lu, et ce que l’archive ne protège pas.</p>
+        </header>
+<p>Les sessions d’agents sont inhabituellement sensibles : elles peuvent contenir du
+code source, des noms d’hôtes internes, des données clients, des identifiants et des
+pensées inachevées. atrain est conçu pour réduire l’exposition accidentelle, mais ce
+n’est pas une garantie. Traitez une archive comme des données sensibles.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">Ce que fait atrain</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">Occultation avant stockage</h3>
+<p>L’occultation s’exécute pendant <code>atrain stage</code>, avant que les records n’atteignent
+le staging. Elle couvre le texte des messages, les réflexions, les arguments d’outils
+et les résultats d’outils. Les correspondances sont remplacées par des marqueurs
+typés stables dérivés de l’ID de règle du scanner :</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>Les modèles intégrés incluent :</p>
+<ul>
+<li>Clés OpenAI/Anthropic (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>Tokens GitHub (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>Tokens GitLab (<code>glpat-</code>)</li>
+<li>Clés d’accès AWS (<code>AKIA...</code>)</li>
+<li>Tokens Bearer</li>
+<li>Affectations <code>*_API_KEY=</code>, <code>*_TOKEN=</code>, <code>*_SECRET=</code></li>
+<li>Blocs de clés privées</li>
+</ul>
+<p>Le scanner actuel utilise le catalogue de règles intégré de Kingfisher. Le manifest
+porte <code>[privacy].extra_patterns</code> pour de futures règles personnalisées, mais le
+pipeline stage de la CLI ne les applique pas encore ; considérez le catalogue intégré
+comme la couverture actuelle.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">Les magasins d’identifiants ne sont jamais lus</h3>
+<p>Les adaptateurs d’origine ne lisent que les données session/message/part. Pour
+opencode, seules les tables autorisées sont touchées ; <code>account</code>,
+<code>credential</code> et les autres tables d’authentification ne sont jamais lues.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">L’état local reste local</h3>
+<p><code>.atrain/</code> est ignoré par git et jamais commité. Il contient le staging, la base
+de données de requêtes, les caches, les verrous, les journaux et un ID d’instance par
+checkout. Il ne fait pas partie de l’identité de l’archive.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">Les médias binaires sont séparés</h3>
+<p>Les images et les pièces jointes sont stockées en tant que blobs adressés par
+contenu dans des packs distincts, jamais en inline ou en base64 dans les records. Les
+blobs dupliqués sont stockés une seule fois.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">Le coût n’est pas un flottant</h3>
+<p>Le coût est stocké en tant que chaîne décimale. Les conversions en flottant ne
+sont utilisées que pour les agrégats d’affichage, afin que les sommes ne dérivent
+pas silencieusement.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">Ce que atrain ne fait pas</h2>
+<ul>
+<li><strong>Ce n’est pas une garantie de scanner de secrets.</strong> L’occultation est
+basée sur des modèles. Des formats de tokens nouveaux, des encodages inhabituels, des
+secrets répartis entre messages ou des secrets dans des médias binaires peuvent
+n’être pas détectés.</li>
+<li><strong>Elle ne chiffre pas l’archive.</strong> Les shards sont compressés, pas chiffrés.
+Toute personne avec un accès au dépôt peut les lire.</li>
+<li><strong>Elle ne nettoie pas les médias.</strong> Les octets d’images et de pièces jointes
+sont stockés tels quels (après hachage du contenu et mise en pack).</li>
+<li><strong>Elle ne vous empêche pas de committer <code>.atrain/</code>.</strong> Le
+<code>.gitignore</code> généré le couvre ; ne supprimez pas ces lignes.</li>
+<li><strong>Elle ne réécrit pas l’historique.</strong> Si un secret est commité, faites-le
+tourner et considérez l’archive comme exposée ; réécrire l’historique immuable des
+shards est hors périmètre.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">Recommandations</h2>
+<ol>
+<li>Gardez <code>redact = true</code>.</li>
+<li>Vérifiez un échantillon de sessions scellées avant de pousser vers un remote
+partagé.</li>
+<li>Utilisez un dépôt <strong>privé</strong> pour les archives personnelles.</li>
+<li>Vérifiez la sortie d’occultation pour les formats de tokens de votre organisation ;
+les règles intégrées ne sont pas exhaustives.</li>
+<li>Ne stockez pas l’archive dans un dépôt public sauf si vous avez vérifié le contenu
+et acceptez l’exposition.</li>
+<li>Faites tourner tout identifiant qui a pu être capturé, même si l’occultation
+semble l’avoir détecté.</li>
+<li>Sauvegardez <code>.atrain/staging/</code> s’il contient des sessions pas encore scellées.
+La base de données de requêtes est reconstructible ; le staging local peut contenir
+des données source non occultées si une exécution de stage a échoué avant la fin de
+l’occultation.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">Désactiver l’occultation</h2>
+<p>Le pipeline stage de la CLI actuelle occulte toujours ; il n’existe aucun flag
+<code>atrain</code> supporté pour le désactiver. Le mapper opencode du core expose
+<code>with_redaction(false)</code> comme échappatoire d’audit pour les appelants de la
+bibliothèque. Si vous l’utilisez, faites-le dans un dépôt isolé, vérifiez la sortie,
+et réactivez l’occultation ensuite.</p>
+<p>Suivant : <a href="recovery-and-troubleshooting.html">Récupération et dépannage</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Plus de documentation">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Précédent</span><span class="doc-pager-title">Sortie JSON et codes de sortie</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Suivant</span><span class="doc-pager-title">Récupération et dépannage</span></a>
+      </nav>

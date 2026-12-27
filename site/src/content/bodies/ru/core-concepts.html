@@ -1,0 +1,168 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="../index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Документация</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Основные понятия</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">Начало работы</p>
+          <h1>Основные понятия</h1>
+          <p class="page-lede">Канонические записи, staging, шарды, каталоги, проекция запросов и синхронизация с одним писателем.</p>
+        </header>
+<p>atrain разделяет четыре вещи, которые легко спутать: <strong>исходную
+историю</strong>, <strong>staging</strong>, <strong>закоммиченный архив</strong> и
+<strong>проексию запросов</strong>. У каждого слоя разное время жизни и разная история
+безопасности.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, pending sessions, never committed
+        │  seal
+        ▼
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+<p>Локальный staging может содержать незапечатанные сессии, поэтому его нельзя
+восстановить из закоммиченного архива. Сохраняйте его, пока эти сессии не будут
+запечатаны или намеренно удалены. Явная команда обслуживания <code>atrain
+compact</code> заменяет текущую раскладку шардов новыми файлами шардов, сохраняя
+записи сессий и хеши.</p>
+
+<h2 id="core-concepts--canonical-records">Канонические записи</h2>
+<p>Каждый источник нормализуется в единую модель записей:</p>
+<table>
+<thead>
+<tr>
+<th>Запись</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>Один разговор агента: источник, проект, cwd, модель, метки времени, токены, стоимость</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>Ход внутри сессии: роль, последовательность, родитель, метка времени</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>Содержимое, прикреплённое к сообщению: текст, размышление, вызов инструмента, результат инструмента, ссылка на медиа</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>События уровня источника, не являющиеся сообщениями (смена модели, ошибки и т. п.)</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>Байт-точный фрагмент чрезмерно большого part, собираемый при чтении</td>
+</tr>
+</tbody>
+</table>
+<p>ID детерминированы. Одна и та же исходная сессия порождает один и тот же ID
+сессии, что и делает повторные сканирования идемпотентными, а
+<code>atrain archive show &lt;prefix&gt;</code> — стабильным.</p>
+<p>Записи сериализуются в канонический JSONL с отсортированными ключами. Стоимость
+хранится как десятичная строка, никогда как float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>Staging — изменяемое рабочее пространство под <code>.atrain/staging/</code>.
+Сканирование разбирает файл источника и записывает (или заменяет) там фрагмент
+сессии. Staging:</p>
+<ul>
+<li><strong>инкрементален</strong> — курсор на файл фиксирует размер, mtime, inode,
+хеш префикса и смещение последней полной строки; неизменённые файлы пропускаются;</li>
+<li><strong>локален</strong> — ничего под <code>.atrain/</code> никогда не коммитится;</li>
+<li><strong>производен от источника</strong> — сессии можно снова ставить в staging из
+исходных файлов, но сброс курсоров повторно обработает эти файлы и может снова поставить
+в staging сессии, уже имеющиеся в архиве.</li>
+</ul>
+<p>Частичная последняя строка никогда не продвигает курсор, поэтому наполовину
+записанный файл сессии подхватится при последующем сканировании.</p>
+<h2 id="core-concepts--shards-and-catalogs">Шарды и каталоги</h2>
+<p><code>atrain seal</code> упаковывает целые сессии из staging в неизменяемые шарды:</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>Каждый шард — это сжатый zstd канонический поток записей:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Сессии никогда не разделяются между шардами. Сессия больше триггера запечатывания
+получает собственный шард и помечается как чрезмерно большая. Шарды отслеживаются
+<strong>Git LFS</strong>; небольшие текстовые каталоги — обычный Git, объединяемый
+по строкам:</p>
+<table>
+<thead>
+<tr>
+<th>Файл</th>
+<th>Назначение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Одна строка на шард: путь, хеш файла, логический хеш, размеры, количества</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Сопоставление ID сессии → шард</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Теги и заметки, добавляются без перезаписи шардов</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Хеш содержимого → медиа-пак, смещение, длина</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Логический хеш</strong> идентифицирует содержимое записи; <strong>хеш
+файла</strong> идентифицирует сжатые байты. Повторное сжатие шарда на другом уровне
+меняет хеш файла, но не логический хеш.</p>
+<h2 id="core-concepts--query-database">База данных запросов</h2>
+<p><code>.atrain/query.db</code> — база SQLite, материализованная из шардов. В ней
+содержатся <code>sessions</code>, <code>messages</code>, <code>parts</code>,
+<code>session_events</code> и таблица FTS5 по тексту parts и именам инструментов.</p>
+<p>Это <strong>проекция</strong>, а не источник истины:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Перестроение из тех же шардов даёт те же логические результаты. <code>ls</code>,
+<code>search</code>, <code>show</code> и <code>stats</code> используют базу данных
+запросов, когда могут; <code>show</code> может откатиться к шарду.</p>
+<h2 id="core-concepts--redaction">Скрытие</h2>
+<p>Скрытие выполняется <strong>до staging</strong>. Текст сообщений, размышления,
+аргументы инструментов и результаты инструментов сканируются на типизированные шаблоны
+секретов и заменяются стабильными маркерами вроде
+<code>«redacted:openai-api-key»</code>. Таблицы учётных данных/аккаунтов никогда не
+читаются из исходных баз данных.</p>
+<h2 id="core-concepts--single-writer">Один писатель</h2>
+<p>Архив рассчитан на <strong>одного писателя</strong>. Cron или одна машина
+выполняет:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage
+atrain<span class="w"> </span>seal
+atrain<span class="w"> </span>commit
+<span class="w"> </span>git<span class="w"> </span>push
+</code></pre></div>
+
+<p><code>stage</code> находит и ставит в staging исходные сессии, <code>seal</code>
+записывает шарды, <code>commit</code> коммитит с учётом LFS, а обычный
+<code>git push</code> публикует. Запуск без новых сессий не создаёт коммита и не
+загружает LFS. Не запускайте двух писателей одновременно против одного remote.</p>
+<p>Далее: <a href="scanning-real-sessions.html">Сканирование реальных сессий</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Дополнительная документация">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">Назад</span><span class="doc-pager-title">Быстрый старт</span></a>
+          <a class="doc-pager-link next" href="../../docs/atrain-spec.html"><span class="doc-pager-label">Далее</span><span class="doc-pager-title">Atrain Spec (английский)</span></a>
+      </nav>

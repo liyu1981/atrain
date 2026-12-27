@@ -1,0 +1,175 @@
+<nav class="breadcrumbs" aria-label="Fil d'Ariane">
+        <a href="../index.html">Accueil</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Récupération et dépannage</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">Référence</p>
+          <h1>Récupération et dépannage</h1>
+          <p class="page-lede">Diagnostiquez l’état local, la base de données de requête, les shards, et les problèmes Git/LFS.</p>
+        </header>
+<p>Le scellement normal ajoute de nouveaux shards ; le compactage explicite peut
+remplacer la disposition de shards actuelle. La plupart des opérations sont sûres à
+réessayer. Les échecs impliquent généralement l’état local, la base de données de
+requête reconstructible, un shard endommagé, ou des préconditions Git/LFS.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Diagnostic rapide</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Commande</th>
+<th>Répond à</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Le staging/scellement est-il sain ? La base de requête est-elle périmée ?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>L’état local est-il présent et cohérent avec le manifeste/les catalogues ?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>Les octets des shards correspondent-ils aux catalogues ?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>LFS, plafonds de shards, verrou, et <code>.gitignore</code> sont-ils corrects ?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">Problèmes courants</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>Vous êtes dans un répertoire qui n’est pas une archive initialisée. Exécutez
+<code>atrain init</code> à la racine du dépôt, ou passez
+<code>--repo /path/to/archive</code>.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>La racine de dépôt par défaut est la racine de l’arbre de travail Git actuel.
+Exécutez depuis l’intérieur du dépôt ou passez <code>--repo</code>.
+<code>atrain init --repo &lt;path&gt;</code> peut initialiser un répertoire qui n’est pas
+encore un dépôt Git, mais les opérations Git en nécessitent un quand même.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">Préfixe de session ambigu ou inconnu</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>Passez un préfixe plus long. Pour un ID inconnu, vérifiez
+<code>atrain archive ls</code> et le catalogue de sessions.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">La recherche échoue avec <code>no such column: ...</code></h3>
+<p>FTS5 a analysé une partie de votre requête comme une expression. Mettez la
+ponctuation entre guillemets :</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">La base de données de requête est corrompue ou périmée</h3>
+<p>La base de données de requête est dérivée. Supprimez-la et reconstruisez-la :</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Aucune donnée d’archive n’est perdue. Si la reconstruction échoue, exécutez
+<code>atrain archive verify</code> pour vérifier les shards.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">Un shard échoue la vérification</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Si un shard est tronqué, corrompu, ou manquant :</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> supprime le shard défectueux et ses lignes de catalogue, puis
+reconstruit la base de données de requête. Il signale exactement ce qui a été
+supprimé. Les bons shards et les packs média sont intacts. <strong>Les données dans le
+shard supprimé sont perdues sauf si vous avez une sauvegarde</strong> (par exemple, un
+autre clone ou une copie Git LFS).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">Le pré-vol échoue</h3>
+<p><code>atrain git check</code> signale l’échec spécifique. Corrections typiques :</p>
+<ul>
+<li><strong>LFS ne suit pas les shards</strong> — exécutez <code>atrain init --git-lfs</code>,
+ou ajoutez les motifs à <code>.gitattributes</code>.</li>
+<li><strong>Shard au-dessus du plafond dur</strong> — inspectez
+<code>atrain archive stats</code> ; la logique de scellement devrait le prévenir, mais un
+fichier ajouté manuellement peut le déclencher. Supprimez l’objet fautif.</li>
+<li><strong>Verrou détenu</strong> — un autre processus atrain écrit. Attendez sa fin ; les
+verrous périmés sont sous <code>.atrain/locks/</code>.</li>
+<li><strong><code>.gitignore</code> omet <code>/.atrain/</code></strong> — rajoutez-le (ou exécutez
+<code>atrain init</code>, qui ajoute les entrées).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> n’est pas installé</h3>
+<p>L’init local, le staging, le scellement, et la navigation fonctionnent sans LFS.
+Pousser des shards, non. Installez Git LFS et exécutez :</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">Le clone a des fichiers pointer LFS au lieu de shards</h3>
+<p>Si le clone a été fait avec <code>GIT_LFS_SKIP_SMUDGE=1</code>, les shards sont des
+pointers. Récupérez-les :</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">Un scan ne trouve rien</h3>
+<ul>
+<li>Confirmez que la racine source existe et contient des fichiers de session
+<code>.jsonl</code>.</li>
+<li>Vérifiez <code>[sources.pi].enabled</code> et <code>root</code> dans
+<code>atrain.toml</code>.</li>
+<li>Exécutez <code>atrain doctor</code> et <code>atrain status</code>.</li>
+<li>Rappelez-vous que les fichiers inchangés sont ignorés par conception ; une source
+entièrement scannée est un no-op.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Scellement annulé (code de sortie 5)</h3>
+<p>Un garde-fou de sécurité s’est déclenché : un shard dépasserait le plafond dur ou le
+commit dépasserait le maximum absolu. Inspectez <code>atrain seal --dry-run</code> et
+<code>atrain archive stats</code>, puis réduisez le lot (<code>atrain seal --max-sessions
+N</code>) ou ajustez délibérément les limites de <code>[seal]</code>.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">Reconstruire l’état local</h2>
+<p>La base de données de requête et les caches peuvent être reconstruits. Préservez
+<code>.atrain/staging/</code> s’il contient des sessions pas encore scellées dans
+l’archive ; le supprimer fait perdre ces records. Si l’état local a été perdu,
+recréez les fichiers locaux et reconstruisez la base de données de requête :</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Cela ne touche pas les shards ou catalogues commités. Les annotations sont dans
+<code>atrain/annotations.jsonl</code>, donc elles survivent.</p>
+<h2 id="recovery-and-troubleshooting--backups">Sauvegardes</h2>
+<ul>
+<li><strong>Archive commitée</strong> — clonez/poussez le dépôt, y compris les objets
+LFS.</li>
+<li><strong>Catalogues et annotations</strong> — fichiers git simples.</li>
+<li><strong>Staging local / base de requête</strong> — la base de requête est
+reconstructible ; le staging peut contenir des sessions non scellées et ne peut pas
+être reconstruit depuis l’archive. Traitez les deux comme sensibles ; ils peuvent
+contenir des données non occultées d’une exécution de stage échouée.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">Obtenir de l’aide</h2>
+<p>Incluez ce qui suit dans un rapport de bug :</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>Occultez tout chemin ou contenu de session que vous ne voulez pas partager.</p>
+<p>Suivant : <a href="development.html">Développement</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Plus de documentation">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Précédent</span><span class="doc-pager-title">Confidentialité et occultation</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Suivant</span><span class="doc-pager-title">Développement</span></a>
+      </nav>

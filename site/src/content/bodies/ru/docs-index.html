@@ -1,0 +1,189 @@
+<nav class="breadcrumbs" aria-label="Навигационная цепочка">
+        <a href="index.html">Главная</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Документация</span>
+      </nav>
+
+      <section class="docs-hero">
+        <p class="eyebrow">Документация</p>
+        <h1>Всё, что нужно для работы atrain.</h1>
+        <p>
+          Начните с короткого обзора, затем используйте руководство и справочник по
+          мере того, как архивируете, ищете и автоматизируете собственную историю.
+          Выберите тему ниже или используйте поле поиска и боковую панель, чтобы
+          перейти куда угодно.
+        </p>
+      </section>
+
+      <div class="docs-index">
+      <section class="docs-index-group" id="getting-started">
+        <h2>Начало работы</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/installation.html">
+            <h3>Установка</h3>
+            <p>Собирайте atrain из исходников, установите бинарный файл и проверяйте инструментарий.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/quick-start.html">
+            <h3>Быстрый старт</h3>
+            <p>Создайте черновой архив, поставьте в staging демонстрационные сессии, запечатайте и просматривайте через CLI.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/core-concepts.html">
+            <h3>Основные понятия</h3>
+            <p>Канонические записи, staging, шарды, каталоги, проекция запросов и синхронизация с одним писателем.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="../docs/atrain-spec.html">
+            <h3>Atrain Spec</h3>
+            <p>Нормативный формат архива: поля манифеста, канонические записи, хеши, каталоги, медиа, ссылки.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
+      <section class="docs-index-group" id="cli">
+        <h2>CLI</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <h3>Сканирование реальных сессий</h3>
+            <p>Настраивайте источники, сканируйте инкрементально, скрывайте секреты и сохраняйте сессии.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/browsing-and-filtering.html">
+            <h3>Просмотр и фильтрация</h3>
+            <p>Выводите список сессий с SQL-фильтрами, сортируйте, листайте страницы и просматривайте статистику архива.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/searching.html">
+            <h3>Поиск</h3>
+            <p>Полнотекстовый поиск с FTS5, фильтрами, фрагментами и постраничностью.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/inspecting-a-session.html">
+            <h3>Просмотр сессии</h3>
+            <p>Отображение хронологий сессий в виде текста, JSON или канонического JSONL.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/tags-notes-and-diffs.html">
+            <h3>Теги, заметки и диффы</h3>
+            <p>Аннотируйте сессии без перезаписи шардов и структурно сравнивайте две сессии.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/exporting.html">
+            <h3>Экспорт</h3>
+            <p>Экспортируйте сессии в Markdown, JSON или канонический JSONL.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/git-automation.html">
+            <h3>Автоматизация Git</h3>
+            <p>Сохраняйте, синхронизируйте, предполётные проверки, хуки, cron и Git LFS.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/configuration.html">
+            <h3>Конфигурация</h3>
+            <p>Каждый раздел atrain.toml — от раскладки архива до источников и приватности.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
+      <section class="docs-index-group" id="tui">
+        <h2>TUI</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/terminal-ui.html">
+            <h3>Терминальный интерфейс</h3>
+            <p>Просматривайте сессии, ищите, сканируйте, запечатывайте, сохраняйте и выполняйте обслуживание через TUI.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
+      <section class="docs-index-group" id="web-viewer">
+        <h2>Веб-просмотрщик</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/web-viewer.html">
+            <h3>Веб-просмотрщик</h3>
+            <p>Открывайте публичные архивы GitHub в браузере, изучайте представления, ищите и используйте офлайн-кэш.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
+      <section class="docs-index-group" id="reference">
+        <h2>Справочник</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/cli-reference.html">
+            <h3>Справочник CLI</h3>
+            <p>Каждая команда и флаг со значениями по умолчанию и примерами использования.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/json-output-and-exit-codes.html">
+            <h3>JSON-вывод и коды завершения</h3>
+            <p>Стабильный JSON-конверт, контракт stdout/stderr и коды завершения.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/privacy-and-redaction.html">
+            <h3>Приватность и скрытие</h3>
+            <p>Что скрывается, что никогда не читается и что архив не защищает.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/recovery-and-troubleshooting.html">
+            <h3>Восстановление и устранение неполадок</h3>
+            <p>Диагностика локального состояния, базы данных запросов, шардов и проблем Git/LFS.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
+      <section class="docs-index-group" id="project">
+        <h2>Проект</h2>
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/development.html">
+            <h3>Разработка</h3>
+            <p>Собирайте, тестируйте, проверяйте линтером, просматривайте сайт и вносите вклад.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+          <a class="doc-card" href="docs/faq.html">
+            <h3>FAQ</h3>
+            <p>Частые вопросы об источниках, хранении, приватности, Git и размере архива.</p>
+            <span class="doc-card-link">Подробнее
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </section>
+      </div>

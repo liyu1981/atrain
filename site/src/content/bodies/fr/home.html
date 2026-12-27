@@ -1,0 +1,446 @@
+<section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> Open source · MIT · développement initial</p>
+          <h1>Le code est bon marché,<br><span class="text-gradient">montrez-moi vos conversations ... avec Atrain</span></h1>
+          <p class="sr-only">atrain est un outil de ligne de commande open source qui archive et recherche les historiques de sessions d’agents de codage IA. Il enregistre les conversations de Claude Code, Codex CLI, Antigravity, DeepSeek Harness, pi, et PiG dans des shards zstd compressés et immuables stockés dans Git avec Git LFS, et vous permet de les parcourir et de les rechercher en plein texte avec une CLI, une interface terminal, ou une visionneuse web.</p>
+          <p class="hero-lede">
+            Nous, développeurs, préférions que le code parle — mais avec les
+            agents, nous parlons plus que nous ne codons. Le code est toujours
+            commité, mais les conversations qui l’ont produit sont laissées pour
+            compte ; et nous voulons souvent lire les conversations plus que le
+            code généré. atrain est
+            <span class="text-gradient hl">une réponse ouverte</span>
+            à un problème simple :
+            <span class="text-gradient hl">“montrez-moi vos conversations avec
+            les agents qui ont fait ce code.”</span> Il transforme les
+            historiques d’agents locaux en
+            <span class="text-gradient hl">archive durable et
+            interrogeable</span> — records canoniques, shards zstd immuables,
+            stockage Git + Git LFS sous une <span class="text-gradient hl">spécification
+            ouverte</span>
+            — et ses outils et visionneuses vous permettent de parcourir et de
+            rechercher ces conversations instantanément, ou de laisser un LLM
+            les analyser.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="docs/quick-start.html">
+              Faites la visite rapide
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+            </a>
+            <a class="btn btn-ghost" href="../app/" target="_blank" rel="noopener">
+              Ouvrez la visionneuse web
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7Z"></path>
+              </svg>
+              Voir sur GitHub
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="Points forts">
+            <li>Rust</li>
+            <li>Git + LFS</li>
+            <li>SQLite FTS5</li>
+            <li>MIT</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <span class="terminal-title">atrain — ~/archive</span>
+            </div>
+            <pre><code><span class="t-prompt">$</span> atrain init
+<span class="t-muted">initialized atrain archive at ~/archive</span>
+
+<span class="t-prompt">$</span> atrain stage &amp;&amp; atrain seal &amp;&amp; atrain commit -m <span class="t-str">"atrain: seal"</span>
+<span class="t-muted">scanned 128 sessions · sealed 1 shard · committed</span>
+
+<span class="t-prompt">$</span> atrain archive search <span class="t-str">'"timeout"'</span>
+<span class="t-time">2026-11-02T09:14Z</span>  <span class="t-tag">[pi]</span>   <span class="t-hit">[timeout]</span> while connecting…
+<span class="t-time">2026-11-01T18:03Z</span>  <span class="t-tag">[pig]</span>  retrying after <span class="t-hit">[timeout]</span>
+
+<span class="t-prompt">$</span> <span class="t-cursor"></span></code></pre>
+          </div>
+          <div class="floating-card floating-card-a">
+            <span class="fc-label">Archive</span>
+            <strong>1 shard</strong>
+            <span class="fc-sub">3,2 MiB compressé</span>
+          </div>
+          <div class="floating-card floating-card-b">
+            <span class="fc-label">Recherche</span>
+            <strong>FTS5</strong>
+            <span class="fc-sub">Classé par BM25</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="Principes de conception">
+      <div class="container stats-grid">
+        <div class="stat"><strong>Vérifié par hash</strong><span>Les shards scellés restent fixes ; compact est explicite</span></div>
+        <div class="stat"><strong>Local-first</strong><span>Votre base de requête ne quitte jamais la maison</span></div>
+        <div class="stat"><strong>Natif Git</strong><span>Catalogues simples, shards LFS</span></div>
+        <div class="stat"><strong>Scriptable</strong><span>JSON et codes de sortie stables</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="quick-start">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Démarrage rapide</p>
+          <h2>Utilisez ou installez atrain en une seule commande.</h2>
+          <p>
+            Exécutez-le immédiatement avec <code>npx</code> ou <code>pnpm dlx</code>,
+            ou utilisez les installateurs Linux et Windows. Chacun récupère un
+            binaire de release avec checksum pour votre plateforme et place
+            <code>atrain</code> sur votre <code>PATH</code>.
+          </p>
+        </div>
+
+        <div class="install-card" data-install-card>
+          <div class="install-tabs" role="tablist" aria-label="Méthode d’installation">
+            <button class="install-tab" type="button" role="tab" id="install-tab-npm" aria-selected="true" aria-controls="install-panel-npm" tabindex="0">npx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-pnpm" aria-selected="false" aria-controls="install-panel-pnpm" tabindex="-1">pnpm dlx</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-linux" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">Linux</button>
+            <button class="install-tab" type="button" role="tab" id="install-tab-windows" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="install-panel" id="install-panel-npm" role="tabpanel" aria-labelledby="install-tab-npm" tabindex="0">
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>npx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="npx @liyu1981/atrain" aria-label="Copier la commande npx">Copier</button>
+            </div>
+            <p class="install-meta">Exécute atrain directement — aucune installation globale nécessaire. Nécessite Node.js 18 ou ultérieur. Ajoutez n’importe quel sous-commande <code>atrain</code>, par ex. <code>npx @liyu1981/atrain stage</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-pnpm" role="tabpanel" aria-labelledby="install-tab-pnpm" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>pnpm dlx @liyu1981/atrain</code></pre>
+              <button class="install-copy" type="button" data-copy="pnpm dlx @liyu1981/atrain" aria-label="Copier la commande pnpm dlx">Copier</button>
+            </div>
+            <p class="install-meta"><code>pnpm dlx</code> est l’équivalent de <code>npx</code> pour pnpm — exécute atrain sans installation. Nécessite pnpm 7+ ou Node.js 18 ou ultérieur.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-linux" role="tabpanel" aria-labelledby="install-tab-linux" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">$</span>
+              <pre class="install-code"><code>curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash</code></pre>
+              <button class="install-copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh | bash" aria-label="Copier la commande d’installation Linux">Copier</button>
+            </div>
+            <p class="install-meta">Linux x86_64 ou arm64. Installe le binaire du dernier release dans <code>~/.local/bin</code>.</p>
+          </div>
+
+          <div class="install-panel" id="install-panel-windows" role="tabpanel" aria-labelledby="install-tab-windows" tabindex="0" hidden>
+            <div class="install-command">
+              <span class="install-prompt" aria-hidden="true">&gt;</span>
+              <pre class="install-code"><code>irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex</code></pre>
+              <button class="install-copy" type="button" data-copy="irm https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1 | iex" aria-label="Copier la commande d’installation Windows">Copier</button>
+            </div>
+            <p class="install-meta">Windows x86_64 avec PowerShell 5.1+. Installe dans <code>%LOCALAPPDATA%\atrain\bin</code> et l’ajoute à votre PATH utilisateur.</p>
+          </div>
+        </div>
+
+        <p class="quickstart-note">
+          Préférez <code>atrain</code> sur votre <code>PATH</code> ? Installez-le
+          globalement avec <code>npm install -g @liyu1981/atrain</code> ou
+          <code>pnpm add -g @liyu1981/atrain</code>, ou lisez le
+          <a href="docs/installation.html">guide d’installation</a>.
+        </p>
+      </div>
+    </section>
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Pourquoi atrain</p>
+          <h2>Conçu pour les historiques qui survivent à la fenêtre de chat et vivent à côté de votre code.</h2>
+          <p>Les sessions d’agents sont des registres d’ingénierie précieux. Atrain leur donne une maison durable dans le même dépôt Git, avec un format ouvert et un chemin rapide de retour.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8v9a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 17V8"></path>
+                <path d="m3.3 7.1 8.7 4.9 8.7-4.9M12 22V12"></path>
+                <path d="M12 2v3M7 4.5 12 7l5-2.5"></path>
+              </svg>
+            </span>
+            <h3>Immuables par construction</h3>
+            <p>Les shards scellés portent des hashes logiques et fichiers et ne sont jamais édités sur place. La commande explicite <code>atrain compact</code> peut remplacer la disposition des shards tout en préservant les records et hashes de session.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+                <path d="M8 11h6M11 8v6"></path>
+              </svg>
+            </span>
+            <h3>Stage, scellement, commit</h3>
+            <p><code>atrain stage</code> collecte les nouveaux historiques de session, <code>atrain seal</code> les compacte en shards immuables, et <code>atrain commit</code> enregistre l’archive via Git avec un traitement conscient LFS.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                <path d="M12 14v3"></path>
+              </svg>
+            </span>
+            <h3>Privé par défaut</h3>
+            <p>Les secrets sont occultés avant le staging, les tables de credentials ne sont jamais lues, et l’état local sous <code>.atrain/</code> reste hors de Git.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="5" r="2.5"></circle>
+                <circle cx="6" cy="19" r="2.5"></circle>
+                <circle cx="18" cy="12" r="2.5"></circle>
+                <path d="M6 7.5v9M8.5 5H13a3 3 0 0 1 3 3v1.5M8.5 19H13a3 3 0 0 0 3-3v-1.5"></path>
+              </svg>
+            </span>
+            <h3>Coexiste dans le même dépôt Git</h3>
+            <p>Gardez les historiques d’agents à côté du code qu’ils ont aidé à créer. Les shards utilisent Git LFS ; les catalogues et les annotations restent des fichiers Git simples et révables, et les remotes Git ordinaires portent l’archive.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4.5 6v6c0 4.4 3.1 7.7 7.5 9 4.4-1.3 7.5-4.6 7.5-9V6L12 3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <h3>Une spécification d’archive ouverte</h3>
+            <p>Le format de trajectoire est conçu pour l’interopérabilité entre les outils d’agents. Sa spécification ouverte permet aux implémentations d’échanger des archives ; Atrain est une implémentation de ce format.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3M13 15h4"></path>
+              </svg>
+            </span>
+            <h3>CLI, TUI, et Visionneuse web</h3>
+            <p>Utilisez la CLI pour automatiser le travail d’archive, la TUI pour la parcourir dans votre terminal, ou la Visionneuse web en lecture seule pour explorer les archives publiques. Chacune rend les sessions plus faciles à parcourir, rechercher, et auditer.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="demos">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Démos</p>
+          <h2>TUI et Visionneuse web</h2>
+          <p class="sr-only">Atrain inclut une interface terminal (TUI) et une visionneuse web en lecture seule pour parcourir les sessions de codage IA archivées, rechercher dans l’historique de sessions, réviser les commits Git, et inspecter les statistiques d’utilisation.</p>
+          <p>Travaillez avec la TUI, explorez avec la Visionneuse web.</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Interface terminal</h3>
+              </div>
+              <p>Cinq vues interactives dans le terminal — sans navigateur.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="Captures d’écran de la TUI">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_dashboard.png" alt="tableau de bord de la TUI atrain avec les panneaux shard, index, et doctor" loading="lazy">
+                    <figcaption>Tableau de bord</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_sessions.png" alt="liste de sessions de la TUI atrain" loading="lazy">
+                    <figcaption>Sessions</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_search.png" alt="résultats de recherche plein texte de la TUI atrain" loading="lazy">
+                    <figcaption>Recherche</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_commits.png" alt="historique de commits de la TUI atrain" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_tui_stats.png" alt="statistiques d’utilisation de la TUI atrain" loading="lazy">
+                    <figcaption>Statistiques</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Capture d’écran TUI précédente">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Capture d’écran TUI suivante">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <div class="demo-card-title">
+                <h3>Visionneuse web</h3>
+                <a class="demo-live" href="https://liyu1981.github.io/atrain/app/r?repo=github.com/liyu1981/atrain&amp;ref=HEAD" target="_blank" rel="noopener">
+                  Essayez en direct
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+              <p>Un navigateur en lecture seule pour les archives publiques, servi statiquement depuis GitHub Pages.</p>
+            </div>
+            <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="Captures d’écran de la Visionneuse web">
+              <div class="carousel-viewport">
+                <div class="carousel-track">
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_timeline.png" alt="chronologie des sessions de la Visionneuse web" loading="lazy">
+                    <figcaption>Chronologie</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_sessions.png" alt="liste de sessions de la Visionneuse web" loading="lazy">
+                    <figcaption>Sessions</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_assistant.png" alt="vue de conversation de l’assistant de la Visionneuse web" loading="lazy">
+                    <figcaption>Assistant</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_commits.png" alt="historique de commits de la Visionneuse web" loading="lazy">
+                    <figcaption>Commits</figcaption>
+                  </figure>
+                  <figure class="carousel-slide">
+                    <img src="/atrain/assets/screenshots/atrain_viewer_stats.png" alt="statistiques d’utilisation de la Visionneuse web" loading="lazy">
+                    <figcaption>Statistiques</figcaption>
+                  </figure>
+                </div>
+              </div>
+              <div class="carousel-ui">
+                <button class="carousel-btn" type="button" data-carousel-prev aria-label="Capture d’écran de la Visionneuse web précédente">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="carousel-dots"></div>
+                <button class="carousel-btn" type="button" data-carousel-next aria-label="Capture d’écran de la Visionneuse web suivante">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Le pipeline</p>
+          <h2>Mettez en staging les sessions, scellez l’archive, gardez-la avec votre code.</h2>
+          <p>Trois commandes explicites portent l’historique de session local dans Git. Puis parcourez l’archive avec la CLI, la TUI, ou la Visionneuse web.</p>
+        </div>
+
+        <ol class="pipeline">
+          <li class="pipeline-step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>Stage</h3>
+              <p><code>atrain stage</code> lit les sources de session configurées de façon incrémentale, normalise leurs records, et applique l’occultation de confidentialité avant de les stocker dans le staging local.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>Sceller</h3>
+              <p><code>atrain seal</code> compacte les sessions en staging dans des shards immuables et compressés et met à jour les catalogues de l’archive.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>Commit</h3>
+              <p><code>atrain commit</code> enregistre les fichiers d’archive dans Git et gère les envois de shards via Git LFS. Utilisez <code>git push</code> pour synchroniser avec votre remote.</p>
+            </div>
+          </li>
+          <li class="pipeline-step">
+            <span class="step-number">04</span>
+            <div>
+              <h3>Parcourir</h3>
+              <p>Explorez et recherchez l’archive avec les commandes CLI ou la TUI. La Visionneuse web en lecture seule peut parcourir les archives GitHub publiques.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Documentation</p>
+          <h2>Trouvez votre prochaine étape.</h2>
+          <p class="sr-only">Documentation d’Atrain : guide de démarrage rapide pour créer votre première archive, guide de flux de travail pour scanner et archiver les sessions réelles de Claude Code, Codex, et d’autres agents, et une référence complète des commandes CLI.</p>
+          <p>Obtenez une archive fonctionnelle, connectez vos sources de session, ou cherchez une commande et ses options.</p>
+        </div>
+
+        <div class="doc-cards">
+          <a class="doc-card" href="docs/quick-start.html">
+            <span class="doc-card-kicker">Nouveau avec atrain</span>
+            <h3>Démarrage rapide</h3>
+            <p>Créez une archive brouillon, mettez en staging des sessions de démo, scellez-les, et parcourez le résultat depuis la CLI.</p>
+            <span class="doc-card-link">Commencez le pas-à-pas
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/scanning-real-sessions.html">
+            <span class="doc-card-kicker">Archivez les historiques réels</span>
+            <h3>Travailler avec les sessions</h3>
+            <p>Configurez les sources de session, mettez en staging les historiques de façon incrémentale, occultez les secrets, et scellez les sessions dans l’archive.</p>
+            <span class="doc-card-link">Lisez le guide de flux de travail
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+
+          <a class="doc-card" href="docs/cli-reference.html">
+            <span class="doc-card-kicker">Besoin d’une commande ?</span>
+            <h3>Référence CLI</h3>
+            <p>Cherchez les commandes, flags, exemples, sortie JSON, et codes de sortie.</p>
+            <span class="doc-card-link">Parcourez la référence
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <p class="eyebrow">Prêt quand vous l’êtes</p>
+          <h2>Donnez à l’historique de vos agents une vraie maison.</h2>
+          <p class="sr-only">Installez atrain et archivez vos historiques de chat d’agents IA — de Claude Code, Codex, pi, et PiG — dans un dépôt Git que vous pouvez rechercher depuis la CLI, le terminal, ou le navigateur.</p>
+          <p>Créez une archive brouillon dans un répertoire temporaire et voyez le pipeline entier en moins d’une minute.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="docs/quick-start.html">Démarrage rapide</a>
+          <a class="btn btn-ghost" href="docs/cli-reference.html">Référence CLI</a>
+        </div>
+      </div>
+    </section>

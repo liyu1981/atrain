@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "документация atrain"
+  },
+  "skip": "Перейти к содержимому",
+  "brand": { "home": "На сайт atrain" },
+  "nav": {
+    "primary": "Основное",
+    "docs": "Docs",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Веб-просмотрщик",
+    "skill": "Skill агента",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Поиск по документации",
+    "label": "Поиск по docs"
+  },
+  "theme": { "toggle": "Переключить цветовую тему" },
+  "menu": {
+    "open": "Открыть навигацию по документации",
+    "close": "Закрыть навигацию по документации"
+  },
+  "sidebar": {
+    "label": "Навигация по документации",
+    "toc": "На этой странице",
+    "headings": {
+      "gettingStarted": "Начало работы",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Веб-просмотрщик",
+      "reference": "Справочник",
+      "project": "Проект"
+    },
+    "labels": {
+      "installation": "Установка",
+      "quick-start": "Быстрый старт",
+      "core-concepts": "Основные понятия",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Сканирование реальных сессий",
+      "browsing-and-filtering": "Просмотр и фильтрация",
+      "searching": "Поиск",
+      "inspecting-a-session": "Просмотр сессии",
+      "tags-notes-and-diffs": "Теги, заметки и диффы",
+      "exporting": "Экспорт",
+      "git-automation": "Автоматизация Git",
+      "configuration": "Конфигурация",
+      "terminal-ui": "Терминальный интерфейс",
+      "web-viewer": "Веб-просмотрщик",
+      "cli-reference": "Справочник CLI",
+      "json-output-and-exit-codes": "JSON-вывод и коды завершения",
+      "privacy-and-redaction": "Приватность и скрытие",
+      "recovery-and-troubleshooting": "Восстановление и устранение неполадок",
+      "development": "Разработка",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "Долговечный архив с поддержкой запросов для локальных историй сессий агентов.",
+    "documentation": "Документация",
+    "reference": "Справочник",
+    "project": "Проект",
+    "license": "© 2026 участники atrain · MIT",
+    "links": {
+      "installation": "Установка",
+      "quickStart": "Быстрый старт",
+      "scanning": "Сканирование сессий",
+      "terminalUi": "Терминальный интерфейс",
+      "webViewer": "Веб-просмотрщик",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Приватность",
+      "recovery": "Восстановление",
+      "github": "GitHub",
+      "issues": "Задачи",
+      "license": "Лицензия",
+      "development": "Разработка"
+    }
+  },
+  "switcher": { "label": "Язык" },
+  "notFound": {
+    "heading": "Эта страница свернула не туда.",
+    "body": "Страница, которую вы ищете, не существует или переехала, пока вы читали.",
+    "home": "На главную",
+    "quickStart": "Быстрый старт"
+  }
+}
