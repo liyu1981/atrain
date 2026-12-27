@@ -16,7 +16,17 @@
   },
   "search": {
     "open": "搜索文档",
-    "label": "搜索文档"
+    "label": "搜索文档",
+    "placeholder": "搜索文档…",
+    "close": "关闭搜索",
+    "results": "搜索结果",
+    "hintNavigate": "导航",
+    "hintOpen": "打开",
+    "hintClose": "关闭",
+    "emptyDocs": "输入以搜索所有指南、参考页面和命令。",
+    "emptyHome": "输入以搜索文档，或打开文档以进行全文搜索。",
+    "emptyQuery": "输入以搜索文档，或从侧边栏跳转到某个章节。",
+    "noMatches": "没有与“__QUERY__”匹配的结果。请尝试更宽泛的词语。"
   },
   "theme": { "toggle": "切换主题" },
   "menu": {

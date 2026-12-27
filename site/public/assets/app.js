@@ -184,6 +184,16 @@
   var searchArticles = [];
   var searchBase = body.getAttribute("data-search-base") || "";
 
+  // Localized search messages live on the dialog (Base.astro); English here is
+  // only a fallback so the dialog still works if the attributes are missing.
+  function searchMsg(name, fallback) {
+    if (dialog) {
+      var value = dialog.getAttribute("data-" + name);
+      if (value) return value;
+    }
+    return fallback;
+  }
+
   var fallbackIndex = [
     { id: "installation", title: "Installation", section: "Getting started", desc: "Build atrain from source, install the binary, and verify the toolchain." },
     { id: "quick-start", title: "Quick start", section: "Getting started", desc: "Create a scratch archive, stage demo sessions, seal, and browse from the CLI." },
@@ -242,7 +252,12 @@
   function renderResults(results, query) {
     activeIndex = results.length ? 0 : -1;
     if (!results.length) {
-      renderEmpty('No matches for “' + query + '”. Try a broader term.');
+      renderEmpty(
+        searchMsg(
+          "no-matches",
+          'No matches for “__QUERY__”. Try a broader term.'
+        ).replace("__QUERY__", () => query)
+      );
       return;
     }
 
@@ -289,7 +304,12 @@
   function runSearch() {
     var query = input.value.trim();
     if (!query) {
-      renderEmpty("Type to search the docs, or jump to a section from the sidebar.");
+      renderEmpty(
+        searchMsg(
+          "empty-query",
+          "Type to search the docs, or jump to a section from the sidebar."
+        )
+      );
       return;
     }
 
@@ -379,8 +399,14 @@
     input.value = "";
     renderEmpty(
       isDocs
-        ? "Type to search every guide, reference page, and command."
-        : "Type to search the documentation, or open the docs to search full text."
+        ? searchMsg(
+            "empty-docs",
+            "Type to search every guide, reference page, and command."
+          )
+        : searchMsg(
+            "empty-home",
+            "Type to search the documentation, or open the docs to search full text."
+          )
     );
     if (!dialog.open) dialog.showModal();
     body.classList.add("search-open");

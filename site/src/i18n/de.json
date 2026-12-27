@@ -16,7 +16,17 @@
   },
   "search": {
     "open": "Documentation durchsuchen",
-    "label": "Docs durchsuchen"
+    "label": "Docs durchsuchen",
+    "placeholder": "Docs durchsuchen…",
+    "close": "Suche schließen",
+    "results": "Suchergebnisse",
+    "hintNavigate": "navigieren",
+    "hintOpen": "öffnen",
+    "hintClose": "schließen",
+    "emptyDocs": "Gib einen Suchbegriff ein, um alle Leitfäden, Referenzseiten und Commands zu durchsuchen.",
+    "emptyHome": "Gib einen Suchbegriff ein, um die Dokumentation zu durchsuchen, oder öffne die Docs für die Volltextsuche.",
+    "emptyQuery": "Gib einen Suchbegriff ein, um in den Docs zu suchen, oder springe von der Seitenleiste zu einem Abschnitt.",
+    "noMatches": "Keine Treffer für „__QUERY__“. Versuche einen breiteren Begriff."
   },
   "theme": { "toggle": "Farbthema umschalten" },
   "menu": {

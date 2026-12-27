@@ -104,6 +104,39 @@ const ogLocales: Record<string, string> = {
     <Topbar locale={locale} page={page} />
     <slot />
     <Footer locale={locale} />
+    <dialog
+      id="search-dialog"
+      class="search-dialog"
+      aria-label={t(locale, 'search.open')}
+      data-empty-docs={t(locale, 'search.emptyDocs')}
+      data-empty-home={t(locale, 'search.emptyHome')}
+      data-empty-query={t(locale, 'search.emptyQuery')}
+      data-no-matches={t(locale, 'search.noMatches')}
+    >
+      <div class="search-panel">
+        <div class="search-input-row">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input
+            id="search-input"
+            type="search"
+            placeholder={t(locale, 'search.placeholder')}
+            autocomplete="off"
+            spellcheck="false"
+            aria-label={t(locale, 'search.label')}
+          />
+          <button class="search-close" type="button" data-search-close aria-label={t(locale, 'search.close')}>Esc</button>
+        </div>
+        <div id="search-results" class="search-results" role="listbox" aria-label={t(locale, 'search.results')}></div>
+        <div class="search-hint">
+          <span><kbd>↑</kbd><kbd>↓</kbd> {t(locale, 'search.hintNavigate')}</span>
+          <span><kbd>↵</kbd> {t(locale, 'search.hintOpen')}</span>
+          <span><kbd>esc</kbd> {t(locale, 'search.hintClose')}</span>
+        </div>
+      </div>
+    </dialog>
     <script is:inline src={assetUrl(locale === 'en' ? 'search-index.js' : `${locale}/search-index.js`)} defer></script>
     <script is:inline src={assetUrl('app.js')} defer></script>
   </body>

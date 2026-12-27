@@ -16,7 +16,17 @@
   },
   "search": {
     "open": "Search documentation",
-    "label": "Search docs"
+    "label": "Search docs",
+    "placeholder": "Search the docs…",
+    "close": "Close search",
+    "results": "Search results",
+    "hintNavigate": "navigate",
+    "hintOpen": "open",
+    "hintClose": "close",
+    "emptyDocs": "Type to search every guide, reference page, and command.",
+    "emptyHome": "Type to search the documentation, or open the docs to search full text.",
+    "emptyQuery": "Type to search the docs, or jump to a section from the sidebar.",
+    "noMatches": "No matches for “__QUERY__”. Try a broader term."
   },
   "theme": { "toggle": "Toggle color theme" },
   "menu": {

@@ -46,7 +46,10 @@ const isDoc = page.kind === 'doc';
 const hasDocsShell = isDoc || page.kind === 'docs-index';
 const bodyClass = page.kind === 'home' || page.kind === 'not-found' ? 'page-home' : 'page-docs';
 const dataPage = page.kind === 'home' ? 'home' : page.kind === 'not-found' ? '404' : 'docs';
-const searchBase = page.kind === 'docs-index' ? 'docs/' : page.kind === 'doc' ? '' : undefined;
+// Search result hrefs are relative: doc pages resolve sibling pages directly
+// ('cli-reference.html'), while docs-index, home, and 404 live above the docs
+// directory and need the 'docs/' prefix.
+const searchBase = page.kind === 'doc' ? '' : 'docs/';
 ---
 
 <Base locale={locale} page={page} bodyClass={bodyClass} dataPage={dataPage} searchBase={searchBase}>

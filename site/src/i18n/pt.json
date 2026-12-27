@@ -18,7 +18,17 @@
   },
   "search": {
     "open": "Buscar na documentação",
-    "label": "Buscar docs"
+    "label": "Buscar docs",
+    "placeholder": "Buscar nos docs…",
+    "close": "Fechar busca",
+    "results": "Resultados da busca",
+    "hintNavigate": "navegar",
+    "hintOpen": "abrir",
+    "hintClose": "fechar",
+    "emptyDocs": "Digite para pesquisar em todos os guias, páginas de referência e comandos.",
+    "emptyHome": "Digite para pesquisar na documentação, ou abra os docs para pesquisar no texto completo.",
+    "emptyQuery": "Digite para pesquisar nos docs, ou vá a uma seção pela barra lateral.",
+    "noMatches": "Nenhum resultado para “__QUERY__”. Tente um termo mais amplo."
   },
   "theme": {
     "toggle": "Alternar tema de cores"

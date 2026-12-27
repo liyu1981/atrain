@@ -16,7 +16,17 @@
   },
   "search": {
     "open": "문서 검색",
-    "label": "문서 검색"
+    "label": "문서 검색",
+    "placeholder": "문서 검색…",
+    "close": "검색 닫기",
+    "results": "검색 결과",
+    "hintNavigate": "이동",
+    "hintOpen": "열기",
+    "hintClose": "닫기",
+    "emptyDocs": "입력하여 모든 가이드, 참조 페이지, 명령을 검색하세요.",
+    "emptyHome": "입력하여 문서를 검색하거나 문서를 열어 전문 검색을 사용하세요.",
+    "emptyQuery": "입력하여 문서를 검색하거나 사이드바에서 섹션으로 이동하세요.",
+    "noMatches": "“__QUERY__”에 대한 일치 항목이 없습니다. 더 넓은 용어로 시도해 보세요."
   },
   "theme": { "toggle": "색상 테마 전환" },
   "menu": {

@@ -18,7 +18,17 @@
   },
   "search": {
     "open": "搜尋文件",
-    "label": "搜尋文件"
+    "label": "搜尋文件",
+    "placeholder": "搜尋文件…",
+    "close": "關閉搜尋",
+    "results": "搜尋結果",
+    "hintNavigate": "導覽",
+    "hintOpen": "開啟",
+    "hintClose": "關閉",
+    "emptyDocs": "輸入以搜尋所有指南、參考頁面和命令。",
+    "emptyHome": "輸入以搜尋文件，或開啟文件以進行全文搜尋。",
+    "emptyQuery": "輸入以搜尋文件，或從側邊欄跳轉到某個章節。",
+    "noMatches": "沒有與「__QUERY__」比對的結果。請嘗試更寬泛的詞語。"
   },
   "theme": {
     "toggle": "切換主題"
