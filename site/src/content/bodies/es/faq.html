@@ -1,0 +1,112 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">FAQ</span>
+      </nav>
+
+<article class="doc-article prose" id="faq">
+        <header class="page-header">
+          <p class="eyebrow">Proyecto</p>
+          <h1>FAQ</h1>
+          <p class="page-lede">Preguntas frecuentes sobre orígenes, almacenamiento, privacidad, Git y tamaño del archivo.</p>
+        </header>
+<h3 id="faq--what-is-atrain">¿Qué es atrain?</h3>
+<p>Un archivo duradero y consultable de historiales locales de sesiones de
+agentes. Normaliza sesiones de herramientas de agentes en registros canónicos,
+las sella en shards comprimidos e inmutables, las almacena en Git + Git LFS y
+las proyecta en una base de datos SQLite desechable para listar, buscar y
+explorar.</p>
+<h3 id="faq--does-atrain-replace-pi-pig-opencode">¿atrain reemplaza a pi / PiG / opencode?</h3>
+<p>No. Lee los datos de sesión de esas herramientas; no ejecuta agentes ni
+reproduce sesiones. Los agentes conservan sus propios historiales, y atrain
+arquiva una copia normalizada.</p>
+<h3 id="faq--where-is-my-data-stored">¿Dónde se almacenan mis datos?</h3>
+<ul>
+<li><strong>Archivo</strong> — en el repositorio Git que inicialices, bajo
+<code>atrain/</code>: <code>atrain/shards/</code>, <code>atrain/media/</code> y los
+catálogos JSONL.</li>
+<li><strong>Estado local</strong> — bajo <code>.atrain/</code> en el mismo repositorio:
+staging, base de datos de consulta, caché, bloqueos, logs. Nunca se commitea.</li>
+</ul>
+<h3 id="faq--does-atrain-upload-my-sessions-anywhere">¿atrain sube mis sesiones a algún lugar?</h3>
+<p>Solo cuando ejecutas un <code>git push</code> simple al remoto que configuraste. No
+hay servidor de atrain ni telemetría; atrain nunca hace push por su cuenta.</p>
+<h3 id="faq--can-i-use-atrain-without-git">¿Puedo usar atrain sin Git?</h3>
+<p>Puedes inicializar con <code>--repo</code>, preparar orígenes de sesiones o
+sintéticos, sellar y explorar localmente. Git se necesita para el flujo de
+commits y para clonar un archivo existente. El formato del archivo en sí son
+archivos simples, así que puedes respaldarlo sin Git si prefieres.</p>
+<h3 id="faq--can-two-machines-write-to-the-same-archive">¿Pueden dos máquinas escribir en el mismo archivo?</h3>
+<p>No. El diseño es de <strong>escritor único</strong>. Una máquina o un job de cron
+hace push; otras máquinas pueden clonar y leer. Los escritores concurrentes
+pueden entrar en conflicto, y los shards son inmutables, así que la recuperación
+es incómoda. Si necesitas sincronización con varios escritores, esta no es la
+herramienta para eso.</p>
+<h3 id="faq--which-sources-are-supported">¿Qué orígenes están soportados?</h3>
+<p><code>atrain stage</code> actualmente soporta <strong>pi</strong>, <strong>PiG</strong>,
+<strong>Codex CLI</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong> y
+<strong>DeepSeek Harness</strong>. El lector de opencode existe en el core pero aún
+no está conectado al pipeline de stage. Consulta
+<a href="scanning-real-sessions.html">Escanear sesiones reales</a> para rutas de
+origen y detalles.</p>
+<h3 id="faq--why-is-there-no-atrain-ingest-command">¿Por qué no existe un comando <code>atrain ingest</code>?</h3>
+<p>El ingest se divide deliberadamente en pasos explícitos: <code>atrain stage</code>
+prepara fragmentos y <code>atrain seal</code> escribe los shards, para que los
+límites queden claros y cada paso pueda ejecutarse, inspeccionarse y reintentarse
+por separado. La TUI expone ambos como acciones.</p>
+<h3 id="faq--does-redaction-guarantee-no-secrets-are-stored">¿La ocultación garantiza que no se almacenen secretos?</h3>
+<p>No. La ocultación se basa en patrones y es un esfuerzo razonable. Captura
+formatos comunes de tokens, pero no todo, y no limpia contenido multimedia
+binario. Usa un repositorio privado y revisa antes de publicar. Consulta
+<a href="privacy-and-redaction.html">Privacidad y ocultación</a>.</p>
+<h3 id="faq--can-i-delete-atrain">¿Puedo eliminar <code>.atrain/</code>?</h3>
+<p>La base de datos de consulta, los bloqueos, los logs y las cachés pueden
+reconstruirse o recrearse. Ten cuidado con <code>.atrain/staging/</code>: puede
+contener sesiones que aún no se han sellado, y eliminarlo pierde esos registros
+pendientes. Borrar los cursores de stage también hace que el próximo
+<code>atrain stage</code> reprocese los archivos de origen, incluidas sesiones que
+ya están en el archivo. No elimines <code>.atrain/</code> mientras el staging o el
+sellado estén en ejecución.</p>
+<h3 id="faq--how-big-will-the-archive-get">¿Qué tan grande será el archivo?</h3>
+<p>Depende de cuánto hables con los agentes. Los shards se comprimen con zstd;
+<code>atrain archive stats</code> reporta la proporción de compresión y
+<code>projected_lfs_bytes</code> para el staging actual. Vigila las cuotas de
+almacenamiento y ancho de banda de Git LFS. Una meta de shard de 256 MiB sin
+comprimir y una meta suave de 64 MiB comprimido mantienen los objetos individuales
+manejables.</p>
+<h3 id="faq--why-is-the-query-database-not-committed">¿Por qué la base de datos de consulta no se commitea?</h3>
+<p>Es una proyección derivada. Commitear SQLite crearía conflictos de merge
+binarios, datos duplicados y una segunda fuente de verdad. Los shards son la
+fuente de verdad; la base de datos de consulta se reconstruye bajo demanda.</p>
+<h3 id="faq--can-i-browse-the-archive-in-a-web-browser">¿Puedo explorar el archivo en un navegador web?</h3>
+<p>Sí. El <a href="../../app/">visor web</a> de solo lectura puede explorar archivos
+públicos de GitHub en el navegador; almacena los datos del archivo localmente en
+el navegador y no escribe en el archivo. La CLI y la TUI siguen siendo las
+herramientas para operaciones locales en el archivo.</p>
+<h3 id="faq--how-do-i-start-over">¿Cómo empiezo de cero?</h3>
+<p>Para un archivo de prueba:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>Para un archivo real, <strong>no</strong> elimines shards commiteados a la ligera.
+Si se pierde el estado local, inicialízalo de nuevo y reconstruye la base de
+datos de consulta. Cualquier dato de staging sin sellar se pierde, así que
+preserva <code>.atrain/staging/</code> si contiene sesiones pendientes:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<h3 id="faq--what-is-the-license">¿Cuál es la licencia?</h3>
+<p>MIT. Consulta el archivo <code>LICENSE</code> en el repositorio.</p>
+<h3 id="faq--where-do-i-report-bugs">¿Dónde reporto errores?</h3>
+<p>Abre un issue en <a href="https://github.com/liyu1981/atrain">https://github.com/liyu1981/atrain</a>. Incluye la salida de
+<code>atrain --version</code>, <code>atrain status --json</code> y <code>atrain doctor --json</code>,
+con rutas y contenido ocultados según sea necesario.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="development.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Desarrollo</span></a>
+      </nav>

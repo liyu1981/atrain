@@ -1,0 +1,121 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Desarrollo</span>
+      </nav>
+
+<article class="doc-article prose" id="development">
+        <header class="page-header">
+          <p class="eyebrow">Proyecto</p>
+          <h1>Desarrollo</h1>
+          <p class="page-lede">Build, prueba, lint, previsualiza el sitio y contribuye.</p>
+        </header>
+<p>atrain es un workspace de Rust. La lógica de archivo y de consulta vive en
+<code>atrain-core</code>; el binario <code>atrain</code> (CLI + TUI) vive en
+<code>atrain-cli</code>.</p>
+<h2 id="development--layout">Estructura</h2>
+<div class="highlight"><pre><span></span><code>crates/atrain-core/   # archive, staging, query, adapters, ingest, redaction, git
+crates/atrain-cli/    # `atrain` binary: clap commands and the ratatui TUI
+atrain.toml           # committed manifest template
+fixtures/             # anonymized/synthetic test inputs
+doc/                  # design and execution plans
+website/              # static documentation site (HTML/CSS/JS)
+scripts/              # release helper
+.atrain/              # local-only state (gitignored)
+</code></pre></div>
+
+<h2 id="development--build-and-test">Build y pruebas</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build
+cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--all
+cargo<span class="w"> </span>fmt<span class="w"> </span>--all<span class="w"> </span>--<span class="w"> </span>--check
+cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings
+</code></pre></div>
+
+<p>El CI ejecuta las verificaciones de formato, clippy y pruebas en Linux, macOS
+y Windows, con el smudge de LFS desactivado para que los builds de código se
+queden pequeños.</p>
+<h2 id="development--try-a-local-archive">Prueba un archivo local</h2>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+./target/release/atrain<span class="w"> </span>seal<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>cache<span class="w"> </span>rebuild<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+./target/release/atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span>--repo<span class="w"> </span>/tmp/atrain-dev
+</code></pre></div>
+
+<p>Usa <code>--json</code> para verificar la salida de los comandos en pruebas y
+scripts.</p>
+<h2 id="development--documentation-site">Sitio de documentación</h2>
+<p>El sitio es HTML, CSS y JavaScript estático puro en <code>website/</code>. No hay
+paso de build ni framework:</p>
+<div class="highlight"><pre><span></span><code>website/
+├── index.html          landing page
+├── docs.html           all documentation in one page
+├── 404.html            not-found page
+└── assets/
+    ├── styles.css
+    ├── app.js
+    ├── pygments.css
+    └── logo.svg
+</code></pre></div>
+
+<p>Previsualízalo localmente:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span>-d<span class="w"> </span>website<span class="w"> </span><span class="m">8000</span>
+<span class="c1"># open http://localhost:8000/</span>
+</code></pre></div>
+
+<p>El workflow de GitHub Actions <code>.github/workflows/pages.yml</code> sube
+<code>website/</code> directamente a GitHub Pages en cada push a
+<code>master</code>/<code>main</code>. Activa <strong>Settings → Pages → Build and
+deployment → Source: GitHub Actions</strong> una vez en la configuración del
+repositorio.</p>
+<h3 id="development--writing-docs">Escribir documentación</h3>
+<ul>
+<li>Agrega un <code>&lt;article class="doc-article" id="..."&gt;</code> a
+<code>website/docs.html</code> y un enlace coincidente en la barra lateral.</li>
+<li>Mantén los comandos listos para copiar y pegar, y consistentes con
+<code>atrain --help</code>.</li>
+<li>Prueba los ejemplos de código en un archivo temporal antes de enviarlos.</li>
+<li>La búsqueda, la tabla de contenidos, el cambio de tema y los botones de
+copiar código los maneja <code>website/assets/app.js</code>; no se necesita ningún
+índice generado.</li>
+</ul>
+<h2 id="development--design-documents">Documentos de diseño</h2>
+<p>El repositorio mantiene sus planes de diseño y ejecución en <code>doc/</code>:</p>
+<ul>
+<li><code>doc/plan.md</code> — arquitectura, modelo de datos, decisiones de
+almacenamiento.</li>
+<li><code>doc/execution-plan.md</code> — fases, tareas, gates.</li>
+<li><code>doc/decisions.md</code> — decisiones cerradas de la v1 y elementos
+aplazados.</li>
+<li><code>doc/research-notes.md</code> — formatos de origen observados y
+mediciones.</li>
+</ul>
+<p>Lee esos documentos antes de cambiar el formato del archivo, el hashing o el
+comportamiento de almacenamiento.</p>
+<h2 id="development--contributing">Contribuir</h2>
+<ul>
+<li>Mantén los archivos de shards sellados inmutables. <code>atrain compact</code> es
+la excepción explícita de mantenimiento: escribe shards de reemplazo y actualiza
+los catálogos en un commit normal.</li>
+<li>Agrega pruebas para cambios de comportamiento, especialmente en torno al
+hashing, el sellado, la ocultación y las reconstrucciones de consulta.</li>
+<li>Ejecuta el conjunto completo de verificaciones antes de abrir un pull
+request:</li>
+</ul>
+<p><code>bash
+  cargo fmt --all -- --check
+  cargo clippy --all-targets --all-features -- -D warnings
+  cargo test --all</code></p>
+<ul>
+<li>No envíes nada bajo <code>.atrain/</code>.</li>
+<li>No creas commits en nombre de otra persona sin que te lo pidan.</li>
+</ul>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Recuperación y solución de problemas</span></a>
+          <a class="doc-pager-link next" href="faq.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">FAQ</span></a>
+      </nav>
