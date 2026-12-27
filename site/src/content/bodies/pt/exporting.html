@@ -1,0 +1,94 @@
+<nav class="breadcrumbs" aria-label="Trilha de navegação">
+        <a href="../index.html">Início</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentação</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Exportação</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Exportação</h1>
+          <p class="page-lede">Exporte sessões como Markdown, JSON ou JSONL canônico.</p>
+        </header>
+<p><code>atrain archive export</code> escreve uma sessão, ou um conjunto filtrado de
+sessões, como Markdown, JSON ou JSONL canônico. As exportações são somente leitura.
+Elas nunca modificam o arquivo.</p>
+<h2 id="exporting--one-session">Uma sessão</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown timeline (default)</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed record array</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># canonical record stream</span>
+</code></pre></div>
+
+<p>O Markdown é uma linha do tempo legível com um cabeçalho de sessão, títulos de
+mensagem, raciocínio em blocos recolhíveis e chamadas/resultados de ferramenta como
+blocos citados. É um bom formato para compartilhar ou colar em uma issue.</p>
+<h2 id="exporting--write-to-a-file">Escrever em um arquivo</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>O diretório pai deve existir. Sem <code>--out</code>, a exportação vai para o stdout,
+então ela se compõe com as ferramentas normais de shell:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">Conjunto filtrado</h2>
+<p>Odite o argumento da sessão para exportar um conjunto filtrado:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Restringir a um tipo de origem</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>Restringir a um ID de modelo</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>Limitar o número de sessões (padrão 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>Escrever em um arquivo em vez do stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">Exportações canônicas</h2>
+<p><code>--canonical</code> força o fluxo de registros JSONL canônico exato,
+independentemente de <code>--format</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>As linhas canônicas são JSON estável com chaves ordenadas. Reimportá-las produz
+registros lógicos idênticos, verificados pelo hash da sessão. Este é o formato a usar
+para portabilidade de longo prazo, ferramentas ou para alimentar outro arquivo.</p>
+<blockquote>
+<p><code>--format jsonl</code> também emite o fluxo canônico. <code>--canonical</code> é útil
+quando você quer ser explícito ou quando outra flag selecionaria um formato
+diferente.</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">Exportação vs. backup</h2>
+<p>A exportação serve para compartilhamento e intercâmbio. Para backup, copie o
+repositório (incluindo shards e objetos LFS) ou envie-o para um remoto. As exportações
+não preservam pacotes de mídia. Elas referenciam mídia por ID.</p>
+<p>Próximo: <a href="git-automation.html">Automação com Git</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mais documentação">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Tags, notas e diffs</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">Próxima</span><span class="doc-pager-title">Automação com Git</span></a>
+      </nav>

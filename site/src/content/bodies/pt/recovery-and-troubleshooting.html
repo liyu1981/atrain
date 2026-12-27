@@ -1,0 +1,178 @@
+<nav class="breadcrumbs" aria-label="Trilha de navegação">
+        <a href="../index.html">Início</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentação</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Recuperação e solução de problemas</span>
+      </nav>
+
+<article class="doc-article prose" id="recovery-and-troubleshooting">
+        <header class="page-header">
+          <p class="eyebrow">Referência</p>
+          <h1>Recuperação e solução de problemas</h1>
+          <p class="page-lede">Diagnostique problemas de estado local, banco de dados de consulta, shard e Git/LFS.</p>
+        </header>
+<p>O selamento normal adiciona novos shards. A compactação explícita pode substituir o
+layout de shard atual. A maioria das operações é segura para tentar novamente. As
+falhas normalmente envolvem estado local, o banco de dados de consulta reconstruível, um
+shard danificado ou pré-condições do Git/LFS.</p>
+<h2 id="recovery-and-troubleshooting--quick-diagnosis">Diagnóstico rápido</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>doctor
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Comando</th>
+<th>Responde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>O staging/selamento está saudável? O banco de consultas está desatualizado?</td>
+</tr>
+<tr>
+<td><code>doctor</code></td>
+<td>O estado local está presente e consistente com o manifest/catálogos?</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>Os bytes do shard correspondem aos catálogos?</td>
+</tr>
+<tr>
+<td><code>git check</code></td>
+<td>LFS, limites de shard, bloqueio e <code>.gitignore</code> estão
+ok?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recovery-and-troubleshooting--common-problems">Problemas comuns</h2>
+<h3 id="recovery-and-troubleshooting--no-atraintoml-at-run-atrain-init"><code>no atrain.toml at ... (run atrain init)</code></h3>
+<p>Você está em um diretório que não é um arquivo inicializado. Execute <code>atrain
+init</code> na raiz do repositório ou passe <code>--repo
+/path/to/archive</code>.</p>
+<h3 id="recovery-and-troubleshooting--not-inside-a-git-worktree-pass-repo-path"><code>not inside a git worktree; pass --repo &lt;path&gt;</code></h3>
+<p>A raiz do repositório padrão é a raiz do worktree Git atual. Execute de dentro do
+repositório ou passe <code>--repo</code>. <code>atrain init --repo &lt;path&gt;</code>
+pode inicializar um diretório que ainda não é um repositório Git, mas as operações do
+Git ainda precisam de um.</p>
+<h3 id="recovery-and-troubleshooting--ambiguous-or-unknown-session-prefix">Prefixo de sessão ambíguo ou desconhecido</h3>
+<div class="highlight"><pre><span></span><code>3 sessions match 8142; be more specific
+</code></pre></div>
+
+<p>Passe um prefixo mais longo. Para um ID desconhecido, verifique <code>atrain
+archive ls</code> e o catálogo de sessões.</p>
+<h3 id="recovery-and-troubleshooting--search-fails-with-no-such-column">A busca falha com <code>no such column: ...</code></h3>
+<p>O FTS5 interpretou parte da sua consulta como uma expressão. Coloque a pontuação
+entre aspas:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;2026-11-01&quot;&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--query-database-is-corrupt-or-stale">O banco de dados de consulta está corrompido ou desatualizado</h3>
+<p>O banco de dados de consulta é derivado. Exclua e reconstrua:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db<span class="w"> </span>.atrain/query.db-wal<span class="w"> </span>.atrain/query.db-shm
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Nenhum dado do arquivo é perdido. Se a reconstrução falhar, execute <code>atrain
+archive verify</code> para verificar os shards.</p>
+<h3 id="recovery-and-troubleshooting--shard-fails-verification">O shard falha na verificação</h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Se um shard estiver truncado, corrompido ou ausente:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p><code>repair</code> descarta o shard ruim e suas linhas de catálogo e depois
+reconstrói o banco de dados de consulta. Ele reporta exatamente o que foi removido. Os
+shards bons e os pacotes de mídia ficam intactos. <strong>Os dados no shard removido
+são perdidos, a menos que você tenha um backup</strong> (por exemplo, outro clone ou uma
+cópia do Git LFS).</p>
+<h3 id="recovery-and-troubleshooting--preflight-fails">A verificação prévia falha</h3>
+<p><code>atrain git check</code> reporta a falha específica. Correções típicas:</p>
+<ul>
+<li><strong>LFS não está rastreando os shards</strong> — execute <code>atrain init
+  --git-lfs</code> ou adicione os padrões ao <code>.gitattributes</code>.</li>
+<li><strong>Shard acima do limite rígido</strong> — inspecione <code>atrain archive
+  stats</code>. A lógica de selagem deve impedir isso, mas um arquivo adicionado
+  manualmente pode acioná-la. Remova o objeto ofensor.</li>
+<li><strong>Bloqueio segurado</strong> — outro processo atrain está escrevendo. Aguarde
+  terminar. Os bloqueios obsoletos ficam em <code>.atrain/locks/</code>.</li>
+<li><strong><code>.gitignore</code> sem <code>/.atrain/</code></strong> — adicione-o de
+  novo (ou execute <code>atrain init</code>, que acrescenta as entradas).</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--git-lfs-is-not-installed"><code>git lfs</code> não está instalado</h3>
+<p>A inicialização local, o staging, o selamento e a navegação funcionam sem LFS. Enviar
+shards não funciona. Instale o Git LFS e execute:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>install
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/shards/**/*.jsonl.zst&#39;</span>
+git<span class="w"> </span>lfs<span class="w"> </span>track<span class="w"> </span><span class="s1">&#39;/atrain/media/**/*.pack.zst&#39;</span>
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--clone-has-lfs-pointer-files-instead-of-shards">O clone tem arquivos de ponteiro do LFS em vez de shards</h3>
+<p>Se o clone foi feito com <code>GIT_LFS_SKIP_SMUDGE=1</code>, os shards são
+ponteiros. Obtenha-os:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>lfs<span class="w"> </span>pull
+</code></pre></div>
+
+<h3 id="recovery-and-troubleshooting--a-scan-finds-nothing">Uma varredura não encontra nada</h3>
+<ul>
+<li>Confirme que a raiz de origem existe e contém arquivos de sessão
+<code>.jsonl</code>.</li>
+<li>Verifique <code>[sources.pi].enabled</code> e <code>root</code> no
+<code>atrain.toml</code>.</li>
+<li>Execute <code>atrain doctor</code> e <code>atrain status</code>.</li>
+<li>Lembre-se de que os arquivos inalterados são pulados por design. Uma origem
+  totalmente varrida é um no-op.</li>
+</ul>
+<h3 id="recovery-and-troubleshooting--seal-aborted-exit-code-5">Selagem abortada (código de saída 5)</h3>
+<p>Um trilho de segurança foi acionado. Um shard excederia o limite rígido ou o commit
+excederia o máximo absoluto. Inspecione <code>atrain seal --dry-run</code> e
+<code>atrain archive stats</code> e depois reduza o lote (<code>atrain seal
+--max-sessions N</code>) ou ajuste os limites de <code>[seal]</code>
+deliberadamente.</p>
+<h2 id="recovery-and-troubleshooting--rebuilding-local-state">Reconstruindo o estado local</h2>
+<p>O banco de dados de consulta e os caches podem ser reconstruídos. Preserve
+<code>.atrain/staging/</code> se ele contiver sessões ainda não seladas no arquivo.
+Excluí-lo perde esses registros. Se o estado local foi perdido, recrie os arquivos
+locais e reconstrua o banco de dados de consulta:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.atrain
+atrain<span class="w"> </span>init
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Isso não toca nos shards ou catálogos commitados. As anotações estão em
+<code>atrain/annotations.jsonl</code>, então elas sobrevivem.</p>
+<h2 id="recovery-and-troubleshooting--backups">Backups</h2>
+<ul>
+<li><strong>Arquivo commitado</strong> — clone/envie o repositório, incluindo os objetos
+LFS.</li>
+<li><strong>Catálogos e anotações</strong> — arquivos Git simples.</li>
+<li><strong>Staging local/banco de consultas</strong> — o banco de consultas é
+reconstruível. O staging pode conter sessões não seladas e não pode ser reconstruído a
+partir do arquivo. Trate ambos como sensíveis. Eles podem conter dados não ocultados de
+uma execução de stage com falha.</li>
+</ul>
+<h2 id="recovery-and-troubleshooting--getting-help">Obtendo ajuda</h2>
+<p>Inclua o seguinte em um relatório de bug:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--version
+atrain<span class="w"> </span>status<span class="w"> </span>--json
+atrain<span class="w"> </span>doctor<span class="w"> </span>--json
+atrain<span class="w"> </span>archive<span class="w"> </span>verify<span class="w"> </span>--json
+</code></pre></div>
+
+<p>Oculte quaisquer caminhos ou conteúdo de sessão que você não queira
+compartilhar.</p>
+<p>Próximo: <a href="development.html">Desenvolvimento</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mais documentação">
+          <a class="doc-pager-link" href="privacy-and-redaction.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Privacidade e ocultação</span></a>
+          <a class="doc-pager-link next" href="development.html"><span class="doc-pager-label">Próxima</span><span class="doc-pager-title">Desenvolvimento</span></a>
+      </nav>

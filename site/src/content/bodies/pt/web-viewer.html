@@ -1,0 +1,195 @@
+<nav class="breadcrumbs" aria-label="Trilha de navegação">
+        <a href="../index.html">Início</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentação</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Visualizador web</span>
+      </nav>
+
+<article class="doc-article prose" id="web-viewer">
+        <header class="page-header">
+          <p class="eyebrow">Visualizador web</p>
+          <h1>Visualizador web</h1>
+          <p class="page-lede">Abra, navegue, pesquise e analise um arquivo publicado no seu navegador — somente leitura e offline-first.</p>
+        </header>
+<p>O <a href="../app/">Visualizador web</a> é um navegador do lado do cliente para
+arquivos <code>atrain/</code> hospedados em repositórios GitHub públicos. Ele baixa os
+catálogos e os shards do arquivo para o Origin Private File System (OPFS) do seu
+navegador, verifica e decodifica tudo localmente e os projeta em um banco de dados
+SQLite descartável com FTS5. Ele nunca escreve no arquivo e não precisa de
+servidor.</p>
+<h2 id="web-viewer--open-an-archive">Abrir um arquivo</h2>
+<p>Na página inicial, digite um repositório como <code>owner/repo</code>,
+<code>owner/repo@branch</code> ou uma URL do GitHub como
+<code>https://github.com/owner/repo</code> e pressione <strong>Carregar</strong>. Para
+escolher uma branch ou tag explicitamente, marque <strong>branch
+personalizada</strong> e digite o nome. O repositório do atrain
+(<code>liyu1981/atrain</code>) é um bom exemplo.</p>
+<ul>
+<li><strong>Somente repositórios públicos.</strong> O visualizador não tem backend e não
+faz requisições autenticadas à API do GitHub. Arquivos privados não são
+suportados.</li>
+<li><strong>Branches e tags são fixadas.</strong> O nome é resolvido para o SHA do commit
+atual por meio da API do GitHub sem autenticação, e a URL e a chave de cache usam esse
+SHA. A origem legível (por exemplo <code>github.com/owner/repo@branch</code>) é
+lembrada e mostrada no cartão do repositório e no cabeçalho do arquivo. Uma branch ou
+tag ausente mostra uma página de erro.</li>
+<li><strong>Navegador desktop necessário.</strong> Navegadores de celular e tablet são
+bloqueados por um aviso de que desktop é necessário. O OPFS também requer um contexto
+seguro (<code>https://</code> ou <code>http://localhost</code>). Um endereço LAN
+HTTP simples não pode armazenar arquivos.</li>
+<li><strong>Os dados arquivados devem estar commitados.</strong> O repositório precisa de
+uma pasta <code>atrain/</code> commitada com <code>atrain.toml</code>, os catálogos JSONL
+e os shards. O visualizador busca catálogos e shards dos hosts raw do GitHub e resolve
+ponteiros do Git LFS automaticamente.</li>
+</ul>
+<h2 id="web-viewer--sync-and-cache">Sincronização e cache</h2>
+<p>Quando você carrega um repositório, o visualizador baixa e verifica seus shards,
+projeta o banco de dados de consulta e armazena ambos no cache OPFS do navegador.
+Visitas posteriores abrem o arquivo em cache sem acesso de rede.</p>
+<ul>
+<li>Os <strong>repositórios em cache</strong> na página inicial mostram cada cópia local
+de arquivo. <strong>Abrir</strong> entra nele, <strong>Atualizar</strong> verifica o
+GitHub em busca de shards novos e <strong>Excluir</strong> remove a cópia em cache do
+OPFS.</li>
+<li><strong>Atualizar</strong> segue a branch da qual o cache foi carregado
+originalmente (ou a branch padrão quando nenhuma branch foi nomeada). Se não existirem
+shards novos, ele reporta que o cache já está atualizado.</li>
+<li>Se o mesmo repositório estiver em cache em outro commit, abrir uma ref diferente
+pergunta se você quer <strong>Atualizar o cache existente</strong> ou
+<strong>Criar um cache novo</strong>.</li>
+<li>Offline, os arquivos em cache ainda abrem. Os controles de sincronização são
+desativados. Um link de arquivo não em cache retorna à página inicial com o
+repositório pré-preenchido.</li>
+<li>O cabeçalho do arquivo repete a origem e a hora da última sincronização e oferece
+botões para a busca no arquivo, <strong>Verificar atualizações</strong> e
+<strong>Excluir cache</strong>.</li>
+</ul>
+<h2 id="web-viewer--views">Visualizações</h2>
+<p>O arquivo abre com cinco abas. O estado da visualização, como a sessão aberta, os
+filtros e a paginação, é carregado na URL, então visualizações e sessões individuais
+são links compartilháveis.</p>
+<table>
+<thead>
+<tr>
+<th>Aba</th>
+<th>O que ela faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linha do tempo</td>
+<td>Uma faixa por committer registrado ao longo do tempo. Escolha committers, uma
+agregação (minuto, hora, dia, semana ou mês) e uma janela de tempo. Opcionalmente
+inclua sessões não registradas. Os nós de sessão mostram pílulas de origem e chips de
+commit mencionado, com controles de zoom, ajuste e arrastar para mover. Clique em uma
+sessão para abri-la ou em um chip de commit para saltar para a visualização de
+Commits.</td>
+</tr>
+<tr>
+<td>Estatísticas</td>
+<td>Cartões de visão geral, totais de tokens, gráficos por committer registrado,
+origem, modelo, dia e uso de ferramentas, além de uma tabela de shards.</td>
+</tr>
+<tr>
+<td>Sessões</td>
+<td>Uma lista de sessões filtrável e paginada ao lado da sessão selecionada. Os filtros
+cobrem origem, projeto, provedor e committer registrado. O painel da sessão tem as abas
+<strong>Mensagens</strong>, <strong>Eventos</strong> e <strong>Sessão</strong>. Leia
+mensagens e partes, pesquise dentro da mensagem aberta, copie o texto da mensagem, abra
+mídias de imagem, inspecione metadados ou revise eventos e metadados da sessão.
+<strong>Pesquisar nesta sessão</strong> limita a busca em texto completo à sessão
+aberta.</td>
+</tr>
+<tr>
+<td>Commits</td>
+<td>Um diagrama commit ↔ mensagem ↔ sessão construído a partir dos mapas de links do
+arquivo, ao lado de um seletor de commits com uma calha de grafo git. Filtre commits,
+selecione um subconjunto, filtre por committer registrado, alterne as cores das sessões
+entre harness e modelo, zoom, ajuste, mova e clique nos nós para fixar seus cartões de
+detalhe.</td>
+</tr>
+<tr>
+<td>Assistente</td>
+<td>Um chat ReAgent local do navegador, embutido, para fazer perguntas sobre o arquivo
+aberto. As chaves de modelo e as conversas permanecem no seu navegador, e as conversas
+são mantidas separadamente por repositório. Ele usa ferramentas WebMCP somente de
+leitura (<code>atrain_ls</code>, <code>atrain_search</code>,
+<code>atrain_show</code>, <code>atrain_stats</code>, <code>atrain_diff</code>,
+<code>atrain_annotations</code>). Os recursos mutáveis da CLI não são expostos. As
+configurações de agente e modelo estão disponíveis na aba Assistente.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="web-viewer--search">Busca</h2>
+<p>Abra o diálogo de busca pelo botão de lente de aumento no cabeçalho do arquivo ou
+pressione <code>3</code>. As consultas usam o SQLite FTS5 sobre o texto das partes
+indexadas e os nomes das ferramentas, classificadas por BM25 e mostradas com
+trechos.</p>
+<ul>
+<li>Filtre os resultados por sessão, origem, committer (apenas os
+<code>[[authors]]</code> registrados), papel e tipo de parte. Page com
+<strong>Anterior</strong> e <strong>Próximo</strong>.</li>
+<li>Cada resultado pode saltar diretamente para a mensagem correspondente na
+visualização de Sessões ou para os commits vinculados ao resultado na visualização de
+Commits.</li>
+<li>Frases entre aspas, operadores FTS e <code>*</code> funcionam como em
+<code>atrain archive search</code>. Veja <a href="searching.html">Busca</a> para a
+sintaxe da CLI.</li>
+</ul>
+<h2 id="web-viewer--keyboard-shortcuts">Atalhos de teclado</h2>
+<table>
+<thead>
+<tr>
+<th>Tecla</th>
+<th>Ação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>Abrir Estatísticas</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Abrir Sessões</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Abrir Busca</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>k</code> ou setas</td>
+<td>Mover pela lista de sessões ou de mensagens em foco</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Abrir a sessão selecionada na lista de sessões</td>
+</tr>
+</tbody>
+</table>
+<p>Os atalhos são ignorados enquanto você digita em uma entrada. As telas de Commits e
+Linha do tempo também suportam arrastar para mover e seus botões de zoom/ajuste.</p>
+<h2 id="web-viewer--limits">Limites e guias relacionados</h2>
+<ul>
+<li><strong>Somente leitura.</strong> O visualizador web nunca faz stage, sela, commita,
+anota, repara ou muda o arquivo de outra forma, e ele não cria as tabelas de anotações
+da CLI. Use a CLI para escritas no arquivo e a TUI para uma superfície de controle local
+interativa.</li>
+<li><strong>O arquivo permanece no seu navegador.</strong> Shards e o banco de consulta
+descartável vivem no OPFS desta origem. Excluir o cache remove apenas essa cópia local.
+O arquivo no GitHub não é tocado.</li>
+<li><strong>Repositórios privados não são suportados.</strong> O código estático do
+navegador não pode autenticar nos endpoints raw, de mídia ou LFS do GitHub. Publique o
+arquivo em um repositório público para navegá-lo aqui.</li>
+</ul>
+<p>Veja a <a href="terminal-ui.html">UI de terminal</a> para o navegador local
+interativo, ou os guias da CLI começando em <a href="scanning-real-sessions.html">Escaneando
+sessões reais</a> para criar e publicar um arquivo.</p>
+<p>Próximo: <a href="cli-reference.html">Referência da CLI</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mais documentação">
+          <a class="doc-pager-link" href="terminal-ui.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">UI de terminal</span></a>
+          <a class="doc-pager-link next" href="cli-reference.html"><span class="doc-pager-label">Próxima</span><span class="doc-pager-title">Referência da CLI</span></a>
+      </nav>

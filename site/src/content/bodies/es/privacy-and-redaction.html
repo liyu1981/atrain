@@ -1,0 +1,105 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Privacidad y ocultación</span>
+      </nav>
+
+<article class="doc-article prose" id="privacy-and-redaction">
+        <header class="page-header">
+          <p class="eyebrow">Referencia</p>
+          <h1>Privacidad y ocultación</h1>
+          <p class="page-lede">Qué se oculta, qué nunca se lee y qué no protege el archivo.</p>
+        </header>
+<p>Las sesiones de agente son inusualmente sensibles. Pueden contener código fuente,
+nombres de host internos, datos de clientes, credenciales y pensamientos a medio
+terminar. atrain está diseñado para reducir la exposición accidental, pero no es una
+garantía. Trata un archivo como datos sensibles.</p>
+<h2 id="privacy-and-redaction--what-atrain-does">Qué hace atrain</h2>
+<h3 id="privacy-and-redaction--redaction-before-storage">Ocultación antes del almacenamiento</h3>
+<p>La ocultación se ejecuta durante <code>atrain stage</code>, antes de que los registros
+lleguen al staging. Cubre el texto de los mensajes, el razonamiento, los argumentos de
+las herramientas y los resultados de las herramientas. Las coincidencias se reemplazan
+con marcadores estables tipados derivados del ID de regla del scanner:</p>
+<div class="highlight"><pre><span></span><code>«redacted:openai-api-key»
+«redacted:github-token»
+«redacted:private-key»
+</code></pre></div>
+
+<p>Los patrones integrados incluyen:</p>
+<ul>
+<li>Claves OpenAI/Anthropic (<code>sk-...</code>, <code>sk-or-v1-...</code>)</li>
+<li>Tokens de GitHub (<code>ghp_</code>, <code>gho_</code>, <code>github_pat_</code>)</li>
+<li>Tokens de GitLab (<code>glpat-</code>)</li>
+<li>Claves de acceso de AWS (<code>AKIA...</code>)</li>
+<li>Tokens Bearer</li>
+<li>Asignaciones <code>*_API_KEY=</code>, <code>*_TOKEN=</code>,
+<code>*_SECRET=</code></li>
+<li>Bloques de clave privada</li>
+</ul>
+<p>El scanner actual usa el catálogo de reglas integrado de Kingfisher. El manifest
+lleva <code>[privacy].extra_patterns</code> para reglas personalizadas futuras, pero el
+pipeline de stage de la CLI todavía no las aplica. Trata el catálogo integrado como la
+cobertura actual.</p>
+<h3 id="privacy-and-redaction--credential-stores-are-never-read">Los almacenes de credenciales nunca se leen</h3>
+<p>Los adapters de origen leen solo datos de sesión/mensaje/parte. Para opencode, solo
+las tablas de la lista de permitidos se tocan. Las tablas <code>account</code>,
+<code>credential</code> y otras de autenticación nunca se leen.</p>
+<h3 id="privacy-and-redaction--local-state-stays-local">El estado local permanece local</h3>
+<p><code>.atrain/</code> está en gitignore y nunca se commitea. Contiene staging, la base
+de datos de consulta, caches, bloqueos, logs y un ID de instancia por checkout. No forma
+parte de la identidad del archivo.</p>
+<h3 id="privacy-and-redaction--binary-media-is-separate">Los medios binarios son separados</h3>
+<p>Las imágenes y los archivos adjuntos se almacenan como blobs direccionados por
+contenido en paquetes separados, nunca en línea ni en base64 en los registros. Los blobs
+duplicados se almacenan una vez.</p>
+<h3 id="privacy-and-redaction--cost-is-not-a-float">El costo no es un float</h3>
+<p>El costo se almacena como cadena decimal. Las conversiones a float se usan solo en
+agregados de visualización, así que las sumas no derivan en silencio.</p>
+<h2 id="privacy-and-redaction--what-atrain-does-not-do">Qué no hace atrain</h2>
+<ul>
+<li><strong>No es una garantía de scanner de secretos.</strong> La ocultación se basa en
+patrones. Formatos de token nuevos, codificaciones inusuales, secretos divididos entre
+mensajes, o secretos en medios binarios pueden no ser capturados.</li>
+<li><strong>No cifra el archivo.</strong> Los shards están comprimidos, no cifrados.
+Cualquiera con acceso al repositorio puede leerlos.</li>
+<li><strong>No limpia los medios.</strong> Los bytes de imágenes y adjuntos se almacenan
+tal cual (tras el hash de contenido y el empaquetado).</li>
+<li><strong>No te impide commitear <code>.atrain/</code>.</strong> El
+<code>.gitignore</code> generado lo cubre. No elimines esas líneas.</li>
+<li><strong>No reescribe el historial.</strong> Si se commitea un secreto, rótalo y trata
+el archivo como expuesto. Reescribir el historial de shards inmutables está fuera de
+alcance.</li>
+</ul>
+<h2 id="privacy-and-redaction--recommendations">Recomendaciones</h2>
+<ol>
+<li>Mantén <code>redact = true</code>.</li>
+<li>Revisa una muestra de sesiones selladas antes de empujar a un remoto
+compartido.</li>
+<li>Usa un repositorio <strong>privado</strong> para archivos personales.</li>
+<li>Revisa la salida de ocultación para los formatos de token de tu organización. Las
+reglas integradas no son exhaustivas.</li>
+<li>No almacenes el archivo en un repositorio público a menos que hayas revisado el
+contenido y aceptes la exposición.</li>
+<li>Rota cualquier credencial que pueda haber sido capturada, incluso si la ocultación
+parece haberla capturado.</li>
+<li>Haz respaldo de <code>.atrain/staging/</code> si contiene sesiones aún no selladas.
+La base de datos de consulta es reconstruible. El staging local puede contener datos de
+origen sin ocultar si una ejecución de stage falló antes de que la ocultación se
+completara.</li>
+</ol>
+<h2 id="privacy-and-redaction--disabling-redaction">Desactivar la ocultación</h2>
+<p>El pipeline de stage actual de la CLI siempre oculta. No hay ninguna flag
+<code>atrain</code> compatible que lo desactive. El mapper de opencode del core expone
+<code>with_redaction(false)</code> como una salida de emergencia de auditoría para
+llamadores de biblioteca. Si lo usas, hazlo en un repositorio aislado, revisa la salida
+y vuelve a activar la ocultación después.</p>
+<p>Siguiente: <a href="recovery-and-troubleshooting.html">Recuperación y solución de
+problemas</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Salida JSON y códigos de salida</span></a>
+          <a class="doc-pager-link next" href="recovery-and-troubleshooting.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">Recuperación y solución de problemas</span></a>
+      </nav>

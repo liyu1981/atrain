@@ -1,0 +1,95 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Exportación</span>
+      </nav>
+
+<article class="doc-article prose" id="exporting">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Exportación</h1>
+          <p class="page-lede">Exporta sesiones como Markdown, JSON o JSONL canónico.</p>
+        </header>
+<p><code>atrain archive export</code> escribe una sesión, o un conjunto filtrado de
+sesiones, como Markdown, JSON o JSONL canónico. Las exportaciones son de solo lectura.
+Nunca modifican el archivo.</p>
+<h2 id="exporting--one-session">Una sesión</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w">                  </span><span class="c1"># Markdown timeline (default)</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed record array</span>
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># canonical record stream</span>
+</code></pre></div>
+
+<p>Markdown es una cronología legible con una cabecera de sesión, títulos de mensajes,
+razonamiento en bloques plegables y llamadas/resultados de herramientas como bloques
+citados. Es un buen formato para compartir o pegar en una issue.</p>
+<h2 id="exporting--write-to-a-file">Escribir a un archivo</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--out<span class="w"> </span>exports/session.md
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--out<span class="w"> </span>exports/session.jsonl
+</code></pre></div>
+
+<p>El directorio padre debe existir. Sin <code>--out</code>, la exportación va a stdout,
+así que se compone con las herramientas normales de shell:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;select(.type == &quot;part&quot;)&#39;</span>
+</code></pre></div>
+
+<h2 id="exporting--filtered-set">Conjunto filtrado</h2>
+<p>Omite el argumento de la sesión para exportar un conjunto filtrado:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--source<span class="w"> </span>pi<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w"> </span>--max-sessions<span class="w"> </span><span class="m">100</span><span class="w"> </span>--out<span class="w"> </span>exports/pi.jsonl
+atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--model<span class="w"> </span>claude-sonnet-4<span class="w"> </span>--format<span class="w"> </span>md<span class="w"> </span>--out<span class="w"> </span>exports/claude.md
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>Restringir a un tipo de origen</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>Restringir a un ID de modelo</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>Limitar el número de sesiones (predeterminado 100)</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>Escribir a un archivo en lugar de stdout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="exporting--canonical-exports">Exportaciones canónicas</h2>
+<p><code>--canonical</code> fuerza el flujo de registros JSONL canónico exacto,
+independientemente de <code>--format</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span><span class="nb">export</span><span class="w"> </span>814267d3<span class="w"> </span>--canonical<span class="w"> </span>--out<span class="w"> </span>exports/session.canonical.jsonl
+</code></pre></div>
+
+<p>Las líneas canónicas son JSON estable con claves ordenadas. Reimportarlas produce
+registros lógicos idénticos, verificados por el hash de la sesión. Este es el formato
+para usar para portabilidad a largo plazo, herramientas, o para alimentar otro
+archivo.</p>
+<blockquote>
+<p><code>--format jsonl</code> también emite el flujo canónico. <code>--canonical</code> es útil
+cuando quieres ser explícito o cuando otra flag seleccionaría un formato
+diferente.</p>
+</blockquote>
+<h2 id="exporting--export-vs-backup">Exportación vs. respaldo</h2>
+<p>La exportación es para compartir e intercambiar. Para respaldo, copia el repositorio
+(incluyendo shards y objetos LFS) o súbelo a un remoto. Las exportaciones no preservan
+paquetes de medios. Referencian los medios por ID.</p>
+<p>Siguiente: <a href="git-automation.html">Automatización con Git</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Etiquetas, notas y diffs</span></a>
+          <a class="doc-pager-link next" href="git-automation.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">Automatización con Git</span></a>
+      </nav>

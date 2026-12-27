@@ -1,0 +1,95 @@
+{
+  "meta": {
+    "homeTitle": "atrain — Agentic Trajectory Information",
+    "docsSuffix": "docs de atrain"
+  },
+  "skip": "Saltar al contenido",
+  "brand": {
+    "home": "Inicio de atrain"
+  },
+  "nav": {
+    "primary": "Principal",
+    "docs": "Docs",
+    "cli": "CLI",
+    "faq": "FAQ",
+    "viewer": "Visor web",
+    "skill": "Skill de agente",
+    "github": "GitHub"
+  },
+  "search": {
+    "open": "Buscar en la documentación",
+    "label": "Buscar docs"
+  },
+  "theme": {
+    "toggle": "Cambiar el tema de color"
+  },
+  "menu": {
+    "open": "Abrir la navegación de la documentación",
+    "close": "Cerrar la navegación de la documentación"
+  },
+  "sidebar": {
+    "label": "Navegación de la documentación",
+    "toc": "En esta página",
+    "headings": {
+      "gettingStarted": "Primeros pasos",
+      "cli": "CLI",
+      "tui": "TUI",
+      "webViewer": "Visor web",
+      "reference": "Referencia",
+      "project": "Proyecto"
+    },
+    "labels": {
+      "installation": "Instalación",
+      "quick-start": "Inicio rápido",
+      "core-concepts": "Conceptos principales",
+      "atrain-spec": "Atrain Spec",
+      "scanning-real-sessions": "Escanear sesiones reales",
+      "browsing-and-filtering": "Exploración y filtros",
+      "searching": "Búsqueda",
+      "inspecting-a-session": "Inspeccionar una sesión",
+      "tags-notes-and-diffs": "Etiquetas, notas y diffs",
+      "exporting": "Exportación",
+      "git-automation": "Automatización con Git",
+      "configuration": "Configuración",
+      "terminal-ui": "UI de terminal",
+      "web-viewer": "Visor web",
+      "cli-reference": "Referencia de la CLI",
+      "json-output-and-exit-codes": "Salida JSON y códigos de salida",
+      "privacy-and-redaction": "Privacidad y ocultación",
+      "recovery-and-troubleshooting": "Recuperación y solución de problemas",
+      "development": "Desarrollo",
+      "faq": "FAQ"
+    }
+  },
+  "footer": {
+    "tagline": "Un archivo duradero y consultable para historiales locales de sesiones de agentes.",
+    "documentation": "Documentación",
+    "reference": "Referencia",
+    "project": "Proyecto",
+    "license": "© 2026 contribuidores de atrain · MIT",
+    "links": {
+      "installation": "Instalación",
+      "quickStart": "Inicio rápido",
+      "scanning": "Escanear sesiones",
+      "terminalUi": "UI de terminal",
+      "webViewer": "Visor web",
+      "cli": "CLI",
+      "spec": "Atrain Spec",
+      "privacy": "Privacidad",
+      "recovery": "Recuperación",
+      "github": "GitHub",
+      "issues": "Issues",
+      "license": "Licencia",
+      "development": "Desarrollo"
+    }
+  },
+  "switcher": {
+    "label": "Idioma"
+  },
+  "notFound": {
+    "heading": "Esa página tomó un camino equivocado.",
+    "body": "La página que buscas no existe, o se mudó mientras leías.",
+    "home": "Volver al inicio",
+    "quickStart": "Inicio rápido"
+  }
+}

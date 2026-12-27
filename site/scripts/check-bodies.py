@@ -7,6 +7,8 @@ Flags:
   2. Non-Chinese CJK (hiragana/katakana) in ko files.
   3. ASCII words embedded directly against CJK characters (stray untranslated
      words like "producesします" or "anything読み取る").
+  4. CJK/kana/hangul characters in latin-script locales (pt, es, ...) — always
+     stray there.
 
 Usage: python3 scripts/check-bodies.py [locale ...]
 """
@@ -83,6 +85,18 @@ def check(locale: str) -> int:
             hits = {ch for ch in text if ch in SIMPLIFIED_JA}
             if hits:
                 print(f'{path.name}: simplified-only chars: {"".join(sorted(hits))}')
+                problems += 1
+        # Latin-script locales (pt, es, ...): CJK/kana/hangul are always stray.
+        if locale not in ('ja', 'ko', 'zh', 'zh-Hant'):
+            cjk = {ch for ch in text
+                   if '\u4e00' <= ch <= '\u9fff'
+                   or '\u3040' <= ch <= '\u30ff'
+                   or '\uac00' <= ch <= '\ud7a3'
+                   or '\u1100' <= ch <= '\u11ff'}
+            if cjk:
+                first = text.find(next(iter(cjk)))
+                line = text[: first].count('\n') + 1
+                print(f'{path.name}:{line}: CJK chars in {locale}: {"".join(sorted(cjk))}')
                 problems += 1
         if locale == 'ko':
             # Korean copy is hangul-only: anything outside hangul/ASCII/common

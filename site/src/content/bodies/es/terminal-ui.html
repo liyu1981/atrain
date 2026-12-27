@@ -1,0 +1,206 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">UI de terminal</span>
+      </nav>
+
+<article class="doc-article prose" id="terminal-ui">
+        <header class="page-header">
+          <p class="eyebrow">TUI</p>
+          <h1>UI de terminal</h1>
+          <p class="page-lede">Explora sesiones, busca, escanea, sella, guarda y ejecuta mantenimiento desde la TUI.</p>
+        </header>
+<p><code>atrain tui</code> es un navegador ratatui y superficie de control sobre los
+mismos servicios core que la CLI. Lee la capa de consulta para explorar y coloca cada
+escritura en el archivo detrás de una confirmación explícita <code>y/N</code>.
+<strong>La TUI nunca hace push a Git.</strong> Las operaciones confirmadas se ejecutan
+en un worker en segundo plano, así que la interfaz sigue siendo responsiva mientras una
+línea de progreso en vivo (<code>scan: 12/134 (9%) — file.jsonl</code>) se muestra en la
+línea de estado.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui
+atrain<span class="w"> </span>tui<span class="w"> </span>--repo<span class="w"> </span>/path/to/archive
+atrain<span class="w"> </span>tui<span class="w"> </span>--no-color<span class="w">       </span><span class="c1"># also honours NO_COLOR</span>
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys<span class="w">     </span><span class="c1"># print the keymap and exit; no TTY needed</span>
+</code></pre></div>
+
+<h2 id="terminal-ui--views">Vistas</h2>
+<table>
+<thead>
+<tr>
+<th>Tecla</th>
+<th>Vista</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>1</code></td>
+<td>Panel</td>
+<td>Tamaños y conteos de staging y consulta, disparador de sellado, advertencias de
+salud, el informe del doctor y cada operación (escanear, sellar, guardar, verificar,
+reconstruir, podar)</td>
+</tr>
+<tr>
+<td><code>s</code> / <code>2</code></td>
+<td>Sesiones</td>
+<td>Filtros compuestos en SQL, filtro fuzzy, ciclado de ordenación/origen/committer,
+paginación</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>3</code></td>
+<td>Commits</td>
+<td>Grafo commit ↔ mensaje de los mapas de links. Enter abre los mensajes del
+commit</td>
+</tr>
+<tr>
+<td><code>f</code> / <code>4</code></td>
+<td>Búsqueda</td>
+<td>Consulta FTS5 con fragmentos, siete campos de filtro (origen, proyecto, agente,
+proveedor, rol, tipo, committer). Salta al mensaje coincidente</td>
+</tr>
+<tr>
+<td><code>t</code> / <code>5</code></td>
+<td>Estadísticas y presupuesto</td>
+<td>Agregados por origen/modelo/herramienta/committer, compresión, crecimiento LFS
+proyectado</td>
+</tr>
+</tbody>
+</table>
+<p><code>Enter</code> desde la lista de sesiones abre el panel de la sesión (un panel de
+detalles que se desliza desde la derecha). <code>q</code> sale desde cualquier vista.
+<code>Esc</code> vuelve un nivel (y sale del panel). <code>Ctrl-C</code> sale desde
+cualquier lugar. <code>Ctrl-Y</code> captura la pantalla actual como texto plano y la
+copia al portapapeles mediante una secuencia de escape <strong>OSC 52</strong>. El
+emulador de terminal decodifica el payload base64 y hace la copia él mismo, así que no
+se necesita ningún auxiliar local de portapapeles, y funciona sobre SSH y en sesiones
+headless (un aviso lo confirma. Algunos terminales o multiplexadores deben permitir el
+acceso al portapapeles, por ejemplo el <code>set-clipboard</code> de tmux).
+<code>r</code> actualiza la vista actual. <code>?</code> alterna la superposición de
+ayuda de la app.</p>
+<p>Una barra de pestañas debajo del título muestra cada vista con su disparador
+numérico (<code>1 Dashboard │ 2 Sessions │ 3 Commits │ 4 Search │ 5 Stats &amp; budget</code>).
+<code>Tab</code> / <code>Shift-Tab</code> ciclan por ella. El ratón también funciona.
+Haz clic en una pestaña para cambiar de vista, haz clic en una fila de sesión para
+abrirla, haz clic en una operación para recibir la confirmación y/N, haz clic en las
+palabras <code>help</code>, <code>refresh</code> y <code>quit</code> en la línea de
+pistas inferior, y la rueda desplaza la selección actual.</p>
+<h2 id="terminal-ui--keymap">Mapa de teclas</h2>
+<p>El mapa de teclas completo, también impreso por <code>atrain tui --print-keys</code>:</p>
+<div class="highlight"><pre><span></span><code>?            toggle this help overlay
+q / Esc      quit from any view (q) or go back (Esc)
+Ctrl-C       quit from anywhere
+Ctrl-Y       copy the current screen to the clipboard
+1 / d        dashboard (stats, operations, doctor)
+2 / s        session list
+3 / c        commits (commit ↔ message mention maps)
+4 / f        search
+5 / t        stats
+1-5          jump to a view (tab-bar order)
+Tab / Shift-Tab cycle through the tab bar
+Tab / ← →  (search)  focus a filter field and cycle its value (source, project, agent, provider, role, kind, committer)
+/  (drawer)  filter messages inside the open session; n/p walk the matches
+mouse        click tabs, cards and labels · wheel moves the selection
+r            refresh current view
+(sessions)   / filter · j/k or ↑/↓ move · n/p pages
+(sessions)   o cycle sort · c cycle source · a cycle committer · Enter open
+(drawer)     Enter open · j/k move · space expand · c canonical · n/p pages · Esc close
+(search)     / edit query · Enter run · j/k select · Enter jump
+(commits)    j/k move · Enter opens the commit's messages in the drawer
+(dashboard)  j/k select an operation · Enter ask y/N (never pushes)
+y / n        answer a confirmation prompt
+any key      close the operation result dialog
+</code></pre></div>
+
+<h2 id="terminal-ui--sessions-view">Vista de sesiones</h2>
+<ul>
+<li><code>/</code> abre un filtro fuzzy del lado del cliente sobre las filas
+cargadas.</li>
+<li><code>j</code>/<code>k</code> o las flechas mueven. <code>n</code>/<code>p</code>
+paginan.</li>
+<li><code>o</code> cicla el orden de ordenación (<code>started_desc</code>,
+<code>started_asc</code>, <code>title_asc</code>).</li>
+<li><code>c</code> cicla el origen (<code>all</code>, <code>pi</code>,
+<code>pig</code>, <code>opencode</code>, ...).</li>
+<li><code>a</code> cicla el committer — estrictamente los <code>[[authors]]</code>
+registrados de <code>atrain.toml</code>. Las sesiones en staging no llevan atribución y
+desaparecen mientras un filtro de committer está activo.</li>
+<li><code>Enter</code> abre el panel de la sesión.</li>
+</ul>
+<h2 id="terminal-ui--session-detail">Panel de la sesión</h2>
+<p><code>Enter</code> sobre una sesión abre un panel desde el borde derecho de la
+pantalla. La vista de debajo permanece visible a la izquierda, y cambiar de vista (o
+<code>Esc</code>) lo cierra de nuevo. La cronología está virtualizada. Una página de
+mensajes a la vez, con partes cargadas de forma perezosa por mensaje. <code>space</code>
+expande o colapsa el mensaje seleccionado — el texto expandido se
+<strong>ajusta por palabra</strong> al ancho del panel en lugar de truncarse —
+<code>c</code> abre el inspector de registros canónicos, <code>n</code>/<code>p</code>
+paginan por los mensajes y <code>j</code>/<code>k</code> (o la rueda del ratón)
+desplazan para que la selección permanezca a la vista. <code>/</code> filtra los
+mensajes dentro de la sesión abierta. La cabecera muestra el conteo de coincidencias y
+<code>n</code>/<code>p</code> recorren las coincidencias (paginando entre páginas de
+mensajes según sea necesario). <code>Esc</code> mientras escribes cancela la entrada
+sin cerrar el panel. El <code>close</code> de la cabecera y el pager
+<code>message (&lt;[p] 1/19 [n]&gt;</code> son clicables, y hacer clic en otra tarjeta de
+sesión a la izquierda cambia el panel a esa sesión.</p>
+<h2 id="terminal-ui--commits-view">Vista de commits</h2>
+<p>Renderiza el grafo commit ↔ mensaje a partir de los mapas de links del archivo. Un
+carril por rama, cintas curvas de hijo→padre, filas de commit en el orden del mapa.
+<code>j</code>/<code>k</code> mueven la selección. <code>Enter</code> abre los mensajes
+que mencionan el commit en el panel de la sesión. El layout es libre de bucles y
+funciona en cualquier orden de commit, así que los mapas con muchos merges se renderizan
+sin girar en falso.</p>
+<h2 id="terminal-ui--search-view">Vista de búsqueda</h2>
+<p>Escribe una consulta y presiona <code>Enter</code>. Los resultados muestran
+fragmentos. <code>j</code>/<code>k</code> seleccionan y <code>Enter</code> abre el panel
+de la sesión en la fila de mensaje exacta. Aplica la sintaxis FTS5, incluidas frases
+entre comillas y <code>"*"</code> para todo.</p>
+<p>Debajo de la consulta, una fila de filtro cicla siete campos — origen, proyecto,
+agente, proveedor, rol, tipo y committer (los <code>[[authors]]</code> registrados).
+<code>Tab</code>/<code>Shift-Tab</code> mueven los corchetes de foco,
+<code>←</code>/<code>→</code> ciclan el valor del campo enfocado por los valores
+distintos más <code>all</code>, y la búsqueda se vuelve a ejecutar en cada paso. El
+campo committer sigue la misma regla de solo-registrados que en todas partes.</p>
+<h2 id="terminal-ui--operations">Operaciones en el panel</h2>
+<p>El panel lista cada operación en una tarjeta (las antiguas vistas Scan/Seal/Save y
+Maintenance se fusionaron en él), con los conteos de bytes staged/sealed, el disparador
+de sellado, la tarjeta de salud, el informe del doctor y el estado de medios/LFS
+alrededor:</p>
+<ul>
+<li><strong>Escanear</strong> — descubrir y preparar sesiones de origen
+cambiadas.</li>
+<li><strong>Sellar</strong> — empaquetar sesiones en staging en shards.</li>
+<li><strong>Guardar</strong> — sellar y commitear localmente.</li>
+<li><strong>Doctor</strong> — ejecutar las verificaciones (con reparaciones
+seguras).</li>
+<li><strong>Verificar</strong> — comprobar cada shard indexado contra el hash de su
+catálogo.</li>
+<li><strong>Reconstruir</strong> — rematerializar la base de consulta desde los
+shards.</li>
+<li><strong>Podar</strong> — descartar el cache local desechable.</li>
+</ul>
+<p><code>j</code>/<code>k</code> seleccionan una operación, <code>Enter</code> pregunta
+<code>y/N</code>. El ratón hace clic directamente en ella. Cada operación está
+protegida por confirmación, se ejecuta en un hilo worker con progreso por archivo o por
+shard mostrado en un diálogo <strong>working</strong> centrado, y la vista sigue siendo
+responsiva — presiona <code>q</code> para salir en cualquier momento. Guardar commitea
+localmente. No hace push. Ejecuta un <code>git push</code> puro desde un shell (o cron)
+para publicar.</p>
+<p>El prompt de confirmación en sí también es un diálogo (la línea de estado solo
+muestra el estado en reposo), y cuando una operación termina, su resultado se abre en
+un <strong>diálogo de resultado</strong> centrado en lugar de estacionarse en la línea
+de estado. Cualquier tecla o un clic lo cierra. El informe del doctor encima de las
+operaciones se actualiza siempre que el panel (o <code>r</code>) se
+actualiza.</p>
+<h2 id="terminal-ui--colors-and-terminals">Colores y terminales</h2>
+<p><code>NO_COLOR=1</code> o <code>--no-color</code> suprime el estilo. La TUI restaura
+el modo raw y deja la pantalla alternativa al salir, incluso en errores, para que tu
+terminal no quede en un estado roto.</p>
+<p>Siguiente: <a href="web-viewer.html">Visor web</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="configuration.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Configuración</span></a>
+          <a class="doc-pager-link next" href="web-viewer.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">Visor web</span></a>
+      </nav>

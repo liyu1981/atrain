@@ -1,0 +1,448 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Referencia de la CLI</span>
+      </nav>
+
+<article class="doc-article prose" id="cli-reference">
+        <header class="page-header">
+          <p class="eyebrow">Referencia</p>
+          <h1>Referencia de la CLI</h1>
+          <p class="page-lede">Cada comando y flag, con valores predeterminados y uso.</p>
+        </header>
+<p><code>atrain</code> contiene tanto la CLI como la TUI.</p>
+<div class="highlight"><pre><span></span><code>atrain [GLOBAL OPTIONS] &lt;COMMAND&gt;
+</code></pre></div>
+
+<h2 id="cli-reference--global-options">Opciones globales</h2>
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Raíz del repositorio (predeterminado. Raíz del worktree de Git actual)</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Emite el envelope JSON estable en stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Suprime la salida legible por humanos que no es error</td>
+</tr>
+<tr>
+<td><code>-h</code>, <code>--help</code></td>
+<td>Imprime ayuda</td>
+</tr>
+<tr>
+<td><code>-V</code>, <code>--version</code></td>
+<td>Imprime la versión</td>
+</tr>
+</tbody>
+</table>
+<p>Cada comando acepta <code>--repo</code>, <code>--json</code> y
+<code>--quiet</code>. Los códigos de salida están documentados en <a href="json-output-and-exit-codes.html">Salida
+JSON y códigos de salida</a>.</p>
+<h2 id="cli-reference--commands">Comandos</h2>
+<h3 id="cli-reference--init"><code>init</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>--git-lfs<span class="o">]</span>
+</code></pre></div>
+
+<p>Crea <code>atrain.toml</code>, entradas de <code>.gitignore</code>,
+<code>.gitattributes</code>, los archivos de catálogo y el estado local
+<code>.atrain/</code>. <code>--git-lfs</code> ejecuta <code>git lfs install</code> y
+rastrea los patrones de shards/medios cuando <code>git-lfs</code> está
+disponible.</p> <p class="atrain-muted">Atajo para <code>atrain setup init</code>.</p>
+<h3 id="cli-reference--stage"><code>stage</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span>
+</code></pre></div>
+
+<p>Escanea los orígenes configurados en <code>.atrain/staging</code> (el pipeline de
+ingesta), de forma incremental mediante cursores. <code>--author-hash</code> actúa como
+un committer registrado. Consulta <a href="scanning-real-sessions.html">Escanear
+sesiones reales</a>.</p>
+<h3 id="cli-reference--stage-synthetics"><code>stage-synthetics</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span><span class="o">[</span>--sessions<span class="w"> </span>N<span class="o">]</span>
+</code></pre></div>
+
+<p>Prepara <code>N</code> sesiones sintéticas determinísticas (predeterminado 3) para
+demostraciones y pruebas. Este no es el camino real de ingesta.</p>
+<h3 id="cli-reference--seal"><code>seal</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span><span class="o">[</span>--max-sessions<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-links<span class="o">]</span>
+</code></pre></div>
+
+<p>Sella las sesiones en staging en shards inmutables y añade líneas a los catálogos.
+<code>--max-sessions</code> limita el número de sesiones selladas en una ejecución.
+<code>--dry-run</code> imprime el plan y no escribe nada. Después del sellado, el mapa
+de menciones de commit se regenera automáticamente
+(<code>atrain cache link-commits</code>). <code>--no-links</code> omite ese paso. En una
+terminal, una línea de progreso en vivo (por shard) se dibuja en stderr. Se suprime
+cuando la salida se canaliza o se usa <code>--json</code>/<code>--quiet</code>.</p>
+<h3 id="cli-reference--compact"><code>compact</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>compact<span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span>
+</code></pre></div>
+
+<p>Fusiona cada shard indexado en un shard grande. Las ejecuciones de registros de
+sesión se copian verbatim (los hashes de sesión no cambian), ordenadas por
+<code>(started_at, id)</code>, escritas con un único encoder zstd incremental, ambos
+catálogos se reescriben, los archivos de shard antiguos se eliminan y la base de
+consulta se reconstruye. <code>--dry-run</code> imprime el plan (nuevo id de shard,
+tamaños, razón) sin escribir. Con uno o cero shards es un no-op que aún elimina
+archivos de shard huérfanos. <code>atrain doctor</code> reporta el layout de shards y
+sugiere <code>compact</code> cuando el archivo tiene muchos shards pequeños. El próximo
+<code>atrain commit</code> registra las eliminaciones. Los objetos LFS antiguos
+permanecen en el historial hasta que se podan o reescriben (consulta <a href="git-automation.html">Automatización
+con Git</a>). La misma operación también está disponible como
+<code>atrain cache compact</code>.</p>
+<h3 id="cli-reference--status"><code>status</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+</code></pre></div>
+
+<p>Reporta bytes/registros/sesiones de staging, conteos de shards y catálogos, conteos
+de filas del query-db, el disparador de sellado y advertencias. Los datos JSON son el
+objeto <code>status::snapshot</code>.</p>
+<h3 id="cli-reference--doctor"><code>doctor</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
+</code></pre></div>
+
+<p>Comprueba el estado local, la deriva de manifest/catálogo y la integridad de los
+shards. También ejecuta una investigación del layout de shards (conteos, tamaños, razón
+de compresión, archivos huérfanos) y advierte cuando <code>atrain compact</code> vale la
+pena ejecutar. También advierte sobre hashes de autor de shard sin una entrada
+<code>[[authors]]</code> registrada — un committer no registrado, lo que nunca debería
+ocurrir en un repo saludable. Registra sus orígenes con
+<code>atrain setup register</code>. <code>--fix</code> aplica reparaciones seguras
+(creando el estado local faltante). Nunca compacta automáticamente.</p>
+<h3 id="cli-reference--commit"><code>commit</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>commit<span class="w"> </span><span class="o">[</span>-m<span class="w"> </span>MSG<span class="o">]</span>
+</code></pre></div>
+
+<p>El commit de archivo con conciencia de LFS. Prepara los shards/catálogos/
+<code>.gitattributes</code> pendientes, ejecuta la verificación previa y commitea.
+Consulta <a href="git-automation.html">Automatización con Git</a>.</p>
+<h3 id="cli-reference--git"><code>git</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+atrain<span class="w"> </span>git<span class="w"> </span>hook-uninstall
+</code></pre></div>
+
+<p>Verificaciones previas y gestión de hooks. El commit con conciencia de LFS vive en
+el nivel superior como <code>atrain commit</code>. Consulta <a href="git-automation.html">Automatización
+con Git</a>.</p>
+<h3 id="cli-reference--skill"><code>skill</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>skill
+</code></pre></div>
+
+<p>Imprime la skill de agente incrustada — el mismo <code>SKILL.md</code> publicado en
+el sitio web — a stdout, para que un agente pueda autoinstalarla (por ejemplo en
+<code>~/.pig/skills/atrain/</code>). <code>--json</code> la envuelve en el envelope como
+<code>data.content</code>.</p>
+<h2 id="cli-reference--setup">setup — configuración del repositorio</h2>
+<h3 id="cli-reference--setup-init"><code>setup init</code></h3>
+<p>Crea <code>atrain.toml</code>, los catálogos y el estado local
+<code>.atrain/</code>. El <code>init</code> de nivel superior es un atajo. Consulta la
+entrada <code>init</code> arriba.</p>
+<h3 id="cli-reference--setup-register"><code>setup register</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--email<span class="w"> </span>EMAIL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pi-root<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--pig-root<span class="w"> </span>PATH<span class="o">]</span>
+</code></pre></div>
+<p>Registra el usuario git actual (o <code>--name</code>/<code>--email</code>) como autor
+con sus orígenes de sesión en <code>atrain/atrain.toml</code>. Idempotente.</p>
+<h3 id="cli-reference--setup-update-sources"><code>setup update-sources</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>setup<span class="w"> </span>update-sources<span class="w"> </span><span class="o">[</span>--clean-not-found<span class="o">]</span>
+</code></pre></div>
+<p>Escanea las carpetas de adapter bien conocidas del usuario actual (pi, pig, codex,
+antigravity, claude, deepseek, opencode) y añade las faltantes a
+<code>atrain/atrain.toml</code>. Los orígenes registrados cuya carpeta desapareció se
+reportan. Sin <code>--clean-not-found</code>, el comando pregunta por origen. Con la
+flag, los descarta sin preguntar.</p>
+<h2 id="cli-reference--cache">cache — estado local <code>.atrain</code></h2>
+<h3 id="cli-reference--cursors"><code>cache cursors</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>cursors<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>SUBSTR<span class="o">]</span>
+</code></pre></div>
+
+<p>Restablece los cursores de stage para que los orígenes se preparen de nuevo por
+completo (por ejemplo, para re-archivar medios tras una corrección del parser).
+<code>--path</code> solo restablece los cursores cuya ruta de origen contiene la
+subcadena.</p>
+<h3 id="cli-reference--query-rebuild"><code>cache rebuild</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Elimina y reconstruye <code>.atrain/query.db</code> a partir de todos los shards. En
+una terminal, una línea de stderr autoactualizada reporta el progreso por shard. Se
+suprime cuando la salida se canaliza o se usa <code>--json</code>/<code>--quiet</code>.
+La reconstrucción también refresca las tablas de links
+(<code>link_commits</code>, <code>link_messages</code>, <code>link_mentions</code>) desde
+<code>atrain/links/*.jsonl</code>, para que la TUI y la CLI consulten los mapas desde
+SQLite en lugar de reanalizarlos.</p>
+<h3 id="cli-reference--cache-compact"><code>cache compact</code></h3>
+<p>Fusiona cada shard indexado en uno. El <code>compact</code> de nivel superior es un
+atajo. Consulta la entrada <code>compact</code> arriba.</p>
+<h3 id="cli-reference--cache-link-commits"><code>cache link-commits</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>link-commits<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>DIR<span class="o">]</span>
+</code></pre></div>
+
+<p>Regenera el mapa de menciones commit ↔ conversación. Escanea el texto de los shards
+sellados en busca de menciones de hash de commit, las valida contra
+<code>git rev-list</code> y escribe <code>atrain/links/messages.jsonl</code> (directo) y
+<code>atrain/links/commits.jsonl</code> (reverso). <code>--out</code> sobrescribe el
+directorio de salida (relativo a la raíz del repo). Error cuando el repo no tiene
+shards sellados. Se ejecuta automáticamente después de <code>seal</code> a menos que se
+dé <code>--no-links</code>.</p>
+<h2 id="cli-reference--archive">archive — datos sellados</h2>
+<h3 id="cli-reference--ls"><code>archive ls</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>Predeterminado</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>50</td>
+<td>Máximo de filas</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Omitir filas para paginación</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Tipo de origen</td>
+</tr>
+<tr>
+<td><code>--project &lt;id&gt;</code></td>
+<td>—</td>
+<td>ID de proyecto exacto</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>ID de modelo exacto</td>
+</tr>
+<tr>
+<td><code>--since &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Iniciada en/después</td>
+</tr>
+<tr>
+<td><code>--until &lt;epoch-ms&gt;</code></td>
+<td>—</td>
+<td>Iniciada en/antes</td>
+</tr>
+<tr>
+<td><code>--title &lt;text&gt;</code></td>
+<td>—</td>
+<td>Subcadena del título sin distinción de mayúsculas</td>
+</tr>
+<tr>
+<td><code>--sort &lt;order&gt;</code></td>
+<td><code>started_desc</code></td>
+<td><code>started_desc</code>, <code>started_asc</code>, <code>title_asc</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--search"><code>archive search</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span>&lt;query&gt;<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>Predeterminado</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>20</td>
+<td>Máximo de resultados</td>
+</tr>
+<tr>
+<td><code>--offset &lt;n&gt;</code></td>
+<td>0</td>
+<td>Omitir resultados</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Tipo de origen</td>
+</tr>
+<tr>
+<td><code>--session &lt;id&gt;</code></td>
+<td>—</td>
+<td>Una sesión</td>
+</tr>
+<tr>
+<td><code>--role &lt;role&gt;</code></td>
+<td>—</td>
+<td>Rol del mensaje</td>
+</tr>
+<tr>
+<td><code>--kind &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Tipo de parte</td>
+</tr>
+</tbody>
+</table>
+<p>La consulta es una expresión de coincidencia FTS5. Usa <code>"*"</code> para
+coincidir con todo y pon entre comillas los términos que contengan
+puntuación.</p>
+<h3 id="cli-reference--show"><code>archive show</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="p">|</span>jsonl<span class="o">]</span>
+</code></pre></div>
+
+<p>Renderiza una cronología de sesión. El predeterminado es <code>text</code>.
+<code>json</code> imprime un array de registros formateado. <code>jsonl</code> imprime el
+flujo de registros canónicos. <code>--json</code> devuelve los registros dentro del
+envelope estándar en su lugar.</p>
+<h3 id="cli-reference--stats"><code>archive stats</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p>Imprime conteos de shard/sesión/registro/almacenamiento y, cuando existe la base de
+datos de consulta, agregados por día/origen/proyecto/modelo y uso de
+herramientas.</p>
+<h3 id="cli-reference--export"><code>archive export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>&lt;session-prefix&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>Predeterminado</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--format &lt;fmt&gt;</code></td>
+<td><code>md</code></td>
+<td><code>md</code>, <code>json</code>, <code>jsonl</code></td>
+</tr>
+<tr>
+<td><code>--canonical</code></td>
+<td>off</td>
+<td>Fuerza el flujo JSONL canónico</td>
+</tr>
+<tr>
+<td><code>--out &lt;path&gt;</code></td>
+<td>stdout</td>
+<td>Escribe a un archivo</td>
+</tr>
+<tr>
+<td><code>--source &lt;kind&gt;</code></td>
+<td>—</td>
+<td>Filtro para una exportación de conjunto</td>
+</tr>
+<tr>
+<td><code>--model &lt;id&gt;</code></td>
+<td>—</td>
+<td>Filtro para una exportación de conjunto</td>
+</tr>
+<tr>
+<td><code>--max-sessions &lt;n&gt;</code></td>
+<td>100</td>
+<td>Limita una exportación de conjunto</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cli-reference--annotate"><code>archive annotate</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotate<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">(</span>--tag<span class="w"> </span>&lt;tag&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--note<span class="w"> </span>&lt;text&gt;<span class="o">)</span>
+</code></pre></div>
+
+<p>Añade a <code>atrain/annotations.jsonl</code>. <code>--tag</code> y
+<code>--note</code> entran en conflicto en una sola invocación.</p>
+<h3 id="cli-reference--annotations"><code>archive annotations</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>annotations<span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>&lt;id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--kind<span class="w"> </span>tag<span class="p">|</span>note<span class="o">]</span><span class="w"> </span><span class="o">[</span>--value<span class="w"> </span>&lt;text&gt;<span class="o">]</span>
+</code></pre></div>
+
+<p>Lista anotaciones. Los filtros se componen.</p>
+<h3 id="cli-reference--diff"><code>archive diff</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>Comparación estructural de secuencias de turnos/herramientas.</p>
+<h3 id="cli-reference--verify"><code>archive verify</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<p>Re-hashea cada shard indexado contra los catálogos y comprueba
+cabeceras/pies. Un fallo de integridad sale con el código 3. En una terminal, el
+progreso es una única línea de stderr autoactualizada
+(<code>verify: 3/12 (25%) — &lt;shard&gt;</code>). Cuando se canaliza, en su lugar se
+imprimen líneas de log <code>[ok]</code> por shard.</p>
+<h3 id="cli-reference--repair"><code>archive repair</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>repair
+</code></pre></div>
+
+<p>Descarta shards corruptos o faltantes y sus líneas de catálogo, luego reconstruye la
+base de datos de consulta. Los shards buenos y los paquetes de medios quedan
+intactos. Reporta exactamente qué se eliminó.</p>
+<h3 id="cli-reference--tui"><code>tui</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>tui<span class="w"> </span><span class="o">[</span>--repo<span class="w"> </span>&lt;path&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-color<span class="o">]</span><span class="w"> </span><span class="o">[</span>--print-keys<span class="o">]</span>
+</code></pre></div>
+
+<p>Inicia la UI de terminal. <code>--print-keys</code> imprime el mapa de teclas y sale
+sin necesitar una TTY. Consulta la <a href="terminal-ui.html">UI de terminal</a>.</p>
+<h2 id="cli-reference--exit-codes">Códigos de salida</h2>
+<table>
+<thead>
+<tr>
+<th>Código</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Éxito</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Error de runtime / IO / análisis</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Error de uso o configuración</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Error de integridad</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Precondición de Git / LFS</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Sellado abortado</td>
+</tr>
+</tbody>
+</table>
+<p>Siguiente: <a href="json-output-and-exit-codes.html">Salida JSON y códigos de
+salida</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="web-viewer.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Visor web</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">Salida JSON y códigos de salida</span></a>
+      </nav>

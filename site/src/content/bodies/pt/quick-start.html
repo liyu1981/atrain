@@ -1,0 +1,152 @@
+<nav class="breadcrumbs" aria-label="Trilha de navegação">
+        <a href="../index.html">Início</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentação</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Início rápido</span>
+      </nav>
+
+<article class="doc-article prose" id="quick-start">
+        <header class="page-header">
+          <p class="eyebrow">Primeiros passos</p>
+          <h1>Início rápido</h1>
+          <p class="page-lede">Crie um arquivo de rascunho, faça o stage de sessões de demonstração, sele e navegue pela CLI.</p>
+        </header>
+<p>Este walkthrough cria um arquivo descartável, o preenche com dados determinísticos
+de demonstração e navega pelo resultado. Ele não lê nenhuma das suas sessões reais de
+agentes.</p>
+<h2 id="quick-start--1-create-an-archive-repository">1. Crie um repositório de arquivo</h2>
+<p>O arquivo vive em um repositório Git. O atrain pode usar um repositório existente ou
+um novo. O <code>init</code> cria o manifest commitado, os catálogos, o
+<code>.gitignore</code> e o <code>.gitattributes</code>, além do estado apenas local sob
+<code>.atrain/</code>.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>/tmp/atrain-demo
+<span class="nb">cd</span><span class="w"> </span>/tmp/atrain-demo
+git<span class="w"> </span>init
+
+atrain<span class="w"> </span>init
+</code></pre></div>
+
+<p>Você deve ver uma saída como:</p>
+<div class="highlight"><pre><span></span><code>initialized atrain archive at /tmp/atrain-demo
+  created atrain.toml
+  created .gitattributes
+  created .gitignore entries
+  created atrain.index.jsonl
+  created atrain.sessions.jsonl
+  created annotations.jsonl
+  created media.index.jsonl
+</code></pre></div>
+
+<p>Abra o <code>atrain.toml</code> e preencha o <code>[author]</code> (e o
+<code>[project].repository</code> se você planeja publicar). O arquivo gerado é um
+template funcional. Cada seção tem um padrão.</p>
+<blockquote>
+<p><strong>Dica:</strong> o <code>atrain init --git-lfs</code> também executa o
+<code>git lfs install</code> e rastreia os padrões de shard e de pacote de mídia quando o
+<code>git-lfs</code> está disponível.</p>
+</blockquote>
+<h2 id="quick-start--2-stage-some-demo-sessions">2. Faça o stage de algumas sessões de demonstração</h2>
+<p>O <code>stage-synthetics</code> escreve sessões sintéticas determinísticas no staging
+local. É um auxílio para desenvolvimento e demonstração, não a forma como os históricos reais
+entram no arquivo.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage-synthetics<span class="w"> </span>--sessions<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>staged 3 synthetic session(s)
+  5671a392-1dd4-5fc2-b731-d9bb25c1e929
+  814267d3-31d3-5e96-b9fd-14f4e193aa06
+  ...
+</code></pre></div>
+
+<p>O staging vive em <code>.atrain/staging/</code> e nunca é commitado.</p>
+<h2 id="quick-start--3-seal-staging-into-shards">3. Sele o staging em shards</h2>
+<p>A selagem empacota as sessões em stage em shards imutáveis e compressados com zstd sob
+<code>atrain/shards/YYYY/MM/</code> e adiciona linhas aos catálogos.</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>3 sessions -&gt; 2026-12-10T20-29-13Z-0a1614c9-0001 (1.4 KiB compressed)
+sealed 3 session(s) into 1 shard(s), ...
+</code></pre></div>
+
+<p>Use <code>--dry-run</code> para ver o plano sem escrever nada:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>seal<span class="w"> </span>--dry-run
+</code></pre></div>
+
+<h2 id="quick-start--4-build-the-query-database">4. Construa o banco de dados de consulta</h2>
+<p>O banco de dados de consulta é uma projeção SQLite descartável dos shards. Ele é
+criado automaticamente da primeira vez que um comando de navegação precisa dele, mas
+você pode reconstruí-lo explicitamente:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>rebuilt query db: 1 shard(s), 3 sessions, 6 messages, 9 parts
+</code></pre></div>
+
+<p>O <code>.atrain/query.db</code> é local e reconstruível. É seguro excluí-lo.</p>
+<h2 id="quick-start--5-browse-the-archive">5. Navegue pelo arquivo</h2>
+<p>Liste as sessões:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>ls
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>SESSION                                STARTED              SOURCE     MODEL               MSGS TITLE
+814267d3-31d3-5e96-b9fd-14f4e193aa06   2026-10-27T14:04:12.000Z synthetic  synthetic-model        2 Synthetic session 1
+...
+</code></pre></div>
+
+<p>Mostre a linha do tempo de uma sessão (ID completo ou qualquer prefixo único):</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started ... | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>Pesquise nela:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>search<span class="w"> </span><span class="s1">&#39;&quot;SYNTH-UNIQUE&quot;&#39;</span>
+</code></pre></div>
+
+<blockquote>
+<p><strong>Sintaxe FTS5:</strong> termos simples com hífen são interpretados como
+expressões. Coloque entre aspas frases que contenham <code>-</code>, <code>:</code> ou
+outros operadores FTS: <code>atrain archive search '"parse error"'</code>.</p>
+</blockquote>
+<p>Verifique a saúde do arquivo:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>status
+atrain<span class="w"> </span>archive<span class="w"> </span>verify
+</code></pre></div>
+
+<h2 id="quick-start--6-archive-real-sessions">6. Arquive sessões reais</h2>
+<p>Depois que a demonstração funcionar, aponte o atrain para sua fonte real e execute o
+loop de escritor único. Por padrão, ele faz o stage da raiz de sessões do pi
+configurada no <code>atrain.toml</code>:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage<span class="w">          </span><span class="c1"># stage fragments (incremental)</span>
+atrain<span class="w"> </span>seal<span class="w">          </span><span class="c1"># write shards + catalog lines</span>
+atrain<span class="w"> </span>commit<span class="w"> -m MSG<span class="w"> </span><span class="c1"># LFS-aware commit</span>
+git<span class="w"> </span>push<span class="w">          </span><span class="c1"># plain git; LFS uploads via the pre-push hook</span>
+</code></pre></div>
+
+<p>Nenhuma sessão nova significa nenhum commit. Veja <a href="scanning-real-sessions.html">Escaneando sessões
+reais</a> e <a href="git-automation.html">Automação com Git</a> para exemplos de
+configuração e cron.</p>
+<p>Para um navegador local interativo, continue para a <a href="terminal-ui.html">UI de
+terminal</a>. Para navegar por um arquivo publicado no navegador, abra o guia do
+<a href="web-viewer.html">Visualizador web</a>.</p>
+<h2 id="quick-start--clean-up">Limpeza</h2>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/tmp/atrain-demo
+</code></pre></div>
+
+<p>Nada fora daquele diretório foi tocado.</p>
+<p>Próximo: <a href="core-concepts.html">Conceitos principais</a> explica o que o
+staging, os shards, os catálogos e o banco de dados de consulta realmente são.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mais documentação">
+          <a class="doc-pager-link" href="installation.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Instalação</span></a>
+          <a class="doc-pager-link next" href="core-concepts.html"><span class="doc-pager-label">Próxima</span><span class="doc-pager-title">Conceitos principais</span></a>
+      </nav>

@@ -1,0 +1,172 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Conceptos principales</span>
+      </nav>
+
+<article class="doc-article prose" id="core-concepts">
+        <header class="page-header">
+          <p class="eyebrow">Primeros pasos</p>
+          <h1>Conceptos principales</h1>
+          <p class="page-lede">Registros canónicos, staging, shards, catálogos, proyección de consulta y sincronización de escritor único.</p>
+        </header>
+<p>atrain separa cuatro cosas que es fácil confundir: el <strong>historial de
+origen</strong>, el <strong>staging</strong>, el <strong>archivo commiteado</strong> y la
+<strong>proyección de consulta</strong>. Cada capa tiene un ciclo de vida diferente y una
+historia de seguridad diferente.</p>
+<div class="highlight"><pre><span></span><code>agent session files / databases
+        │  scan + parse + redact
+        ▼
+.atrain/staging/        local, pending sessions, never committed
+        │  seal
+        ▼
+atrain/shards + catalogs     sealed and hash-verified; committed with Git (+ LFS)
+        │  project
+        ▼
+.atrain/query.db       local SQLite + FTS5, disposable, rebuildable
+</code></pre></div>
+<p>El staging local puede contener sesiones que no se han sellado, así que no se puede
+reconstruir a partir del archivo commiteado. Conserva el staging hasta que esas
+sesiones se sellen o se descarten intencionalmente. El comando de mantenimiento
+explícito <code>atrain compact</code> reemplaza el layout de shards actual por nuevos
+archivos de shard, preservando los registros de sesión y los hashes.</p>
+
+<h2 id="core-concepts--canonical-records">Registros canónicos</h2>
+<p>Cada origen se normaliza al mismo modelo de registro:</p>
+<table>
+<thead>
+<tr>
+<th>Registro</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>Una conversación de agente: origen, proyecto, cwd, modelo, timestamps, tokens, costo</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>Un turno dentro de una sesión: rol, secuencia, padre, timestamp</td>
+</tr>
+<tr>
+<td><code>part</code></td>
+<td>Contenido adjunto a un mensaje: texto, razonamiento, llamada de herramienta, resultado de herramienta, referencia de medios</td>
+</tr>
+<tr>
+<td><code>session_event</code></td>
+<td>Eventos a nivel de origen que no son mensajes (cambios de modelo, errores, etc.)</td>
+</tr>
+<tr>
+<td><code>part_chunk</code></td>
+<td>Un fragmento byte a byte de una parte demasiado grande, reensamblado al leer</td>
+</tr>
+</tbody>
+</table>
+<p>Los IDs son determinísticos. La misma sesión de origen produce el mismo ID de
+sesión, lo que hace que los reescaneos sean idempotentes y mantiene estable
+<code>atrain archive show &lt;prefix&gt;</code>.</p>
+<p>Los registros se serializan como JSONL canónico con claves ordenadas. El costo se
+almacena como cadena decimal, nunca como float.</p>
+<h2 id="core-concepts--staging">Staging</h2>
+<p>El staging es el espacio de trabajo mutable bajo <code>.atrain/staging/</code>. Un
+escaneo analiza un archivo de origen y escribe (o reemplaza) allí un fragmento de
+sesión. El staging es:</p>
+<ul>
+<li><strong>incremental</strong> — un cursor por archivo registra tamaño, mtime, inode, un
+  hash de prefijo y el desplazamiento de la última línea completa. Los archivos sin
+  cambios se omiten;</li>
+<li><strong>local</strong> — nada bajo <code>.atrain/</code> se commitea nunca;</li>
+<li><strong>derivado del origen</strong> — las sesiones pueden prepararse de nuevo desde
+  sus archivos de origen, pero restablecer los cursores reprocesa esos archivos y puede
+  volver a preparar sesiones que ya están en el archivo.</li>
+</ul>
+<p>Una última línea parcial nunca avanza el cursor, así que un archivo de sesión escrito
+a medias se captura en un escaneo posterior.</p>
+<h2 id="core-concepts--shards-and-catalogs">Shards y catálogos</h2>
+<p><code>atrain seal</code> empaqueta sesiones completas del staging en shards
+inmutables:</p>
+<div class="highlight"><pre><span></span><code>atrain/shards/YYYY/MM/&lt;shard-id&gt;.jsonl.zst
+</code></pre></div>
+
+<p>Cada shard es un flujo de registros canónicos comprimido con zstd:</p>
+<div class="highlight"><pre><span></span><code>shard_header
+&lt;session records in (started_at, id) order&gt;
+shard_footer
+</code></pre></div>
+
+<p>Las sesiones nunca se dividen entre shards. Una sesión más grande que el disparador
+de sellado recibe su propio shard y se reporta como demasiado grande. Los shards son
+rastreados por <strong>Git LFS</strong>. Los catálogos de texto pequeños son Git puro y
+fusionables línea a línea:</p>
+<table>
+<thead>
+<tr>
+<th>Archivo</th>
+<th>Propósito</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Una línea por shard: ruta, hash del archivo, hash lógico, tamaños, conteos</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Mapeo ID de sesión → shard</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Etiquetas y notas, añadidas sin reescribir shards</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Hash de contenido → paquete de medios, desplazamiento, longitud</td>
+</tr>
+</tbody>
+</table>
+<p>El <strong>hash lógico</strong> identifica el contenido de los registros. El
+<strong>hash del archivo</strong> identifica los bytes comprimidos. Recomprimir un shard
+en un nivel diferente cambia el hash del archivo pero no el hash lógico.</p>
+<h2 id="core-concepts--query-database">Base de datos de consulta</h2>
+<p><code>.atrain/query.db</code> es una base de datos SQLite materializada a partir de los
+shards. Contiene <code>sessions</code>, <code>messages</code>, <code>parts</code>,
+<code>session_events</code> y una tabla FTS5 sobre el texto de las partes y los nombres
+de las herramientas.</p>
+<p>Es una <strong>proyección</strong>, no una fuente de verdad:</p>
+<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>.atrain/query.db*
+atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
+</code></pre></div>
+
+<p>Reconstruir a partir de los mismos shards produce los mismos resultados lógicos.
+<code>ls</code>, <code>search</code>, <code>show</code> y <code>stats</code> usan la base
+de datos de consulta cuando pueden. <code>show</code> puede recurrir al shard.</p>
+<h2 id="core-concepts--redaction">Ocultación</h2>
+<p>La ocultación se ejecuta <strong>antes del staging</strong>. El texto de los mensajes,
+el razonamiento, los argumentos de las herramientas y los resultados de las
+herramientas se analizan en busca de patrones de secretos tipados y se reemplazan con
+marcadores estables como <code>«redacted:openai-api-key»</code>. Las tablas de
+credenciales/cuentas nunca se leen de las bases de datos de origen.</p>
+<h2 id="core-concepts--single-writer">Escritor único</h2>
+<p>El archivo está diseñado para <strong>un escritor</strong>. Un cron o una sola máquina
+ejecuta:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>stage
+atrain<span class="w"> </span>seal
+atrain<span class="w"> </span>commit
+<span class="w"> </span>git<span class="w"> </span>push
+</code></pre></div>
+
+<p><code>stage</code> descubre y prepara las sesiones de origen, <code>seal</code>
+escribe los shards, <code>commit</code> commitea con conciencia de LFS y el
+<code>git push</code> simple publica. Una ejecución sin sesiones nuevas no produce
+commit ni subida LFS. No ejecutes dos escritores contra el mismo remoto de forma
+concurrente.</p>
+<p>Siguiente: <a href="scanning-real-sessions.html">Escanear sesiones reales</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="quick-start.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Inicio rápido</span></a>
+          <a class="doc-pager-link next" href="../../docs/atrain-spec.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">Atrain Spec (inglés)</span></a>
+      </nav>

@@ -1,0 +1,211 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Configuración</span>
+      </nav>
+
+<article class="doc-article prose" id="configuration">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Configuración</h1>
+          <p class="page-lede">Cada sección de atrain.toml, desde el layout del archivo hasta los orígenes y la privacidad.</p>
+        </header>
+<p>El archivo se configura con un único archivo commiteado, <code>atrain.toml</code>.
+<code>atrain init</code> lo crea a partir de una plantilla funcional. El cargador
+rechaza campos desconocidos, así que un error tipográfico produce un error de
+configuración claro en lugar de ser ignorado en silencio.</p>
+<blockquote>
+<p>Las rutas de estado local (<code>[query].query_db</code>,
+<code>staging_dir</code>, <code>cache_dir</code>) deben permanecer bajo
+<code>.atrain/</code>. Las rutas absolutas y las rutas fuera de <code>.atrain/</code>
+se rechazan.</p>
+</blockquote>
+<h2 id="configuration--minimal-manifest">Manifest mínimo</h2>
+<p>Solo <code>manifest_version</code> es estrictamente necesario. Cada otra sección tiene
+valores predeterminados.</p>
+<div class="highlight"><pre><span></span><code><span class="n">manifest_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<p>Un <code>atrain init</code> nuevo escribe la plantilla completa con todos los valores
+predeterminados explícitos.</p>
+<h2 id="configuration--project-and-author"><code>[project]</code> y <code>[author]</code></h2>
+<p>Metadatos para humanos y publicación. Complétalos antes de compartir el
+archivo.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain&quot;</span>
+<span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Agentic Trajectory Information&quot;</span>
+<span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/liyu1981/atrain&quot;</span>
+<span class="n">license</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MIT&quot;</span>
+
+<span class="k">[author]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Your Name&quot;</span>
+<span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;you@example.com&quot;</span>
+<span class="n">github</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;your-handle&quot;</span>
+</code></pre></div>
+
+<h2 id="configuration--archive"><code>[archive]</code></h2>
+<p>Dónde viven los shards, los medios y los catálogos, y cómo se codifican los
+registros.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[archive]</span>
+<span class="n">shard_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/shards&quot;</span>
+<span class="n">media_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/media&quot;</span>
+<span class="n">index_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.index.jsonl&quot;</span>
+<span class="n">sessions_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/atrain.sessions.jsonl&quot;</span>
+<span class="n">annotations_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain/annotations.jsonl&quot;</span>
+<span class="n">record_codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span><span class="w">    </span><span class="c1"># &quot;jsonl&quot; | &quot;cbor&quot;</span>
+<span class="n">compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;zstd&quot;</span>
+<span class="n">zstd_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<span class="n">zstd_long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span>
+<span class="c1"># dictionary = &quot;dict/atrain-v1.zdict&quot;</span>
+</code></pre></div>
+
+<p><code>jsonl</code> es el codec v1. <code>cbor</code> está modelado pero no implementado
+para la v1. El diccionario es opcional. La v1 no usa uno.</p>
+<h2 id="configuration--seal"><code>[seal]</code></h2>
+<p>Cuándo y cómo los datos en staging se convierten en shards.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[seal]</span>
+<span class="n">shard_target_uncompressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">  </span><span class="c1"># 256 MiB accumulation trigger</span>
+<span class="n">shard_target_compressed_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span><span class="w">     </span><span class="c1"># 64 MiB soft LFS target</span>
+<span class="n">shard_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span><span class="w">             </span><span class="c1"># 256 MiB hard cap</span>
+<span class="n">commit_absolute_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">536870912</span><span class="w">        </span><span class="c1"># 512 MiB; refuse above this</span>
+<span class="n">seal_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;size&quot;</span><span class="w">                         </span><span class="c1"># &quot;size&quot; | &quot;manual&quot;</span>
+<span class="n">max_record_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8388608</span><span class="w">                   </span><span class="c1"># split larger text into part_chunk</span>
+<span class="n">payload_chunk_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4194304</span>
+</code></pre></div>
+
+<p>Las sesiones nunca se dividen entre shards. Una sesión más grande que el disparador
+recibe su propio shard y se reporta como demasiado grande. El límite duro y la negativa
+absoluta son rieles de seguridad para el hosting de Git.</p>
+<h2 id="configuration--media"><code>[media]</code></h2>
+<p>Los blobs binarios se almacenan en paquetes zstd separados, nunca en línea.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[media]</span>
+<span class="n">store_images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;separate&quot;</span><span class="w">   </span><span class="c1"># &quot;separate&quot; | &quot;none&quot;</span>
+<span class="n">pack_target_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">67108864</span>
+<span class="n">pack_hard_max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">268435456</span>
+</code></pre></div>
+
+<p><code>none</code> omite el almacenamiento de imágenes. Los blobs duplicados se
+almacenan una vez por hash de contenido.</p>
+<h2 id="configuration--query"><code>[query]</code></h2>
+<p>Rutas desechables, solo locales.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[query]</span>
+<span class="n">query_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/query.db&quot;</span>
+<span class="n">staging_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/staging&quot;</span>
+<span class="n">cache_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;.atrain/cache&quot;</span>
+<span class="n">fts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;local&quot;</span>
+</code></pre></div>
+
+<p>Estas rutas son relativas a la raíz del repositorio y deben permanecer bajo
+<code>.atrain/</code>. La base de datos de consulta es reconstruible. Eliminarla no
+pierde datos del archivo.</p>
+<h2 id="configuration--sources"><code>[sources]</code></h2>
+<p>De dónde vienen las sesiones.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[sources.pi]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pi/agent/sessions&quot;</span>
+
+<span class="k">[sources.pig]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.pig/agent/sessions&quot;</span>
+
+<span class="k">[sources.opencode]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.local/share/opencode/opencode.db&quot;</span>
+<span class="c1"># extra_roots = [&quot;/home/dev/single-php&quot;]  # legacy session cwd roots adopted regardless of repo root</span>
+<span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;auto&quot;</span><span class="w">   </span><span class="c1"># &quot;auto&quot; | &quot;backup-api&quot; | &quot;copy&quot;</span>
+
+<span class="k">[sources.codex]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.codex/sessions&quot;</span>
+
+<span class="k">[sources.antigravity]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.gemini/antigravity-cli/brain&quot;</span>
+
+<span class="k">[sources.claude]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.claude/projects&quot;</span>
+
+<span class="k">[sources.deepseek]</span>
+<span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;~/.dsh/sessions&quot;</span>   <span class="c1"># default honours $DSH_HOME</span>
+</code></pre></div>
+
+<p><code>~</code> se expande. Si se omite <code>root</code>, se usa la ubicación
+predeterminada de ese origen. <code>extra_roots</code> lista ubicaciones antiguas cuyas
+sesiones se adoptan independientemente del cwd de la sesión. Directorios de
+almacenamiento para adapters basados en archivos, o raíces de directorio de trabajo de
+sesión para la base de datos compartida de opencode. Consulta <a href="scanning-real-sessions.html">Escanear
+sesiones reales</a> para los detalles de los adapters.</p>
+<h2 id="configuration--privacy"><code>[privacy]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[privacy]</span>
+<span class="n">redact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">extra_patterns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="n">store_home_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+
+<ul>
+<li><code>redact</code> — flag de política para la ocultación de secretos tipados. El
+pipeline de stage actual de la CLI siempre oculta, independientemente de este valor.
+Consérvalo en <code>true</code> para registrar la intención.</li>
+<li><code>extra_patterns</code> — reservado para regex adicionales. El scanner actual
+basado en Kingfisher todavía no los aplica.</li>
+<li><code>store_home_paths</code> — cuando es <code>false</code>, el core ofrece
+reescriptura de rutas home. El pipeline de stage de la CLI actualmente preserva las
+rutas.</li>
+</ul>
+<h2 id="configuration--git"><code>[git]</code></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[git]</span>
+<span class="n">lfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">auto_push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="n">commit_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;atrain: &quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>lfs</code> — espera Git LFS para shards y paquetes de medios.</li>
+<li><code>auto_push</code> — reservado para un comportamiento de push automático futuro.
+atrain nunca hace push hoy. Publicar es un <code>git push</code> puro.</li>
+<li><code>commit_prefix</code> — el prefijo de mensaje de commit documentado (consultivo.
+<code>atrain commit</code> usa el mensaje que das con <code>-m</code> o en el
+editor).</li>
+</ul>
+<h2 id="configuration--environment-and-flags">Entorno y flags</h2>
+<table>
+<thead>
+<tr>
+<th>Variable / flag</th>
+<th>Efecto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--repo &lt;path&gt;</code></td>
+<td>Operar sobre otro archivo en lugar del worktree de Git actual</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>Envelope JSON estable en stdout</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>Suprimir la salida legible por humanos que no es error</td>
+</tr>
+<tr>
+<td><code>NO_COLOR</code></td>
+<td>Desactivar el estilo de la TUI/CLI</td>
+</tr>
+<tr>
+<td><code>GIT_LFS_SKIP_SMUDGE=1</code></td>
+<td>Clonar sin descargar los contenidos de shard de LFS</td>
+</tr>
+</tbody>
+</table>
+<p>Siguiente: <a href="terminal-ui.html">UI de terminal</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="git-automation.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Automatización con Git</span></a>
+          <a class="doc-pager-link next" href="terminal-ui.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">UI de terminal</span></a>
+      </nav>

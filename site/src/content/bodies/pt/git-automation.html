@@ -1,0 +1,214 @@
+<nav class="breadcrumbs" aria-label="Trilha de navegação">
+        <a href="../index.html">Início</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentação</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Automação com Git</span>
+      </nav>
+
+<article class="doc-article prose" id="git-automation">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Automação com Git</h1>
+          <p class="page-lede">Commit, verificações prévias, hooks, cron e Git LFS.</p>
+        </header>
+<p>O arquivo é projetado para um <strong>escritor único</strong> — uma máquina, um job
+de cron ou uma pessoa — enviando para um remoto Git. O Git é o mecanismo de
+sincronização. Não há servidor de sincronização nem mesclagem multi-escritor em tempo
+real.</p>
+<h2 id="git-automation--the-commands">Os comandos</h2>
+<table>
+<thead>
+<tr>
+<th>Comando</th>
+<th>O que ele faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain commit</code></td>
+<td>O commit de arquivo ciente de LFS. Ele instala a configuração de repositório do
+git-lfs (idempotente), executa a verificação prévia, faz o stage de shards/catálogos
+pendentes, dos mapas <code>atrain/links</code> gerados e do
+<code>.gitattributes</code>, e faz commit. Com <code>-m</code>, a mensagem é
+usada. Sem ela, o git abre o editor. Nada pendente ⇒ nenhum commit.</td>
+</tr>
+<tr>
+<td><code>atrain git check</code></td>
+<td>Verificação prévia. Bloqueio, estado do Git, rastreamento LFS, limites de shard,
+<code>.gitignore</code></td>
+</tr>
+<tr>
+<td><code>atrain git hook-install</code></td>
+<td>Instala os hooks <code>pre-commit</code> e <code>pre-push</code> gerenciados pelo
+atrain</td>
+</tr>
+<tr>
+<td><code>atrain git hook-uninstall</code></td>
+<td>Remove apenas os hooks gerenciados pelo atrain, nunca os hooks do usuário</td>
+</tr>
+</tbody>
+</table>
+<p>A ingestão permanece explícita — <code>atrain stage</code> e
+<code>atrain seal</code> são comandos separados com fronteiras claras — e pull/push são
+comandos git puros que o atrain deliberadamente não encapsula.</p>
+<h2 id="git-automation--typical-loop">Loop típico</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># On the writer machine</span>
+atrain stage
+atrain seal
+atrain commit -m <span class="s2">"atrain: seal"</span>
+git push
+</code></pre></div>
+
+<p><code>git push</code> é git puro. O hook pre-push do git-lfs (instalado por
+<code>atrain init --git-lfs</code> ou <code>atrain commit</code>) envia os objetos LFS
+automaticamente. Para buscar de outra máquina, use <code>git pull --rebase</code> puro.</p>
+<h2 id="git-automation--cron-example">Exemplo de cron</h2>
+<p>Execute o escritor a cada seis horas:</p>
+<div class="highlight"><pre><span></span><code>0 */6 * * * cd /home/me/atrain &amp;&amp; { /home/me/.cargo/bin/atrain stage --quiet &amp;&amp; /home/me/.cargo/bin/atrain seal --quiet &amp;&amp; /home/me/.cargo/bin/atrain commit -m <span class="s2">"atrain: scheduled seal"</span> --quiet &amp;&amp; /usr/bin/git push; } &gt;&gt; /home/me/.local/state/atrain-cron.log 2&gt;&amp;1
+</code></pre></div>
+
+<p>Mantenha o log fora do repositório de arquivo ou adicione-o ao
+<code>.gitignore</code>. O CI do repositório inclui um job
+<code>cron-archive-loop</code> que exercita este loop contra um repositório de rascunho
+e um remoto <code>file://</code>, sem acesso de rede.</p>
+<h2 id="git-automation--preflight-checks">Verificações prévias</h2>
+<p>Antes de modificar o arquivo, o atrain verifica:</p>
+<ul>
+<li>se o bloqueio de escritor único está disponível;</li>
+<li>se o Git está disponível e a árvore de trabalho está em um estado utilizável;</li>
+<li>se os tamanhos de shard estão abaixo dos limites configurados;</li>
+<li>se o Git LFS rastreia os padrões de shard e de mídia;</li>
+<li>se o <code>.gitignore</code> exclui o estado local.</li>
+</ul>
+<p>Execute-o explicitamente:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>check
+</code></pre></div>
+
+<p>Uma verificação com falha termina com código diferente de zero e imprime o motivo.
+Corrija o problema reportado e execute novamente. <code>atrain commit</code> executa as
+mesmas verificações antes de fazer commit.</p>
+<h2 id="git-automation--hooks">Hooks</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>git<span class="w"> </span>hook-install
+</code></pre></div>
+
+<p>Instala:</p>
+<ul>
+<li><strong>pre-commit</strong> — bloqueia o commit se a verificação prévia do atrain
+falhar, ou se um blob de shard (<code>.jsonl.zst</code>) fosse commitado fora do Git LFS
+(a armadilha do <code>git commit</code> puro após o staging);</li>
+<li><strong>pre-push</strong> — alerta sobre o estado do arquivo antes de um push.</li>
+</ul>
+<p>Os hooks são marcados com um comentário para que
+<code>atrain git hook-uninstall</code> possa remover apenas os hooks gerenciados pelo
+atrain. Os hooks existentes do usuário são deixados em paz.</p>
+<h2 id="git-automation--git-lfs">Git LFS</h2>
+<p>Shards selados e pacotes de mídia são armazenados no Git LFS.
+<code>atrain init --git-lfs</code> executa <code>git lfs install</code> e
+rastrea: <code>atrain commit</code> também (re)instala a configuração LFS local do
+repositório (<code>git lfs install --local</code>, idempotente) antes de fazer commit,
+para que os shards sempre passem pelo filtro LFS mesmo em repositórios configurados
+antes de o LFS ser ativado.</p>
+<div class="highlight"><pre><span></span><code>/atrain/shards/**/*.jsonl.zst
+/atrain/media/**/*.pack.zst
+</code></pre></div>
+
+<p>Catálogos e anotações permanecem no Git puro. O layout de hospedagem recomendado é
+LFS no <strong>mesmo repositório</strong> do código e dos catálogos.</p>
+<p>As cotas gratuitas do GitHub LFS são pequenas (armazenamento e banda mensal).
+Acompanhe o crescimento com:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>stats
+</code></pre></div>
+
+<p><code>projected_lfs_bytes</code> estima o que a selagem do staging atual adicionaria.
+Se o arquivo se aproximar da cota, aparque os caches locais, use um pacote LFS pago ou
+mova o arquivo para um remoto com limites LFS maiores.</p>
+<blockquote>
+<p>Não reescreva nem faça force-push do histórico do arquivo. Os shards são imutáveis e
+outros clones podem já tê-los buscado.</p>
+</blockquote>
+<h2 id="git-automation--compacting">Compactando shards</h2>
+<p>Junto com muitos commits, <code>atrain seal</code> continua adicionando shards
+pequenos. Quando <code>atrain doctor</code> reporta um layout degradado (muitos shards,
+mediana pequena), execute <code>atrain compact</code>. Ele mescla cada shard indexado em
+um shard grande, reescreve os catálogos, exclui os arquivos de shard antigos e
+reconstrói o banco de consulta. O conteúdo da sessão é copiado verbatim, então os hashes
+de sessão não mudam, e a operação é segura contra interrupções (uma execução
+interrompida deixa apenas arquivos de shard órfãos, que a próxima execução remove).</p>
+<p>O próximo <code>atrain commit</code> registra as exclusões pelo pathspec do diretório
+de shards, então o novo commit contém um shard adicionado e N removidos. Duas notas de
+LFS:</p>
+<ul>
+<li><strong>Armazenamento local</strong>. Após o push, <code>git lfs prune</code>
+recupera os objetos LFS locais que os commits recentes não referenciam mais.</li>
+<li><strong>Histórico remoto</strong>. O GitHub mantém os objetos de shard antigos no
+histórico. A compactação não os reduz. Apenas uma reescrita de histórico
+(<code>git filter-repo</code> sobre os caminhos antigos dos shards) reduziria, o que
+reescreve o histórico e quebra referências fixadas — a citação acima ainda se aplica,
+então trate isso como uma decisão explícita e manual, não como manutenção de
+rotina.</li>
+</ul>
+<h2 id="git-automation--what-is-committed">O que é commitado</h2>
+<table>
+<thead>
+<tr>
+<th>Caminho</th>
+<th>Rastreado por</th>
+<th>Commitado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atrain.toml</code></td>
+<td>Git</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.index.jsonl</code></td>
+<td>Git</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>atrain/atrain.sessions.jsonl</code></td>
+<td>Git</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>atrain/annotations.jsonl</code></td>
+<td>Git</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>atrain/media/media.index.jsonl</code></td>
+<td>Git</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>atrain/shards/**/*.zst</code></td>
+<td>Git LFS</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>atrain/media/**/*.pack.zst</code></td>
+<td>Git LFS</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>.atrain/</code></td>
+<td>—</td>
+<td>Nunca (gitignored)</td>
+</tr>
+<tr>
+<td><code>.gitattributes</code></td>
+<td>Git</td>
+<td>Sim</td>
+</tr>
+</tbody>
+</table>
+<p>Próximo: <a href="configuration.html">Configuração</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mais documentação">
+          <a class="doc-pager-link" href="exporting.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Exportação</span></a>
+          <a class="doc-pager-link next" href="configuration.html"><span class="doc-pager-label">Próxima</span><span class="doc-pager-title">Configuração</span></a>
+      </nav>

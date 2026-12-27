@@ -1,0 +1,86 @@
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+        <a href="../index.html">Inicio</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentación</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Inspeccionar una sesión</span>
+      </nav>
+
+<article class="doc-article prose" id="inspecting-a-session">
+        <header class="page-header">
+          <p class="eyebrow">CLI</p>
+          <h1>Inspeccionar una sesión</h1>
+          <p class="page-lede">Renderiza cronologías de sesión como texto, JSON o JSONL canónico.</p>
+        </header>
+<p><code>atrain archive show</code> renderiza una cronología de sesión. Pasa un ID de
+sesión completo o cualquier prefijo único. Un prefijo ambiguo se rechaza con un conteo
+de listas, y un ID ausente es un error de integridad.</p>
+<h2 id="inspecting-a-session--text-timeline">Cronología de texto</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>session 814267d3-31d3-5e96-b9fd-14f4e193aa06 | Synthetic session 1 | started 2026-10-27T14:04:12.000Z | example / synthetic-model
+  [0] user        2026-10-27T14:04:12.000Z
+      text: Hello atrain! This is synthetic session 1 with unique marker SYNTH-UNIQUE-1.
+  [1] assistant   2026-10-27T14:04:13.000Z
+      thinking: Thinking about synthetic session 1...
+      text: Synthetic response 1: all systems nominal.
+</code></pre></div>
+
+<p>La primera línea es la cabecera de la sesión. ID, título, hora de inicio, proveedor
+del modelo/modelo. Los mensajes se numeran por <code>seq</code>. Las partes se indentan
+bajo su mensaje y se etiquetan por tipo (<code>text</code>, <code>thinking</code>,
+<code>tool_call</code>, <code>tool_result</code>, ...).</p>
+<p>Las partes de herramienta incluyen el nombre de la herramienta y el ID de la llamada,
+y los resultados fallidos se marcan como <code>[ERROR]</code>. El texto largo se
+trunca a 100 caracteres en esta vista. Usa <code>--format json</code> o
+<code>--format jsonl</code> para el contenido completo.</p>
+<h2 id="inspecting-a-session--json-and-jsonl">JSON y JSONL</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>json<span class="w">    </span><span class="c1"># pretty-printed array of canonical records</span>
+atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--format<span class="w"> </span>jsonl<span class="w">   </span><span class="c1"># one canonical record per line</span>
+</code></pre></div>
+
+<p><code>jsonl</code> es el formato de línea canónico usado dentro de los shards. Es
+estable, ordenado y reimportable mediante flujos de trabajo canónicos de
+exportación/importación.</p>
+<h2 id="inspecting-a-session--global-json-mode">Modo JSON global</h2>
+<p><code>--json</code> posee stdout y devuelve los registros dentro del envelope
+estándar:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>show<span class="w"> </span>814267d3<span class="w"> </span>--json
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;show&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;session_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;814267d3-...&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;shard&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;atrain/shards/2026/12/....jsonl.zst&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">  </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="inspecting-a-session--where-the-data-comes-from">De dónde vienen los datos</h2>
+<p><code>show</code> resuelve la sesión a través de <code>atrain/atrain.sessions.jsonl</code>,
+encuentra su shard en <code>atrain/atrain.index.jsonl</code> y transmite los registros
+directamente desde el shard. No requiere la base de datos de consulta, así que sigue
+funcionando después de eliminar <code>.atrain/query.db</code>. El shard permanece como
+la fuente de verdad.</p>
+<h2 id="inspecting-a-session--compare-two-sessions">Comparar dos sesiones</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>archive<span class="w"> </span>diff<span class="w"> </span>&lt;session-a&gt;<span class="w"> </span>&lt;session-b&gt;
+</code></pre></div>
+
+<p>El diff es estructural. Alinea turnos y secuencias de herramientas, marca los turnos
+alineados como <code>same</code> o <code>changed</code> (con una puntuación de similitud de
+texto) y reporta los turnos no alineados como <code>only-A</code> o
+<code>only-B</code>. Es útil para comparar dos ejecuciones del mismo prompt o para
+comprobar si un reintento cambió el comportamiento de la herramienta.</p>
+<p>Siguiente: <a href="tags-notes-and-diffs.html">Etiquetas, notas y diffs</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Más documentación">
+          <a class="doc-pager-link" href="searching.html"><span class="doc-pager-label">Anterior</span><span class="doc-pager-title">Búsqueda</span></a>
+          <a class="doc-pager-link next" href="tags-notes-and-diffs.html"><span class="doc-pager-label">Siguiente</span><span class="doc-pager-title">Etiquetas, notas y diffs</span></a>
+      </nav>

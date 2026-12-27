@@ -8,6 +8,8 @@ import zh from './zh.json';
 import zhHant from './zh-Hant.json';
 import ja from './ja.json';
 import ko from './ko.json';
+import pt from './pt.json';
+import es from './es.json';
 import localeConfig from './locales.json';
 
 export const LOCALES = localeConfig.map(({ code }) => code);
@@ -24,6 +26,8 @@ const catalogs: Partial<Record<Locale, Record<string, unknown>>> = {
   'zh-Hant': zhHant as Record<string, unknown>,
   ja: ja as Record<string, unknown>,
   ko: ko as Record<string, unknown>,
+  pt: pt as Record<string, unknown>,
+  es: es as Record<string, unknown>,
 };
 
 export function isLocale(value: string): value is Locale {

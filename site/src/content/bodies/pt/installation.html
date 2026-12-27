@@ -1,0 +1,105 @@
+<nav class="breadcrumbs" aria-label="Trilha de navegação">
+        <a href="../index.html">Início</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentação</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">Instalação</span>
+      </nav>
+
+<article class="doc-article prose" id="installation">
+        <header class="page-header">
+          <p class="eyebrow">Primeiros passos</p>
+          <h1>Instalação</h1>
+          <p class="page-lede">Experimente o atrain com npx, instale um binário de release ou compile a partir do código-fonte.</p>
+        </header>
+<p>O atrain é um único binário que contém tanto a CLI quanto a UI de terminal. A forma
+mais rápida de experimentá-lo é com <code>npx</code>. Use um instalador de release para um
+comando persistente no seu <code>PATH</code>, ou compile a partir do código-fonte se você
+quiser trabalhar no projeto.</p>
+<h2 id="installation--try-without-installing">Experimentar sem instalar</h2>
+<p>Com Node.js 18 ou posterior, execute o wrapper npm diretamente. No primeiro uso, ele
+baixa o binário de release correspondente à sua plataforma e o executa sem instalar o
+<code>atrain</code> globalmente:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--version
+npx<span class="w"> </span>@liyu1981/atrain<span class="w"> </span>--help
+</code></pre></div>
+<p>Passe qualquer comando da CLI após o nome do pacote da mesma forma, por exemplo
+<code>npx @liyu1981/atrain status</code>. Use esta opção para experimentar o atrain antes de
+escolher uma instalação persistente.</p>
+<h2 id="installation--one-line">Instalação em uma linha</h2>
+<p>Para manter um comando <code>atrain</code> independente no seu <code>PATH</code>, instale o
+binário do release mais recente:</p>
+<p>Linux/macOS:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.sh<span class="w"> </span>|<span class="w"> </span>bash
+</code></pre></div>
+<p>Windows (PowerShell):</p>
+<div class="highlight"><pre><span></span><code>irm<span class="w"> </span>https://raw.githubusercontent.com/liyu1981/atrain/HEAD/scripts/install.ps1<span class="w"> </span>|<span class="w"> </span>iex
+</code></pre></div>
+
+<p>Ambos os scripts baixam o tarball de release com checksum para a sua plataforma em
+<code>~/.local/bin</code> (ou <code>%LOCALAPPDATA%\atrain\bin</code> no Windows). Substitua a
+versão com <code>ATRAIN_VERSION</code> / <code>$env:ATRAIN_VERSION</code>, ou o diretório de
+instalação com <code>ATRAIN_BIN_DIR</code> / <code>$env:ATRAIN_BIN_DIR</code>.</p>
+<h2 id="installation--prerequisites">Pré-requisitos</h2>
+<ul>
+<li><strong>Rust stable</strong> (edition 2024, então Rust <strong>1.85+</strong>). Instale com
+  <a href="https://rustup.rs/">rustup</a> se você não o tiver.</li>
+<li><strong>Git</strong> — o arquivo em si é um repositório Git.</li>
+<li><strong>Git LFS</strong> — necessário quando você envia shards selados para um
+  remoto. A criação e a navegação do arquivo local funcionam sem ele.</li>
+<li>Um shell estilo Unix para os exemplos neste site. O Windows é suportado pelo código e
+  pelo CI. Ajuste os caminhos conforme necessário.</li>
+</ul>
+<p>Verifique sua toolchain:</p>
+<div class="highlight"><pre><span></span><code>rustc<span class="w"> </span>--version
+cargo<span class="w"> </span>--version
+git<span class="w"> </span>--version
+git<span class="w"> </span>lfs<span class="w"> </span>version<span class="w">   </span><span class="c1"># optional, but recommended</span>
+</code></pre></div>
+
+<h2 id="installation--build-from-source">Compilar a partir do código-fonte</h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+<span class="nb">cd</span><span class="w"> </span>atrain
+
+cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>atrain
+./target/release/atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p>Instale-o no seu <code>PATH</code>:</p>
+<div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>install<span class="w"> </span>--path<span class="w"> </span>crates/atrain-cli
+atrain<span class="w"> </span>--version
+</code></pre></div>
+
+<p><code>cargo install --path crates/atrain-cli</code> compila um binário otimizado e o
+copia para <code>~/.cargo/bin</code>. Se você só quiser experimentar a ferramenta, o caminho
+<code>./target/release/atrain</code> funciona igualmente bem.</p>
+<h2 id="installation--release-packaging">Empacotamento de release</h2>
+<p>O repositório traz um pequeno auxiliar que compila o binário de release e escreve um
+checksum SHA-256 ao lado dele:</p>
+<div class="highlight"><pre><span></span><code>./scripts/release.sh
+<span class="c1"># target/release/atrain</span>
+<span class="c1"># target/release/atrain-&lt;version&gt;-sha256.txt</span>
+</code></pre></div>
+
+<h2 id="installation--cloning-an-archive-repository">Clonar um repositório de arquivo</h2>
+<p>Se o repositório que você clona já contém shards selados rastreados pelo Git LFS, um
+clone normal baixa o conteúdo dos shards. Para um checkout apenas de código em que você
+não precisa dos dados do arquivo, pule o smudge do LFS:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GIT_LFS_SKIP_SMUDGE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/liyu1981/atrain.git
+</code></pre></div>
+
+<p>Isso mantém o checkout pequeno. Os arquivos ponteiros do LFS permanecem no lugar.
+Não faça commit de um shard somente com ponteiro de volta para o arquivo.</p>
+<h2 id="installation--verify-the-install">Verificar a instalação</h2>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>--help
+atrain<span class="w"> </span>tui<span class="w"> </span>--print-keys
+</code></pre></div>
+
+<p><code>--help</code> lista todos os comandos. <code>tui --print-keys</code> imprime o mapa de
+teclas do terminal sem precisar de um terminal interativo.</p>
+<p>Próximo: <a href="quick-start.html">Início rápido</a>.</p>
+      </article>
+
+      <nav class="doc-pager" aria-label="Mais documentação">
+          <a class="doc-pager-link next" href="quick-start.html"><span class="doc-pager-label">Próxima</span><span class="doc-pager-title">Início rápido</span></a>
+      </nav>
