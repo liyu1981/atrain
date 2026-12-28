@@ -2,7 +2,7 @@
 //! query rebuild, ls, show — plus the JSON envelope and exit codes.
 
 use assert_cmd::Command;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn atrain(args: &[&str]) -> Command {
     let mut c = Command::cargo_bin("atrain").unwrap();
@@ -751,4 +751,315 @@ fn update_sources_discovers_stores_and_cleans_missing() {
     atrain(&["--repo", root.to_str().unwrap(), "status"])
         .assert()
         .success();
+}
+
+// ---- `atrain recent` (doc/recent-plan.md) ----
+
+/// Init a repo, register the ambient git user as its author, then point the
+/// pi source at `pi_root` and disable every other source so the test never
+/// touches the real ~/.pi, ~/.pig, or opencode stores. Returns the acting
+/// committer's 8-char hash.
+fn init_recent_repo(root: &std::path::Path, pi_root: &std::path::Path) -> String {
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+    let v = run_json(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "--json",
+        "setup",
+        "register",
+    ]);
+    let hash = v["data"]["hash"].as_str().unwrap().to_string();
+    let manifest = root.join("atrain").join("atrain.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let text = text.replace("enabled = true", "enabled = false");
+    let pi_old = format!("[sources.{hash}.pi]\nenabled = false\nroot = \"~/.pi/agent/sessions\"");
+    let pi_new = format!(
+        "[sources.{hash}.pi]\nenabled = true\nroot = \"{}\"",
+        pi_root.display()
+    );
+    assert!(text.contains(&pi_old), "manifest layout changed: {text}");
+    std::fs::write(&manifest, text.replace(&pi_old, &pi_new)).unwrap();
+    hash
+}
+
+/// A minimal pi v3 session file: one header plus one text message per
+/// `(external_id, text, timestamp_ms)` entry.
+fn write_pi_session(path: &std::path::Path, cwd: &str, messages: &[(&str, &str, i64)]) {
+    let mut s = format!(
+        "{{\"type\":\"session\",\"version\":3,\"id\":\"ext-session-1\",\"timestamp\":\"2026-01-01T00:00:00.000Z\",\"cwd\":\"{cwd}\"}}\n"
+    );
+    for (id, text, ts) in messages {
+        s.push_str(&format!(
+            "{{\"type\":\"message\",\"id\":\"{id}\",\"timestamp\":{ts},\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}\n"
+        ));
+    }
+    std::fs::write(path, s).unwrap();
+}
+
+/// Run `atrain recent --json` and parse the JSONL output (one object per
+/// line — the command owns stdout in JSON mode, no envelope).
+fn run_recent_jsonl(root: &std::path::Path, extra: &[&str]) -> Vec<Value> {
+    let mut args = vec!["--repo", root.to_str().unwrap(), "--json", "recent"];
+    args.extend_from_slice(extra);
+    let out = atrain(&args).assert().success().get_output().stdout.clone();
+    let text = String::from_utf8_lossy(&out).to_string();
+    text.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            serde_json::from_str(l)
+                .unwrap_or_else(|e| panic!("stdout is not JSONL for {extra:?}: {e}\nline: {l}"))
+        })
+        .collect()
+}
+
+#[test]
+fn recent_lists_unstaged_messages_oldest_first() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let pi_root = root.join("pi-store");
+    std::fs::create_dir_all(pi_root.join("proj")).unwrap();
+    init_recent_repo(&root, &pi_root);
+    write_pi_session(
+        &pi_root.join("proj").join("session.jsonl"),
+        &root.display().to_string(),
+        &[
+            ("m1", "first", 1000),
+            ("m2", "second", 2000),
+            ("m3", "third", 3000),
+        ],
+    );
+
+    let msgs = run_recent_jsonl(&root, &[]);
+    assert_eq!(msgs.len(), 3);
+    // Oldest → newest.
+    let ts: Vec<i64> = msgs
+        .iter()
+        .map(|m| m["timestamp"].as_i64().unwrap())
+        .collect();
+    assert_eq!(ts, vec![1000, 2000, 3000]);
+    for m in &msgs {
+        assert_eq!(m["source_scope"], json!("unstaged"));
+        assert_eq!(m["source_kind"], json!("pi"));
+        assert_eq!(m["role"], json!("user"));
+        assert_eq!(m["session_id"].as_str().unwrap().len(), 36);
+        assert_eq!(m["parts"][0]["kind"], json!("text"));
+    }
+    assert_eq!(msgs[0]["parts"][0]["text"], json!("first"));
+    assert_eq!(msgs[2]["parts"][0]["text"], json!("third"));
+}
+
+#[test]
+fn recent_shows_staged_messages_after_stage() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let pi_root = root.join("pi-store");
+    std::fs::create_dir_all(pi_root.join("proj")).unwrap();
+    init_recent_repo(&root, &pi_root);
+    write_pi_session(
+        &pi_root.join("proj").join("session.jsonl"),
+        &root.display().to_string(),
+        &[("m1", "first", 1000), ("m2", "second", 2000)],
+    );
+
+    atrain(&["--repo", root.to_str().unwrap(), "stage"])
+        .assert()
+        .success();
+    let msgs = run_recent_jsonl(&root, &[]);
+    assert_eq!(msgs.len(), 2);
+    for m in &msgs {
+        assert_eq!(m["source_scope"], json!("staged"));
+    }
+    assert_eq!(msgs[0]["parts"][0]["text"], json!("first"));
+    assert_eq!(msgs[1]["parts"][0]["text"], json!("second"));
+}
+
+#[test]
+fn recent_shows_sealed_messages_after_seal() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let pi_root = root.join("pi-store");
+    std::fs::create_dir_all(pi_root.join("proj")).unwrap();
+    init_recent_repo(&root, &pi_root);
+    write_pi_session(
+        &pi_root.join("proj").join("session.jsonl"),
+        &root.display().to_string(),
+        &[("m1", "first", 1000), ("m2", "second", 2000)],
+    );
+
+    atrain(&["--repo", root.to_str().unwrap(), "stage"])
+        .assert()
+        .success();
+    atrain(&["--repo", root.to_str().unwrap(), "seal"])
+        .assert()
+        .success();
+    // Seal removes the staging fragments; the query DB rebuilds itself on
+    // connect, so the sealed tier is the only one left.
+    let msgs = run_recent_jsonl(&root, &[]);
+    assert_eq!(msgs.len(), 2);
+    for m in &msgs {
+        assert_eq!(m["source_scope"], json!("sealed"));
+        assert_eq!(m["parts"][0]["kind"], json!("text"));
+    }
+    assert_eq!(msgs[0]["parts"][0]["text"], json!("first"));
+    assert_eq!(msgs[1]["parts"][0]["text"], json!("second"));
+}
+
+#[test]
+fn recent_dedupes_messages_present_in_multiple_tiers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let pi_root = root.join("pi-store");
+    std::fs::create_dir_all(pi_root.join("proj")).unwrap();
+    init_recent_repo(&root, &pi_root);
+    write_pi_session(
+        &pi_root.join("proj").join("session.jsonl"),
+        &root.display().to_string(),
+        &[("m1", "first", 1000), ("m2", "second", 2000)],
+    );
+    atrain(&["--repo", root.to_str().unwrap(), "stage"])
+        .assert()
+        .success();
+    atrain(&["--repo", root.to_str().unwrap(), "seal"])
+        .assert()
+        .success();
+    // Reset the cursors: the file becomes "unstaged" again while the sealed
+    // tier still holds the same messages (canonical ids match), so every
+    // message exists in two tiers and must appear exactly once — sealed.
+    atrain(&["--repo", root.to_str().unwrap(), "cache", "cursors"])
+        .assert()
+        .success();
+    let msgs = run_recent_jsonl(&root, &[]);
+    assert_eq!(msgs.len(), 2, "each message must appear exactly once");
+    for m in &msgs {
+        assert_eq!(m["source_scope"], json!("sealed"));
+    }
+}
+
+#[test]
+fn recent_applies_limit_since_until_source_and_session_filters() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let pi_root = root.join("pi-store");
+    std::fs::create_dir_all(pi_root.join("proj")).unwrap();
+    init_recent_repo(&root, &pi_root);
+    write_pi_session(
+        &pi_root.join("proj").join("session.jsonl"),
+        &root.display().to_string(),
+        &[
+            ("m1", "a", 1000),
+            ("m2", "b", 2000),
+            ("m3", "c", 3000),
+            ("m4", "d", 4000),
+            ("m5", "e", 5000),
+        ],
+    );
+
+    // --limit keeps the newest N (oldest → newest order preserved).
+    let msgs = run_recent_jsonl(&root, &["--limit", "2"]);
+    assert_eq!(msgs.len(), 2);
+    assert_eq!(msgs[0]["timestamp"], json!(4000));
+    assert_eq!(msgs[1]["timestamp"], json!(5000));
+    // -n is the short form.
+    assert_eq!(run_recent_jsonl(&root, &["-n", "1"]).len(), 1);
+    // --since / --until are inclusive epoch-ms bounds.
+    assert_eq!(run_recent_jsonl(&root, &["--since", "3000"]).len(), 3);
+    assert_eq!(run_recent_jsonl(&root, &["--until", "2000"]).len(), 2);
+    assert_eq!(
+        run_recent_jsonl(&root, &["--since", "2000", "--until", "4000"]).len(),
+        3
+    );
+    // --source filters by canonical kind.
+    assert!(run_recent_jsonl(&root, &["--source", "pig"]).is_empty());
+    assert_eq!(run_recent_jsonl(&root, &["--source", "pi"]).len(), 5);
+    // --session matches session-id prefixes.
+    let full = run_recent_jsonl(&root, &[])[0]["session_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let prefix: String = full.chars().take(8).collect();
+    assert_eq!(run_recent_jsonl(&root, &["--session", &prefix]).len(), 5);
+    let other = match prefix.strip_prefix('0') {
+        Some(rest) => format!("1{rest}"),
+        None => format!("0{prefix}"),
+    };
+    assert!(run_recent_jsonl(&root, &["--session", &other]).is_empty());
+}
+
+#[test]
+fn recent_no_tui_conflicts_with_json() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+    atrain(&[
+        "--repo",
+        root.to_str().unwrap(),
+        "recent",
+        "--no-tui",
+        "--json",
+    ])
+    .assert()
+    .code(2);
+}
+
+#[test]
+fn recent_falls_back_to_plain_document_without_a_tty() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let pi_root = root.join("pi-store");
+    std::fs::create_dir_all(pi_root.join("proj")).unwrap();
+    init_recent_repo(&root, &pi_root);
+    write_pi_session(
+        &pi_root.join("proj").join("session.jsonl"),
+        &root.display().to_string(),
+        &[("m1", "hello-recent", 1000)],
+    );
+
+    // assert_cmd runs without a TTY: recent must not try to open the viewer,
+    // it prints the document on stdout and notes the fallback on stderr.
+    let out = atrain(&["--repo", root.to_str().unwrap(), "recent"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8_lossy(&out).to_string();
+    assert!(text.contains("hello-recent"), "{text}");
+    assert!(text.contains("[unstaged]"), "{text}");
+    assert!(text.contains("pi"), "{text}");
+    let err = atrain(&["--repo", root.to_str().unwrap(), "recent"])
+        .assert()
+        .success()
+        .get_output()
+        .stderr
+        .clone();
+    let err = String::from_utf8_lossy(&err).to_string();
+    assert!(err.contains("not a terminal"), "{err}");
+}
+
+#[test]
+fn recent_on_a_repo_with_no_sources_outputs_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    atrain(&["--repo", root.to_str().unwrap(), "init"])
+        .assert()
+        .success();
+    // Disable every source (same trick the scan test uses) so recent never
+    // touches the real ~/.pi or ~/.pig stores.
+    let manifest = root.join("atrain").join("atrain.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, text.replace("enabled = true", "enabled = false")).unwrap();
+
+    assert!(run_recent_jsonl(root, &[]).is_empty());
+    // Plain mode: no document lines, just the summary on stderr.
+    let out = atrain(&["--repo", root.to_str().unwrap(), "recent", "--no-tui"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    assert!(out.is_empty(), "expected empty stdout: {:?}", out);
 }

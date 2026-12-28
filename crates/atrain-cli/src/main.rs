@@ -91,6 +91,32 @@ enum Command {
     },
     /// Report staged vs sealed state, catalogs, and query DB health.
     Status,
+    /// Show the N most recent messages across sealed, staged, and unstaged
+    /// sources, oldest → newest. Read-only.
+    Recent {
+        /// Maximum number of messages to show (default: 50).
+        #[arg(short = 'n', long, default_value_t = 50)]
+        limit: u64,
+        /// Act as this committer (8-char hash): use its
+        /// `[sources.<hash>.*]` configuration. Default: the current git user.
+        #[arg(long, value_name = "HASH")]
+        author_hash: Option<String>,
+        /// Restrict to one source kind (pi, pig, opencode, codex, antigravity, claude-code, deepseek-harness).
+        #[arg(long)]
+        source: Option<String>,
+        /// Only messages at/after this epoch ms.
+        #[arg(long)]
+        since: Option<i64>,
+        /// Only messages at/before this epoch ms.
+        #[arg(long)]
+        until: Option<i64>,
+        /// Session id prefix (like `atrain archive show`).
+        #[arg(long)]
+        session: Option<String>,
+        /// Print the plain document instead of opening the TUI viewer.
+        #[arg(long, conflicts_with = "json")]
+        no_tui: bool,
+    },
     /// Check repo-local state, manifest/catalog drift, and shard integrity.
     Doctor {
         /// Apply safe repairs (create missing local state).
@@ -382,6 +408,7 @@ fn command_name(cmd: &Command) -> &'static str {
         Command::Seal { .. } => "seal",
         Command::Compact { .. } => "compact",
         Command::Status => "status",
+        Command::Recent { .. } => "recent",
         Command::Doctor { .. } => "doctor",
         Command::Commit { .. } => "commit",
         Command::Git { action } => match action {
@@ -500,6 +527,35 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
             let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
             let data = commands::status(&repo, cli.json)?;
             emit(cli, label, data, vec![]);
+            Ok(())
+        }
+        Command::Recent {
+            limit,
+            author_hash,
+            source,
+            since,
+            until,
+            session,
+            no_tui,
+        } => {
+            // No `emit` here: `recent` owns stdout in every mode (JSONL
+            // messages, the plain document, or the TUI viewer), so no
+            // envelope line may pollute it.
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            commands::recent(
+                &repo,
+                author_hash.as_deref(),
+                commands::RecentArgs {
+                    limit: *limit,
+                    source: source.clone(),
+                    since: *since,
+                    until: *until,
+                    session: session.clone(),
+                    no_tui: *no_tui,
+                },
+                cli.json,
+                cli.quiet,
+            )?;
             Ok(())
         }
         Command::Doctor { fix } => {

@@ -54,7 +54,7 @@ fn session_cwd(frag: &SessionFragment) -> Option<&std::path::Path> {
 
 /// True when `path` is `root` or a subdirectory of it (component-wise, so
 /// `/home/dev/atrain2` does not match `/home/dev/atrain`).
-fn path_in_scope(path: &std::path::Path, root: &std::path::Path) -> bool {
+pub(crate) fn path_in_scope(path: &std::path::Path, root: &std::path::Path) -> bool {
     if path == root || path.starts_with(root) {
         return true;
     }
@@ -68,7 +68,7 @@ fn path_in_scope(path: &std::path::Path, root: &std::path::Path) -> bool {
 /// Only this repo's folder is archived: a session is in scope when its
 /// cwd is the repo root or a subdirectory of it. Sessions without a cwd
 /// cannot be attributed and stay out.
-fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
+pub(crate) fn in_repo_scope(frag: &SessionFragment, root: &std::path::Path) -> bool {
     session_cwd(frag).is_some_and(|cwd| path_in_scope(cwd, root))
 }
 
@@ -106,7 +106,7 @@ fn encoded_project_dir(root: &std::path::Path) -> Option<String> {
 /// warnings. Directory names outside the convention (fixtures, custom
 /// layouts) fall through to the authoritative header-cwd check; so does an
 /// unencodable repo root (fail open to the old behaviour).
-fn in_foreign_project_dir(
+pub(crate) fn in_foreign_project_dir(
     path: &std::path::Path,
     source_root: &std::path::Path,
     repo_root: &std::path::Path,

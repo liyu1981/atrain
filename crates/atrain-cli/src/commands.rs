@@ -3,7 +3,7 @@
 //! Human output goes to stdout/stderr; `--json` output is assembled by
 //! `main.rs` from the returned `serde_json::Value` data.
 
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -1268,6 +1268,81 @@ pub fn status(repo: &Repo, json_mode: bool) -> Result<Value> {
         }
     }
     Ok(data)
+}
+
+/// Args for `atrain recent` (built by the dispatch arm from the CLI flags).
+pub struct RecentArgs {
+    pub limit: u64,
+    pub source: Option<String>,
+    pub since: Option<i64>,
+    pub until: Option<i64>,
+    pub session: Option<String>,
+    pub no_tui: bool,
+}
+
+/// `atrain recent`: the N most recent messages across sealed, staged, and
+/// unstaged sources, oldest → newest (doc/recent-plan.md).
+///
+/// Output conventions:
+/// * `--json` writes JSONL — one message object per line, no envelope —
+///   and this function owns stdout entirely (the dispatch arm skips `emit`).
+/// * Default mode opens the `less`-like TUI viewer; with `--no-tui`, or
+///   when stdout is not a terminal, the same document prints plainly.
+/// * Warnings and the summary line go to stderr only, never stdout.
+/// * Read-only: no cursor advance, no fragment writes, no auto-`stage`.
+pub fn recent(
+    repo: &Repo,
+    author_hash: Option<&str>,
+    args: RecentArgs,
+    json_mode: bool,
+    quiet: bool,
+) -> Result<()> {
+    let acting = resolve_acting_committer(repo, author_hash)?;
+    let req = atrain_core::recent::RecentRequest {
+        limit: args.limit,
+        source_kind: args.source,
+        since: args.since,
+        until: args.until,
+        session: args.session,
+    };
+    let report = atrain_core::recent::run_recent(repo, &acting, &req)?;
+
+    for w in &report.warnings {
+        eprintln!("warning: {w}");
+    }
+
+    if json_mode {
+        // JSONL: one object per message, oldest → newest. No envelope:
+        // every stdout line is a message, so pipes and `jq` work directly.
+        let stdout = std::io::stdout();
+        let mut out = stdout.lock();
+        for m in &report.messages {
+            serde_json::to_writer(&mut out, m)?;
+            out.write_all(b"\n")?;
+        }
+        return Ok(());
+    }
+
+    let lines = atrain_core::recent::render_document(&report.messages);
+    if !args.no_tui && std::io::stdout().is_terminal() {
+        return crate::tui::recent::run_recent_tui(lines).map_err(Error::Io);
+    }
+    if !args.no_tui {
+        eprintln!("note: stdout is not a terminal; printing without the TUI viewer");
+    }
+    for l in &lines {
+        println!("{}", l.text);
+    }
+    if !quiet {
+        eprintln!(
+            "{} message(s) shown (candidates before dedup: {} sealed, {} staged, {} unstaged)",
+            report.messages.len(),
+            report.sealed_candidates,
+            report.staged_candidates,
+            report.unstaged_candidates
+        );
+    }
+    Ok(())
 }
 
 /// Generate the commit ↔ conversation mention map (approach M in

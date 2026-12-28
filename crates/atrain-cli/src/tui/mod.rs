@@ -19,6 +19,7 @@ pub mod detail;
 pub mod keys;
 pub mod maintenance;
 pub mod mouse;
+pub mod recent;
 pub mod render;
 pub mod search;
 pub mod sessions;

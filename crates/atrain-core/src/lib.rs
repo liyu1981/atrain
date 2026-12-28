@@ -44,6 +44,8 @@ pub mod project;
 #[cfg(feature = "native")]
 pub mod query;
 #[cfg(feature = "native")]
+pub mod recent;
+#[cfg(feature = "native")]
 pub mod redact;
 #[cfg(feature = "native")]
 pub mod repair;
