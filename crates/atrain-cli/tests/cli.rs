@@ -775,9 +775,12 @@ fn init_recent_repo(root: &std::path::Path, pi_root: &std::path::Path) -> String
     let text = std::fs::read_to_string(&manifest).unwrap();
     let text = text.replace("enabled = true", "enabled = false");
     let pi_old = format!("[sources.{hash}.pi]\nenabled = false\nroot = \"~/.pi/agent/sessions\"");
+    // Escape the root like `commands::toml_string` does: Windows temp paths
+    // contain backslashes (and a `\\?\` verbatim prefix) that are invalid
+    // TOML escapes inside a raw quoted string.
     let pi_new = format!(
-        "[sources.{hash}.pi]\nenabled = true\nroot = \"{}\"",
-        pi_root.display()
+        "[sources.{hash}.pi]\nenabled = true\nroot = {}",
+        serde_json::to_string(&pi_root.display().to_string()).unwrap()
     );
     assert!(text.contains(&pi_old), "manifest layout changed: {text}");
     std::fs::write(&manifest, text.replace(&pi_old, &pi_new)).unwrap();
@@ -787,13 +790,28 @@ fn init_recent_repo(root: &std::path::Path, pi_root: &std::path::Path) -> String
 /// A minimal pi v3 session file: one header plus one text message per
 /// `(external_id, text, timestamp_ms)` entry.
 fn write_pi_session(path: &std::path::Path, cwd: &str, messages: &[(&str, &str, i64)]) {
-    let mut s = format!(
-        "{{\"type\":\"session\",\"version\":3,\"id\":\"ext-session-1\",\"timestamp\":\"2026-01-01T00:00:00.000Z\",\"cwd\":\"{cwd}\"}}\n"
-    );
+    // Build the JSON with serde_json so the cwd (a canonicalized path that
+    // on Windows carries backslashes and a `\\?\` prefix) and any message
+    // text are escaped correctly.
+    let header = json!({
+        "type": "session",
+        "version": 3,
+        "id": "ext-session-1",
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "cwd": cwd,
+    });
+    let mut s = format!("{header}\n");
     for (id, text, ts) in messages {
-        s.push_str(&format!(
-            "{{\"type\":\"message\",\"id\":\"{id}\",\"timestamp\":{ts},\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}\n"
-        ));
+        let event = json!({
+            "type": "message",
+            "id": id,
+            "timestamp": ts,
+            "message": {
+                "role": "user",
+                "content": [{"type": "text", "text": text}],
+            },
+        });
+        s.push_str(&format!("{event}\n"));
     }
     std::fs::write(path, s).unwrap();
 }
