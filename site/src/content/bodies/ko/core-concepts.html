@@ -135,6 +135,16 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>같은 샤드에서 재구축하면 같은 논리 결과가 만들어집니다. <code>ls</code>, <code>search</code>,
 <code>show</code>, <code>stats</code>는 사용할 수 있으면 쿼리 데이터베이스를 사용하며,
 <code>show</code>는 샤드로 폴백할 수 있습니다.</p>
+<h2 id="core-concepts--recent-activity">최근 활동</h2>
+<p>위의 명령어들은 <em>아카이브된</em> 상태를 읽습니다. <code>atrain recent</code>은 <strong>세 계층 전체를
+한 번에</strong> 읽습니다: 쿼리 데이터베이스(봉인됨), <code>.atrain/staging</code>(스테이징됨), 스테이징 커서
+너머의 아직 스테이징되지 않은 소스 파일입니다. N개의 최신 메시지를 오래된 → 최신 순서로, 잘리지
+않은 완전한 part, 표준 메시지 id로 중복 제거하여 반환합니다.</p>
+<p>그래서 진행 상황을 따라잡는 간단하고 강력한 방법이 됩니다: 프로젝트 도중에 합류하는 에이전트나
+에이전트 사이에서 무슨 일이 있었는지 조사하는 에이전트가 <code>atrain recent</code>을 실행하면, 최근에
+일어난 모든 것(아직 아카이브되지 않은 작업 포함)을 봅니다. recent은 읽기 전용이라 스테이징도
+봉인도 하지 않기 때문입니다. 소스 파일은 끝에서 후방향으로 스캔됩니다(스테이징 커서와 타임스탬프
+cutoff로 경계). 그래서 장기 저장소에서도 따라잡는 비용이 저렴하게 유지됩니다.</p>
 <h2 id="core-concepts--redaction">비공개 처리</h2>
 <p>비공개 처리는 <strong>스테이징보다 앞서</strong> 실행됩니다. 메시지 텍스트, 사고, 도구
 인자, 도구 결과는 타입별 시크릿 패턴에 대해 스캔되고 <code>«redacted:openai-api-key»</code>

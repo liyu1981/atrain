@@ -95,6 +95,19 @@
 
 <p>報告暫存的字節/記錄/會話數、分片與目錄文件計數、查詢庫行數、封存觸發器和警告。
 JSON 數據是 <code>status::snapshot</code> 對象。</p>
+<h3 id="cli-reference--recent"><code>recent</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>recent<span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>PREFIX<span class="o">]</span><span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-tui<span class="o">]</span>
+</code></pre></div>
+
+<p>展示當前 committer 倉庫整體狀態中最近的 N 條<strong>消息</strong>（默認 50 條，從最早 → 最新）：已封存的分片、
+已暫存的片段，以及尚未暫存的源文件。唯讀 —— 它從不推進遊標、寫入片段或暫存任何內容。pi/pig 文件
+通過有界反向尾部掃描讀取：以暫存遊標、時間戳截斷點和字節上限為邊界，因此 recent 從不重新解析整個
+歷史。完整文本、思考、工具調用和工具結果均不截斷；文本與攝入流水線一樣經過脫敏。</p>
+<p>輸出：默認打開類 <code>less</code> 的 TUI 查看器（按詞換行、按行滾動）；<code>--no-tui</code>（或非 TTY 的
+stdout）以純文本打印同一文檔；<code>--json</code> 輸出純 JSONL —— 每行一個消息對象，無信封（對單一信封
+規則的有意例外，如同 <code>archive show --format jsonl</code>）。過濾條件：<code>-n/--limit</code>、<code>--source</code>、
+<code>--since</code>/<code>--until</code>（epoch 毫秒，含兩端）、<code>--session</code> 前綴、<code>--author-hash</code>。這是快速
+了解另一個 agent —— 或自己之前的會話 —— 一直在做什麼的快捷方式，無需先暫存或封存。</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>

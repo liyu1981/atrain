@@ -144,6 +144,20 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>Ein Neuaufbau aus denselben Shards erzeugt dieselben logischen Ergebnisse.
 <code>ls</code>, <code>search</code>, <code>show</code> und <code>stats</code> nutzen die
 Abfragedatenbank, wenn sie können; <code>show</code> kann auf den Shard zurückfallen.</p>
+<h2 id="core-concepts--recent-activity">Letzte Aktivität</h2>
+<p>Die Befehle oben lesen den <em>archivierten</em> Zustand. <code>atrain recent</code> liest
+<strong>über alle drei Schichten hinweg</strong> auf einmal: die Abfrage-Datenbank
+(gesiegelt), <code>.atrain/staging</code> (gestagte) und die rohen Quelldateien jenseits der
+Stage-Cursor (noch nicht gestagte). Es liefert die N neuesten Nachrichten,
+älteste → neueste, mit vollen, ungekürzten Parts, dedupliziert nach kanonischer
+Nachrichten-ID.</p>
+<p>Das macht ihn zum einfachen, mächtigen Weg, <strong>Fortschritt aufzuholen</strong>: Ein
+Agent, der mitten in ein Projekt einsteigt oder untersucht, was über Agenten
+ hinweg passiert ist, führt <code>atrain recent</code> aus und sieht alles, was zuletzt
+passiert ist — auch Arbeit, die noch nicht archiviert wurde, denn recent ist
+read-only und stagt oder siegelt nie. Quelldateien werden von ihren Enden aus
+rückwärts gelesen (begrenzt durch den Stage-Cursor und einen Zeitstempel-Cutoff),
+daher bleibt das Aufholen auch in langlaufenden Repositories kostengünstig.</p>
 <h2 id="core-concepts--redaction">Schwärzung</h2>
 <p>Die Schwärzung läuft <strong>vor dem Staging</strong>. Nachrichten-Text, Thinking,
 Tool-Argumente und Tool-Ergebnisse werden auf typisierte Geheimnis-Muster gescannt und

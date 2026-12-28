@@ -93,6 +93,17 @@ atrain cache rebuild
 </code></pre></div>
 
 <p>Uudelleenrakentaminen samoista shardeista tuottaa samat logiset tulokset. <code>ls</code>, <code>search</code>, <code>show</code>, ja <code>stats</code> käyttää query-databasen kun voi; <code>show</td>voi palauttaa shardiin.</p>
+<h2 id="core-concepts--recent-activity">Recent activity</h2>
+<p>Yllä olevat komennot lukevat <em>arkistoidtua</em> tilaa. <code>atrain recent</code> lukee
+<strong>kaikki kolme tasoa kerralla</strong>: query-databasen (sinetöity), <code>.atrain/staging</code>
+(stageattu) ja stage-kursorien tuolla puolen olevat stageamattomat raaka lähdatiedostot. Se
+palauttaa N uusinta viestiä vanhimmasta → uusimpaan, täydellisinä leikkaamattomina partteina;
+päällekkäiset poistetaan viesti-ID:n mukaan.</p>
+<p>Tästä seuraa, että se on yksinkertainen ja tehokas tapa <strong>perehtyä edistymiseen</strong>:
+agentti, joka liittyy projeksi kesken matkan, tai joka tutkii, mitä agenttien välillä on
+tapahtunut, ajaa <code>atrain recent</code>-komennon ja näkee kaiken, mitä on äskettäin tapahtunut —
+myös työn, jota ei ole vielä arkistoitu, koska recent on vain lukutila eikä se koskaan stagea ai sinetöi. Lähdatiedostot skannataan taaksepäin päistään (rajattuna stage-kursorilla ja
+aikaleiman katkaistulla), joten perehtyminen pysyy halpana jopa pitkäikäisissä repositorioissa.</p>
 <h2 id="core-concepts--redaction">Redaction</h2>
 <p>Redaction runs <strong>before staging</strong>. Message text, thinking, tool arguments, ja tool results skannataan tyypillisistä secret patterns ja korvataan stable markereilla kuten <code>«redacted:openai-api-key»</code>. Credential/account taulukoita ei koskaan lue source tietokannoista.</p>
 <h2 id="core-concepts--single-writer">Single writer</h2>

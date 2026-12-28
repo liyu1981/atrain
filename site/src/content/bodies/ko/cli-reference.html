@@ -103,6 +103,22 @@ no-op입니다. <code>atrain doctor</code>는 샤드 레이아웃을 보고하�
 
 <p>스테이징 바이트/레코드/세션, 샤드 및 카탈로그 수, 쿼리 DB 행 수, 봉인 트리거,
 경고를 보고합니다. JSON 데이터는 <code>status::snapshot</code> 객체입니다.</p>
+<h3 id="cli-reference--recent"><code>recent</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>recent<span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>PREFIX<span class="o">]</span><span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-tui<span class="o">]</span>
+</code></pre></div>
+
+<p>실행 커미터의 저장소 상태 전체(봉인된 샤드, 스테이징된 프래그먼트, 아직 스테이징되지 않은 소스
+파일)에서 N개의 최신 <strong>메시지</strong>(기본값 50, 오래된 → 최신)를 표시합니다. 읽기 전용입니다: 커서를
+앞당기거나, 프래그먼트를 쓰거나, 스테이징하는 일은 없습니다. pi/pig 파일은 스테이징 커서,
+타임스탬프 cutoff, 바이트 상한으로 경계가 지어진 후방향 tail scan으로 읽으므로 recent이 전체 기록을
+다시 파싱하지 않습니다. 전문 텍스트, thinking, 도구 호출, 도구 결과는 잘리지 않고 포함됩니다.
+텍스트는 ingest 파이프라인처럼 비공개 처리됩니다.</p>
+<p>출력: 기본값은 <code>less</code>와 비슷한 TUI 뷰어(워드 래핑, 줄 스크롤)입니다. <code>--no-tui</code>(또는
+TTY가 아닌 stdout)는 같은 문서를 평문으로 출력합니다. <code>--json</code>은 순수 JSONL을 내보냅니다: 줄마다
+메시지 객체 하나, envelope 없음(<code>archive show --format jsonl</code>과 마찬가지로 단일 envelope
+규칙의 의도적인 예외입니다). 필터: <code>-n/--limit</code>, <code>--source</code>, <code>--since</code>/<code>--until</code>(epoch
+ms, 양끝 포함), <code>--session</code> 접두사, <code>--author-hash</code>. 다른 에이전트 또는 자신의 이전 세션이
+무엇을 해 왔는지 빠르게 따라잡는, 스테이징도 봉인도 필요 없는 방법입니다.</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>

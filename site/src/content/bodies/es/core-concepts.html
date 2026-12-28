@@ -143,6 +143,21 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>Reconstruir a partir de los mismos shards produce los mismos resultados lógicos.
 <code>ls</code>, <code>search</code>, <code>show</code> y <code>stats</code> usan la base
 de datos de consulta cuando pueden. <code>show</code> puede recurrir al shard.</p>
+<h2 id="core-concepts--recent-activity">Actividad reciente</h2>
+<p>Los comandos de arriba leen el estado <em>archivado</em>. <code>atrain recent</code> lee
+<strong>a través de las tres capas</strong> a la vez: la base de datos de consulta
+(sellada), <code>.atrain/staging</code> (en staging) y los archivos fuente en bruto situados
+más allá de los cursores de staging (todavía no en staging). Devuelve los N
+mensajes más recientes, del más antiguo → al más nuevo, con parts completos sin
+recortes, deduplicados por id canónico de mensaje.</p>
+<p>Eso lo convierte en la forma sencilla y potente de <strong>ponerse al día con el
+progreso</strong>: un agente que se incorpora a un proyecto a mitad de camino, o que
+investiga lo que ha pasado entre agentes, ejecuta <code>atrain recent</code> y ve todo lo
+que ha ocurrido últimamente —incluido trabajo que aún no se ha archivado, porque
+recent es de solo lectura y nunca los pone en staging ni los sella—. Los
+archivos fuente se barren hacia atrás desde sus finales (acotado por el cursor
+de staging y un corte de marca de tiempo), así que ponerse al día sigue siendo
+barato incluso en repositorios de larga duración.</p>
 <h2 id="core-concepts--redaction">Ocultación</h2>
 <p>La ocultación se ejecuta <strong>antes del staging</strong>. El texto de los mensajes,
 el razonamiento, los argumentos de las herramientas y los resultados de las

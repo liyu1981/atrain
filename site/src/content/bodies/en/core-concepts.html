@@ -134,6 +134,19 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>Rebuilding from the same shards produces the same logical results. <code>ls</code>, <code>search</code>,
 <code>show</code>, and <code>stats</code> use the query database when they can; <code>show</code> can fall back to the
 shard.</p>
+<h2 id="core-concepts--recent-activity">Recent activity</h2>
+<p>The commands above read <em>archived</em> state. <code>atrain recent</code> reads <strong>across all
+three layers</strong> at once: the query database (sealed), <code>.atrain/staging</code> (staged),
+and the raw source files past the stage cursors (not yet staged). It returns the N
+most recent messages, oldest → newest, with full uncut parts, deduplicated by
+canonical message id.</p>
+<p>That makes it the simple, powerful way to <strong>catch up on progress</strong>: an agent
+joining a project mid-stream, or investigating what happened across agents, runs
+<code>atrain recent</code> and sees everything that has happened lately — including work
+that has not been archived yet, because <code>recent</code> is read-only and never stages
+or seals. Source files are scanned backward from their ends (bounded by the stage
+cursor and a timestamp cutoff), so catching up stays cheap even in long-running
+repositories.</p>
 <h2 id="core-concepts--redaction">Redaction</h2>
 <p>Redaction runs <strong>before staging</strong>. Message text, thinking, tool arguments, and tool
 results are scanned for typed secret patterns and replaced with stable markers such as

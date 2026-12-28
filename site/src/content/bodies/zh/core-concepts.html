@@ -131,6 +131,14 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>从相同的分片重建会产生相同的逻辑结果。<code>ls</code>、<code>search</code>、
 <code>show</code> 和 <code>stats</code> 会尽可能使用查询数据库；<code>show</code>
 可以回退到直接读分片。</p>
+<h2 id="core-concepts--recent-activity">最近活动</h2>
+<p>上面的命令读取的是<em>已归档</em>状态。<code>atrain recent</code> 则<strong>一次横跨全部三层</strong>：查询数据库
+（已封存）、<code>.atrain/staging</code>（已暂存），以及暂存游标之后尚未暂存的原始源文件。它返回最近的
+N 条消息，从最早 → 最新，包含完整未截断的 part，并按规范消息 id 去重。</p>
+<p>因此它是<strong>跟上进度</strong>的简单而强大的方式：中途加入项目的 agent，或调查各 agent 之间发生了
+什么的 agent，运行 <code>atrain recent</code> 就能看到最近发生的一切 —— 包括尚未归档的工作，因为 recent
+是只读的，从不暂存或封存。源文件从末尾反向扫描（以暂存游标和时间戳截断点为边界），因此即使在
+长期运行的仓库中，追赶也保持低成本。</p>
 <h2 id="core-concepts--redaction">脱敏</h2>
 <p>脱敏在<strong>暂存之前</strong>进行。消息文本、思考、工具参数和工具结果都会被
 扫描分类型的秘密模式，并替换为稳定的标记，例如

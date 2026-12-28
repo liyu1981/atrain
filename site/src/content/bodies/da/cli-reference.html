@@ -109,6 +109,26 @@ tilgængelig som <code>atrain cache compact</code>.</p>
 <p>Rapporterer staging bytes/records/sessioner, shard- og katalog-tællinger,
 query-db ræketal, sejl-triggeren og advarsler. JSON-data er
 <code>status::snapshot</code>-objektet.</p>
+<h3 id="cli-reference--recent"><code>recent</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>recent<span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>PREFIX<span class="o">]</span><span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-tui<span class="o">]</span>
+</code></pre></div>
+
+<p>Viser de N nyeste <strong>beskeder</strong> (standard 50, ældste → nyeste) på tværs af den
+agerende committers hele repo-tilstand: seglede shards, stagede fragmenter og
+kildefiler, der endnu ikke er stageet. Read-only — den rykker aldrig cursorer
+frem, skriver fragmenter eller stageer noget. Pi/pig-filer læses med en
+bagudrettet tail-scan begrænset af stage-cursoren, en tidsstempel-cutoff og en
+byte-grænse, så recent aldrig genlæser hele historikker. Fuld tekst, thinking,
+tool-kald og tool-resultater medtages ukort; teksten tilsløres som i
+ingest-pipelinen.</p>
+<p>Output: en <code>less</code>-lignende TUI-viewer som standard (ordombrydning,
+linjescrolling); <code>--no-tui</code> (eller en non-TTY-stdout) printer det samme
+dokument rent; <code>--json</code> avgiver ren JSONL — ét beskedobjekt per linje, ingen
+envelope (en bevidst undtagelse fra single-envelope-reglen, ligesom <code>archive
+show --format jsonl</code>). Filtre: <code>-n/--limit</code>, <code>--source</code>,
+<code>--since</code>/<code>--until</code> (epoch-ms, inklusiv), <code>--session</code>-præfiks,
+<code>--author-hash</code>. Sådan indhenter man hurtigt, hvad en anden agent — eller
+sin egen tidligere session — har gang i, uden først at stage eller sejle.</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>

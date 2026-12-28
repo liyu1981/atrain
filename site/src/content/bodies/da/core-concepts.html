@@ -139,6 +139,19 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>Genopbygning fra de samme shards producerer de samme logiske resultater.
 <code>ls</code>, <code>search</code>, <code>show</code> og <code>stats</code> bruger query-databasen når de kan;
 <code>show</code> kan falde tilbage til sharden.</p>
+<h2 id="core-concepts--recent-activity">Seneste aktivitet</h2>
+<p>Kommandoerne ovenfor læser <em>arkiveret</em> tilstand. <code>atrain recent</code> læser
+<strong>på tværs af alle tre lag</strong> på én gang: query-databasen (seglet),
+<code>.atrain/staging</code> (stageet) og de rå kildefiler ud over stage-cursorerne (endnu
+ikke stageet). Den returnerer de N nyeste beskeder, ældste → nyeste, med fulde
+ukorte parts, deduplikeret efter kanonisk besked-id.</p>
+<p>Det gør den til den enkle, kraftfulde måde at <strong>indhente fremskridt</strong> på: en
+agent, der tiltræder et projekt midtvejs, eller efterforsker, hvad der er sket på
+tværs af agenter, kører <code>atrain recent</code> og ser alt, hvad der er sket for nylig —
+også arbejde, der endnu ikke er arkiveret, fordi recent er read-only og aldrig
+stageer eller sejler. Kildefiler scannes bagud fra deres ender (begrænset af
+stage-cursoren og en tidsstempel-cutoff), så indhentning forbliver billigt selv i
+langtidskørende repositories.</p>
 <h2 id="core-concepts--redaction">Tilsløring</h2>
 <p>Tilsløring køres <strong>før staging</strong>. Beskedtekst, tanke, tool-argumenter og
 tool-resultater scannes for typificerede hemmeligheds-mønstre og erstattes med stabile

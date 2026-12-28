@@ -3,8 +3,9 @@ name: atrain
 description: >
   Record, query, and ship agent session trajectories with the atrain CLI
   (Agentic Trajectory Information). Use when an agent should archive its own session
-  history (stage/seal/commit), look up past sessions (ls/search/show/diff), or
-  maintain an atrain archive repository (status/doctor/verify/query/repair).
+  history (stage/seal/commit), look up past sessions (ls/search/show/diff), catch up
+  on recent cross-agent activity (recent), or maintain an atrain archive repository
+  (status/doctor/verify/query/repair).
 ---
 
 # atrain — Agentic Trajectory Information
@@ -25,6 +26,10 @@ https://github.com/liyu1981/atrain
 - **Look things up**: the `archive` commands — `archive ls`, `archive search`,
   `archive show`, `archive diff`, `archive stats`, `archive export` — over the
   query DB (fast, local, read-only).
+- **Catch up on progress**: `atrain recent` returns the N most recent messages
+  across sealed, staged, and not-yet-staged sources — the fast way to see what
+  another agent (or your own previous session) has been doing, including work
+  that has not been archived yet.
 - **Maintain the archive**: `status`, `doctor`, `cache rebuild`,
   `archive verify`, `archive repair`, `cache cursors`, `compact`
   (merges many small shards into one; `doctor` suggests it), and
@@ -111,6 +116,38 @@ Machine-readable output: add `--json` to any command for the stable envelope
 (`{"ok": …, "data": …, "warnings": …}` style; see the
 [JSON/exit-codes docs](https://liyu1981.github.io/atrain/docs/json-output-and-exit-codes.html)).
 Prefer `--json` when parsing in scripts.
+
+## Catch up on recent activity
+
+`atrain recent` returns the N most recent **messages** (default 50, oldest →
+newest) across the acting committer's whole repo state: sealed shards, staged
+fragments, and source files that have not been staged yet. It is read-only —
+it never advances cursors, writes fragments, or stages anything — so it is safe
+to run at any time, mid-session.
+
+```sh
+atrain recent                     # less-like TUI viewer (word wrap, j/k/f/b/g/G)
+atrain recent -n 20 --no-tui      # plain document on stdout
+atrain recent --json              # JSONL: one message object per line, no envelope
+atrain recent --session <prefix>  # the latest messages of one session
+atrain recent --source pig --since <epoch-ms> --until <epoch-ms>
+```
+
+Notes:
+
+- Full fidelity: text, thinking, tool calls, and tool results are included
+  uncut; text is redacted like the ingest pipeline. The same message appearing
+  in more than one tier is deduplicated by canonical message id.
+- `--json` is the agent-facing mode: every stdout line is one message object
+  (`timestamp`, `session_id`, `role`, `source_scope` = sealed/staged/unstaged,
+  `parts[]`, …). Warnings and the summary line go to stderr, so stdout stays a
+  pure JSONL stream. `--no-tui` and `--json` conflict.
+- Efficiency: pi/pig files are scanned backward from their ends, bounded by the
+  stage cursor and a timestamp cutoff — whole histories are never re-parsed.
+- **This is the cross-agent catch-up tool.** An agent joining a project
+  mid-stream — or one investigating what other agents' sessions have been
+  doing — should start with `atrain recent --json`: it shows work that
+  `archive ls`/`search` cannot see yet because it has not been sealed.
 
 ## Health and repair
 

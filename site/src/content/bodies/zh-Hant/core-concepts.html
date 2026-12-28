@@ -131,6 +131,14 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>從相同的分片重建會產生相同的邏輯結果。<code>ls</code>、<code>search</code>、
 <code>show</code> 和 <code>stats</code> 會盡可能使用查詢數據庫；<code>show</code>
 可以回退到直接讀分片。</p>
+<h2 id="core-concepts--recent-activity">最近活動</h2>
+<p>上面的命令讀取的是<em>已歸檔</em>狀態。<code>atrain recent</code> 則<strong>一次橫跨全部三層</strong>：查詢庫
+（已封存）、<code>.atrain/staging</code>（已暫存），以及暫存遊標之後尚未暫存的原始源文件。它返回最近的
+N 條消息，從最早 → 最新，包含完整未截斷的 part，並按規範消息 id 去重。</p>
+<p>因此它是<strong>跟上進度</strong>的簡單而強大的方式：中途加入項目的 agent，或調查各 agent 之間發生了
+什麼的 agent，運行 <code>atrain recent</code> 就能看到最近發生的一切 —— 包括尚未歸檔的工作，因為 recent
+是唯讀的，從不暫存或封存。源文件從末尾反向掃描（以暫存遊標和時間戳截斷點為邊界），因此即使在
+長期運行的倉庫中，追趕也保持低成本。</p>
 <h2 id="core-concepts--redaction">脫敏</h2>
 <p>脫敏在<strong>暫存之前</strong>進行。消息文本、思考、工具參數和工具結果都會被
 掃描分類型的秘密模式，並替換為穩定的標記，例如

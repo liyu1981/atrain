@@ -107,6 +107,27 @@ com Git</a>). A mesma operação também está disponível como
 <p>Reporta bytes/registros/sessões de staging, contagens de shards e catálogos,
 contagens de linhas do query-db, o gatilho de selagem e avisos. Os dados JSON são o objeto
 <code>status::snapshot</code>.</p>
+<h3 id="cli-reference--recent"><code>recent</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>recent<span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>PREFIX<span class="o">]</span><span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-tui<span class="o">]</span>
+</code></pre></div>
+
+<p>Mostra as N <strong>mensagens</strong> mais recentes (padrão: 50, da mais antiga → à mais
+nova) de todo o estado do repo do committer atuante: shards selados, fragments
+em staging e arquivos fonte que ainda não estão em staging. Somente leitura —
+nunca avança cursores, escreve fragments nem os coloca em staging. Os arquivos
+pi/pig são lidos com uma varredura inversa do final, limitada pelo cursor de
+staging, um corte de timestamp e um limite de bytes, então recent nunca
+reanalisa históricos inteiros. Texto completo, thinking, chamadas de ferramentas
+e resultados de ferramentas vêm sem cortes; o texto é ocultado como no pipeline
+de ingestão.</p>
+<p>Saída: um viewer TUI tipo <code>less</code> por padrão (quebra de linha, rolagem por
+linhas); <code>--no-tui</code> (ou um stdout sem TTY) imprime o mesmo documento em texto
+simples; <code>--json</code> emite JSONL puro — um objeto de mensagem por linha, sem
+envelope (uma exceção deliberada à regra do envelope único, como <code>archive show
+--format jsonl</code>). Filtros: <code>-n/--limit</code>, <code>--source</code>,
+<code>--since</code>/<code>--until</code> (ms de época, inclusivo), prefixo de <code>--session</code>,
+<code>--author-hash</code>. É o jeito rápido de acompanhar o que outro agente — ou sua
+própria sessão anterior — tem feito, sem passá-los antes por staging nem selá-los.</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>

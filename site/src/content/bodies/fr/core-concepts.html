@@ -144,6 +144,21 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <code>ls</code>, <code>search</code>, <code>show</code>, et <code>stats</code> utilisent la base
 de données de requête quand elles le peuvent ; <code>show</code> peut revenir au
 shard.</p>
+<h2 id="core-concepts--recent-activity">Activité récente</h2>
+<p>Les commandes ci-dessus lisent l'état <em>archivé</em>. <code>atrain recent</code> lit
+<strong>les trois couches à la fois</strong> : la base de données de requête (scellée),
+<code>.atrain/staging</code> (en staging) et les fichiers sources bruts situés au-delà des
+curseurs de staging (pas encore en staging). Il renvoie les N messages les plus
+récents, du plus ancien → au plus récent, avec des parts complètes sans coupe,
+dédupliqués par id de message canonique.</p>
+<p>Cela en fait le moyen simple et puissant de <strong>rattraper le progrès</strong> : un agent
+qui rejoint un projet en cours de route, ou qui enquête sur ce qui s'est passé
+entre agents, lance <code>atrain recent</code> et voit tout ce qui s'est passé récemment — y
+compris du travail pas encore archivé, car recent est en lecture seule et ne met
+jamais rien en staging ni ne scelle quoi que ce soit. Les fichiers sources sont
+scannés à l'envers depuis leurs fins (borné par le curseur de staging et une
+coupure d'horodatage), donc rattraper reste peu coûteux même dans des repos de
+longue durée.</p>
 <h2 id="core-concepts--redaction">Occultation</h2>
 <p>L’occultation s’exécute <strong>avant le staging</strong>. Le texte des messages, les
 réflexions, les arguments d’outils, et les résultats d’outils sont scannés pour des

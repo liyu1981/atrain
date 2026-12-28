@@ -136,6 +136,18 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>Å gjenoppbygge fra de samme shardene produserer de samme logiske resultatene.
 <code>ls</code>, <code>search</code>, <code>show</code>, og <code>stats</code> bruker spørringsdatabasen når de kan;
 <code>show</code> kan falle tilbake til sharden.</p>
+<h2 id="core-concepts--recent-activity">Siste aktivitet</h2>
+<p>Kommandoene over leser <em>arkivert</em> tilstand. <code>atrain recent</code> leser <strong>på tvers av
+alle tre lag</strong> på én gang: spørringsdatabasen (seglet), <code>.atrain/staging</code> (stageet) og
+rå kildefiler utenfor stage-cursorne (ennu ikke stageet). Den returnerer de N nyeste
+meldingene, eldst → nyest, med fullstendig uavkortede parts, deduplisert etter kanonisk
+melding-id.</p>
+<p>Det gjør den til den enkle, kraftfulle måten å <strong>hente inn progresjon</strong> på: en agent
+som blir med i et prosjekt midtveis, eller som etterforsker hva som har skjedd på tvers av
+agenter, kjører <code>atrain recent</code> og ser alt som har skjedd nylig — også arbeid som ennå
+ikke er arkivert, fordi recent er read-only og aldri stageer eller segler. Kildefiler
+scannes baklengs fra endene sine (begrenset av stage-cursoren og en tidsstempel-grense),
+så innhenting forblir billig selv i langtidskjørende repositories.</p>
 <h2 id="core-concepts--redaction">Maskering</h2>
 <p>Maskering kjører <strong>før staging</strong>. Meldingstekst, tenkning, verktøyargumenter, og
 verktøyresultater skannes for typede hemmelighetsmønstre og erstattes med stabile

@@ -137,6 +137,19 @@ atrain<span class="w"> </span>cache<span class="w"> </span>rebuild
 <p>Återbyggnad från samma shards ger samma logiska resultat. <code>ls</code>,
 <code>search</code>, <code>show</code> och <code>stats</code> använder query-databasen när de kan;
 <code>show</code> kan falla tillbaka till shardet.</p>
+<h2 id="core-concepts--recent-activity">Senaste aktivitet</h2>
+<p>Kommandona ovan läser <em>arkiverat</em> tillstånd. <code>atrain recent</code> läser
+<strong>tvärs över alla tre lager</strong> på en gång: query-databasen (siglad),
+<code>.atrain/staging</code> (stagead) och råa källfiler bortom stage-cursorerna (inte
+stageade ännu). Den returnerar de N senaste meddelandena, äldst → nyast, med
+fullständiga oklippta parts, avdupliquerade efter kanoniskt meddelande-id.</p>
+<p>Det gör den till det enkla, kraftfulla sättet att <strong>hämta ikapp framsteg</strong>: en
+agent som kommer in i ett projekt mitt i strömmen, eller undersöker vad som hänt
+mellan agenter, kör <code>atrain recent</code> och ser allt som hänt nyligen — även arbete
+som inte arkiverats än, eftersom recent är read-only och aldrig stagear eller
+siglar dem. Källfiler scannas bakåt från sina alter (begränsat av stage-cursorn
+och en tidsstämpel-gräns), så att ikapp-hämtning förblir billigt även i
+långlivade repositories.</p>
 <h2 id="core-concepts--redaction">Ockultering</h2>
 <p>Ockultering körs <strong>före staging</strong>. Meddelandetest, thinking, tool-argument och
 tool-resultat skannas efter mönster för typade hemligheter och ersätts med stabila

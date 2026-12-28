@@ -107,6 +107,25 @@ href="git-automation.html">Git-automatisering</a>). Samma operation finns också
 <p>Rapporterar staging bytes/poster/sessioner, shard- och katalogantal, query-db-
 radantal, siglingstriggaren och varningar. JSON-datan är
 <code>status::snapshot</code>-objektet.</p>
+<h3 id="cli-reference--recent"><code>recent</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>recent<span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>PREFIX<span class="o">]</span><span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-tui<span class="o">]</span>
+</code></pre></div>
+
+<p>Visar de N senaste <strong>meddelandena</strong> (standard 50, äldst → nyast) över den
+agerande committerns hela repo-tillstånd: siglade shards, stageade fragment och
+källfiler som ännu inte är stageade. Read-only — den flyttar aldrig cursorer
+framåt, skriver fragment eller stagear något. Pi/pig-filer läses med en
+bakåtriktad tail-scan, begränsad av stage-cursorn, en tidsstämpel-gräns och ett
+byte-tak, så recent aldrig läser om hela förlopp. Full text, thinking, tool-anrop
+och tool-resultat inkluderas oklippta; texten ockulteras som i intag-pipelinen.</p>
+<p>Output: en <code>less</code>-lik TUI-viewer som standard (ordbrytning, radscrollning);
+<code>--no-tui</code> (eller en non-TTY-stdout) skriver ut samma dokument rakt; <code>--json</code>
+matar ren JSONL — ett meddelandeobjekt per rad, utan envelope (ett medvetet
+undantag från single-envelope-regeln, som <code>archive show --format jsonl</code>).
+Filter: <code>-n/--limit</code>, <code>--source</code>, <code>--since</code>/<code>--until</code> (epoch-ms,
+iklusivt), <code>--session</code>-prefix, <code>--author-hash</code>. Så här hinner man ikapp med
+vad en annan agent — eller ditt eget tidigare sessionförlopp — har gjort, utan
+att först stagea eller sigla dem.</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>

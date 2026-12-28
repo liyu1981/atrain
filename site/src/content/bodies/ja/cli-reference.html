@@ -102,6 +102,24 @@
 <p>ステージングのバイト数/レコード数/セッション数、シャードとカタログのカウント、
 クエリ DB の行数、シールトリガー、警告を報告します。JSON のデータは
 <code>status::snapshot</code> オブジェクトです。</p>
+<h3 id="cli-reference--recent"><code>recent</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>recent<span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>PREFIX<span class="o">]</span><span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-tui<span class="o">]</span>
+</code></pre></div>
+
+<p>実行者コミッターのリポジトリ状態全体を横断して、N 件の最新の<strong>メッセージ</strong>（デフォルト
+50 件、最古 → 最新）を表示します。対象はシール済みシャード、ステージング済みフラグメント、
+まだステージングしていないソースファイルの全部です。読み取り専用で、カーソルを進めたり、
+フラグメントを書いたり、ステージングしたりすることはありません。pi/pig ファイルはステージング
+カーソル、タイムスタンプの cutoff、バイト数の上限で境界付けされた後方テールスキャンで読むため、
+recent が履歴全体を再解析することはありません。本文、thinking、ツール呼び出し、ツール結果は
+切り捨てずに含みます。テキストは ingest パイプラインと同様に秘匿されます。</p>
+<p>出力は、デフォルトで <code>less</code> 風の TUI ビューア（ワードラップ、行スクロール）です。
+<code>--no-tui</code>（または非 TTY な stdout）は同じ文書をそのまま出力します。<code>--json</code> は
+純粋な JSONL を出力します —— 1 行につき 1 件のメッセージオブジェクトで、エンベロープなしです
+（<code>archive show --format jsonl</code> と同様に、単一エンベロープ規則の意図的な例外です）。
+フィルター：<code>-n/--limit</code>、<code>--source</code>、<code>--since</code>/<code>--until</code>（epoch ミリ秒、
+両端含む）、<code>--session</code> 接頭辞、<code>--author-hash</code>。別のエージェント――または自分の前の
+セッション――が何をしているのかを、ステージングもシールもせずに追いつくための迅速な方法です。</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>

@@ -107,6 +107,27 @@ LFS-Objekte bleiben in der Historie, bis sie bereinigt oder umgeschrieben werden
 <p>Meldet Staging-Bytes/Records/Sessions, Shard- und Katalog-Zählungen,
 Abfrage-DB-Zeilen, den Siegel-Trigger und Warnungen. Die JSON-Daten sind das
 <code>status::snapshot</code>-Objekt.</p>
+<h3 id="cli-reference--recent"><code>recent</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>recent<span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>PREFIX<span class="o">]</span><span class="w"> </span><span class="o">[</span>--author-hash<span class="w"> </span>HASH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-tui<span class="o">]</span>
+</code></pre></div>
+
+<p>Zeigt die N neuesten <strong>Nachrichten</strong> (Standard: 50, älteste → neueste) über den
+gesamten Repo-Zustand des agierenden Committers: gesiegelte Shards, gestagte
+Fragmente und Quelldateien, die noch nicht gestagt wurden. Read-only — der
+Befehl schiebt Cursor nie vor, schreibt keine Fragmente und stagt nichts.
+Pi/pig-Dateien werden per rückwärtsgerichtetem Tail-Scan gelesen, begrenzt
+durch den Stage-Cursor, einen Zeitstempel-Cutoff und ein Byte-Limit; deshalb
+liest recent nie ganze Verläufe neu ein. Voller Text, Thinking, Tool-Aufrufe und
+Tool-Ergebnisse sind ungekürzt enthalten; Text wird wie in der Ingest-Pipeline
+geschwärzt.</p>
+<p>Ausgabe: standardmäßig ein <code>less</code>-ähnlicher TUI-Viewer (Zeilenumbruch,
+Zeilen-Scrollen); <code>--no-tui</code> (oder ein Non-TTY-stdout) gibt dasselbe Dokument als
+reinen Text aus; <code>--json</code> liefert reines JSONL — ein Nachrichtenobjekt pro Zeile,
+ohne Envelope (eine bewusste Ausnahme von der Single-Envelope-Regel, wie
+<code>archive show --format jsonl</code>). Filter: <code>-n/--limit</code>, <code>--source</code>,
+<code>--since</code>/<code>--until</code> (Epochen-ms, inklusiv), <code>--session</code>-Präfix,
+<code>--author-hash</code>. So holt man schnell auf, was ein anderer Agent — oder die eigene
+frühere Session — getan hat, ohne vorher zu stagen oder zu siegeln.</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>
