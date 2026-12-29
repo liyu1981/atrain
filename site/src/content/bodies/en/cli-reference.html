@@ -116,6 +116,28 @@ single-envelope rule, like <code>archive show --format jsonl</code>). Filters: <
 <code>--source</code>, <code>--since</code>/<code>--until</code> (epoch ms, inclusive), <code>--session</code> prefix,
 <code>--author-hash</code>. This is the fast way to catch up on what another agent — or your
 own previous session — has been doing, without staging or sealing first.</p>
+<h3 id="cli-reference--atif"><code>atif export</code></h3>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>atif<span class="w"> </span>export<span class="w"> </span><span class="o">[</span><span class="nv">SESSION</span><span class="o">]</span><span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>KIND<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>MS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>FORMAT<span class="o">]</span>
+</code></pre></div>
+
+<p>Exports sealed-archive sessions to ATIF v2.0 <code>trajectories</code> NDJSON (<code>.atif.jsonl</code>).
+Read-only — it never advances cursors, writes fragments, or stages anything — so it
+is safe to run at any time, mid-session. Writes one NDJSON object per line
+(<code>meta</code>, <code>session</code>, <code>trajectory</code>, <code>step</code>), oldest → newest, to stdout by
+default or to <code>--out</code> when given.</p>
+<p>Each atrain session becomes one ATIF trajectory; each message becomes one step;
+each part becomes a content part or action. Timestamps are rendered as RFC 3339;
+metrics carry inclusive token counts (atrain <code>input</code>/<code>output</code>/<code>cache_read</code>/
+<code>cache_write</code>/<code>reasoning</code>/<code>total</code> map directly). Text is redacted like the
+ingest pipeline.</p>
+<p>Filters: <code>-n/--limit</code> (default 50), <code>--source</code>, <code>--since</code>/<code>--until</code> (epoch ms,
+inclusive), <code>--session</code> prefix. <code>--format atif-jsonl</code> (default) writes pure NDJSON;
+<code>--format atif-tar-zst</code> is accepted but the <code>.atif.tar.zst</code> packaging path is
+not yet implemented. Warnings and the summary line go to stderr only.</p>
+<p>ATIF → atrain import is not yet supported: ATIF's consolidated trajectories fold
+events and aggregate metrics, so some atrain details (part_chunk boundaries, raw
+canonical JSONL byte order, media pack addressing) cannot be recovered. See the
+<a href="atrain-vs-atif.html">atrain vs ATIF</a> page for the full comparison.</p>
 <h3 id="cli-reference--doctor"><code>doctor</code></h3>
 <div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>doctor<span class="w"> </span><span class="o">[</span>--fix<span class="o">]</span>
 </code></pre></div>

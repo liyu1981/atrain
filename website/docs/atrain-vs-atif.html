@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>atrain vs ATIF — atrain docs</title>
+  <meta name="description" content="Comparing the atrain archive spec with ATIF v2.0 (Agentic Trajectory Interchange Format): why atrain uses its own format, pros and cons, and the atrain → ATIF export path.">
+  <link rel="canonical" href="https://liyu1981.github.io/atrain/docs/atrain-vs-atif.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="atrain vs ATIF — atrain docs">
+  <meta property="og:description" content="Comparing the atrain archive spec with ATIF v2.0 (Agentic Trajectory Interchange Format): why atrain uses its own format, pros and cons, and the atrain → ATIF export path.">
+  <meta property="og:url" content="https://liyu1981.github.io/atrain/docs/atrain-vs-atif.html">
+  <meta property="og:site_name" content="atrain">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#080c14">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/pygments.css">
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('atrain-theme');
+        if (mode !== 'light' && mode !== 'dark') mode = 'system';
+        var resolve = function (m) {
+          return m === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+            : m;
+        };
+        document.documentElement.dataset.mode = mode;
+        document.documentElement.dataset.theme = resolve(mode);
+        if (mode === 'system') {
+          window
+            .matchMedia('(prefers-color-scheme: dark)')
+            .addEventListener('change', function () {
+              document.documentElement.dataset.theme = resolve('system');
+            });
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="page-docs" data-page="docs" data-search-base="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../index.html" aria-label="atrain home">
+        <img src="../assets/logo.svg" width="28" height="28" alt="">
+        <span>atrain</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="../docs.html">Docs</a>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/faq.html">FAQ</a>
+        <a href="../app/">Web viewer</a>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" type="button" data-search-open aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="search-trigger-label">Search docs</span>
+          <kbd class="search-kbd">⌘K</kbd>
+        </button>
+
+        <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+
+        <button class="icon-button menu-toggle" type="button" aria-label="Open documentation navigation" aria-controls="docs-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Getting started</p>
+          <ul>
+            <li><a href="installation.html">Installation</a></li>
+            <li><a href="quick-start.html">Quick start</a></li>
+            <li><a href="core-concepts.html">Core concepts</a></li>
+            <li><a href="atrain-spec.html">Atrain Spec</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">CLI</p>
+          <ul>
+            <li><a href="scanning-real-sessions.html">Scanning real sessions</a></li>
+            <li><a href="browsing-and-filtering.html">Browsing and filtering</a></li>
+            <li><a href="searching.html">Searching</a></li>
+            <li><a href="inspecting-a-session.html">Inspecting a session</a></li>
+            <li><a href="tags-notes-and-diffs.html">Tags, notes, and diffs</a></li>
+            <li><a href="exporting.html">Exporting</a></li>
+            <li><a href="git-automation.html">Git automation</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">TUI</p>
+          <ul>
+            <li><a href="terminal-ui.html">Terminal UI</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Web Viewer</p>
+          <ul>
+            <li><a href="web-viewer.html">Web Viewer</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Reference</p>
+          <ul>
+            <li><a href="cli-reference.html">CLI reference</a></li>
+            <li><a href="atrain-vs-atif.html" class="active" aria-current="page">atrain vs ATIF</a></li>
+            <li><a href="json-output-and-exit-codes.html">JSON output and exit codes</a></li>
+            <li><a href="privacy-and-redaction.html">Privacy and redaction</a></li>
+            <li><a href="recovery-and-troubleshooting.html">Recovery and troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-heading">Project</p>
+          <ul>
+            <li><a href="development.html">Development</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">atrain vs ATIF</span>
+      </nav>
+
+<article class="doc-article prose" id="atrain-vs-atif">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>atrain vs ATIF</h1>
+          <p class="page-lede">Comparing the atrain archive spec with ATIF v2.0 (Agentic Trajectory Interchange Format): why atrain uses its own format, pros and cons, and the atrain → ATIF export path.</p>
+        </header>
+
+<h2 id="atrain-vs-atif--why-atrain-uses-its-own-spec">Why atrain uses its own spec instead of ATIF</h2>
+<p>atrain and ATIF have different jobs:</p>
+<ul>
+<li><strong>atrain archives raw conversations.</strong> The atrain spec is designed to preserve the complete, unedited record of every session — every message, every part, every tool call and result, every thinking block — exactly as it happened, with no loss. It is append-only, single-writer, and committed to Git (+ Git LFS) so the archive itself is durable and auditable.</li>
+<li><strong>ATIF builds trajectories.</strong> ATIF v2.0 is an interchange format for <em>trajectories</em>: consolidated views of agent runs organized as <code>Session</code> → <code>Trajectory</code> → <code>Step</code> → <code>ContentPart</code> / <code>Action</code>. It is built for debugging, visualization, SFT, and RL pipelines, where you want a clean, semantic narrative of what an agent did.</li>
+</ul>
+<p>Because the goals differ, atrain does not store ATIF natively. atrain stores raw, source-faithful records in immutable zstd-compressed shards (see the <a href="atrain-spec.html">atrain spec</a>). ATIF is a <em>derived</em> view: you can export any sealed atrain session to ATIF with <code>atrain atif export</code>, but atrain itself never writes ATIF as its source of truth.</p>
+
+<h2 id="atrain-vs-atif--pros-and-cons">atrain spec vs ATIF: pros and cons</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>atrain spec</th>
+<th>ATIF v2.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary goal</td>
+<td>Durable, append-only archive of raw agent conversations</td>
+<td>Interchange format for agent trajectories (debugging, SFT, RL)</td>
+</tr>
+<tr>
+<td>Unit of storage</td>
+<td>Session → message → part, sealed into immutable shards</td>
+<td>Session → Trajectory → Step → ContentPart / Action</td>
+</tr>
+<tr>
+<td>Timestamps</td>
+<td>UTC epoch milliseconds</td>
+<td>RFC 3339</td>
+</tr>
+<tr>
+<td>Canonical bytes</td>
+<td>Strict: UTF-8, sorted keys, no insignificant whitespace, hashes computed over canonical bytes</td>
+<td>Not specified at wire level; NDJSON lines, integers as numbers</td>
+</tr>
+<tr>
+<td>IDs</td>
+<td>UUID v5 (session/source/message), UUID v4 (shard)</td>
+<td>trajectory_id, session_id, event_id, action_id, step_id</td>
+</tr>
+<tr>
+<td>Lineage / branching</td>
+<td>Session-level fork only (<code>parent_session_id</code>, <code>root_session_id</code>); branching/rollback flattened into single time order via git commit ↔ conversation mentions</td>
+<td>Native trajectory tree: <code>parent_trajectory_id</code>, <code>parent_reason</code> (subagent/fork/rewind/retry/candidate/compaction/continuation), Delta vs Self-Contained branch serialization</td>
+</tr>
+<tr>
+<td>Blobs / media</td>
+<td><code>media_id = blake3(content)</code> → <code>media.index.jsonl</code> + <code>pack-NNNN.pack.zst</code></td>
+<td><code>BlobReference</code> (<code>urn:sha256:<hex></code>), optional <code>.atif.tar.zst</code> packaging</td>
+</tr>
+<tr>
+<td>Redaction</td>
+<td>Typed secret patterns → <code>«redacted:…»</code> markers at ingest</td>
+<td><code>modified_fields</code> with truncation (head/tail/head_tail) + redactions (omitted/masked/hashed)</td>
+</tr>
+<tr>
+<td>Branching / rollback</td>
+<td>Not supported natively — everything is kept in time order</td>
+<td>Native: rewinds, retries, candidates, continuations as sibling trajectories</td>
+</tr>
+<tr>
+<td>Best for</td>
+<td>Long-term archival, audit, rebuildable query index, Git-backed durability</td>
+<td>Cross-tool interchange, training data, consolidated agent narratives</td>
+</tr>
+</tbody>
+</table>
+<p><strong>In short:</strong> atrain is the <em>source of truth</em> — everything happened exactly once, in order, and is never rewritten. ATIF is a <em>derived interchange format</em> — consolidated, possibly branched, optimized for consumption by training and analysis pipelines.</p>
+
+<h2 id="atrain-vs-atif--atrain-is-open">atrain is open</h2>
+<p>The atrain archive format is open and fully specified in the <a href="atrain-spec.html">atrain spec</a>. Anyone can write a parser to read atrain shards without depending on the atrain CLI, TUI, or web viewer. From those records you can:</p>
+<ul>
+<li><strong>Convert to ATIF</strong> — <code>atrain atif export</code> already provides this feature (<code>atrain atif export [session-prefix] --out file.atif.jsonl</code>).</li>
+<li><strong>Build your own analyzer</strong> — read the canonical JSONL records directly and write whatever aggregations, visualizations, or training exporters you need.</li>
+</ul>
+<p>The archive is append-only, single-writer, and committed to Git, so it is stable enough to build tooling against.</p>
+
+<h2 id="atrain-vs-atif--export-direction">Export direction: atrain → ATIF supported; ATIF → atrain not yet</h2>
+<p>atrain supports exporting to ATIF v2.0:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>atif<span class="w\"> </span>export<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>session.atif.jsonl<span class="o">]</span>
+atrain<span class="w"> </span>atif<span class="w"> </span>export<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>archive.atif.jsonl<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>pig<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>&lt;epoch-ms&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>&lt;epoch-ms&gt;<span class="o">]</span>
+</code></pre></div>
+<p>The reverse — <strong>ATIF → atrain import</strong> — is not yet supported. The reason is information loss: ATIF's consolidated trajectories aggregate and fold events (tool-call results merged back into actions, steps condensed, branches serialized as Delta or Self-Contained). Some atrain details cannot be reliably recovered from an aggregated ATIF journey, such as:</p>
+<ul>
+<li>The exact raw byte layout and chunk boundaries of oversized parts (<code>part_chunk</code> runs)</li>
+<li>The original canonical JSONL byte ordering and hash chain</li>
+<li>The full shard/media pack addressing (<code>media_id</code> → pack offset/length)</li>
+</ul>
+<p>If you need ATIF → atrain, file an issue describing your use case so we can design the round-trip carefully.</p>
+
+<h2 id="atrain-vs-atif--branching-and-rollback">Branching and rollback: flattened into one time order</h2>
+<p>ATIF models branching natively: a trajectory can have a <code>parent_trajectory_id</code> with a <code>parent_reason</code> (<code>subagent</code>, <code>fork</code>, <code>rewind</code>, <code>retry</code>, <code>candidate</code>, <code>compaction</code>, <code>continuation</code>), serialized either as a Delta branch (omitting the shared prefix) or a Self-Contained branch (copying the prefix).</p>
+<p>atrain deliberately does <strong>not</strong> model branching or rollback in the archive format. Instead:</p>
+<ul>
+<li><strong>Every conversation turn is preserved</strong> in the order it happened — including abandoned tool calls, rolled-back edits, and retried generations. Nothing is deleted or hidden.</li>
+<li><strong>Branching and rollback are flattened</strong> into a single, time-ordered archive. The relationship between a commit and the conversation that produced it is captured through <code>links/commits.jsonl</code> and <code>links/messages.jsonl</code> (commit SHA ↔ message mentions), so you can still trace "what conversation made this commit" without a native branch graph.</li>
+</ul>
+<p>This keeps atrain simple, append-only, and easy to reason about: read the shards in order, and you see the complete, unedited history. If you need ATIF's branching model for analysis, export with <code>atrain atif export</code> — the ATIF consolidator can reconstruct branches from the raw atrain events.</p>
+
+<p>See also: <a href="atrain-spec.html">atrain spec</a> · <a href="cli-reference.html">CLI reference — <code>atrain atif</code></a> · <a href="cli-reference.html">CLI reference — <code>atrain recent</code></a></p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">CLI reference</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">JSON output and exit codes</span></a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" width="26" height="26" alt="">
+          <span>atrain</span>
+        </a>
+        <p>A durable, queryable archive for local agent session histories.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="../docs/installation.html">Installation</a>
+        <a href="../docs/quick-start.html">Quick start</a>
+        <a href="../docs/scanning-real-sessions.html">Scanning sessions</a>
+        <a href="../docs/terminal-ui.html">Terminal UI</a>
+        <a href="../docs/web-viewer.html">Web Viewer</a>
+      </div>
+      <div class="footer-col">
+        <h3>Reference</h3>
+        <a href="../docs/cli-reference.html">CLI</a>
+        <a href="../docs/atrain-spec.html">Atrain Spec</a>
+        <a href="../docs/atrain-vs-atif.html">atrain vs ATIF</a>
+        <a href="../docs/privacy-and-redaction.html">Privacy</a>
+        <a href="../docs/recovery-and-troubleshooting.html">Recovery</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/liyu1981/atrain" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/liyu1981/atrain/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/liyu1981/atrain/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="../docs/development.html">Development</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 atrain contributors · MIT</span>
+    </div>
+  </div>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search documentation">
+    <div class="search-panel">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs">
+        <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      <div class="search-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

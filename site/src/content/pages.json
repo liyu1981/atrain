@@ -162,6 +162,15 @@
     "hasToc": true
   },
   {
+    "key": "atrain-vs-atif",
+    "kind": "doc",
+    "path": "docs/atrain-vs-atif",
+    "title": "atrain vs ATIF",
+    "description": "Comparing the atrain archive spec with ATIF v2.0 (Agentic Trajectory Interchange Format): why atrain uses its own format, pros and cons, and the atrain → ATIF export path.",
+    "section": "reference",
+    "hasToc": true
+  },
+  {
     "key": "json-output-and-exit-codes",
     "kind": "doc",
     "path": "docs/json-output-and-exit-codes",

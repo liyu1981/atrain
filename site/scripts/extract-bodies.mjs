@@ -23,7 +23,7 @@ const SIDEBAR = [
   { headingKey: 'cli', pages: ['scanning-real-sessions', 'browsing-and-filtering', 'searching', 'inspecting-a-session', 'tags-notes-and-diffs', 'exporting', 'git-automation', 'configuration'] },
   { headingKey: 'tui', pages: ['terminal-ui'] },
   { headingKey: 'webViewer', pages: ['web-viewer'] },
-  { headingKey: 'reference', pages: ['cli-reference', 'json-output-and-exit-codes', 'privacy-and-redaction', 'recovery-and-troubleshooting'] },
+  { headingKey: 'reference', pages: ['cli-reference', 'atrain-vs-atif', 'json-output-and-exit-codes', 'privacy-and-redaction', 'recovery-and-troubleshooting'] },
   { headingKey: 'project', pages: ['development', 'faq'] },
 ];
 const DOC_SLUGS = SIDEBAR.flatMap((s) => s.pages);

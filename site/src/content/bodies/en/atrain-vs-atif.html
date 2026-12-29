@@ -1,0 +1,124 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../index.html">Home</a>
+        <span class="crumb-sep">/</span>
+        <a href="../docs.html">Documentation</a>
+        <span class="crumb-sep">/</span>
+        <span aria-current="page">atrain vs ATIF</span>
+      </nav>
+
+<article class="doc-article prose" id="atrain-vs-atif">
+        <header class="page-header">
+          <p class="eyebrow">Reference</p>
+          <h1>atrain vs ATIF</h1>
+          <p class="page-lede">Comparing the atrain archive spec with ATIF v2.0 (Agentic Trajectory Interchange Format): why atrain uses its own format, pros and cons, and the atrain → ATIF export path.</p>
+        </header>
+
+<h2 id="atrain-vs-atif--why-atrain-uses-its-own-spec">Why atrain uses its own spec instead of ATIF</h2>
+<p>atrain and ATIF have different jobs:</p>
+<ul>
+<li><strong>atrain archives raw conversations.</strong> The atrain spec is designed to preserve the complete, unedited record of every session — every message, every part, every tool call and result, every thinking block — exactly as it happened, with no loss. It is append-only, single-writer, and committed to Git (+ Git LFS) so the archive itself is durable and auditable.</li>
+<li><strong>ATIF builds trajectories.</strong> ATIF v2.0 is an interchange format for <em>trajectories</em>: consolidated views of agent runs organized as <code>Session</code> → <code>Trajectory</code> → <code>Step</code> → <code>ContentPart</code> / <code>Action</code>. It is built for debugging, visualization, SFT, and RL pipelines, where you want a clean, semantic narrative of what an agent did.</li>
+</ul>
+<p>Because the goals differ, atrain does not store ATIF natively. atrain stores raw, source-faithful records in immutable zstd-compressed shards (see the <a href="atrain-spec.html">atrain spec</a>). ATIF is a <em>derived</em> view: you can export any sealed atrain session to ATIF with <code>atrain atif export</code>, but atrain itself never writes ATIF as its source of truth.</p>
+
+<h2 id="atrain-vs-atif--pros-and-cons">atrain spec vs ATIF: pros and cons</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>atrain spec</th>
+<th>ATIF v2.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary goal</td>
+<td>Durable, append-only archive of raw agent conversations</td>
+<td>Interchange format for agent trajectories (debugging, SFT, RL)</td>
+</tr>
+<tr>
+<td>Unit of storage</td>
+<td>Session → message → part, sealed into immutable shards</td>
+<td>Session → Trajectory → Step → ContentPart / Action</td>
+</tr>
+<tr>
+<td>Timestamps</td>
+<td>UTC epoch milliseconds</td>
+<td>RFC 3339</td>
+</tr>
+<tr>
+<td>Canonical bytes</td>
+<td>Strict: UTF-8, sorted keys, no insignificant whitespace, hashes computed over canonical bytes</td>
+<td>Not specified at wire level; NDJSON lines, integers as numbers</td>
+</tr>
+<tr>
+<td>IDs</td>
+<td>UUID v5 (session/source/message), UUID v4 (shard)</td>
+<td>trajectory_id, session_id, event_id, action_id, step_id</td>
+</tr>
+<tr>
+<td>Lineage / branching</td>
+<td>Session-level fork only (<code>parent_session_id</code>, <code>root_session_id</code>); branching/rollback flattened into single time order via git commit ↔ conversation mentions</td>
+<td>Native trajectory tree: <code>parent_trajectory_id</code>, <code>parent_reason</code> (subagent/fork/rewind/retry/candidate/compaction/continuation), Delta vs Self-Contained branch serialization</td>
+</tr>
+<tr>
+<td>Blobs / media</td>
+<td><code>media_id = blake3(content)</code> → <code>media.index.jsonl</code> + <code>pack-NNNN.pack.zst</code></td>
+<td><code>BlobReference</code> (<code>urn:sha256:<hex></code>), optional <code>.atif.tar.zst</code> packaging</td>
+</tr>
+<tr>
+<td>Redaction</td>
+<td>Typed secret patterns → <code>«redacted:…»</code> markers at ingest</td>
+<td><code>modified_fields</code> with truncation (head/tail/head_tail) + redactions (omitted/masked/hashed)</td>
+</tr>
+<tr>
+<td>Branching / rollback</td>
+<td>Not supported natively — everything is kept in time order</td>
+<td>Native: rewinds, retries, candidates, continuations as sibling trajectories</td>
+</tr>
+<tr>
+<td>Best for</td>
+<td>Long-term archival, audit, rebuildable query index, Git-backed durability</td>
+<td>Cross-tool interchange, training data, consolidated agent narratives</td>
+</tr>
+</tbody>
+</table>
+<p><strong>In short:</strong> atrain is the <em>source of truth</em> — everything happened exactly once, in order, and is never rewritten. ATIF is a <em>derived interchange format</em> — consolidated, possibly branched, optimized for consumption by training and analysis pipelines.</p>
+
+<h2 id="atrain-vs-atif--atrain-is-open">atrain is open</h2>
+<p>The atrain archive format is open and fully specified in the <a href="atrain-spec.html">atrain spec</a>. Anyone can write a parser to read atrain shards without depending on the atrain CLI, TUI, or web viewer. From those records you can:</p>
+<ul>
+<li><strong>Convert to ATIF</strong> — <code>atrain atif export</code> already provides this feature (<code>atrain atif export [session-prefix] --out file.atif.jsonl</code>).</li>
+<li><strong>Build your own analyzer</strong> — read the canonical JSONL records directly and write whatever aggregations, visualizations, or training exporters you need.</li>
+</ul>
+<p>The archive is append-only, single-writer, and committed to Git, so it is stable enough to build tooling against.</p>
+
+<h2 id="atrain-vs-atif--export-direction">Export direction: atrain → ATIF supported; ATIF → atrain not yet</h2>
+<p>atrain supports exporting to ATIF v2.0:</p>
+<div class="highlight"><pre><span></span><code>atrain<span class="w"> </span>atif<span class="w\"> </span>export<span class="w"> </span>&lt;session-prefix&gt;<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>session.atif.jsonl<span class="o">]</span>
+atrain<span class="w"> </span>atif<span class="w"> </span>export<span class="w"> </span><span class="o">[</span>--out<span class="w"> </span>archive.atif.jsonl<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>pig<span class="o">]</span><span class="w"> </span><span class="o">[</span>--since<span class="w"> </span>&lt;epoch-ms&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--until<span class="w"> </span>&lt;epoch-ms&gt;<span class="o">]</span>
+</code></pre></div>
+<p>The reverse — <strong>ATIF → atrain import</strong> — is not yet supported. The reason is information loss: ATIF's consolidated trajectories aggregate and fold events (tool-call results merged back into actions, steps condensed, branches serialized as Delta or Self-Contained). Some atrain details cannot be reliably recovered from an aggregated ATIF journey, such as:</p>
+<ul>
+<li>The exact raw byte layout and chunk boundaries of oversized parts (<code>part_chunk</code> runs)</li>
+<li>The original canonical JSONL byte ordering and hash chain</li>
+<li>The full shard/media pack addressing (<code>media_id</code> → pack offset/length)</li>
+</ul>
+<p>If you need ATIF → atrain, file an issue describing your use case so we can design the round-trip carefully.</p>
+
+<h2 id="atrain-vs-atif--branching-and-rollback">Branching and rollback: flattened into one time order</h2>
+<p>ATIF models branching natively: a trajectory can have a <code>parent_trajectory_id</code> with a <code>parent_reason</code> (<code>subagent</code>, <code>fork</code>, <code>rewind</code>, <code>retry</code>, <code>candidate</code>, <code>compaction</code>, <code>continuation</code>), serialized either as a Delta branch (omitting the shared prefix) or a Self-Contained branch (copying the prefix).</p>
+<p>atrain deliberately does <strong>not</strong> model branching or rollback in the archive format. Instead:</p>
+<ul>
+<li><strong>Every conversation turn is preserved</strong> in the order it happened — including abandoned tool calls, rolled-back edits, and retried generations. Nothing is deleted or hidden.</li>
+<li><strong>Branching and rollback are flattened</strong> into a single, time-ordered archive. The relationship between a commit and the conversation that produced it is captured through <code>links/commits.jsonl</code> and <code>links/messages.jsonl</code> (commit SHA ↔ message mentions), so you can still trace "what conversation made this commit" without a native branch graph.</li>
+</ul>
+<p>This keeps atrain simple, append-only, and easy to reason about: read the shards in order, and you see the complete, unedited history. If you need ATIF's branching model for analysis, export with <code>atrain atif export</code> — the ATIF consolidator can reconstruct branches from the raw atrain events.</p>
+
+<p>See also: <a href="atrain-spec.html">atrain spec</a> · <a href="cli-reference.html">CLI reference — <code>atrain atif</code></a> · <a href="cli-reference.html">CLI reference — <code>atrain recent</code></a></p>
+      </article>
+
+      <nav class="doc-pager" aria-label="More documentation">
+          <a class="doc-pager-link" href="cli-reference.html"><span class="doc-pager-label">Previous</span><span class="doc-pager-title">CLI reference</span></a>
+          <a class="doc-pager-link next" href="json-output-and-exit-codes.html"><span class="doc-pager-label">Next</span><span class="doc-pager-title">JSON output and exit codes</span></a>
+      </nav>

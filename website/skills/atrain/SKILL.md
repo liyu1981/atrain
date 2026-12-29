@@ -131,7 +131,20 @@ atrain recent -n 20 --no-tui      # plain document on stdout
 atrain recent --json              # JSONL: one message object per line, no envelope
 atrain recent --session <prefix>  # the latest messages of one session
 atrain recent --source pig --since <epoch-ms> --until <epoch-ms>
+
+Export an archived session to ATIF v2.0 (Agentic Trajectory Interchange
+Format) NDJSON — one trajectory document per line — for debugging,
+visualization, SFT, or RL pipelines:
+
+```sh
+atrain atif export <session-prefix> --out session.atif.jsonl
+atrain atif export --out archive.atif.jsonl --source pig
 ```
+
+Read-only — it never advances cursors, writes fragments, or stages anything.
+ATIF → atrain import is not yet supported (aggregated journeys lose some
+atrain detail, such as part_chunk boundaries and media pack addressing). See
+the <a href="https://liyu1981.github.io/atrain/docs/atrain-vs-atif.html">atrain vs ATIF</a> page for the full comparison.
 
 Notes:
 
