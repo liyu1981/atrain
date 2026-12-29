@@ -180,4 +180,50 @@ Without these extensions, the following atrain information is **lost** in a plai
 
 The recommended atrain → ATIF method is **Method A**: each atrain `session` → one root ATIF `Trajectory`, each `message` → one `Step`, each `part` → `ContentPart`/`Action` pair, packaged as a `.atif.jsonl` (optionally `.atif.tar.zst` if media are offloaded). IDs convert from UUID v5 to `trajectory_id`/`session_id`/`step_id`/`action_id`; timestamps convert from epoch-ms to RFC 3339; metrics convert from `Usage` to `StepMetrics`/`FinalMetrics` subject to ATIF's inclusive invariant; redaction markers convert to `modified_fields.redactions`; media convert from blake3 pack-addressed refs to sha256 `BlobReference`s. atrain-specific information with no ATIF equivalent (shard hashes, pack addressing, git links, manifest, chunk boundaries) is preserved only via namespaced `extensions` (e.g., `"com.atrain.*"`) or is lost. ATIF's native lineage/branching model is unused (all root trajectories) unless session forks are heuristically reconstructed into `extensions`.
 
+## 13. CLI entry point and command design
+
+ATIF is a *different abstraction* from `archive export` (single-session md/json/jsonl dump): it is a multi-document interchange format (sessions + trajectories + steps, with lineage) producing `.atif.jsonl` (NDJSON) or `.atif.tar.zst` (packaged blobs). It therefore should **not** be shoehorned into `archive export --format atif`. Instead, add a new top-level command group mirroring `archive <action>`:
+
+```sh
+# Export one session as ATIF trajectories NDJSON to stdout
+atrain atif export <session-prefix>
+
+# Export one session to a packaged tar.zst with blobs
+atrain atif export <session-prefix> --out session.atif.tar.zst --format atif-tar-zst
+
+# Export all accessible sessions across the three tiers
+atrain atif export --out archive.atif.jsonl --source pig --since <ms> --until <ms>
+
+# Export one committer's sessions
+atrain atif export --author-hash <8-char-hex> --out archive.atif.jsonl
+```
+
+### Flags
+
+| Flag | Meaning |
+|---|---|
+| `<session-prefix>` | Optional; resolve one session by prefix (like `archive export <id>`). Omit = export all accessible sessions across sealed/staged/unstaged tiers.
+| `--out PATH` | Output file. Default: stdout (raw `.atif.jsonl` NDJSON stream).
+| `--format atif-jsonl\|atif-tar-zst` | Document/packaging format. Default `atif-jsonl`.
+| `--session PREFIX` | Alternative session filter.
+| `--since`/`--until` MS | Epoch-ms inclusive window (matches `recent` and `archive ls`).
+| `--source KIND` | pi/pig/opencode/codex/antigravity/claude/deepseek.
+| `--author-hash HASH` | 8-char registered committer hash.
+| `-n/--limit N` | Cap number of trajectories/sessions exported.
+| `--json` | Emit a JSON envelope (`{ok, data, warnings}`) on stdout instead of raw ATIF, consistent with other commands.
+
+### Code placement
+
+- `crates/atrain-cli/src/commands.rs`: new `Command::Atif { action: AtifAction }` variant + `AtifAction::Export { ... }` args + `atif_export()` function.
+- `crates/atrain-core/src/`: new `atif.rs` module (or under `export/`) with the atrain→ATIF mapping logic, registered in `lib.rs` under `#[cfg(feature = "native")]` like `recent.rs`.
+- `crates/atrain-cli/src/main.rs`: dispatch arm (skips `emit` for raw ATIF on stdout when `--json` is absent; wraps in envelope when `--json` is passed).
+
+### Read-only guarantee
+
+Like `recent`, ATIF export is **read-only**: no cursor advance, no fragment writes, no auto-stage, no shard writes. It only reads sealed shards + staged + unstaged sources (the same three tiers as `recent`) and produces an ATIF document.
+
+### Recommendation
+
+**`atrain atif export [session-prefix] --out file.atif.jsonl`** as a new top-level command group. It is explicit, does not overload the single-session `archive export`, and leaves room for future ATIF actions (e.g., `atrain atif validate`, `atrain atif convert`).
+
 No code was written or proposed in this research.
