@@ -9,6 +9,8 @@ pub mod adapter;
 pub mod annotations;
 pub mod antigravity;
 pub mod archive;
+#[cfg(feature = "native")]
+pub mod atif;
 pub mod canonical;
 pub mod catalog;
 pub mod chunks;

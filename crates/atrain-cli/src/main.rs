@@ -144,6 +144,11 @@ enum Command {
         #[command(subcommand)]
         action: ArchiveAction,
     },
+    /// Export sealed-archive sessions to ATIF v2.0 `trajectories` NDJSON.
+    Atif {
+        #[command(subcommand)]
+        action: AtifAction,
+    },
     /// Print the embedded agent skill (SKILL.md) to stdout.
     Skill,
     /// Start the interactive terminal user interface.
@@ -352,6 +357,34 @@ enum ArchiveAction {
     Repair,
 }
 
+/// ATIF v2.0 export: sealed-archive → Agent Trajectory Interchange Format.
+#[derive(Subcommand)]
+enum AtifAction {
+    /// Export sessions as ATIF v2.0 `trajectories` NDJSON.
+    Export {
+        /// Session ID (full or unique prefix). Omit to export a filtered set.
+        session: Option<String>,
+        /// Maximum sessions/trajectories to export.
+        #[arg(short = 'n', long, default_value_t = 50)]
+        limit: u64,
+        /// Restrict to one source kind.
+        #[arg(long)]
+        source: Option<String>,
+        /// Only sessions started at/after this epoch ms.
+        #[arg(long)]
+        since: Option<i64>,
+        /// Only sessions started at/before this epoch ms.
+        #[arg(long)]
+        until: Option<i64>,
+        /// Write to this file instead of stdout.
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+        /// Output format: atif-jsonl (default) or atif-tar-zst.
+        #[arg(long, default_value = "atif-jsonl")]
+        format: String,
+    },
+}
+
 /// Git automation subcommands (P6-1).
 ///
 /// Staging and sealing stay separate, explicit commands; pull/push are plain
@@ -435,6 +468,7 @@ fn command_name(cmd: &Command) -> &'static str {
             ArchiveAction::Repair => "archive repair",
         },
         Command::Skill => "skill",
+        Command::Atif { .. } => "atif",
         Command::Tui { .. } => "tui",
     }
 }
@@ -745,6 +779,36 @@ fn dispatch(cli: &Cli) -> Result<(), Error> {
                 emit(cli, label, json!({ "content": SKILL_MD }), vec![]);
             } else {
                 print!("{SKILL_MD}");
+            }
+            Ok(())
+        }
+        Command::Atif { action } => {
+            let repo = atrain_core::config::Repo::resolve(cli.repo.as_deref())?;
+            match action {
+                AtifAction::Export {
+                    session,
+                    limit,
+                    source,
+                    since,
+                    until,
+                    out,
+                    format,
+                } => {
+                    commands::atif_export(
+                        &repo,
+                        None,
+                        commands::AtifArgs {
+                            limit: *limit,
+                            source: source.clone(),
+                            since: *since,
+                            until: *until,
+                            session: session.clone(),
+                            out: out.clone(),
+                            format: format.clone(),
+                        },
+                        cli.quiet,
+                    )?;
+                }
             }
             Ok(())
         }

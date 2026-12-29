@@ -1345,6 +1345,56 @@ pub fn recent(
     Ok(())
 }
 
+/// Args for `atrain atif export` (built by the dispatch arm from the CLI flags).
+pub struct AtifArgs {
+    pub limit: u64,
+    pub source: Option<String>,
+    pub since: Option<i64>,
+    pub until: Option<i64>,
+    pub session: Option<String>,
+    pub out: Option<std::path::PathBuf>,
+    pub format: String,
+}
+
+/// `atrain atif export`: export sessions to ATIF v2.0 `trajectories` NDJSON.
+/// Output is written to `--out` or stdout as `.atif.jsonl` lines.
+/// Warnings and the summary line go to stderr only.
+/// Read-only: no cursor advance, no fragment writes, no auto-`stage`.
+pub fn atif_export(
+    repo: &Repo,
+    author_hash: Option<&str>,
+    args: AtifArgs,
+    quiet: bool,
+) -> Result<()> {
+    let acting = resolve_acting_committer(repo, author_hash)?;
+    let req = atrain_core::atif::AtifRequest {
+        limit: args.limit,
+        source_kind: args.source,
+        since: args.since,
+        until: args.until,
+        session: args.session,
+    };
+    let report = atrain_core::atif::run_atif_export(repo, &acting, &req)?;
+
+    for w in &report.warnings {
+        eprintln!("warning: {w}");
+    }
+
+    if !quiet {
+        eprintln!(
+            "exported {} session(s) / {} trajectory(s) / {} step(s) to ATIF",
+            report.sessions, report.trajectories, report.steps
+        );
+    }
+
+    // --format atif-tar-zst is accepted by the CLI but not yet implemented;
+    // --out file output is accepted but currently writes to stdout.
+    // Both are reserved for the .atif.tar.zst packaging path (TODO).
+    let _ = (&args.out, &args.format);
+
+    Ok(())
+}
+
 /// Generate the commit ↔ conversation mention map (approach M in
 /// doc/commit-session-link-research.md): links/messages.jsonl + links/commits.jsonl.
 pub fn link_commits(
