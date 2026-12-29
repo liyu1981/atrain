@@ -15,7 +15,6 @@ import {
 import { buildGraphLayout } from '~/app/gitGraph';
 import { useDbQuery, useLinksGraph } from '~/app/hooks';
 import { getCommitsByCommitter } from '~/db/queries';
-import { GlassCard } from '@/components/liquid-glass';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -315,7 +314,7 @@ export function CommitsView() {
 
   if (graph.commits.length === 0 && graph.messages.length === 0) {
     return (
-      <GlassCard surface="clear" className="p-4 text-sm">
+      <div className="atrain-panel p-4 text-sm">
         <p style={{ color: 'var(--atrain-muted)' }}>
           <Trans
             i18nKey="commits.noLinks"
@@ -323,7 +322,7 @@ export function CommitsView() {
             components={{ mono: <code /> }}
           />
         </p>
-      </GlassCard>
+      </div>
     );
   }
 
@@ -541,7 +540,11 @@ export function CommitsView() {
       <section
         ref={panelRef}
         className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border"
-        style={{ borderColor: 'var(--atrain-border)', height: '72vh' }}
+        style={{
+          borderColor: 'var(--atrain-border)',
+          background: 'var(--atrain-card)',
+          height: '72vh',
+        }}
       >
         <div
           className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-xs"

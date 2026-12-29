@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import milestones from 'd3-milestones';
 import 'd3-milestones/build/d3-milestones.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import {
   GlassMenu,
@@ -532,7 +532,7 @@ export default function TimelineView() {
   const popupCommits = popup ? (commitIndex.get(popup.sessionId) ?? []) : [];
 
   return (
-    <GlassCard surface="clear" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+    <div className="atrain-panel flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <GlassMenu>
           <GlassMenuTrigger
@@ -877,6 +877,6 @@ export default function TimelineView() {
             document.body,
           )
         : null}
-    </GlassCard>
+    </div>
   );
 }

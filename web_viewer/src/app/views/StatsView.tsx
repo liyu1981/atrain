@@ -22,7 +22,6 @@ import {
   type CommitterMetric,
   type ModelMetric,
 } from '~/components/StatsCharts';
-import { GlassCard } from '@/components/liquid-glass';
 import { GlassTabs } from '@/components/liquid-glass';
 import { StatCard } from '~/components/StatCard';
 import { ErrorPanel, LoadingPanel } from '~/components/States';
@@ -101,7 +100,7 @@ export function StatsView() {
         <StatCard label={t('stats.labels.activeDays')} value={formatNumber(s.byDay.length)} />
       </div>
 
-      <GlassCard surface="clear" className="p-4">
+      <div className="atrain-panel p-4">
         <h2 className="text-base font-semibold">{t('stats.tokensSection')}</h2>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard label={t('stats.tokens.input')} value={formatCompact(o.inputTokens)} />
@@ -116,7 +115,7 @@ export function StatsView() {
             components={{ mono: <code className="atrain-mono" /> }}
           />
         </p>
-      </GlassCard>
+      </div>
 
       {/* Tile grid: one column on phones, two on tablets, three on wide screens. */}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -212,7 +211,7 @@ export function StatsView() {
         />
       </div>
 
-      <GlassCard surface="clear" className="p-4">
+      <div className="atrain-panel p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">{t('stats.shardsSection')}</h2>
           <button
@@ -257,7 +256,7 @@ export function StatsView() {
             </table>
           </div>
         )}
-      </GlassCard>
+      </div>
     </div>
   );
 }
@@ -288,7 +287,7 @@ function ChartPanel({
 }) {
   const { t } = useTranslation();
   return (
-    <GlassCard surface="clear" className="flex min-w-0 flex-col p-4">
+    <div className="atrain-panel flex min-w-0 flex-col p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{title}</h2>
         {actions}
@@ -322,6 +321,6 @@ function ChartPanel({
           ))}
         </ul>
       ) : null}
-    </GlassCard>
+    </div>
   );
 }
