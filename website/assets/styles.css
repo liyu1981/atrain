@@ -1756,6 +1756,23 @@ body.lightbox-open {
   white-space: nowrap;
 }
 
+/* Equal-width comparison tables (e.g. Atrain vs ATIF): fixed layout so the
+   content columns share the same width and long cells wrap inside them. */
+.prose table.compare {
+  display: table;
+  table-layout: fixed;
+}
+
+.prose table.compare th,
+.prose table.compare td {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.prose table.compare th:first-child {
+  width: 18%;
+}
+
 .prose blockquote {
   margin: 1.4em 0;
   padding: 14px 18px;

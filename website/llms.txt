@@ -32,7 +32,7 @@ shards degrade compression and downloads; compact merges them into one shard.
 - [Git automation](https://liyu1981.github.io/atrain/docs/git-automation.html): single-writer commits, LFS, hooks.
 - [Atrain Spec](https://liyu1981.github.io/atrain/docs/atrain-spec.html): normative archive format definition.
 - [Atrain Spec (Markdown)](https://liyu1981.github.io/atrain/docs/atrain-spec.md): the original Markdown spec, downloadable.
-- [atrain vs ATIF](https://liyu1981.github.io/atrain/docs/atrain-vs-atif.html): comparing the atrain archive spec with ATIF v2.0 — why atrain uses its own format, pros and cons, and the atrain → ATIF export path.
+- [Atrain vs ATIF](https://liyu1981.github.io/atrain/docs/atrain-vs-atif.html): what's the difference between Atrain's archive format and ATIF (Agent Trajectory Interchange Format), and how they work together.
 - [Configuration](https://liyu1981.github.io/atrain/docs/configuration.html): atrain.toml, authors, sources.
 - [Privacy and redaction](https://liyu1981.github.io/atrain/docs/privacy-and-redaction.html): what may be archived and how to redact.
 - [Recovery and troubleshooting](https://liyu1981.github.io/atrain/docs/recovery-and-troubleshooting.html): doctor/verify/repair workflows.

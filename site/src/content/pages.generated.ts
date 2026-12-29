@@ -12,6 +12,8 @@ import core_conceptsBody from './bodies/en/core-concepts.html?raw';
 import core_conceptsToc from './tos/en/core-concepts.toc.html?raw';
 import atrain_specBody from './bodies/en/atrain-spec.html?raw';
 import atrain_specToc from './tos/en/atrain-spec.toc.html?raw';
+import atrain_vs_atifBody from './bodies/en/atrain-vs-atif.html?raw';
+import atrain_vs_atifToc from './tos/en/atrain-vs-atif.toc.html?raw';
 import scanning_real_sessionsBody from './bodies/en/scanning-real-sessions.html?raw';
 import scanning_real_sessionsToc from './tos/en/scanning-real-sessions.toc.html?raw';
 import browsing_and_filteringBody from './bodies/en/browsing-and-filtering.html?raw';
@@ -34,8 +36,6 @@ import web_viewerBody from './bodies/en/web-viewer.html?raw';
 import web_viewerToc from './tos/en/web-viewer.toc.html?raw';
 import cli_referenceBody from './bodies/en/cli-reference.html?raw';
 import cli_referenceToc from './tos/en/cli-reference.toc.html?raw';
-import atrain_vs_atifBody from './bodies/en/atrain-vs-atif.html?raw';
-import atrain_vs_atifToc from './tos/en/atrain-vs-atif.toc.html?raw';
 import json_output_and_exit_codesBody from './bodies/en/json-output-and-exit-codes.html?raw';
 import json_output_and_exit_codesToc from './tos/en/json-output-and-exit-codes.toc.html?raw';
 import privacy_and_redactionBody from './bodies/en/privacy-and-redaction.html?raw';
@@ -126,6 +126,16 @@ export const PAGES_BASE: PageEntry[] = [
     hasToc: true,
     toc: atrain_specToc,
     body: { en: atrain_specBody },
+  },
+  {
+    key: "atrain-vs-atif",
+    kind: "doc",
+    path: "docs/atrain-vs-atif",
+    title: "Atrain vs ATIF",
+    description: "Atrain and ATIF (Agent Trajectory Interchange Format): what’s the difference between them, and how they work together",
+    hasToc: true,
+    toc: atrain_vs_atifToc,
+    body: { en: atrain_vs_atifBody },
   },
   {
     key: "scanning-real-sessions",
@@ -238,16 +248,6 @@ export const PAGES_BASE: PageEntry[] = [
     body: { en: cli_referenceBody },
   },
   {
-    key: "atrain-vs-atif",
-    kind: "doc",
-    path: "docs/atrain-vs-atif",
-    title: "atrain vs ATIF",
-    description: "Comparing the atrain archive spec with ATIF v2.0 (Agentic Trajectory Interchange Format): why atrain uses its own format, pros and cons, and the atrain → ATIF export path.",
-    hasToc: true,
-    toc: atrain_vs_atifToc,
-    body: { en: atrain_vs_atifBody },
-  },
-  {
     key: "json-output-and-exit-codes",
     kind: "doc",
     path: "docs/json-output-and-exit-codes",
@@ -306,7 +306,8 @@ export const SIDEBAR_SECTIONS = [
       "installation",
       "quick-start",
       "core-concepts",
-      "atrain-spec"
+      "atrain-spec",
+      "atrain-vs-atif"
     ]
   },
   {
@@ -338,7 +339,6 @@ export const SIDEBAR_SECTIONS = [
     "headingKey": "reference",
     "pages": [
       "cli-reference",
-      "atrain-vs-atif",
       "json-output-and-exit-codes",
       "privacy-and-redaction",
       "recovery-and-troubleshooting"

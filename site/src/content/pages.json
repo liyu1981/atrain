@@ -63,6 +63,15 @@
     "hasToc": true
   },
   {
+    "key": "atrain-vs-atif",
+    "kind": "doc",
+    "path": "docs/atrain-vs-atif",
+    "title": "Atrain vs ATIF",
+    "description": "Atrain and ATIF (Agent Trajectory Interchange Format): what’s the difference between them, and how they work together",
+    "section": "gettingStarted",
+    "hasToc": true
+  },
+  {
     "key": "scanning-real-sessions",
     "kind": "doc",
     "path": "docs/scanning-real-sessions",
@@ -158,15 +167,6 @@
     "path": "docs/cli-reference",
     "title": "CLI reference",
     "description": "Every command and flag, with defaults and usage.",
-    "section": "reference",
-    "hasToc": true
-  },
-  {
-    "key": "atrain-vs-atif",
-    "kind": "doc",
-    "path": "docs/atrain-vs-atif",
-    "title": "atrain vs ATIF",
-    "description": "Comparing the atrain archive spec with ATIF v2.0 (Agentic Trajectory Interchange Format): why atrain uses its own format, pros and cons, and the atrain → ATIF export path.",
     "section": "reference",
     "hasToc": true
   },
