@@ -1157,15 +1157,26 @@ mod tests {
 
     fn write_pi_session(path: &Path, cwd: &str, messages: &[(&str, &str)]) {
         // messages: (external_id, text)
-        let mut s = String::new();
-        s.push_str(&format!(
-            "{{\"type\":\"session\",\"version\":3,\"id\":\"ext-session-1\",\"timestamp\":\"2026-12-27T10:00:00.000Z\",\"cwd\":\"{cwd}\"}}\n"
-        ));
+        // Build the JSON with serde_json so the cwd (a canonicalized path that
+        // on Windows carries backslashes and a `\\?\` prefix) and the message
+        // text are escaped correctly — raw backslashes are invalid JSON escapes.
+        let header = json!({
+            "type": "session",
+            "version": 3,
+            "id": "ext-session-1",
+            "timestamp": "2026-12-27T10:00:00.000Z",
+            "cwd": cwd,
+        });
+        let mut s = format!("{header}\n");
         for (i, (id, text)) in messages.iter().enumerate() {
             let ts = 1793109792701 + i as i64 * 1000;
-            s.push_str(&format!(
-                "{{\"type\":\"message\",\"id\":\"{id}\",\"timestamp\":{ts},\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}\n"
-            ));
+            let event = json!({
+                "type": "message",
+                "id": id,
+                "timestamp": ts,
+                "message": {"role": "user", "content": [{"type": "text", "text": text}]},
+            });
+            s.push_str(&format!("{event}\n"));
         }
         std::fs::write(path, s).unwrap();
     }
