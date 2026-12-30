@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "atrain-cli"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "assert_cmd",
  "atrain-core",
@@ -165,7 +165,7 @@ dependencies = [
 
 [[package]]
 name = "atrain-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "atrain-wasm"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "atrain-core",
  "rusqlite",
